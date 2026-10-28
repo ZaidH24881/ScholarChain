@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# guard-paths.sh - PreToolUse guard for file tools (Read, Write, Edit, MultiEdit,
+# NotebookEdit, Grep, Glob).
+# Owner: factory-engineer. Constitutional floor: secret-read denial and the
+# one-writer-per-artifact ownership fence (including constitutional files).
+# Exit 0 = allow, exit 2 = block with an actionable message on stderr.
+set -u
+
+. "$(dirname "$0")/lib-policy.sh"
+sc_require_json_tool
+
+INPUT="$(cat)"
+TOOL="$(sc_json_get "$INPUT" .tool_name)"
+WRITER="$(sc_writer "$INPUT")"
+CWD="$(sc_json_get "$INPUT" .cwd)"
+[ -n "$CWD" ] || CWD="$SC_PROJECT_DIR"
+
+secret_block() {
+  sc_deny "Reading or writing secret material is forbidden: '$1'." \
+          "Secrets reach ScholarChain only through AWS Secrets Manager or approved non-secret placeholders (CLAUDE.md)." \
+          "If you need a configuration value, ask the human to provide a non-secret placeholder in the work order."
+}
+
+case "$TOOL" in
+  Read|NotebookRead)
+    P="$(sc_json_get "$INPUT" .tool_input.file_path)"
+    [ -n "$P" ] || P="$(sc_json_get "$INPUT" .tool_input.notebook_path)"
+    if [ -n "$P" ] && sc_is_secret_path "$P"; then secret_block "$P"; fi
+    exit 0 ;;
+  Grep|Glob)
+    for F in .tool_input.path .tool_input.glob .tool_input.pattern; do
+      V="$(sc_json_get "$INPUT" "$F")"
+      [ -n "$V" ] || continue
+      if [ "$TOOL" = "Grep" ] && [ "$F" = ".tool_input.pattern" ]; then continue; fi
+      if sc_is_secret_path "$V"; then secret_block "$V"; fi
+    done
+    exit 0 ;;
+  Write|Edit|MultiEdit|NotebookEdit)
+    ;;
+  *)
+    exit 0 ;;
+esac
+
+P="$(sc_json_get "$INPUT" .tool_input.file_path)"
+[ -n "$P" ] || P="$(sc_json_get "$INPUT" .tool_input.notebook_path)"
+[ -n "$P" ] || sc_deny "$TOOL call has no file path; cannot verify ownership."
+
+if sc_is_secret_path "$P"; then secret_block "$P"; fi
+
+if [ "$WRITER" = "code-reviewer" ]; then
+  sc_deny "code-reviewer is a reviewer-class agent and has no write authority." \
+          "Report the finding with its owning agent instead of editing '$P'."
+fi
+
+sc_resolve_rel "$P" "$CWD"
+case "$SC_LOC" in
+  tmp) exit 0 ;;
+  repo) ;;
+  outside)
+    sc_deny "'$P' is outside the repository. Agents may write outside the repo only under the system temporary directory." ;;
+  *)
+    sc_deny "Cannot resolve '$P' to a repository path (relative '..' segments or unexpanded variables). Use a literal path inside the repository." ;;
+esac
+
+REL="$SC_REL"
+
+# Append-only raw experiment results.
+REL_LC="$(sc_lower "$REL")"
+case "$REL_LC" in
+  experiments/*/raw/*)
+    if [ "$TOOL" != "Write" ]; then
+      sc_deny "Raw experiment results are immutable: '$REL' cannot be edited." \
+              "Start a new run directory and record why the earlier run is superseded."
+    fi
+    if [ -e "$SC_PROJECT_DIR/$REL" ]; then
+      sc_deny "Raw experiment results are immutable: '$REL' already exists and cannot be overwritten." \
+              "Write the new data to a new run directory."
+    fi ;;
+esac
+
+if ! sc_can_write "$WRITER" "$REL"; then
+  sc_deny "$SC_REASON" "Ownership map: docs/agents.md (first matching entry wins)."
+fi
+exit 0

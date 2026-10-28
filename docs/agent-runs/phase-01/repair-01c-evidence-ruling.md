@@ -1,0 +1,1 @@
+Ruling: option 3. Keep all files in docs/agent-runs/ exactly as written. My earlier "no home path" ruling applies only to executable or control-plane files that graders run, not to archived evidence. No redaction.

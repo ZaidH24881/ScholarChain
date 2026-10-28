@@ -49,7 +49,7 @@ OWNER: hadoop-engineer
 WORK ORDER:
 FILES CREATED:
 FILES MODIFIED:
-COMMANDS RUN:
+COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
 TEST RESULTS:
 VALIDATION RESULTS:
 JOB GRAPH AND KEY-VALUE CONTRACTS:

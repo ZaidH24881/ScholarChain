@@ -50,7 +50,7 @@ OWNER: infra-engineer
 WORK ORDER:
 FILES CREATED:
 FILES MODIFIED:
-COMMANDS RUN:
+COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
 TEST RESULTS:
 VALIDATION RESULTS: fmt | validate | script syntax | security scan
 PLAN SUMMARY: add=<n> change=<n> destroy=<n>; plan checksum; account; Region

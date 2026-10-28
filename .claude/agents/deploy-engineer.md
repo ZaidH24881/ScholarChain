@@ -55,7 +55,7 @@ WORK ORDER:
 APPROVAL: commit=<sha> plan-checksum=<sum> account=<id> region=<r> env=<e>
 FILES CREATED:
 FILES MODIFIED:
-COMMANDS RUN:
+COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
 DEPLOYED REVISIONS AND IMAGE DIGESTS:
 HEALTH AND READINESS:
 SMOKE TEST RESULTS:

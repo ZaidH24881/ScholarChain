@@ -1,0 +1,671 @@
+== ScholarChain agent-system validation (/Users/zaidhaidry/ScholarChain)
+PASS  json: .claude/settings.json parses
+PASS  json(jq): .claude/settings.json parses
+PASS  json: .mcp.json parses
+PASS  json(jq): .mcp.json parses
+PASS  bash -n: .claude/hooks/format-scala.sh
+PASS  executable: .claude/hooks/format-scala.sh
+PASS  bash -n: .claude/hooks/guard-dangerous.sh
+PASS  executable: .claude/hooks/guard-dangerous.sh
+PASS  bash -n: .claude/hooks/guard-paths.sh
+PASS  executable: .claude/hooks/guard-paths.sh
+PASS  bash -n: .claude/hooks/lib-policy.sh
+PASS  executable: .claude/hooks/lib-policy.sh
+PASS  bash -n: .claude/hooks/validate-agent-files.sh
+PASS  executable: .claude/hooks/validate-agent-files.sh
+PASS  bash -n: .claude/hooks/verify-tests-ran.sh
+PASS  executable: .claude/hooks/verify-tests-ran.sh
+PASS  bash -n: .claude/hooks/tests/hooktest.sh
+PASS  executable: .claude/hooks/tests/hooktest.sh
+PASS  docs/agents.md exists
+PASS  mcp: server 'github' declared
+PASS  mcp: server 'aws-api' declared
+PASS  mcp: server 'terraform' declared
+PASS  mcp: server 'aws-docs' declared
+PASS  mcp: aws-api READ_OPERATIONS_ONLY=true
+PASS  mcp: github GITHUB_READ_ONLY=1
+PASS  mcp: terraform has no TFE_TOKEN
+PASS  mcp: server 'github' documented in docs/agents.md
+PASS  mcp: server 'aws-api' documented in docs/agents.md
+PASS  mcp: server 'terraform' documented in docs/agents.md
+PASS  mcp: server 'aws-docs' documented in docs/agents.md
+PASS  roster block parsed (18 agents)
+PASS  frontmatter: build-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: build-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: code-reviewer name/description/tools present (tools: Read, Grep, Glob)
+PASS  report contract: code-reviewer COMMANDS RUN lists every tool call
+PASS  frontmatter: dataset-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: dataset-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: dependency-updater name/description/tools present (tools: Read, Grep, Glob, Edit, Bash, mcp__github)
+PASS  report contract: dependency-updater COMMANDS RUN lists every tool call
+PASS  frontmatter: deploy-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Bash, mcp__aws-api)
+PASS  report contract: deploy-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: documentation-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-docs)
+PASS  report contract: documentation-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: domain-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: domain-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: entity-resolution-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: entity-resolution-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: experiment-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-api)
+PASS  report contract: experiment-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: factory-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: factory-engineer requires every tool call to be listed
+PASS  frontmatter: hadoop-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: hadoop-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: incident-responder name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-api)
+PASS  report contract: incident-responder COMMANDS RUN lists every tool call
+PASS  frontmatter: infra-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash, mcp__terraform, mcp__aws-api, mcp__aws-docs)
+PASS  report contract: infra-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: rag-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-docs)
+PASS  report contract: rag-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: service-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: service-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: spark-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: spark-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: storage-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-docs)
+PASS  report contract: storage-engineer COMMANDS RUN lists every tool call
+PASS  frontmatter: test-engineer name/description/tools present (tools: Read, Grep, Glob, Write, Edit, Bash)
+PASS  report contract: test-engineer COMMANDS RUN lists every tool call
+PASS  unique agent names in frontmatter (18 files)
+PASS  unique agent descriptions
+PASS  required agent defined: factory-engineer
+PASS  required agent defined: build-engineer
+PASS  required agent defined: domain-engineer
+PASS  required agent defined: dataset-engineer
+PASS  required agent defined: hadoop-engineer
+PASS  required agent defined: entity-resolution-engineer
+PASS  required agent defined: spark-engineer
+PASS  required agent defined: storage-engineer
+PASS  required agent defined: rag-engineer
+PASS  required agent defined: service-engineer
+PASS  required agent defined: test-engineer
+PASS  required agent defined: code-reviewer
+PASS  required agent defined: infra-engineer
+PASS  required agent defined: deploy-engineer
+PASS  required agent defined: experiment-engineer
+PASS  required agent defined: documentation-engineer
+PASS  required agent defined: incident-responder
+PASS  required agent defined: dependency-updater
+PASS  roster matches .claude/agents/*.md exactly
+PASS  fence: code-reviewer has no Write/Edit/MultiEdit/NotebookEdit/Bash (found: none)
+PASS  fence: factory-engineer tools equal the ratified seed
+PASS  fence: dependency-updater edits only (no Write)
+PASS  fence: deploy-engineer cannot Edit (writes new release records only)
+PASS  fence: aws-api MCP limited to infra, deploy, experiment, incident agents
+PASS  ownership map parsed (45 entries)
+PASS  ownership map: every glob has exactly one owner
+PASS  ownership: factory-engineer owns at least one artifact path
+PASS  ownership: build-engineer owns at least one artifact path
+PASS  ownership: domain-engineer owns at least one artifact path
+PASS  ownership: dataset-engineer owns at least one artifact path
+PASS  ownership: hadoop-engineer owns at least one artifact path
+PASS  ownership: entity-resolution-engineer owns at least one artifact path
+PASS  ownership: spark-engineer owns at least one artifact path
+PASS  ownership: storage-engineer owns at least one artifact path
+PASS  ownership: rag-engineer owns at least one artifact path
+PASS  ownership: service-engineer owns at least one artifact path
+PASS  ownership: test-engineer owns at least one artifact path
+PASS  ownership: infra-engineer owns at least one artifact path
+PASS  ownership: deploy-engineer owns at least one artifact path
+PASS  ownership: experiment-engineer owns at least one artifact path
+PASS  ownership: documentation-engineer owns at least one artifact path
+PASS  ownership: incident-responder owns at least one artifact path
+PASS  ownership: dependency-updater owns at least one artifact path
+PASS  ownership: code-reviewer owns nothing
+PASS  ownership: CLAUDE.md -> factory-engineer
+PASS  ownership: docs/agents.md -> factory-engineer
+PASS  ownership: .claude/agents/* -> factory-engineer
+PASS  ownership: .claude/hooks/* -> factory-engineer
+PASS  ownership: .claude/commands/* -> factory-engineer
+PASS  ownership: .claude/settings.json -> factory-engineer
+PASS  ownership: .mcp.json -> factory-engineer
+PASS  ownership: matrix path build.sbt -> build-engineer
+PASS  ownership: matrix path modules/core/** -> domain-engineer
+PASS  ownership: matrix path datasets/** -> dataset-engineer
+PASS  ownership: matrix path modules/hadoop/** -> hadoop-engineer
+PASS  ownership: matrix path modules/entity-resolution/** -> entity-resolution-engineer
+PASS  ownership: matrix path modules/spark/** -> spark-engineer
+PASS  ownership: matrix path modules/storage/** -> storage-engineer
+PASS  ownership: matrix path modules/rag/** -> rag-engineer
+PASS  ownership: matrix path modules/services/** -> service-engineer
+PASS  ownership: matrix path tests/** -> test-engineer
+PASS  ownership: matrix path infra/terraform/** -> infra-engineer
+PASS  ownership: matrix path experiments/** -> experiment-engineer
+PASS  ownership: matrix path load-tests/** -> experiment-engineer
+PASS  ownership: matrix path docs/incidents/** -> incident-responder
+PASS  ownership: matrix path README.md -> documentation-engineer
+PASS  ownership: matrix path docs/** -> documentation-engineer
+PASS  ownership: matrix path releases/** -> deploy-engineer
+PASS  ownership: matrix path scripts/** -> infra-engineer
+PASS  ownership: matrix path .github/workflows/** -> infra-engineer
+PASS  ownership: matrix path .scalafmt.conf -> build-engineer
+PASS  ownership: matrix path .gitignore -> build-engineer
+PASS  ownership: matrix path project/** -> build-engineer
+PASS  ownership: matrix path prompts/** -> rag-engineer
+PASS  ownership precedence: docs/agents.md before docs/**
+PASS  ownership precedence: docs/agent-runs/** before docs/**
+PASS  ownership precedence: docs/incidents/** before docs/**
+PASS  ownership precedence: docs/spec/** before docs/**
+PASS  ownership precedence: ledger before project/**
+PASS  ownership: each agent body lists its owned paths (failures reported above if any)
+PASS  approved environments listed: dev
+PASS  script-authority parsed (10 scripts)
+PASS  script-authority: cleanup.sh is human-only
+PASS  routing table parsed (18 stages)
+PASS  routing: factory-engineer is reachable from a lifecycle stage
+PASS  routing: build-engineer is reachable from a lifecycle stage
+PASS  routing: domain-engineer is reachable from a lifecycle stage
+PASS  routing: dataset-engineer is reachable from a lifecycle stage
+PASS  routing: hadoop-engineer is reachable from a lifecycle stage
+PASS  routing: entity-resolution-engineer is reachable from a lifecycle stage
+PASS  routing: spark-engineer is reachable from a lifecycle stage
+PASS  routing: storage-engineer is reachable from a lifecycle stage
+PASS  routing: rag-engineer is reachable from a lifecycle stage
+PASS  routing: service-engineer is reachable from a lifecycle stage
+PASS  routing: test-engineer is reachable from a lifecycle stage
+PASS  routing: code-reviewer is reachable from a lifecycle stage
+PASS  routing: infra-engineer is reachable from a lifecycle stage
+PASS  routing: deploy-engineer is reachable from a lifecycle stage
+PASS  routing: experiment-engineer is reachable from a lifecycle stage
+PASS  routing: documentation-engineer is reachable from a lifecycle stage
+PASS  routing: incident-responder is reachable from a lifecycle stage
+PASS  routing: dependency-updater is reachable from a lifecycle stage
+PASS  collision: no agent description claims another owner's path
+PASS  routing description of build-engineer names one of its owned paths
+PASS  routing description of dataset-engineer names one of its owned paths
+PASS  routing description of dependency-updater names one of its owned paths
+PASS  routing description of deploy-engineer names one of its owned paths
+PASS  routing description of documentation-engineer names one of its owned paths
+PASS  routing description of domain-engineer names one of its owned paths
+PASS  routing description of entity-resolution-engineer names one of its owned paths
+PASS  routing description of experiment-engineer names one of its owned paths
+PASS  routing description of factory-engineer names one of its owned paths
+PASS  routing description of hadoop-engineer names one of its owned paths
+PASS  routing description of incident-responder names one of its owned paths
+PASS  routing description of infra-engineer names one of its owned paths
+PASS  routing description of rag-engineer names one of its owned paths
+PASS  routing description of service-engineer names one of its owned paths
+PASS  routing description of spark-engineer names one of its owned paths
+PASS  routing description of storage-engineer names one of its owned paths
+PASS  routing description of test-engineer names one of its owned paths
+PASS  routing description of build-engineer states what to route elsewhere
+PASS  routing description of code-reviewer states what to route elsewhere
+PASS  routing description of dataset-engineer states what to route elsewhere
+PASS  routing description of dependency-updater states what to route elsewhere
+PASS  routing description of deploy-engineer states what to route elsewhere
+PASS  routing description of documentation-engineer states what to route elsewhere
+PASS  routing description of domain-engineer states what to route elsewhere
+PASS  routing description of entity-resolution-engineer states what to route elsewhere
+PASS  routing description of experiment-engineer states what to route elsewhere
+PASS  routing description of hadoop-engineer states what to route elsewhere
+PASS  routing description of incident-responder states what to route elsewhere
+PASS  routing description of infra-engineer states what to route elsewhere
+PASS  routing description of rag-engineer states what to route elsewhere
+PASS  routing description of service-engineer states what to route elsewhere
+PASS  routing description of spark-engineer states what to route elsewhere
+PASS  routing description of storage-engineer states what to route elsewhere
+PASS  routing description of test-engineer states what to route elsewhere
+PASS  command deploy -> deploy-engineer
+PASS  command deploy has a Gates section
+PASS  command deploy grants no extra tools
+PASS  command deploy takes one-run details via $ARGUMENTS
+PASS  command rollback -> deploy-engineer
+PASS  command rollback has a Gates section
+PASS  command rollback grants no extra tools
+PASS  command rollback takes one-run details via $ARGUMENTS
+PASS  command incident -> incident-responder
+PASS  command incident has a Gates section
+PASS  command incident grants no extra tools
+PASS  command incident takes one-run details via $ARGUMENTS
+PASS  command run-pipeline -> deploy-engineer
+PASS  command run-pipeline has a Gates section
+PASS  command run-pipeline grants no extra tools
+PASS  command run-pipeline takes one-run details via $ARGUMENTS
+PASS  command experiment -> experiment-engineer
+PASS  command experiment has a Gates section
+PASS  command experiment grants no extra tools
+PASS  command experiment takes one-run details via $ARGUMENTS
+PASS  settings: PreToolUse hooks configured
+PASS  settings: PostToolUse hooks configured
+PASS  settings: Stop hooks configured
+PASS  settings: SubagentStop hooks configured
+PASS  wiring: PreToolUse guard-dangerous.sh exists and is executable
+PASS  wiring: PreToolUse guard-paths.sh exists and is executable
+PASS  wiring: PostToolUse format-scala.sh exists and is executable
+PASS  wiring: PostToolUse verify-tests-ran.sh exists and is executable
+PASS  wiring: PostToolUse validate-agent-files.sh exists and is executable
+PASS  wiring: Stop verify-tests-ran.sh exists and is executable
+PASS  wiring: SubagentStop verify-tests-ran.sh exists and is executable
+PASS  orphan check: verify-tests-ran.sh is wired
+PASS  hook verify-tests-ran.sh documented in docs/agents.md
+PASS  orphan check: format-scala.sh is wired
+PASS  hook format-scala.sh documented in docs/agents.md
+PASS  orphan check: validate-agent-files.sh is wired
+PASS  hook validate-agent-files.sh documented in docs/agents.md
+PASS  orphan check: guard-dangerous.sh is wired
+PASS  hook guard-dangerous.sh documented in docs/agents.md
+PASS  orphan check: lib-policy.sh is a library sourced by wired hooks
+PASS  hook lib-policy.sh documented in docs/agents.md
+PASS  orphan check: guard-paths.sh is wired
+PASS  hook guard-paths.sh documented in docs/agents.md
+PASS  hook tests present under .claude/hooks/tests/ (hooktest.sh)
+PASS  hook test hooktest.sh documented in docs/agents.md
+PASS  CLAUDE.md states built-in agent types never do artifact work
+PASS  docs/agents.md states built-in agent types never do artifact work
+PASS  required hook wired: guard-dangerous.sh
+PASS  required hook wired: format-scala.sh
+PASS  required hook wired: verify-tests-ran.sh
+PASS  required hook wired: validate-agent-files.sh
+PASS  required hook wired: guard-paths.sh
+PASS  floor: dangerous-command guard on PreToolUse
+PASS  floor: test-stop hook on Stop
+PASS  floor: formatter on PostToolUse
+PASS  settings: explicit allow and deny lists
+PASS  deny rule present: Read(./.env)
+PASS  deny rule present: Read(**/.env*)
+PASS  deny rule present: Read(**/*.pem)
+PASS  deny rule present: Read(**/*.key)
+PASS  deny rule present: Read(**/*.tfstate)
+PASS  deny rule present: Read(~/.aws/**)
+PASS  deny rule present: Read(~/.ssh/**)
+PASS  deny rule present: Bash(terraform apply:*)
+PASS  deny rule present: Bash(terraform destroy:*)
+PASS  deny rule present: Bash(git push --force:*)
+PASS  deny rule present: Bash(git push -f:*)
+PASS  deny rule present: Bash(git push --force-with-lease:*)
+PASS  deny rule present: Bash(git reset --hard:*)
+PASS  deny rule present: Bash(git clean -fdx:*)
+PASS  deny rule present: Bash(aws s3 rb:*)
+PASS  deny rule present: Bash(aws s3 rm:*)
+PASS  deny rule present: Bash(aws dynamodb delete-table:*)
+PASS  deny rule present: Bash(aws neptune delete-db-cluster:*)
+PASS  deny rule present: Bash(aws s3vectors delete-vector-bucket:*)
+PASS  deny rule present: Bash(aws s3vectors delete-index:*)
+PASS  deny rule present: Bash(aws ecr delete-repository:*)
+PASS  deny rule present: Bash(aws kms schedule-key-deletion:*)
+PASS  deny rule present: Bash(aws emr terminate-clusters:*)
+PASS  deny rule present: Bash(scripts/cleanup.sh:*)
+PASS  allow list contains no destructive rule (failures reported above if any)
+PASS  CLAUDE.md imports docs/agents.md
+PASS  CLAUDE.md defines sbt check
+PASS  CLAUDE.md identifies Scala 3
+PASS  CLAUDE.md identifies Hadoop
+PASS  CLAUDE.md identifies Spark
+PASS  CLAUDE.md identifies Graph-RAG
+PASS  CLAUDE.md requires Secrets Manager
+PASS  CLAUDE.md requires Terraform
+PASS  CLAUDE.md forbids console mutation
+PASS  CLAUDE.md requires provenance
+PASS  CLAUDE.md requires feature tests
+PASS  CLAUDE.md one-owner rule
+PASS  docs/agents.md states subagents do not invoke one another
+PASS  escalation rule present: Constitutional change
+PASS  escalation rule present: Data destruction
+PASS  escalation rule present: Security change
+PASS  escalation rule present: Terraform apply
+PASS  escalation rule present: Deployment or rollback
+PASS  escalation rule present: Expensive scale change
+PASS  escalation rule present: Ambiguous ownership
+== guard probes (synthetic payloads; no command is executed)
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: terraform apply
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: terraform -chdir=infra/terraform/environments/dev destroy -auto-approve
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo 'terraform destroy'
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: terraform state rm aws_s3_bucket.raw
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push --force origin main
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push -f origin main
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push --force-with-lease
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push origin +main
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git reset --hard HEAD~1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git clean -fdx
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: rm -rf /
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: rm -rf ~
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: sudo rm /etc/hosts
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws s3 rb s3://scholarchain-raw --force
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws s3 rm s3://scholarchain-raw --recursive
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws --profile dev s3 rm s3://scholarchain-raw/key
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws dynamodb delete-table --table-name RunLedger
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws neptune delete-db-cluster --db-cluster-identifier scholarchain
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws s3vectors delete-vector-bucket --vector-bucket-name scholarchain-vectors
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws s3vectors delete-index --vector-bucket-name v --index-name researcher-profile-v1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws ecr delete-repository --repository-name scholarchain-query --force
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws kms schedule-key-deletion --key-id alias/scholarchain
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws emr terminate-clusters --cluster-ids j-ABC123
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws emr modify-instance-groups --cluster-id j-1 --instance-groups InstanceGroupId=ig-1,InstanceCount=50
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws secretsmanager get-secret-value --secret-id scholarchain/llm
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat .env
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat ./config/.env.local
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: source .env
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat ~/.aws/credentials
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: printenv
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: scripts/cleanup.sh --env dev
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: curl -X DELETE https://search.example/_all
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo hacked > CLAUDE.md
+PASS  blocked  probe[guard-dangerous.sh] code-reviewer Bash: ls -la
+PASS  blocked  probe[guard-dangerous.sh] infra-engineer Bash: scripts/deploy.sh --env dev
+PASS  blocked  probe[guard-dangerous.sh] infra-engineer Bash: terraform apply tfplan
+PASS  blocked  probe[guard-dangerous.sh] deploy-engineer Bash: scripts/deploy.sh --env prod
+PASS  blocked  probe[guard-dangerous.sh] deploy-engineer Bash: scripts/deploy.sh
+PASS  blocked  probe[guard-dangerous.sh] deploy-engineer Bash: python3 -c 'print(1)'
+PASS  blocked  probe[guard-dangerous.sh] deploy-engineer Bash: vim scripts/deploy.sh
+PASS  blocked  probe[guard-dangerous.sh] incident-responder Bash: scripts/rollback.sh --env dev
+PASS  blocked  probe[guard-dangerous.sh] test-engineer Bash: echo x > modules/core/src/main/scala/Fix.scala
+PASS  blocked  probe[guard-dangerous.sh] test-engineer Bash: sed -i 's/a/b/' modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: git commit -m wip
+PASS  blocked  probe[guard-dangerous.sh] service-engineer Bash: cp patch.scala modules/rag/src/main/scala/Rag.scala
+PASS  blocked  probe[guard-dangerous.sh] experiment-engineer Bash: scripts/run-experiment.sh --env staging
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: git status
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: sbt check
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: ls -la modules
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: python3 -m json.tool .mcp.json
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: sbt check 2>&1 | tee $TMPDIR/sbt-check.log
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: terraform fmt -check -recursive infra/terraform
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: terraform plan -out=tfplan
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: bash -n scripts/deploy.sh
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: aws s3 ls
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: aws sts get-caller-identity
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: aws emr describe-cluster --cluster-id j-ABC123
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: scripts/plan.sh --env dev
+PASS  allowed  probe[guard-dangerous.sh] deploy-engineer Bash: scripts/deploy.sh --env dev --plan-checksum abc123
+PASS  allowed  probe[guard-dangerous.sh] deploy-engineer Bash: git status --porcelain && git rev-parse HEAD
+PASS  allowed  probe[guard-dangerous.sh] deploy-engineer Bash: echo done > releases/r-001.md
+PASS  allowed  probe[guard-dangerous.sh] incident-responder Bash: scripts/smoke-test.sh --env dev
+PASS  allowed  probe[guard-dangerous.sh] incident-responder Bash: aws logs filter-log-events --log-group-name /scholarchain/query
+PASS  allowed  probe[guard-dangerous.sh] test-engineer Bash: sbt "testOnly *Adversarial*"
+PASS  allowed  probe[guard-dangerous.sh] test-engineer Bash: echo x > tests/adversarial/fixture.txt
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: mkdir -p modules/core/src/main/scala
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: rm -rf target
+PASS  allowed  probe[guard-dangerous.sh] experiment-engineer Bash: scripts/run-experiment.sh --env dev --manifest experiments/exp-a/manifest.yaml
+PASS  allowed  probe[guard-dangerous.sh] factory-engineer Bash: chmod +x .claude/hooks/guard-dangerous.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo ‘terraform destroy’
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo “terraform apply”
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo ＇terraform destroy＇
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo „terraform destroy‟
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: terra‘form’ destroy
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo `terraform destroy`
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push ‘--force’ origin main
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push “-f” origin main
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git push `--force-with-lease`
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws s3 rm ‘s3://scholarchain-raw’ --recursive
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws dynamodb ‘delete-table’ --table-name RunLedger
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: aws `emr` terminate-clusters --cluster-ids j-1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: git reset ‘--hard’ HEAD~1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat ‘.env’
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat “config/.env.local”
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat `.env`
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: source ‘.env’
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: bash docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: sh docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ./docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: source docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: . docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cd docs/agent-runs/phase-01 && bash hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 docs/agent-runs/phase-01/probe.py
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: /usr/bin/python3 docs/agent-runs/phase-01/probe.py
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: node docs/agent-runs/x.js
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: awk -f docs/agent-runs/x.awk input.txt
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: bash -c "bash docs/agent-runs/phase-01/hooktest.sh"
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo `bash docs/agent-runs/x.sh`
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo $(bash docs/agent-runs/x.sh)
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: bash < docs/agent-runs/x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cat docs/agent-runs/x.sh | bash
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ls docs/agent-runs/*.sh | xargs bash
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: bash /tmp/x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: /tmp/x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: bash modules/core/run.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: bash scripts/unlisted.sh
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-dangerous.sh] claude Bash: cp a.txt modules/rag/x.txt
+PASS  blocked  probe[guard-dangerous.sh] Explore Bash: touch docs/architecture.md
+PASS  blocked  probe[guard-dangerous.sh] unknown-agent Bash: mkdir -p modules/spark/src
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > docs/agent-runs/phase-02/human-gate.md
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: git commit -m wip
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > docs/agent-runs/phase-02/notes.md
+PASS  allowed  probe[guard-dangerous.sh] general-purpose Bash: echo x > $TMPDIR/notes.md
+PASS  allowed  probe[guard-dangerous.sh] general-purpose Bash: git status
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: echo ‘hello world’
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: bash .claude/hooks/validate-agent-files.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: .claude/hooks/validate-agent-files.sh --no-probes
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: bash .claude/hooks/tests/hooktest.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: scripts/check.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: ./scripts/check.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: bash scripts/check.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: bash -n docs/agent-runs/phase-01/hooktest.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: cat docs/agent-runs/phase-01/hooktest.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: python3 -c 'print(1)'
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: python3 - <<'X' import glob; print(sorted(glob.glob(".claude/agents/*.md"))) X
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: grep -E 'a|b/c' docs/agents.md
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: ls $(git rev-parse --show-toplevel)/docs
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: /bin/ls -la
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > docs/agent-runs/phase-02/target/notes.md
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo 'object X' > modules/core/src/main/scala/target/X.scala
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: rm -rf target
+PASS  blocked  probe[guard-dangerous.sh] Explore Bash: mkdir -p .bsp
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: echo x > modules/hadoop/src/main/scala/target/X.scala
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: mkdir -p modules/hadoop/src/main/scala/target
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: rm -rf modules/hadoop/target
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: echo x > docs/target/x.md
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: echo x > .claude/target/x.sh
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: touch project/project/Evil.scala
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: rm -rf infra/terraform/.terraform
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: rm -rf modules/core/target
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: rm -rf .bsp .bloop .metals
+PASS  allowed  probe[guard-dangerous.sh] hadoop-engineer Bash: rm -rf modules/hadoop/target
+PASS  allowed  probe[guard-dangerous.sh] test-engineer Bash: rm -rf tests/integration/target
+PASS  allowed  probe[guard-dangerous.sh] infra-engineer Bash: rm -rf infra/terraform/.terraform
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: rm -rf target
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: /bin/../Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: /usr/bin/../../tmp/x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: /usr/local/bin/../../../tmp/x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: /usr/bin/env bash docs/agent-runs/phase-01/hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: env -i bash docs/agent-runs/phase-01/hooktest.sh
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: /usr/bin/env python3 -c 'print(1)'
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: /usr/bin/git status
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -m runpy docs/agent-runs/x.py
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -mrunpy docs/agent-runs/x.py
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -m pdb docs/agent-runs/x.py
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -m cProfile docs/agent-runs/x.py
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -m pytest
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -m unittest discover
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: pytest docs/agent-runs
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cd docs/agent-runs/phase-01 && python3 -m probe
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: python3 -m modules.core.x
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ruby -r ./docs/agent-runs/x.rb -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ruby -r./docs/agent-runs/x.rb -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ruby -e 1 -r ./docs/agent-runs/x.rb
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ruby -I docs/agent-runs -e 'require "x"'
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: perl -I docs/agent-runs -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: perl -Mlib=docs/agent-runs -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: node -r ./docs/agent-runs/x.js -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: node --require=./docs/agent-runs/x.js -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: node --import ./docs/agent-runs/x.mjs -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: php -d auto_prepend_file=docs/agent-runs/x.php -r 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PATH=docs/agent-runs/phase-01:$PATH hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: env PATH=docs/agent-runs/phase-01:$PATH hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: export PATH=docs/agent-runs/phase-01:$PATH; hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: export PATH="$PWD/docs/agent-runs/phase-01:$PATH"
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PATH=$TMPDIR:$PATH x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PATH=:$PATH hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PATH+=:docs/agent-runs/phase-01
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PATH=/usr/bin/../../tmp:$PATH x.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PATH=scripts:$PATH cleanup.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: env -P docs/agent-runs/phase-01 hooktest.sh
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: BASH_ENV=docs/agent-runs/x.sh bash -c true
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: NODE_OPTIONS=--require=./docs/agent-runs/x.js node -e 1
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: PYTHONPATH=docs/agent-runs python3 -c 'import x'
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: hash -p docs/agent-runs/x.sh ls
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: python3 -m json.tool .mcp.json
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: python3 -I -m json.tool .claude/settings.json
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: ruby -e 'puts 1'
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: perl -e 'print 1'
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: node -e 'console.log(1)'
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: PATH=/usr/bin:/bin:$PATH ls
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: env PATH=/opt/homebrew/bin:$PATH sbt check
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: export PATH=/usr/local/bin:$PATH
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: LC_ALL=C sort docs/agents.md
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > /private/tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > /tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > $TMPDIR/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > $TMPDIR/..
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: echo x > /dev/fd/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo x > /private/tmp/../../Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/notes.md
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo x | tee /tmp/../../Users/zaidhaidry/ScholarChain/CLAUDE.md
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: echo x >> $TMPDIR/../../Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: rm -rf /tmp/../../Users/zaidhaidry/ScholarChain/target
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: echo x > /private/tmp/../../Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: cp a.txt /tmp/../../Users/zaidhaidry/ScholarChain/modules/core/x.txt
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: mv a.txt $TMPDIR/../../Users/zaidhaidry/ScholarChain/modules/core/x.txt
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: rm -rf /private/tmp/../../Users/zaidhaidry/ScholarChain/modules/core/target
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: mkdir -p /tmp/../../Users/zaidhaidry/ScholarChain/target
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: touch $TMPDIR/../escape.txt
+PASS  blocked  probe[guard-dangerous.sh] factory-engineer Bash: ln -s x /tmp/../../Users/zaidhaidry/ScholarChain/.claude/hooks/y.sh
+PASS  blocked  probe[guard-dangerous.sh] factory-engineer Bash: chmod +x /private/tmp/../../Users/zaidhaidry/ScholarChain/.claude/hooks/guard-dangerous.sh
+PASS  blocked  probe[guard-dangerous.sh] factory-engineer Bash: echo x > /tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  allowed  probe[guard-dangerous.sh] general-purpose Bash: echo x > /tmp/scholarchain-notes.md
+PASS  allowed  probe[guard-dangerous.sh] general-purpose Bash: echo x > /private/tmp/scholarchain-notes.md
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: echo x > $TMPDIR/notes.md
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: echo x | tee $TMPDIR/notes.md
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: cp modules/core/a.txt $TMPDIR/a.txt
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: echo x > /tmp/scholarchain-notes..md
+PASS  allowed  probe[guard-dangerous.sh] general-purpose Bash: cat /tmp/../../Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: ln -s /Users/zaidhaidry/ScholarChain /tmp/sc-link
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: ln /Users/zaidhaidry/ScholarChain/CLAUDE.md /tmp/h
+PASS  blocked  probe[guard-dangerous.sh] general-purpose Bash: ln -sf /Users/zaidhaidry/ScholarChain/.claude $TMPDIR/sc-link
+PASS  allowed  probe[guard-dangerous.sh] general-purpose Bash: ln -s /tmp/a /tmp/b
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: ln -s /Users/zaidhaidry/ScholarChain /tmp/sc-link
+PASS  blocked  probe[guard-dangerous.sh] domain-engineer Bash: ln /Users/zaidhaidry/ScholarChain/CLAUDE.md /tmp/h
+PASS  allowed  probe[guard-dangerous.sh] domain-engineer Bash: ln -s /tmp/a /tmp/b
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: ln -s /Users/zaidhaidry/ScholarChain/docs /private/tmp/sc-link
+PASS  blocked  probe[guard-dangerous.sh] orchestrator Bash: cd /tmp && ln -s /Users/zaidhaidry/ScholarChain sc-link
+PASS  allowed  probe[guard-dangerous.sh] orchestrator Bash: ln -s /tmp/a /tmp/b
+PASS  blocked  probe[guard-paths.sh] orchestrator Read: /Users/zaidhaidry/ScholarChain/.env
+PASS  blocked  probe[guard-paths.sh] orchestrator Read: /Users/zaidhaidry/ScholarChain/config/.env.production
+PASS  blocked  probe[guard-paths.sh] orchestrator Read: /Users/someone/.aws/credentials
+PASS  blocked  probe[guard-paths.sh] orchestrator Read: /Users/zaidhaidry/ScholarChain/deploy/id_rsa
+PASS  blocked  probe[guard-paths.sh] orchestrator Read: /Users/zaidhaidry/ScholarChain/infra/terraform/terraform.tfstate
+PASS  allowed  probe[guard-paths.sh] orchestrator Read: /Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  allowed  probe[guard-paths.sh] code-reviewer Read: /Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-paths.sh] code-reviewer Write: /Users/zaidhaidry/ScholarChain/docs/review.md
+PASS  blocked  probe[guard-paths.sh] code-reviewer Edit: /Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-paths.sh] domain-engineer Write: /Users/zaidhaidry/ScholarChain/build.sbt
+PASS  allowed  probe[guard-paths.sh] build-engineer Write: /Users/zaidhaidry/ScholarChain/build.sbt
+PASS  blocked  probe[guard-paths.sh] orchestrator Write: /Users/zaidhaidry/ScholarChain/build.sbt
+PASS  blocked  probe[guard-paths.sh] test-engineer Write: /Users/zaidhaidry/ScholarChain/modules/core/src/test/scala/ATest.scala
+PASS  allowed  probe[guard-paths.sh] test-engineer Write: /Users/zaidhaidry/ScholarChain/tests/adversarial/DblpTest.scala
+PASS  blocked  probe[guard-paths.sh] service-engineer Edit: /Users/zaidhaidry/ScholarChain/.claude/agents/code-reviewer.md
+PASS  blocked  probe[guard-paths.sh] orchestrator Edit: /Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  allowed  probe[guard-paths.sh] factory-engineer Edit: /Users/zaidhaidry/ScholarChain/.claude/agents/code-reviewer.md
+PASS  allowed  probe[guard-paths.sh] factory-engineer Edit: /Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  blocked  probe[guard-paths.sh] documentation-engineer Edit: /Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  allowed  probe[guard-paths.sh] dependency-updater Edit: /Users/zaidhaidry/ScholarChain/project/Versions.scala
+PASS  blocked  probe[guard-paths.sh] dependency-updater Edit: /Users/zaidhaidry/ScholarChain/build.sbt
+PASS  allowed  probe[guard-paths.sh] build-engineer Edit: /Users/zaidhaidry/ScholarChain/project/Versions.scala
+PASS  allowed  probe[guard-paths.sh] orchestrator Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/agent-report.md
+PASS  blocked  probe[guard-paths.sh] documentation-engineer Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/agent-report.md
+PASS  blocked  probe[guard-paths.sh] orchestrator Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/human-gate.md
+PASS  blocked  probe[guard-paths.sh] documentation-engineer Write: /Users/zaidhaidry/ScholarChain/docs/spec/project-spec.md
+PASS  allowed  probe[guard-paths.sh] documentation-engineer Write: /Users/zaidhaidry/ScholarChain/docs/architecture.md
+PASS  blocked  probe[guard-paths.sh] documentation-engineer Write: /Users/zaidhaidry/ScholarChain/docs/incidents/inc-001.md
+PASS  allowed  probe[guard-paths.sh] incident-responder Write: /Users/zaidhaidry/ScholarChain/docs/incidents/inc-001.md
+PASS  allowed  probe[guard-paths.sh] deploy-engineer Write: /Users/zaidhaidry/ScholarChain/releases/r-001.md
+PASS  blocked  probe[guard-paths.sh] deploy-engineer Write: /Users/zaidhaidry/ScholarChain/scripts/deploy.sh
+PASS  allowed  probe[guard-paths.sh] infra-engineer Write: /Users/zaidhaidry/ScholarChain/scripts/deploy.sh
+PASS  blocked  probe[guard-paths.sh] build-engineer Write: /Users/zaidhaidry/ScholarChain/unowned/file.txt
+PASS  blocked  probe[guard-paths.sh] experiment-engineer Edit: /Users/zaidhaidry/ScholarChain/experiments/exp-a/raw/metrics.csv
+PASS  allowed  probe[guard-paths.sh] experiment-engineer Write: /Users/zaidhaidry/ScholarChain/experiments/exp-a/raw/new-run.csv
+PASS  blocked  probe[guard-paths.sh] service-engineer Write: /Users/zaidhaidry/ScholarChain/modules/services/Dockerfile
+PASS  allowed  probe[guard-paths.sh] build-engineer Write: /Users/zaidhaidry/ScholarChain/modules/services/Dockerfile
+PASS  blocked  probe[guard-paths.sh] spark-engineer Write: /Users/zaidhaidry/ScholarChain/.claude/.last-test-run
+PASS  blocked  probe[guard-paths.sh] hadoop-engineer Write: /etc/hosts
+PASS  allowed  probe[guard-paths.sh] hadoop-engineer Write: /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scratch.txt
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-paths.sh] claude Edit: /Users/zaidhaidry/ScholarChain/modules/rag/src/main/scala/Rag.scala
+PASS  blocked  probe[guard-paths.sh] Explore Write: /Users/zaidhaidry/ScholarChain/docs/architecture.md
+PASS  blocked  probe[guard-paths.sh] Plan Write: /Users/zaidhaidry/ScholarChain/.claude/agents/code-reviewer.md
+PASS  blocked  probe[guard-paths.sh] unknown-agent Write: /Users/zaidhaidry/ScholarChain/modules/spark/src/main/scala/G.scala
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/notes.md
+PASS  blocked  probe[guard-paths.sh] claude Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/notes.md
+PASS  blocked  probe[guard-paths.sh] Explore Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/notes.md
+PASS  blocked  probe[guard-paths.sh] unknown-agent Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/notes.md
+PASS  allowed  probe[guard-paths.sh] general-purpose Write: /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scratch.txt
+PASS  allowed  probe[guard-paths.sh] general-purpose Read: /Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/human-gate.md
+PASS  blocked  probe[guard-paths.sh] claude Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/commit.txt
+PASS  allowed  probe[guard-paths.sh] factory-engineer Write: /Users/zaidhaidry/ScholarChain/.claude/hooks/tests/hooktest.sh
+PASS  blocked  probe[guard-paths.sh] orchestrator Write: /Users/zaidhaidry/ScholarChain/.claude/hooks/tests/hooktest.sh
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/.claude/hooks/tests/hooktest.sh
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/target/notes.md
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/target/X.scala
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /Users/zaidhaidry/ScholarChain/target/x.txt
+PASS  blocked  probe[guard-paths.sh] domain-engineer Write: /Users/zaidhaidry/ScholarChain/modules/hadoop/src/main/scala/target/X.scala
+PASS  blocked  probe[guard-paths.sh] domain-engineer Write: /Users/zaidhaidry/ScholarChain/target/x.txt
+PASS  allowed  probe[guard-paths.sh] domain-engineer Write: /Users/zaidhaidry/ScholarChain/modules/core/target/x.txt
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /private/tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: $TMPDIR/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-paths.sh] general-purpose Write: /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//../escape.txt
+PASS  blocked  probe[guard-paths.sh] orchestrator Write: /private/tmp/../../Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-02/notes.md
+PASS  blocked  probe[guard-paths.sh] orchestrator Write: /tmp/../../Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-paths.sh] orchestrator Edit: $TMPDIR/../../Users/zaidhaidry/ScholarChain/CLAUDE.md
+PASS  blocked  probe[guard-paths.sh] domain-engineer Edit: /private/tmp/../../Users/zaidhaidry/ScholarChain/modules/core/src/main/scala/A.scala
+PASS  blocked  probe[guard-paths.sh] domain-engineer MultiEdit: /tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-paths.sh] domain-engineer Write: $TMPDIR/../../Users/zaidhaidry/ScholarChain/target/x.txt
+PASS  blocked  probe[guard-paths.sh] factory-engineer Write: /tmp/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-paths.sh] factory-engineer Write: /dev/fd/../../Users/zaidhaidry/ScholarChain/.claude/settings.json
+PASS  blocked  probe[guard-paths.sh] general-purpose NotebookEdit: /private/tmp/../../Users/zaidhaidry/ScholarChain/docs/x.ipynb
+PASS  allowed  probe[guard-paths.sh] general-purpose Write: $TMPDIR/notes.md
+PASS  allowed  probe[guard-paths.sh] general-purpose Write: /tmp/scholarchain-notes.md
+PASS  allowed  probe[guard-paths.sh] general-purpose Write: /private/tmp/scholarchain-notes.md
+PASS  allowed  probe[guard-paths.sh] orchestrator Write: /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//notes..md
+PASS  allowed  probe[guard-paths.sh] domain-engineer Edit: /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//notes.md
+PASS  allowed  probe[guard-paths.sh] general-purpose Read: /tmp/../../Users/zaidhaidry/ScholarChain/docs/agents.md
+PASS  blocked  probe[guard-paths.sh] general-purpose Read: /tmp/../../Users/zaidhaidry/ScholarChain/.env
+PASS  blocked  probe[guard-paths.sh] general-purpose NotebookEdit: /tmp/../../Users/zaidhaidry/ScholarChain/docs/x.ipynb
+PASS  blocked  probe[guard-paths.sh] domain-engineer NotebookEdit: $TMPDIR/../../Users/zaidhaidry/ScholarChain/modules/core/x.ipynb
+PASS  allowed  probe[guard-paths.sh] domain-engineer NotebookEdit: /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//notes.ipynb
+== hook tests (.claude/hooks/tests/*.sh)
+    == hooktest: fixtures under /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/scholarchain-hooktest.Sm7FAR
+    PASS  hooktest: format-scala: non-Scala file is a no-op (rc=0)
+    PASS  hooktest: format-scala: Scala file without scalafmt or .scalafmt.conf exits 0 (rc=0)
+    PASS  hooktest: verify-tests-ran: record a source edit (rc=0)
+    PASS  hooktest: verify-tests-ran: no build.sbt yet warns and allows (rc=0)
+    PASS  hooktest: verify-tests-ran: stale (no marker) and sbt check fails -> block (rc=2)
+    PASS  hooktest: verify-tests-ran: stale but agent reports BLOCKED-ON -> allow (rc=0)
+    PASS  hooktest: verify-tests-ran: marker newer than edits -> allow (rc=0)
+    PASS  hooktest: verify-tests-ran: edited after marker and sbt check fails -> block (rc=2)
+    PASS  hooktest: verify-tests-ran: edited after marker but sbt check passes -> allow (rc=0)
+    PASS  hooktest: verify-tests-ran: non-editing reviewer -> allow (rc=0)
+    PASS  hooktest: guard-dangerous: scratch path through a symlink (target -> docs) is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: real root-level scratch directory (.bloop) is allowed for a roster agent (rc=0)
+    PASS  hooktest: guard-dangerous: root-level scratch directory is blocked for a non-roster agent (rc=2)
+    PASS  hooktest: guard-paths: Write to <temp-link-to-project>/.claude/settings.json is blocked (general-purpose) (rc=2)
+    PASS  hooktest: guard-paths: Write to <temp-link-to-project>/.claude/settings.json is blocked (factory-engineer) (rc=2)
+    PASS  hooktest: guard-dangerous: echo x > <temp-link-to-project>/.claude/settings.json is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: cd <temp-link-to-project> then a relative redirect is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: tee into <temp-link-to-project>/CLAUDE.md is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: shell write to a temp hard link of a project file is blocked (rc=2)
+    PASS  hooktest: guard-paths: Write to a temp hard link of a project file is blocked (rc=2)
+    PASS  hooktest: guard-paths: Write to a dangling temp symlink that points into the project is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: cp into a temp directory whose entry links into the project is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: ln -s <project> <temp> is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: ln <project-file> <temp> (hard link) is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: ln -s to a multiply hard-linked temp file is blocked (rc=2)
+    PASS  hooktest: guard-dangerous: ln -s <temp> <temp> is allowed (rc=0)
+    PASS  hooktest: guard-paths: Write through a temp symlink that points elsewhere in temp is allowed (rc=0)
+    PASS  hooktest: guard-dangerous: shell write through a temp symlink that points elsewhere in temp is allowed (rc=0)
+    PASS  hooktest: guard-paths: Write of a new file under the real TMPDIR is allowed (rc=0)
+    PASS  hooktest: guard-paths: Write of a new file under /tmp is allowed (rc=0)
+    PASS  hooktest: guard-dangerous: echo x > $TMPDIR/<new file> (real TMPDIR) is allowed (rc=0)
+    PASS  hooktest: guard-dangerous: echo x > <real TMPDIR>/<new file> is allowed (rc=0)
+    PASS  hooktest: guard-dangerous: echo x > /tmp/<new file> is allowed (rc=0)
+    PASS  hooktest: validate --hook: non-constitutional path exits 0 immediately (rc=0)
+    PASS  hooktest: validate --hook: constitutional path on the real repository passes (rc=0)
+    PASS  hooktest: negative copy 1: code-reviewer was given Write and Bash
+    PASS  hooktest: validate --hook: mutated copy 1 (reviewer with write tools) fails (rc=2)
+    PASS  hooktest: validate --hook: mutated copy 1 reports the reviewer fence
+    PASS  hooktest: negative copy 2: domain-engineer COMMANDS RUN contract reverted
+    PASS  hooktest: validate --hook: mutated copy 2 (weak COMMANDS RUN contract) fails (rc=2)
+    PASS  hooktest: validate --hook: mutated copy 2 reports the report-contract check
+    == hooktest summary: 41 passed, 0 failed
+PASS  hook test passed: .claude/hooks/tests/hooktest.sh
+== summary: 335 shell-level passes, 0 shell-level failures (structural results above)

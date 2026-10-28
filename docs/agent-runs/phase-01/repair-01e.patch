@@ -1,0 +1,478 @@
+--- a/.claude/hooks/lib-policy.sh
++++ b/.claude/hooks/lib-policy.sh
+@@ -110,6 +110,106 @@
+   return 1
+ }
+ 
++# sc_phys_dir <dir> : print the physical path of an existing directory (every symbolic link
++# resolved), or fail. Portable to bash 3.2; no GNU-only realpath or readlink -f.
++sc_phys_dir() { ( CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P ); }
++
++# sc_phys_path <abs> : print the physical location that a write to <abs> would reach, or
++# fail when it cannot be determined. A target that is itself a symbolic link is followed,
++# so the link is judged by where it points. The deepest existing ancestor
++# is resolved physically and the missing tail is appended. The shell guard lowercases
++# commands, so on a case-sensitive filesystem a missing component is matched
++# case-insensitively: exactly one match is followed as the real entry, and more than one
++# match is ambiguous. Fails closed when an ancestor is a dangling link or not a directory,
++# when the missing tail has '.', '..', or empty segments, on an ambiguous or glob-like
++# name, and after 64 resolution steps.
++sc_phys_path() {
++  local p="$1" n=0 lnk dir tail first rest m pd
++  case "$p" in /*) ;; *) return 1 ;; esac
++  while :; do
++    n=$((n+1)); [ "$n" -le 64 ] || return 1
++    while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
++    if [ -L "$p" ]; then
++      lnk="$(readlink "$p" 2>/dev/null)" || return 1
++      [ -n "$lnk" ] || return 1
++      case "$lnk" in /*) p="$lnk" ;; *) p="${p%/*}/$lnk" ;; esac
++      continue
++    fi
++    if [ -d "$p" ]; then sc_phys_dir "$p"; return $?; fi
++    dir="${p%/*}"; [ -n "$dir" ] || dir="/"
++    tail="${p##*/}"
++    while [ ! -d "$dir" ]; do
++      if [ -L "$dir" ] || [ -e "$dir" ]; then return 1; fi
++      tail="${dir##*/}/$tail"
++      dir="${dir%/*}"; [ -n "$dir" ] || dir="/"
++    done
++    [ -n "$tail" ] || return 1
++    sc_has_dotdot "$tail" && return 1
++    case "/$tail/" in */./*|*//*) return 1 ;; esac
++    first="${tail%%/*}"
++    if [ ! -e "$dir/$first" ] && [ ! -L "$dir/$first" ]; then
++      case "$first" in *[][*?\\]*) return 1 ;; esac
++      m="$(find "$dir" -mindepth 1 -maxdepth 1 -iname "$first" 2>/dev/null | head -2)"
++      case "$m" in
++        '') ;;
++        *"
++"*) return 1 ;;
++        *) rest=""; case "$tail" in */*) rest="/${tail#*/}" ;; esac
++           p="$m$rest"; continue ;;
++      esac
++    fi
++    pd="$(sc_phys_dir "$dir")" || return 1
++    printf '%s/%s' "${pd%/}" "$tail"
++    return 0
++  done
++}
++
++# sc_tmp_phys_ok <abs> : 0 when a write to <abs>, already accepted by the temp-prefix test,
++# physically lands under a temp root (TMPDIR, /tmp, /var/folders, each resolved physically,
++# so /tmp -> /private/tmp and /var -> /private/var on macOS still pass), outside the
++# repository (also resolved physically), and not on an existing file with more than one
++# hard link. Otherwise sets SC_REASON and fails. Fails closed when resolution fails.
++sc_tmp_phys_ok() {
++  local abs="$1" phys plc proj r rp inroot=0 out
++  SC_REASON=""
++  phys="$(sc_phys_path "$abs")" || {
++    SC_REASON="The physical location of '$abs' cannot be determined (a dangling or looping link, a non-directory ancestor, an ambiguous name, or an unusual segment), so the write is refused."
++    return 1
++  }
++  plc="$(sc_lower "$phys")"
++  proj="$(sc_phys_dir "$SC_PROJECT_DIR")" || {
++    SC_REASON="The repository root cannot be resolved physically, so temporary-directory writes fail closed."
++    return 1
++  }
++  proj="$(sc_lower "${proj%/}")"
++  case "$plc" in
++    "$proj"|"$proj"/*)
++      SC_REASON="'$abs' reaches '$phys' inside the repository through a symbolic link. Write repository files by their repository path so the ownership fence applies."
++      return 1 ;;
++  esac
++  for r in "${TMPDIR:-/tmp}" /tmp /private/tmp /var/folders /private/var/folders; do
++    rp="$(sc_phys_dir "$r")" || continue
++    rp="$(sc_lower "${rp%/}")"
++    [ -n "$rp" ] || continue
++    case "$plc" in "$rp"/?*) inroot=1; break ;; esac
++  done
++  if [ "$inroot" != 1 ]; then
++    SC_REASON="'$abs' reaches '$phys', which is outside the system temporary directory, through a symbolic link."
++    return 1
++  fi
++  if [ -e "$phys" ] && [ ! -d "$phys" ]; then
++    out="$(find "$phys" -maxdepth 0 -links +1 -print 2>/dev/null)" || {
++      SC_REASON="The hard-link count of '$phys' cannot be read, so the write is refused."
++      return 1
++    }
++    if [ -n "$out" ]; then
++      SC_REASON="'$abs' is a file with more than one hard link, so it may be another name for a repository file. Write a new temporary file instead."
++      return 1
++    fi
++  fi
++  return 0
++}
++
+ # sc_is_secret_path <path> : 0 when the path (or glob) names a secret-bearing file.
+ sc_is_secret_path() {
+   local p b
+@@ -130,13 +230,16 @@
+   return 1
+ }
+ 
+-# sc_resolve_rel <path> <cwd> : sets SC_REL (repo-relative, lowercase-insensitive match later)
+-# and SC_LOC to one of: repo | tmp | dev | outside | unknown
++# sc_resolve_rel <path> <cwd> : sets SC_REL (repo-relative, lowercase-insensitive match later),
++# SC_ABS (the absolute path, when known), and SC_LOC to one of:
++# repo | tmp | tmplink | dev | outside | unknown
+ # A path with a '..' segment is always unknown, whatever prefix it starts with, so it can
+-# never be labelled tmp, dev, or repo.
++# never be labelled tmp, dev, or repo. A path that passes the temp-prefix test is labelled
++# tmp only when sc_tmp_phys_ok accepts its physical location; otherwise it is tmplink and
++# SC_REASON says why.
+ sc_resolve_rel() {
+   local p="$1" cwd="$2" proj abs
+-  SC_REL=""; SC_LOC="unknown"
++  SC_REL=""; SC_LOC="unknown"; SC_ABS=""
+   proj="${SC_PROJECT_DIR%/}"
+   [ -n "$cwd" ] || cwd="$proj"
+   sc_has_dotdot "$p" && return 0
+@@ -145,13 +248,17 @@
+     '~'*) SC_LOC="unknown"; return 0 ;;
+   esac
+   case "$p" in
+-    '$tmpdir'/*|'${tmpdir}'/*|'$TMPDIR'/*|'${TMPDIR}'/*) SC_LOC="tmp"; return 0 ;;
++    '$tmpdir'/*|'${tmpdir}'/*|'$TMPDIR'/*|'${TMPDIR}'/*)
++      abs="${TMPDIR:-/tmp}"; SC_ABS="${abs%/}/${p#*/}"
++      if sc_tmp_phys_ok "$SC_ABS"; then SC_LOC="tmp"; else SC_LOC="tmplink"; fi
++      return 0 ;;
+     *'$'*) SC_LOC="unknown"; return 0 ;;
+   esac
+   case "$p" in
+     /*) abs="$p" ;;
+     *)  abs="${cwd%/}/${p#./}" ;;
+   esac
++  SC_ABS="$abs"
+   local abs_lc proj_lc
+   abs_lc="$(sc_lower "$abs")"; proj_lc="$(sc_lower "$proj")"
+   # Repository paths are checked first so a checkout under a temp directory is still fenced.
+@@ -159,7 +266,11 @@
+     "$proj_lc") SC_REL="."; SC_LOC="repo" ;;
+     "$proj_lc"/*) SC_REL="${abs:${#proj}+1}"; SC_LOC="repo" ;;
+     *)
+-      if sc_is_tmp_path "$abs"; then SC_LOC="tmp"; else SC_LOC="outside"; fi
++      if sc_is_tmp_path "$abs"; then
++        if sc_tmp_phys_ok "$abs"; then SC_LOC="tmp"; else SC_LOC="tmplink"; fi
++      else
++        SC_LOC="outside"
++      fi
+       return 0 ;;
+   esac
+   SC_REL="${SC_REL#./}"
+--- a/.claude/hooks/guard-paths.sh
++++ b/.claude/hooks/guard-paths.sh
+@@ -59,9 +59,14 @@
+           "Use a literal path without '..' (inside the repository, or under the system temporary directory)."
+ fi
+ 
++# A temp-prefix path is accepted (tmp) only when its physical location, links included, is
++# under a temp root, outside the repository, and not a multiply hard-linked file.
+ sc_resolve_rel "$P" "$CWD"
+ case "$SC_LOC" in
+   tmp) exit 0 ;;
++  tmplink)
++    sc_deny "$TOOL path '$P' is under the temporary directory, but its physical location is not an ordinary temporary file." \
++            "$SC_REASON" ;;
+   repo) ;;
+   outside)
+     sc_deny "'$P' is outside the repository. Agents may write outside the repo only under the system temporary directory." ;;
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -244,6 +244,7 @@
+   sc_resolve_rel "$p" "$EFF_CWD"
+   case "$SC_LOC" in
+     tmp|dev) return 0 ;;
++    tmplink) block "$what targets '$p', which is under the temporary directory but does not physically land on an ordinary temporary file." "$SC_REASON" ;;
+     outside) block "$what targets '$p', which is outside the repository." "Write outside the repo only under the system temporary directory." ;;
+     unknown) block "$what targets '$p', which cannot be resolved to a literal repository path." "Use a literal repository path, or use the Write and Edit tools so the ownership fence applies." ;;
+   esac
+@@ -258,6 +259,82 @@
+   fi
+ }
+ 
++ln_sources_check() {
++  # ln_sources_check : when ln's destination (the last operand) is in the temporary
++  # directory, every source operand must physically resolve under a temp root, outside the
++  # repository, and not to a multiply hard-linked file. This covers both 'ln -s' (a link in
++  # temp that leads into the repository) and hard 'ln' (a second name for a repository
++  # file). A symbolic source that is relative is read against the link's directory, as ln
++  # does; with -r or a hard link, against the current directory. Fails closed.
++  local a sym=0 relf=0 last="" dabs base sabs k nops=0 pl
++  for a in "${ARGS[@]}"; do
++    case "$a" in
++      --target-directory*|--no-target-directory)
++        block "ln $a hides which operand is the destination." "Give the destination as the last operand." ;;
++      --symbolic) sym=1 ;;
++      --relative) relf=1 ;;
++      --*) ;;
++      -*t*) block "ln $a hides which operand is the destination." "Give the destination as the last operand." ;;
++      -*) case "$a" in *s*) sym=1 ;; esac; case "$a" in *r*) relf=1 ;; esac ;;
++      *) last="$a"; nops=$((nops+1)) ;;
++    esac
++  done
++  [ "$nops" -ge 2 ] || return 0
++  sc_resolve_rel "$last" "$EFF_CWD"
++  [ "$SC_LOC" = "tmp" ] || return 0
++  dabs="$(sc_phys_path "$SC_ABS")" || block "ln destination '$last' cannot be resolved physically." "Use a literal destination path under the system temporary directory."
++  if [ "$sym" = 1 ] && [ "$relf" = 0 ]; then
++    if [ -d "$dabs" ]; then base="$dabs"; else base="${dabs%/*}"; fi
++  else
++    base="$EFF_CWD"
++  fi
++  k=0
++  for a in "${ARGS[@]}"; do
++    is_flag "$a" && continue
++    k=$((k+1)); [ "$k" -lt "$nops" ] || break
++    if sc_has_dotdot "$a"; then
++      block "ln source '$a' contains a '..' segment, so where a link in the temporary directory leads cannot be verified." "Use a literal source path under the system temporary directory."
++    fi
++    case "$a" in
++      '$tmpdir'/*|'${tmpdir}'/*) sabs="${TMPDIR:-/tmp}"; sabs="${sabs%/}/${a#*/}" ;;
++      *'$'*|'~'*) block "ln source '$a' cannot be resolved to a literal path." "Use a literal source path under the system temporary directory." ;;
++      /*) sabs="$a" ;;
++      *) sabs="${base%/}/${a#./}" ;;
++    esac
++    pl="$(sc_lower "${SC_PROJECT_DIR%/}")"
++    case "$(sc_lower "$sabs")" in
++      "$pl"|"$pl"/*) block "ln would make '$last' in the temporary directory lead to the repository path '$a'." "Links and hard links from the temporary directory into the repository bypass the ownership fence. Copy the file instead (cp), or work on a new temporary file." ;;
++    esac
++    if ! sc_tmp_phys_ok "$sabs"; then
++      block "ln source '$a' does not physically resolve to an ordinary file under the system temporary directory." "$SC_REASON" "Links in the temporary directory may point only to other temporary files."
++    fi
++  done
++  return 0
++}
++
++into_dir_check() {
++  # into_dir_check <what> : when the last operand of cp, mv, install, or ln is an existing
++  # directory in the temporary directory, the command writes <dir>/<source basename>.
++  # Each such entry is checked like any other write target, so an existing link or hard
++  # link with that name cannot carry the write into the repository.
++  local a b k=0 nops=0 last="" dabs
++  for a in "${ARGS[@]}"; do is_flag "$a" || { last="$a"; nops=$((nops+1)); }; done
++  [ "$nops" -ge 2 ] || return 0
++  sc_resolve_rel "$last" "$EFF_CWD"
++  [ "$SC_LOC" = "tmp" ] || return 0
++  dabs="$(sc_phys_path "$SC_ABS")" || block "$1 destination '$last' cannot be resolved physically." "Use a literal destination path under the system temporary directory."
++  [ -d "$dabs" ] || return 0
++  for a in "${ARGS[@]}"; do
++    is_flag "$a" && continue
++    k=$((k+1)); [ "$k" -lt "$nops" ] || break
++    b="$a"; while [ "${#b}" -gt 1 ] && [ "${b%/}" != "$b" ]; do b="${b%/}"; done
++    b="${b##*/}"
++    [ -n "$b" ] || continue
++    check_target "${dabs%/}/$b" "$1"
++  done
++  return 0
++}
++
+ ROUTE_EXEC="Executable locations: scripts listed in the script-authority table of docs/agents.md, and the control-plane hooks and hook tests under .claude/hooks/. Phase evidence under docs/agent-runs/** is never executable. To add a script, route to infra-engineer (authoring) and factory-engineer (authority entry) for human ratification."
+ 
+ exec_check() {
+@@ -326,15 +403,22 @@
+ }
+ 
+ # Redirection targets (>, >>, N>, &>), excluding fd duplication like 2>&1.
+-REDIRS="$(printf ' %s \n %s \n' "$NORM" "$NORM_JOIN" | grep -oE '[0-9&]?>>?\|? ?[^ ;&|<>()]+' | sed -e 's/^[0-9&]\{0,1\}>\{1,2\}|\{0,1\} \{0,1\}//')"
+-while read -r R; do
+-  [ -n "$R" ] || continue
+-  case "$R" in *[!0-9]*) ;; *) continue ;; esac   # numeric comparisons such as $1>5
+-  case "$R" in =*|\$[0-9]*|\$nf|\$nr) continue ;; esac   # awk comparisons such as NR>=2, $3>$2
+-  check_target "$R" "Output redirection"
+-done <<EOF
+-$REDIRS
++# check_redirs <text> : check every redirect target in <text> against EFF_CWD. It runs once
++# on the whole command (initial directory) and again on each segment that follows a cd, so
++# a relative redirect after 'cd <dir>' is judged where it will land.
++check_redirs() {
++  local R
++  while read -r R; do
++    [ -n "$R" ] || continue
++    case "$R" in *[!0-9]*) ;; *) continue ;; esac   # numeric comparisons such as $1>5
++    case "$R" in =*|\$[0-9]*|\$nf|\$nr) continue ;; esac   # awk comparisons such as NR>=2, $3>$2
++    check_target "$R" "Output redirection"
++  done <<EOF
++$(printf ' %s \n' "$1" | grep -oE '[0-9&]?>>?\|? ?[^ ;&|<>()]+' | sed -e 's/^[0-9&]\{0,1\}>\{1,2\}|\{0,1\} \{0,1\}//')
+ EOF
++}
++check_redirs "$NORM
++$NORM_JOIN"
+ 
+ aws_classify() {
+   local svc="$1" op="$2"
+@@ -552,6 +636,8 @@
+     esac
+     continue
+   fi
++  # After a cd, relative redirect targets in this segment land under the new directory.
++  if [ "$EFF_CWD" != "$CWD" ]; then check_redirs "$SEG"; fi
+ 
+   # Broad recursive deletes.
+   if [ "$C" = "rm" ]; then
+@@ -597,10 +683,13 @@
+   # Write operands of file-mutating commands must be in the caller's territory.
+   case "$C" in
+     rm|rmdir|unlink|touch|mkdir|mv|tee)
+-      for A in "${ARGS[@]}"; do is_flag "$A" || check_target "$A" "$C"; done ;;
++      for A in "${ARGS[@]}"; do is_flag "$A" || check_target "$A" "$C"; done
++      [ "$C" = "mv" ] && into_dir_check "$C" ;;
+     cp|ln|install|rsync)
+       LAST=""; for A in "${ARGS[@]}"; do is_flag "$A" || LAST="$A"; done
+-      [ -n "$LAST" ] && check_target "$LAST" "$C" ;;
++      [ -n "$LAST" ] && check_target "$LAST" "$C"
++      [ "$C" = "rsync" ] || into_dir_check "$C"
++      [ "$C" = "ln" ] && ln_sources_check ;;
+     chmod|chown|chgrp)
+       K=0; for A in "${ARGS[@]}"; do is_flag "$A" && continue; K=$((K+1)); [ "$K" -gt 1 ] && check_target "$A" "$C"; done ;;
+   esac
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -678,6 +678,16 @@
+ allow|domain-engineer|cp modules/core/a.txt $TMPDIR/a.txt
+ allow|domain-engineer|echo x > /tmp/scholarchain-notes..md
+ allow|general-purpose|cat /tmp/../..@PROJ@/docs/agents.md
++block|general-purpose|ln -s @PROJ@ /tmp/sc-link
++block|general-purpose|ln @PROJ@/CLAUDE.md /tmp/h
++block|general-purpose|ln -sf @PROJ@/.claude $TMPDIR/sc-link
++allow|general-purpose|ln -s /tmp/a /tmp/b
++block|domain-engineer|ln -s @PROJ@ /tmp/sc-link
++block|domain-engineer|ln @PROJ@/CLAUDE.md /tmp/h
++allow|domain-engineer|ln -s /tmp/a /tmp/b
++block||ln -s @PROJ@/docs /private/tmp/sc-link
++block||cd /tmp && ln -s @PROJ@ sc-link
++allow||ln -s /tmp/a /tmp/b
+ EOF
+ 
+   P=guard-paths.sh
+--- a/.claude/hooks/tests/hooktest.sh
++++ b/.claude/hooks/tests/hooktest.sh
+@@ -58,6 +58,18 @@
+ t = sys.argv[1].replace("@P@", sys.argv[2]).replace("@REPO@", sys.argv[3])
+ print(json.dumps(json.loads(t)))' "$1" "$P" "$REPO"
+ }
++run_gd() {
++  # run_gd <agent> <command> [tmpdir] : guard-dangerous.sh on a Bash payload against the fixture project.
++  python3 -c 'import json,sys
++print(json.dumps({"agent_type":sys.argv[1],"cwd":sys.argv[2],"tool_name":"Bash","tool_input":{"command":sys.argv[3]}}))' "$1" "$WORK" "$2" \
++    | CLAUDE_PROJECT_DIR="$P" TMPDIR="${3:-$TMPDIR}" "$H/guard-dangerous.sh" >/dev/null 2>"$ERR"
++}
++run_gp() {
++  # run_gp <agent> <tool> <file_path> [tmpdir] : guard-paths.sh on a file-tool payload against the fixture project.
++  python3 -c 'import json,sys
++print(json.dumps({"agent_type":sys.argv[1],"cwd":sys.argv[2],"tool_name":sys.argv[3],"tool_input":{"file_path":sys.argv[4]}}))' "$1" "$WORK" "$2" "$3" \
++    | CLAUDE_PROJECT_DIR="$P" TMPDIR="${4:-$TMPDIR}" "$H/guard-paths.sh" >/dev/null 2>"$ERR"
++}
+ 
+ # --- Fixtures ----------------------------------------------------------------------
+ P="$WORK/proj"
+@@ -129,6 +141,61 @@
+   | CLAUDE_PROJECT_DIR="$P" "$H/guard-dangerous.sh" >/dev/null 2>"$ERR"
+ check "guard-dangerous: root-level scratch directory is blocked for a non-roster agent" 2 $?
+ 
++# --- Temporary-directory writes are judged by physical location -------------------------
++# Links and hard links in the temporary directory must not carry a write into the project.
++# Every fixture is under $WORK; the absent-file checks only send payloads, nothing is written.
++T="$WORK/tmp"
++mkdir -p "$T/other" "$T/drop"
++printf 'x\n' > "$P/CLAUDE.md"
++ln -s "$P" "$T/sc-link"                       # symlink in temp -> project root
++ln "$P/CLAUDE.md" "$T/hard"                   # hard link in temp -> project file
++ln -s "$P/new-file.txt" "$T/dangling"         # dangling symlink in temp -> project path
++ln -s "$P/docs/agents.md" "$T/drop/a.txt"    # entry inside a temp directory -> project file
++ln -s "$T/other" "$T/ok-link"                 # symlink in temp -> elsewhere in temp
++printf 'y\n' > "$T/other/a.txt"
++NEWNAME="scholarchain-hooktest-absent-$$.txt"
++
++run_gp general-purpose Write "$T/sc-link/.claude/settings.json"
++check "guard-paths: Write to <temp-link-to-project>/.claude/settings.json is blocked (general-purpose)" 2 $?
++run_gp factory-engineer Write "$T/sc-link/.claude/settings.json"
++check "guard-paths: Write to <temp-link-to-project>/.claude/settings.json is blocked (factory-engineer)" 2 $?
++run_gd general-purpose "echo x > $T/sc-link/.claude/settings.json"
++check "guard-dangerous: echo x > <temp-link-to-project>/.claude/settings.json is blocked" 2 $?
++run_gd domain-engineer "cd $T/sc-link && echo x > .claude/settings.json"
++check "guard-dangerous: cd <temp-link-to-project> then a relative redirect is blocked" 2 $?
++run_gd general-purpose "echo x | tee $T/sc-link/CLAUDE.md"
++check "guard-dangerous: tee into <temp-link-to-project>/CLAUDE.md is blocked" 2 $?
++run_gd general-purpose "echo x > $T/hard"
++check "guard-dangerous: shell write to a temp hard link of a project file is blocked" 2 $?
++run_gp general-purpose Write "$T/hard"
++check "guard-paths: Write to a temp hard link of a project file is blocked" 2 $?
++run_gp general-purpose Write "$T/dangling"
++check "guard-paths: Write to a dangling temp symlink that points into the project is blocked" 2 $?
++run_gd general-purpose "cp $T/other/a.txt $T/drop"
++check "guard-dangerous: cp into a temp directory whose entry links into the project is blocked" 2 $?
++run_gd general-purpose "ln -s $P $T/new-link"
++check "guard-dangerous: ln -s <project> <temp> is blocked" 2 $?
++run_gd domain-engineer "ln $P/CLAUDE.md $T/hard2"
++check "guard-dangerous: ln <project-file> <temp> (hard link) is blocked" 2 $?
++run_gd general-purpose "ln -s $T/hard $T/via-hard"
++check "guard-dangerous: ln -s to a multiply hard-linked temp file is blocked" 2 $?
++run_gd general-purpose "ln -s $T/other $T/ok-link2"
++check "guard-dangerous: ln -s <temp> <temp> is allowed" 0 $?
++run_gp general-purpose Write "$T/ok-link/x.txt"
++check "guard-paths: Write through a temp symlink that points elsewhere in temp is allowed" 0 $?
++run_gd general-purpose "echo x > $T/ok-link/x.txt"
++check "guard-dangerous: shell write through a temp symlink that points elsewhere in temp is allowed" 0 $?
++run_gp general-purpose Write "$BASE/$NEWNAME" "$BASE"
++check "guard-paths: Write of a new file under the real TMPDIR is allowed" 0 $?
++run_gp general-purpose Write "/tmp/$NEWNAME" "$BASE"
++check "guard-paths: Write of a new file under /tmp is allowed" 0 $?
++run_gd general-purpose "echo x > \$TMPDIR/$NEWNAME" "$BASE"
++check "guard-dangerous: echo x > \$TMPDIR/<new file> (real TMPDIR) is allowed" 0 $?
++run_gd general-purpose "echo x > $BASE/$NEWNAME" "$BASE"
++check "guard-dangerous: echo x > <real TMPDIR>/<new file> is allowed" 0 $?
++run_gd general-purpose "echo x > /tmp/$NEWNAME" "$BASE"
++check "guard-dangerous: echo x > /tmp/<new file> is allowed" 0 $?
++
+ # --- validate-agent-files.sh --hook --------------------------------------------------
+ payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \
+   | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook >/dev/null 2>"$ERR"
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -65,7 +65,7 @@
+ - Resolution is **first match wins**, top to bottom. More specific entries come before more general ones.
+ - A path with no matching entry has no owner. Every write to it is denied until `factory-engineer` proposes an amendment and a human ratifies it.
+ - `experiments/*/raw/**` is append-only: no `Edit`, and no `Write` over an existing file.
+-- Writes outside the repository are allowed only under the system temporary directory.
++- Writes outside the repository are allowed only under the system temporary directory, and temp writes are judged by physical location, links included. A `Write`, `Edit`, `MultiEdit`, or `NotebookEdit` path, or a shell write operand, that starts under a temp root (`$TMPDIR`, `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders`) is allowed only when the physical path of its deepest existing ancestor, with every symbolic link resolved and the target itself followed when it is a link, lies under a physically resolved temp root and outside the physically resolved repository, and the target is not an existing file with more than one hard link. Anything that cannot be resolved is refused. `ln` into the temporary directory also requires every source operand to resolve the same way, so neither `ln -s <repo> /tmp/x` nor a hard link to a repository file can be created there. `cp`, `mv`, `install`, and `ln` into an existing temporary directory are also checked for the entry they create inside it, and redirects in a segment that follows `cd` are checked against the new directory.
+ - A write path with a `..` segment is refused for every writer, before the temporary-directory, `/dev`, build-scratch, orchestrator-territory, and ownership checks. This covers the `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` paths and the shell write operands that `guard-dangerous.sh` checks (redirects, `tee`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `mv`, `cp`, `ln`, `install`, `rsync`, `chmod`, `chown`, `chgrp`). Reads are not affected; secret-path checks still apply to them.
+ - Globs are matched as shell `case` patterns, in which `*` also matches `/`. For example `.claude/hooks/*` covers `.claude/hooks/tests/hooktest.sh`.
+ - Writer identity is the hook input's `agent_type`. An absent value is the orchestrator. A value that is not in the agent roster has no write authority in the repository.
+@@ -256,7 +256,7 @@
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+ | `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. |
+ | `.claude/hooks/validate-agent-files.sh` | PostToolUse `--hook` on constitutional edits; also run by hand | Validates JSON, hook and hook-test syntax and executable bits, hook wiring, agent frontmatter, tool fences, report contracts (`COMMANDS RUN` lists every tool call), unique names, ownership map, routing table, commands, and guard probes, then runs every hook test under `.claude/hooks/tests/` and fails if any check fails. `--no-probes` and `--no-selftest` skip the probes and the hook tests. |
+-| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, the `guard-dangerous.sh` build-scratch exception (including a symbolic-link fixture), and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
++| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, the `guard-dangerous.sh` build-scratch exception (including a symbolic-link fixture), physical-location checks on temporary-directory writes in `guard-paths.sh` and `guard-dangerous.sh` (symbolic links, hard links, and dangling links in the temporary directory that lead into a fixture project, `ln` sources, and ordinary temporary writes), and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
+ 
+ Run all validations at any time with `bash .claude/hooks/validate-agent-files.sh`.
+ 
+@@ -268,7 +268,7 @@
+ 
+ 1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the `Grep` tool to search for such text, and the `Write` or `Edit` tool to create files containing it.
+ 2. **Shell-only edits are not recorded by the stop hook.** `verify-tests-ran.sh` records source edits made through `Write`, `Edit`, and `MultiEdit`. A file changed only through a shell command does not make that agent's test marker stale.
+-3. **Shell ownership checks are heuristic.** `guard-dangerous.sh` checks redirect targets, `tee`, and the operands of `rm`, `mv`, `cp`, `touch`, `mkdir`, `ln`, and `chmod` against the ownership map. It blocks `sed -i`, `perl -i`, `patch`, `ed`, and `dd`. Writes made by other programs, for example a script or interpreter writing files, are not seen. `cd` is tracked only within a single command. The `guard-paths.sh` fence on file tools and `code-reviewer`'s ownership audit of every diff remain the main controls.
++3. **Shell ownership checks are heuristic.** `guard-dangerous.sh` checks redirect targets, `tee`, and the operands of `rm`, `mv`, `cp`, `touch`, `mkdir`, `ln`, and `chmod` against the ownership map. It blocks `sed -i`, `perl -i`, `patch`, `ed`, and `dd`. Operands that land in the temporary directory are judged by their physical location at the moment the hook runs (see the path rules above). Writes made by other programs, for example a script or interpreter writing files, are not seen, and neither is a link that such a program creates earlier in the same command. `cd` is tracked only within a single command; `pushd` is not tracked. The `guard-paths.sh` fence on file tools and `code-reviewer`'s ownership audit of every diff remain the main controls.
+ 4. **Directories named `secrets/` or `.secrets/` are treated as secret material.** Reads and writes under them are denied for every agent, so source directories must use other names (see the naming constraint above).
+ 5. **The main session may write only `docs/agent-runs/**`,** excluding the human-owned `human-gate.md` and `commit.txt`. Every other write must be delegated to the owning subagent. The human edits human-owned files directly.
+ 6. **Test-currency checks rely on file timestamps.** The stop hook compares modification times against `.claude/.last-test-run`. Before `build.sbt` exists it only warns. Without `sbt` on PATH it blocks until the agent runs the tests itself or reports `BLOCKED-ON` or `FAILED`.
+@@ -285,12 +285,16 @@
+     - aliases (bash does not expand them in non-interactive shells by default) and shell functions defined earlier in the same command (`f() { ...; }; f` runs only code that is visible in the command);
+     - a `PATH` changed in the environment the session inherited, because only assignments in the command text are checked;
+     - a command word that starts with a command substitution, such as `$(cmd)/run`;
+-    - `python -m` given in attached or clustered option form: `python3 -mprobec` (refused, but only by the `-*c` inline-code rule, not by the module allowlist), `python3 -bmprobe -h`, and `python3 -Smprobe -c`, whose module names never reach the allowlist;
++    - `python -m` given in attached or clustered option form: `python3 -mprobec` (not refused: the token ends in `c`, so the `-*c` inline-code rule sets `INLINE=1`, which skips the module allowlist, and the command runs module `probec`), `python3 -bmprobe -h`, and `python3 -Smprobe -c`, whose module names never reach the allowlist;
+     - `env` options with attached values: `env -Pdir cmd` (only a separate `-P dir` is checked) and `env -S'PATH=dir:... cmd'` (see below);
++    - a reassigned `TMPDIR` on the shell route: a literal `$TMPDIR/...` operand is treated as the temporary directory that the hook process sees, whatever the command assigned, so `export TMPDIR=<repo>/.claude; echo x > $TMPDIR/settings.json` is allowed. This affects only the shell; the file tools receive literal paths and are not affected;
++    - temporary-directory entries below the direct target: `rsync`, and `cp -R` or `mv` of a directory into an existing temporary directory, are checked for the destination and its direct entry, not for links deeper inside an existing destination tree; the `-t` and `--target-directory` forms of `cp`, `mv`, and `install` hide the destination (only `ln -t` is refused);
++    - physical checks run once, when the hook runs, so a link or hard link that appears between the check and the write (a race, or a link made earlier in the same command by a program the guard does not inspect) is not seen;
++    - case-insensitive matching of a missing temp path component: the shell guard lowercases commands, so on a case-sensitive filesystem a missing component is matched against existing entries case-insensitively, and the write is refused when more than one entry matches or the name contains glob characters; directory hard links (possible on some macOS volumes) are not detected;
+     - wrapper flags that hide the command word: `exec -a x bash file`, `command -p ./file`, and `time -p bash file`;
+     - `PATH` changed without an assignment token, for example `read -r PATH <<< ...` or `printf -v PATH ...`, and, under zsh, `hash name=path; name`;
+     - a symbolic link created in the same command as a build-scratch write, for example `ln -s modules/hadoop target; echo x > target/...`, which passes because `target` does not yet exist when the hook runs. Only links that exist when the hook runs are detected.
+ 
+-    A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only when the string is a separate argument: quote removal turns `env -S 'PATH=dir cmd'` into ordinary tokens, so the `PATH` assignment and the command word are checked. An attached string such as `env -S'PATH=dir:... cmd'` normalizes to a single `-S...` option token that is skipped, so neither the `PATH` rule nor the command-word checks run on its contents. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
++    A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only when the string is a separate argument: quote removal turns `env -S 'PATH=dir cmd'` into ordinary tokens, so the `PATH` assignment and the command word are checked. An attached string such as `env -S'PATH=dir:... cmd'` loses its ASCII quotes during normalization, so `cmd` still becomes a separate command word and is checked; only the `PATH=dir:...` assignment attached to `-S` forms a single `-S...` option token that is skipped, so that assignment escapes the `PATH` rule. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
+ 11. **Unicode normalization covers a fixed character list.** Covered quote-like characters: U+2018, U+2019, U+201A, U+201B, U+201C, U+201D, U+201E, U+201F, U+2032, U+2033, U+2035, U+2036, U+2039, U+203A, U+00AB, U+00BB, U+00B4, U+02B9, U+02BA, U+02BB, U+02BC, U+02C8, U+FF02, U+FF07, U+FF40, U+300C, U+300D, U+301D, U+301E, U+301F. Unicode spaces become spaces and zero-width characters are deleted. Look-alike letters (for example fullwidth or Cyrillic letters) are not normalized; bash does not run them as the ASCII command either.
+ 12. **A broken agent roster blocks every subagent write, including the repair.** `sc_in_roster` reads the agent-roster block in `docs/agents.md`. If that block cannot be parsed (missing markers, a damaged fence, or a deleted file), the roster check fails for every agent type, including `factory-engineer`. `sc_can_write` then denies the write as a non-roster write before it reaches the `factory-engineer` repair fallback (`SC_FACTORY_PATHS` in `lib-policy.sh`), and the build-scratch exception is denied too. The hooks fail closed, so this is a liveness gap, not a security gap. `factory-engineer` cannot repair `docs/agents.md` through Claude Code, and the human must repair the roster block by hand and then run `bash .claude/hooks/validate-agent-files.sh`. The orchestrator identity does not depend on the roster, so the orchestrator can still write `docs/agent-runs/**` while the ownership map parses.

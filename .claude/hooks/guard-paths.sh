@@ -52,9 +52,21 @@ if [ "$WRITER" = "code-reviewer" ]; then
           "Report the finding with its owning agent instead of editing '$P'."
 fi
 
+# A '..' segment is refused before every allow decision (temporary directory, ownership,
+# orchestrator territory), because /tmp/../../<repo>/x passes a temp-prefix test.
+if sc_has_dotdot "$P"; then
+  sc_deny "$TOOL path '$P' contains a '..' segment, which can leave the temporary directory or the caller's territory." \
+          "Use a literal path without '..' (inside the repository, or under the system temporary directory)."
+fi
+
+# A temp-prefix path is accepted (tmp) only when its physical location, links included, is
+# under a temp root, outside the repository, and not a multiply hard-linked file.
 sc_resolve_rel "$P" "$CWD"
 case "$SC_LOC" in
   tmp) exit 0 ;;
+  tmplink)
+    sc_deny "$TOOL path '$P' is under the temporary directory, but its physical location is not an ordinary temporary file." \
+            "$SC_REASON" ;;
   repo) ;;
   outside)
     sc_deny "'$P' is outside the repository. Agents may write outside the repo only under the system temporary directory." ;;

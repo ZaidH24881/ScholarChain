@@ -1,0 +1,1029 @@
+diff --git a/.claude/agents/build-engineer.md b/.claude/agents/build-engineer.md
+index 1636693..9f175b4 100644
+--- a/.claude/agents/build-engineer.md
++++ b/.claude/agents/build-engineer.md
+@@ -55,7 +55,7 @@ OWNER: build-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ VERSION LEDGER DELTA:
+diff --git a/.claude/agents/code-reviewer.md b/.claude/agents/code-reviewer.md
+index fea920c..84f3588 100644
+--- a/.claude/agents/code-reviewer.md
++++ b/.claude/agents/code-reviewer.md
+@@ -63,7 +63,7 @@ FINDINGS:
+ TEST EVIDENCE CONSIDERED:
+ FILES CREATED: none
+ FILES MODIFIED: none
+-COMMANDS RUN: none
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ ASSUMPTIONS:
+ RISKS:
+ MANUAL ACTION REQUIRED:
+diff --git a/.claude/agents/dataset-engineer.md b/.claude/agents/dataset-engineer.md
+index db4c9f0..87db2db 100644
+--- a/.claude/agents/dataset-engineer.md
++++ b/.claude/agents/dataset-engineer.md
+@@ -46,7 +46,7 @@ OWNER: dataset-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ DATASETS AND LICENSES:
+diff --git a/.claude/agents/dependency-updater.md b/.claude/agents/dependency-updater.md
+index 0923e49..05830a5 100644
+--- a/.claude/agents/dependency-updater.md
++++ b/.claude/agents/dependency-updater.md
+@@ -47,7 +47,7 @@ WORK ORDER:
+ BUMPS: <name> | <old> -> <new> | patch|minor|major | advisories
+ FILES CREATED: none
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VULNERABILITY REVIEW:
+ VALIDATION RESULTS:
+diff --git a/.claude/agents/deploy-engineer.md b/.claude/agents/deploy-engineer.md
+index 330b1f3..2ae5c3e 100644
+--- a/.claude/agents/deploy-engineer.md
++++ b/.claude/agents/deploy-engineer.md
+@@ -55,7 +55,7 @@ WORK ORDER:
+ APPROVAL: commit=<sha> plan-checksum=<sum> account=<id> region=<r> env=<e>
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ DEPLOYED REVISIONS AND IMAGE DIGESTS:
+ HEALTH AND READINESS:
+ SMOKE TEST RESULTS:
+diff --git a/.claude/agents/documentation-engineer.md b/.claude/agents/documentation-engineer.md
+index d761601..2542f28 100644
+--- a/.claude/agents/documentation-engineer.md
++++ b/.claude/agents/documentation-engineer.md
+@@ -49,7 +49,7 @@ OWNER: documentation-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ COMMANDS REPLAYED AND RESULTS:
+ LINK CHECK RESULTS:
+ UNVERIFIED OR MISSING EVIDENCE:
+diff --git a/.claude/agents/domain-engineer.md b/.claude/agents/domain-engineer.md
+index 6362314..0a2e5af 100644
+--- a/.claude/agents/domain-engineer.md
++++ b/.claude/agents/domain-engineer.md
+@@ -50,7 +50,7 @@ OWNER: domain-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ SCHEMA VERSIONS:
+diff --git a/.claude/agents/entity-resolution-engineer.md b/.claude/agents/entity-resolution-engineer.md
+index 93a0121..8b5d6d8 100644
+--- a/.claude/agents/entity-resolution-engineer.md
++++ b/.claude/agents/entity-resolution-engineer.md
+@@ -48,7 +48,7 @@ OWNER: entity-resolution-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ POLICY VERSION AND THRESHOLDS:
+diff --git a/.claude/agents/experiment-engineer.md b/.claude/agents/experiment-engineer.md
+index ae94c99..8ebb2d3 100644
+--- a/.claude/agents/experiment-engineer.md
++++ b/.claude/agents/experiment-engineer.md
+@@ -50,7 +50,7 @@ MANIFEST:
+ RUN IDS AND TIME WINDOW:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ RAW RESULT LOCATIONS:
+ MEASURED RESULTS:
+ FAILED RUNS:
+diff --git a/.claude/agents/factory-engineer.md b/.claude/agents/factory-engineer.md
+index 2367edf..b683b54 100644
+--- a/.claude/agents/factory-engineer.md
++++ b/.claude/agents/factory-engineer.md
+@@ -96,5 +96,6 @@ End every run with a report containing:
+ 6. **Audit results**: collision, orphan, and one-writer-per-artifact findings.
+ 7. **Validation results**: JSON parsing, shell syntax, executable bits, and frontmatter checks, each pass or fail with output.
+ 8. **Open decisions**: anything that needs a human ruling, including refused requests.
++9. **Commands run**: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands.
+ 
+ No constitutional change is effective until a human has ratified it and the session has been restarted. You never self-ratify.
+diff --git a/.claude/agents/hadoop-engineer.md b/.claude/agents/hadoop-engineer.md
+index 08ea2f2..574dc46 100644
+--- a/.claude/agents/hadoop-engineer.md
++++ b/.claude/agents/hadoop-engineer.md
+@@ -49,7 +49,7 @@ OWNER: hadoop-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ JOB GRAPH AND KEY-VALUE CONTRACTS:
+diff --git a/.claude/agents/incident-responder.md b/.claude/agents/incident-responder.md
+index 8f1a0cd..fcb76cf 100644
+--- a/.claude/agents/incident-responder.md
++++ b/.claude/agents/incident-responder.md
+@@ -63,7 +63,7 @@ FOLLOW-UP OWNER:
+ PREVENTIVE TEST OR CONTROL:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ ASSUMPTIONS:
+ RISKS:
+ MANUAL ACTION REQUIRED:
+diff --git a/.claude/agents/infra-engineer.md b/.claude/agents/infra-engineer.md
+index ea7d133..cf67b86 100644
+--- a/.claude/agents/infra-engineer.md
++++ b/.claude/agents/infra-engineer.md
+@@ -50,7 +50,7 @@ OWNER: infra-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS: fmt | validate | script syntax | security scan
+ PLAN SUMMARY: add=<n> change=<n> destroy=<n>; plan checksum; account; Region
+diff --git a/.claude/agents/rag-engineer.md b/.claude/agents/rag-engineer.md
+index dc876fc..e691172 100644
+--- a/.claude/agents/rag-engineer.md
++++ b/.claude/agents/rag-engineer.md
+@@ -50,7 +50,7 @@ OWNER: rag-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ PROMPT, SCHEMA AND MODEL VERSIONS:
+diff --git a/.claude/agents/service-engineer.md b/.claude/agents/service-engineer.md
+index b1c20c9..de3e38f 100644
+--- a/.claude/agents/service-engineer.md
++++ b/.claude/agents/service-engineer.md
+@@ -48,7 +48,7 @@ OWNER: service-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ ROUTE TABLE AND STATUS MAPPING:
+diff --git a/.claude/agents/spark-engineer.md b/.claude/agents/spark-engineer.md
+index ade9cab..1b3f7c2 100644
+--- a/.claude/agents/spark-engineer.md
++++ b/.claude/agents/spark-engineer.md
+@@ -48,7 +48,7 @@ OWNER: spark-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ GRAPH AND METRIC SUMMARY:
+diff --git a/.claude/agents/storage-engineer.md b/.claude/agents/storage-engineer.md
+index 78412e6..40ceaf1 100644
+--- a/.claude/agents/storage-engineer.md
++++ b/.claude/agents/storage-engineer.md
+@@ -48,7 +48,7 @@ OWNER: storage-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS:
+ VALIDATION RESULTS:
+ SCHEMAS, KEYS AND INDEXES:
+diff --git a/.claude/agents/test-engineer.md b/.claude/agents/test-engineer.md
+index 5288a14..b0bfb9b 100644
+--- a/.claude/agents/test-engineer.md
++++ b/.claude/agents/test-engineer.md
+@@ -48,7 +48,7 @@ OWNER: test-engineer
+ WORK ORDER:
+ FILES CREATED:
+ FILES MODIFIED:
+-COMMANDS RUN:
++COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
+ TEST RESULTS: total=<n> passed=<n> failed=<n> skipped=<n>
+ FAILURES: <test> | <observed> | <expected> | <owning agent>
+ COVERAGE BY REQUIREMENT:
+diff --git a/.claude/hooks/guard-dangerous.sh b/.claude/hooks/guard-dangerous.sh
+index 3289a8b..94fcbc3 100755
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -10,15 +10,24 @@
+ #   - every AWS CLI call that is not a read-only verb (delete, terminate, remove,
+ #     purge, scale-out, and all other mutations), plus secret and credential retrieval
+ #   - shell reads of .env*, keys, credential stores, and Terraform state
+-#   - scripts/*.sh executions not authorized by the script-authority table
++#   - scripts/ executions not authorized by the script-authority table
++#   - executing any program file outside the approved locations (script-authority entries
++#     under scripts/, and hooks and hook tests under .claude/hooks/), whether run directly,
++#     through a shell, source or '.', an interpreter (python, node, ruby, perl, php, awk -f,
++#     and others), an input redirect, a pipe into a shell, or xargs
+ #   - shell writes (redirects, tee, rm, mv, cp, touch, mkdir, ln) outside the caller's
+-#     owned territory, and in-place editors (sed -i, perl -i, patch, dd)
++#     owned territory, and in-place editors (sed -i, perl -i, patch, dd). Agent types that
++#     are not in the roster (built-ins such as general-purpose, claude, Explore, Plan, and
++#     unknown names) have no write authority in the repository.
+ # Plus per-agent shell fences (code-reviewer: no shell; deploy-engineer and
+ # incident-responder: approved scripts plus read-only inspection only; subagents: no git
+ # mutation).
+ #
+-# Matching runs on a normalized command (lowercase, quotes removed). Text that only
+-# mentions a dangerous command, for example echo 'terraform destroy', is also blocked.
++# Matching runs on normalized commands: lowercase, ASCII quotes and backslashes removed,
++# Unicode quote-like characters and backticks either replaced by separators or deleted
++# (both variants are checked), Unicode spaces turned into spaces, and zero-width
++# characters deleted. Text that only mentions a dangerous command, for example
++# echo 'terraform destroy' or echo ‘terraform destroy’, is also blocked.
+ # Exit 0 = allow, exit 2 = block with an actionable message on stderr.
+ set -u
+ 
+@@ -35,7 +44,48 @@ WRITER="$(sc_writer "$INPUT")"
+ CWD="$(sc_json_get "$INPUT" .cwd)"
+ [ -n "$CWD" ] || CWD="$SC_PROJECT_DIR"
+ 
+-NORM="$(printf '%s' "$CMD" | tr '[:upper:]' '[:lower:]' | tr '\n\t\r' '   ' | tr -d "\"'\\\\\`" | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')"
++# Byte-level processing from here on, so Unicode never causes tr or sed errors.
++export LC_ALL=C
++
++# Unicode quote-like characters. Bash does not treat them as quotes, but they must never
++# hide a dangerous word from matching, so they are removed before matching. Two variants
++# are checked: SP (each one becomes a space) and JOIN (each one is deleted).
++#   U+2018 U+2019 U+201A U+201B U+201C U+201D U+201E U+201F   single and double curly quotes
++#   U+2032 U+2033 U+2035 U+2036                               primes and reversed primes
++#   U+2039 U+203A U+00AB U+00BB                               angle quotation marks
++#   U+00B4 U+02B9 U+02BA U+02BB U+02BC U+02C8                 acute accent and modifier letters
++#   U+FF02 U+FF07 U+FF40                                      fullwidth " ' and `
++#   U+300C U+300D U+301D U+301E U+301F                        CJK corner and double prime quotes
++UQ_OCT='\342\200\230 \342\200\231 \342\200\232 \342\200\233 \342\200\234 \342\200\235 \342\200\236 \342\200\237
++\342\200\262 \342\200\263 \342\200\265 \342\200\266 \342\200\271 \342\200\272 \302\253 \302\273
++\302\264 \313\271 \313\272 \313\273 \313\274 \313\210 \357\274\202 \357\274\207 \357\275\200
++\343\200\214 \343\200\215 \343\200\235 \343\200\236 \343\200\237'
++# Unicode spaces become a space in both variants: U+00A0, U+2000-U+200A, U+2028, U+2029,
++# U+202F, U+205F, U+3000. Zero-width characters are deleted in both variants: U+200B,
++# U+200C, U+200D, U+2060, U+FEFF.
++US_OCT='\302\240 \342\200\200 \342\200\201 \342\200\202 \342\200\203 \342\200\204 \342\200\205
++\342\200\206 \342\200\207 \342\200\210 \342\200\211 \342\200\212 \342\200\250 \342\200\251
++\342\200\257 \342\201\237 \343\200\200'
++UZ_OCT='\342\200\213 \342\200\214 \342\200\215 \342\201\240 \357\273\277'
++SED_SP=(-e 's/x\{0\}//'); SED_JOIN=(-e 's/x\{0\}//')
++for o in $US_OCT; do c="$(printf "$o")"; SED_SP+=(-e "s/$c/ /g"); SED_JOIN+=(-e "s/$c/ /g"); done
++for o in $UZ_OCT; do c="$(printf "$o")"; SED_SP+=(-e "s/$c//g"); SED_JOIN+=(-e "s/$c//g"); done
++for o in $UQ_OCT; do c="$(printf "$o")"; SED_SP+=(-e "s/$c/ /g"); SED_JOIN+=(-e "s/$c//g"); done
++SEP="$(printf '\001')"   # internal segment marker; stripped from commands below
++
++# normalize <text> <backtick-replacement>: lowercase, one line, ASCII quotes and
++# backslashes removed, backticks replaced, whitespace squeezed.
++normalize() {
++  printf '%s' "$1" | tr -d '\001\002' | tr '[:upper:]' '[:lower:]' | tr '\n\t\r' '   ' \
++    | sed -e "s/\`/$2/g" | tr -d "\"'\\\\" | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//'
++}
++# NORM: quote-likes become spaces and backticks become command separators, so command
++# substitution in backticks is inspected as its own command. NORM_JOIN: quote-likes and
++# backticks are deleted, which matches the historical straight-quote behavior.
++NORM="$(normalize "$(printf '%s' "$CMD" | sed "${SED_SP[@]}")" ' ; ')"
++NORM_JOIN="$(normalize "$(printf '%s' "$CMD" | sed "${SED_JOIN[@]}")" '')"
++# Interpreter -c strings are inspected as their own commands: "bash -c x" -> "bash -c ; x".
++NORM="$(printf '%s' "$NORM" | sed -E 's/(^|[ ;&|(\/])(bash|sh|zsh|dash|ksh|fish)( +-[-a-z]+)* +-[a-z]*c[a-z]* /& ; /g')"
+ SHORT="$(printf '%s' "$CMD" | tr '\n' ' ' | cut -c1-240)"
+ 
+ block() {
+@@ -47,7 +97,8 @@ ROUTE_TF="Terraform changes are planned by infra-engineer and applied only throu
+ ROUTE_AWS="AWS changes go through reviewed Terraform (infra-engineer) or approved scripts run by deploy-engineer after human approval. For inspection, use read-only verbs (describe-, list-, get-) or the aws-api MCP server."
+ ROUTE_GIT="The human commits and pushes accepted phases. Agents never rewrite history or force-push."
+ 
+-grep_n() { printf ' %s ' "$NORM" | grep -Eq -- "$1"; }
++# grep_n <ere>: match against both normalized variants (one per line).
++grep_n() { printf ' %s \n %s \n' "$NORM" "$NORM_JOIN" | grep -Eq -- "$1"; }
+ 
+ # --- Reviewer fence --------------------------------------------------------------
+ if [ "$WRITER" = "code-reviewer" ]; then
+@@ -107,7 +158,19 @@ fi
+ # --- Tokenized checks ---------------------------------------------------------------
+ READERS=" cat less more head tail grep egrep fgrep rg ag awk gawk sed cut base64 xxd od hexdump strings source . cp scp rsync tar zip unzip openssl gpg vim vi nvim nano emacs code open bat nl tac sort uniq diff cmp jq yq python python3 node ruby perl php sqlite3 xargs "
+ 
+-SEGS="$(printf '%s' "$NORM" | tr ';|&()' '\n\n\n\n\n')"
++CONTM="$(printf '\002')"
++split_segs() {
++  # A ')' directly followed by a word character marks the next segment as the rest of a
++  # word that starts with a command substitution, for example $(dirname x)/run.
++  printf '%s' "$1" | sed -E "s/\)([^ ;&|()])/)$CONTM\1/g" | tr ';|&()' '\n\n\n\n\n'
++}
++SEGS="$(split_segs "$NORM")"
++if [ "$NORM_JOIN" != "$NORM" ]; then
++  # Inspect the JOIN variant too. The marker line resets the tracked working directory.
++  SEGS="$SEGS
++$SEP
++$(split_segs "$NORM_JOIN")"
++fi
+ EFF_CWD="$CWD"
+ 
+ is_flag() { case "$1" in -*) return 0 ;; esac; return 1; }
+@@ -129,8 +192,50 @@ check_target() {
+   fi
+ }
+ 
++ROUTE_EXEC="Executable locations: scripts listed in the script-authority table of docs/agents.md, and the control-plane hooks and hook tests under .claude/hooks/. Phase evidence under docs/agent-runs/** is never executable. To add a script, route to infra-engineer (authoring) and factory-engineer (authority entry) for human ratification."
++
++exec_check() {
++  # exec_check <path> <token-index> : the path is about to be executed as a program.
++  local p="$1" idx="$2" rl auth ex needenv envv k
++  sc_resolve_rel "$p" "$EFF_CWD"
++  case "$SC_LOC" in
++    repo) ;;
++    tmp) block "Executing '$p' from the temporary directory is denied." "$ROUTE_EXEC" ;;
++    dev) block "Executing a program from '$p' is denied; policy cannot inspect it." "$ROUTE_EXEC" ;;
++    outside) block "Executing '$p' is denied: it is outside the approved script locations." "$ROUTE_EXEC" ;;
++    *) block "Executing '$p' is denied: it cannot be resolved to a literal repository path." "$ROUTE_EXEC" ;;
++  esac
++  rl="$(sc_lower "$SC_REL")"
++  case "$rl" in
++    .claude/hooks/*.sh) return 0 ;;
++    scripts/*) ;;
++    *) block "Executing '$SC_REL' is denied: it is not an approved script location." "$ROUTE_EXEC" ;;
++  esac
++  ISSCRIPT=1
++  auth="$(sc_script_authority "$SC_REL")" || block "'$SC_REL' is not listed in the script-authority table." "Only scripts listed in docs/agents.md may be executed. Route to factory-engineer to propose an entry."
++  ex="${auth%% *}"; needenv="${auth##* }"
++  case "$ex" in
++    none) block "'$SC_REL' requires explicit human invocation outside Claude Code." "Cleanup lists resources first and needs human confirmation (docs/agents.md)." ;;
++    \*) ;;
++    *) case ",$ex," in *",$WRITER,"*) ;; *) block "'$WRITER' is not authorized to execute '$SC_REL' (authorized: $ex)." "Return BLOCKED-ON with the authorized agent as owner." ;; esac ;;
++  esac
++  if [ "$needenv" = "yes" ]; then
++    envv=""; k=$((idx+1))
++    while [ "$k" -lt "$N" ]; do
++      case "${TOK[$k]}" in
++        --env) envv="${TOK[$((k+1))]:-}"; break ;;
++        --env=*) envv="${TOK[$k]#--env=}"; break ;;
++      esac
++      k=$((k+1))
++    done
++    [ -n "$envv" ] || block "'$SC_REL' must be invoked with --env <approved-environment>." "Approved environments are listed in docs/agents.md."
++    sc_env_approved "$envv" || block "Environment '$envv' is not an approved environment." "Approved environments are listed in docs/agents.md. Adding one needs human ratification."
++  fi
++  return 0
++}
++
+ # Redirection targets (>, >>, N>, &>), excluding fd duplication like 2>&1.
+-REDIRS="$(printf ' %s ' "$NORM" | grep -oE '[0-9&]?>>?\|? ?[^ ;&|<>()]+' | sed -e 's/^[0-9&]\{0,1\}>\{1,2\}|\{0,1\} \{0,1\}//')"
++REDIRS="$(printf ' %s \n %s \n' "$NORM" "$NORM_JOIN" | grep -oE '[0-9&]?>>?\|? ?[^ ;&|<>()]+' | sed -e 's/^[0-9&]\{0,1\}>\{1,2\}|\{0,1\} \{0,1\}//')"
+ while read -r R; do
+   [ -n "$R" ] || continue
+   case "$R" in *[!0-9]*) ;; *) continue ;; esac   # numeric comparisons such as $1>5
+@@ -207,6 +312,10 @@ operator_allowed() {
+ 
+ while read -r SEG; do
+   [ -n "$SEG" ] || continue
++  if [ "$SEG" = "$SEP" ]; then EFF_CWD="$CWD"; continue; fi
++  CONT=0
++  case "$SEG" in "$CONTM"*) SEG="${SEG#"$CONTM"}"; CONT=1 ;; esac
++  XARGS_SEEN=0
+   TOK=($SEG)
+   GIT_SUB=""
+   N=${#TOK[@]}
+@@ -300,12 +409,12 @@ while read -r SEG; do
+     T="${TOK[$ci]}"
+     if is_assign "$T"; then ci=$((ci+1)); continue; fi
+     case "$T" in
+-      env|command|builtin|exec|nohup|time|then|do|else|if|while|until|'!'|'{'|'}'|'$') ci=$((ci+1)); continue ;;
++      env|command|builtin|exec|eval|nohup|time|then|do|else|if|while|until|'!'|'{'|'}'|'$') ci=$((ci+1)); continue ;;
+       nice|timeout|xargs)
+         ci=$((ci+1))
+         while [ "$ci" -lt "$N" ] && is_flag "${TOK[$ci]}"; do ci=$((ci+1)); done
+         if [ "$T" = "timeout" ]; then ci=$((ci+1)); fi
+-        if [ "$T" = "xargs" ]; then XARGS=1; fi
++        if [ "$T" = "xargs" ]; then XARGS=1; XARGS_SEEN=1; fi
+         continue ;;
+     esac
+     break
+@@ -378,50 +487,91 @@ while read -r SEG; do
+       K=0; for A in "${ARGS[@]}"; do is_flag "$A" && continue; K=$((K+1)); [ "$K" -gt 1 ] && check_target "$A" "$C"; done ;;
+   esac
+ 
+-  # Script execution authority.
+-  SCRIPT=""; SIDX=-1
++  # Program-file execution authority. A file may be executed as a program (directly, by a
++  # shell, by source or '.', or by an interpreter) only when it is a scripts/ entry in the
++  # script-authority table, or a control-plane hook or hook test under .claude/hooks/.
++  # Phase evidence (docs/agent-runs/**), other repository files, the temporary directory,
++  # and every other location are refused. Standard system binaries may run by absolute path.
++  ISSCRIPT=0
++  CB="${C##*/}"
++  # A command word containing '/' is a direct execution when it uses an explicit path form
++  # (/, ./, ../, ~, $), names a scripts/ entry, has a script extension, or names an existing
++  # file. Other slash-bearing words (regex fragments split out of quoted text, globs over
++  # non-script files) are not executions. A segment that continues a word starting with a
++  # command substitution, for example $(dirname x)/run, is not treated as a command word.
++  DIRECT=0
+   case "$C" in
+-    bash|sh|zsh|dash|source|.)
+-      SYN=0; k=$((ci+1))
+-      while [ "$k" -lt "$N" ] && is_flag "${TOK[$k]}"; do
+-        case "${TOK[$k]}" in -*n*) [ "$C" != "source" ] && [ "$C" != "." ] && SYN=1 ;; esac
++    '<'*|'>'*|[0-9]'>'*|'&>'*) ;;
++    /bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/libexec/*|/usr/local/bin/*|/opt/homebrew/bin/*|\
++    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*) ;;
++    /*|./*|../*|'~'*|'$'*|scripts/*) DIRECT=1 ;;
++    */*.sh|*/*.bash|*/*.zsh|*/*.ksh|*/*.command|*/*.py|*/*.rb|*/*.pl|*/*.js|*/*.mjs|*/*.cjs|*/*.php|*/*.lua|*/*.ps1|*/*.sc) DIRECT=1 ;;
++    */*)
++      sc_resolve_rel "$C" "$EFF_CWD"
++      if [ "$SC_LOC" = "repo" ] && [ -f "$SC_PROJECT_DIR/$SC_REL" ]; then DIRECT=1; fi ;;
++  esac
++  if [ "$DIRECT" = 1 ] && ! { [ "$CONT" = 1 ] && [ "$ci" = 0 ]; }; then
++    exec_check "$C" "$ci"
++  fi
++  PF=""; PFIDX=-1; INLINE=0; INFO=0; STDINP=0; ITYPE=""
++  case "$CB" in
++    bash|sh|zsh|dash|ksh|fish) ITYPE=shell ;;
++    source|.) ITYPE=source ;;
++    python*|pypy*) ITYPE=python ;;
++    node|nodejs) ITYPE=node ;;
++    ruby|perl|php|lua|osascript|rscript|tclsh|groovy|pwsh|powershell) ITYPE=other ;;
++    awk|gawk|mawk|nawk) ITYPE=awk ;;
++  esac
++  if [ -n "$ITYPE" ]; then
++    if [ "${XARGS_SEEN:-0}" = 1 ]; then
++      block "xargs $CB hides the program it runs from policy checks." "Run approved scripts by literal path."
++    fi
++    k=$((ci+1))
++    while [ "$k" -lt "$N" ]; do
++      A="${TOK[$k]}"
++      case "$ITYPE:$A" in
++        *:--version|*:--help|*:-version|*:-help|python:-v|node:-v|php:-v|*:-h) INFO=1 ;;
++        *:'<'|*:'>'|*:'>>'|*:[0-9]'>'|*:[0-9]'>>'|*:'&>'|*:'&>>') k=$((k+1)) ;;   # redirect operand
++        *:'<'*|*:'>'*|*:[0-9]'>'*|*:'&>'*) ;;
++        awk:-f) PF="${TOK[$((k+1))]:-}"; PFIDX=$((k+1)); k=$((k+1)) ;;
++        awk:*) ;;
++        source:*) PF="$A"; PFIDX=$k; break ;;
++        shell:-o|shell:+o|shell:--rcfile|shell:--init-file|python:-w|python:-x|node:-r|node:--require|node:--import|node:--loader) k=$((k+1)) ;;
++        shell:--*|python:--*|node:--eval|node:--print) [ "$A" = "--eval" ] || [ "$A" = "--print" ] && INLINE=1 ;;
++        *:-) STDINP=1 ;;
++        shell:-*c*|shell:+*c*) INLINE=1 ;;
++        shell:-*n*) INLINE=1 ;;   # bash -n: syntax check only, nothing executes
++        shell:-*s*) STDINP=1 ;;
++        python:-*c|python:-*m) INLINE=1; break ;;
++        node:-e|node:-p|node:-pe) INLINE=1; break ;;
++        other:-*e*|other:-r|other:-c|other:-command) INLINE=1; break ;;
++        *:-*|*:+*) ;;
++        *) if [ "$INLINE" = 0 ] && [ "$STDINP" = 0 ]; then PF="$A"; PFIDX=$k; fi; break ;;
++      esac
++      k=$((k+1))
++    done
++    if [ -n "$PF" ]; then
++      exec_check "$PF" "$PFIDX"
++    elif [ "$ITYPE" != awk ] && [ "$INLINE" = 0 ] && [ "$INFO" = 0 ]; then
++      # No program file: the program comes from a heredoc (visible, allowed), an input
++      # redirect (checked like a file), or a pipe or terminal (refused, it is not inspectable).
++      HD=0; RIN=""; RINIDX=-1; k=$((ci+1))
++      while [ "$k" -lt "$N" ]; do
++        case "${TOK[$k]}" in
++          '<<'*) HD=1 ;;
++          '<') RIN="${TOK[$((k+1))]:-<}"; RINIDX=$((k+1)) ;;
++          '<'*) RIN="${TOK[$k]#<}"; RINIDX=$k ;;
++        esac
+         k=$((k+1))
+       done
+-      if [ "$SYN" = 0 ] && [ "$k" -lt "$N" ]; then SCRIPT="${TOK[$k]}"; SIDX=$k; fi ;;
+-    *) SCRIPT="$C"; SIDX=$ci ;;
+-  esac
+-  ISSCRIPT=0
+-  if [ -n "$SCRIPT" ]; then
+-    case "$SCRIPT" in
+-      *.sh|*/scripts/*|scripts/*)
+-        sc_resolve_rel "$SCRIPT" "$EFF_CWD"
+-        if [ "$SC_LOC" = "repo" ]; then
+-          case "$(sc_lower "$SC_REL")" in
+-            scripts/*)
+-              ISSCRIPT=1
+-              AUTH="$(sc_script_authority "$SC_REL")" || block "'$SC_REL' is not listed in the script-authority table." "Only scripts listed in docs/agents.md may be executed. Route to factory-engineer to propose an entry."
+-              EXEC="${AUTH%% *}"; NEEDENV="${AUTH##* }"
+-              case "$EXEC" in
+-                none) block "'$SC_REL' requires explicit human invocation outside Claude Code." "Cleanup lists resources first and needs human confirmation (docs/agents.md)." ;;
+-                \*) ;;
+-                *) case ",$EXEC," in *",$WRITER,"*) ;; *) block "'$WRITER' is not authorized to execute '$SC_REL' (authorized: $EXEC)." "Return BLOCKED-ON with the authorized agent as owner." ;; esac ;;
+-              esac
+-              if [ "$NEEDENV" = "yes" ]; then
+-                ENVV=""; k=$((SIDX+1))
+-                while [ "$k" -lt "$N" ]; do
+-                  case "${TOK[$k]}" in
+-                    --env) ENVV="${TOK[$((k+1))]:-}"; break ;;
+-                    --env=*) ENVV="${TOK[$k]#--env=}"; break ;;
+-                  esac
+-                  k=$((k+1))
+-                done
+-                [ -n "$ENVV" ] || block "'$SC_REL' must be invoked with --env <approved-environment>." "Approved environments are listed in docs/agents.md."
+-                sc_env_approved "$ENVV" || block "Environment '$ENVV' is not an approved environment." "Approved environments are listed in docs/agents.md. Adding one needs human ratification."
+-              fi ;;
+-          esac
+-        fi ;;
+-    esac
++      if [ "$HD" = 1 ]; then :
++      elif [ -n "$RIN" ]; then exec_check "$RIN" "$RINIDX"
++      else
++        block "$CB would read its program from a pipe, process substitution, or the terminal, which policy cannot inspect." "Run an approved script by literal path, or pass inline code that is visible in the command."
++      fi
++    fi
+   fi
++  XARGS_SEEN=0
+ 
+   # Operator fence: approved scripts plus read-only inspection only.
+   if [ "$WRITER" = "deploy-engineer" ] || [ "$WRITER" = "incident-responder" ]; then
+diff --git a/.claude/hooks/lib-policy.sh b/.claude/hooks/lib-policy.sh
+index fe5a193..6a0b541 100755
+--- a/.claude/hooks/lib-policy.sh
++++ b/.claude/hooks/lib-policy.sh
+@@ -170,9 +170,16 @@ sc_is_generated_scratch() {
+ }
+ 
+ # sc_can_write <writer> <relpath> : 0 when allowed; otherwise sets SC_REASON.
++# A writer that is neither "orchestrator" nor a roster agent (Claude Code built-in agent
++# types such as general-purpose, claude, Explore, Plan, and any unknown name) has no write
++# authority in the repository. Callers allow only the system temporary directory.
+ sc_can_write() {
+   local writer="$1" rel="$2" res owner co map
+   SC_REASON=""
++  if [ "$writer" != "orchestrator" ] && ! sc_in_roster "$writer"; then
++    SC_REASON="Agent type '$writer' is not in the ScholarChain agent roster (docs/agents.md). Built-in agent types never do artifact work and have no write authority in the repository, including docs/agent-runs/**; only the system temporary directory is writable. Return the result to the orchestrator, which routes artifact work to the owning roster agent."
++    return 1
++  fi
+   map="$(sc_block ownership-map 2>/dev/null)"
+   if [ -z "$map" ]; then
+     if [ "$writer" = "factory-engineer" ]; then
+diff --git a/.claude/hooks/validate-agent-files.sh b/.claude/hooks/validate-agent-files.sh
+index f0b42ca..d4569fd 100755
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -4,25 +4,31 @@
+ #
+ #   bash .claude/hooks/validate-agent-files.sh          # full validation plus guard probes
+ #   bash .claude/hooks/validate-agent-files.sh --no-probes
++#   bash .claude/hooks/validate-agent-files.sh --no-selftest   # skip .claude/hooks/tests/*.sh
+ #   .claude/hooks/validate-agent-files.sh --hook        # PostToolUse mode (reads hook JSON on stdin)
+ #
+-# Checks: JSON syntax (settings, .mcp.json); hook bash syntax and executable bits; hook
+-# wiring and orphans; agent frontmatter (name, description, explicit tools); unique names;
+-# roster versus files; reviewer and role tool fences; no Agent or Task tool; MCP references;
+-# ownership map completeness and co-writer rules; script-authority and environments;
+-# lifecycle routing coverage; description routing collisions; commands (responsible agent,
+-# gates, no tool grants); required permission denies and hook events; MCP secret hygiene;
+-# and live probes of guard-dangerous.sh and guard-paths.sh.
++# Checks: JSON syntax (settings, .mcp.json); hook and hook-test bash syntax and executable
++# bits; hook wiring and orphans; agent frontmatter (name, description, explicit tools);
++# unique names; roster versus files; reviewer and role tool fences; no Agent or Task tool;
++# MCP references; report contracts (COMMANDS RUN lists every tool call); ownership map
++# completeness and co-writer rules; script-authority and environments; lifecycle routing
++# coverage; description routing collisions; commands (responsible agent, gates, no tool
++# grants); required permission denies and hook events; MCP secret hygiene; roster-only
++# artifact work; live probes of guard-dangerous.sh and guard-paths.sh; and the
++# self-contained hook tests in .claude/hooks/tests/ (any failing check fails validation).
+ # Exit 0 = all pass. Exit 1 = failures (exit 2 in --hook mode, so the agent sees them).
+ set -u
+ 
+ HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+ PROJ="${CLAUDE_PROJECT_DIR:-$(cd "$HOOK_DIR/../.." && pwd)}"
+-MODE="full"; PROBES=1
++MODE="full"; PROBES=1; SELFTEST=1
++# Hook tests call this validator; never recurse into them from inside a hook test.
++[ "${SC_HOOKTEST_ACTIVE:-0}" = 1 ] && SELFTEST=0
+ for a in "$@"; do
+   case "$a" in
+     --hook) MODE="hook" ;;
+     --no-probes) PROBES=0 ;;
++    --no-selftest) SELFTEST=0 ;;
+   esac
+ done
+ 
+@@ -56,7 +62,7 @@ for J in .claude/settings.json .mcp.json; do
+ done
+ 
+ # 2. Hook scripts: syntax and executable bit
+-for H in "$PROJ"/.claude/hooks/*.sh; do
++for H in "$PROJ"/.claude/hooks/*.sh "$PROJ"/.claude/hooks/tests/*.sh; do
+   [ -e "$H" ] || continue
+   N="${H#$PROJ/}"
+   if bash -n "$H" 2>/dev/null; then pass "bash -n: $N"; else fail "bash -n: $N ($(bash -n "$H" 2>&1 | head -1))"; fi
+@@ -80,11 +86,14 @@ REQUIRED = ["factory-engineer","build-engineer","domain-engineer","dataset-engin
+ KNOWN_TOOLS = {"Read","Grep","Glob","Write","Edit","MultiEdit","NotebookEdit","Bash","WebFetch","WebSearch","TodoWrite"}
+ WRITE_TOOLS = {"Write","Edit","MultiEdit","NotebookEdit"}
+ FACTORY_SEED_TOOLS = ["Read","Grep","Glob","Write","Edit","Bash"]
++COMMANDS_RUN_LINE = ('COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, '
++                     'not only shell commands; "none" only if no tool was called')
+ 
+ def read(p):
+     with open(os.path.join(proj,p), encoding="utf-8") as f: return f.read()
+ 
+ agents_md = read("docs/agents.md") if os.path.exists(os.path.join(proj,"docs/agents.md")) else ""
++cm_text = read("CLAUDE.md") if os.path.exists(os.path.join(proj,"CLAUDE.md")) else ""
+ if agents_md: ok("docs/agents.md exists")
+ else: bad("docs/agents.md missing")
+ 
+@@ -171,6 +180,19 @@ for f in files:
+     else:
+         for section in ("## Owned artifacts","## Report contract","## Out of scope"):
+             if section not in txt: bad("body: factory-engineer seed missing '%s'" % section)
++    # Report contract: COMMANDS RUN must list every tool call, not only shell commands.
++    rc_part = txt.split("## Report contract", 1)[1] if "## Report contract" in txt else ""
++    if stem != "factory-engineer":
++        cr = [l for l in rc_part.splitlines() if l.startswith("COMMANDS RUN:")]
++        if len(cr) == 1 and cr[0].strip() == COMMANDS_RUN_LINE:
++            ok("report contract: %s COMMANDS RUN lists every tool call" % stem)
++        else:
++            bad("report contract: %s COMMANDS RUN must be exactly %r (found %r)" % (stem, COMMANDS_RUN_LINE, cr))
++    else:
++        if "every tool call" in rc_part and "Read, Grep, Glob, and MCP calls" in rc_part:
++            ok("report contract: factory-engineer requires every tool call to be listed")
++        else:
++            bad("report contract: factory-engineer must require every tool call (including Read, Grep, Glob, and MCP calls) to be listed")
+     agents[stem] = {"tools": tools, "desc": desc, "body": txt, "name": name}
+ 
+ names = [agents[a]["name"] for a in agents]
+@@ -357,6 +379,13 @@ for h in hook_files:
+     elif h in sourced: ok("orphan check: %s is a library sourced by wired hooks" % h)
+     else: bad("orphan hook: %s is neither wired nor sourced" % h)
+     (ok if ("`.claude/hooks/%s`" % h) in agents_md or h == "lib-policy.sh" else bad)("hook %s documented in docs/agents.md" % h)
++test_files = sorted(os.path.basename(f) for f in glob.glob(os.path.join(proj,".claude/hooks/tests/*.sh")))
++(ok if test_files else bad)("hook tests present under .claude/hooks/tests/ (%s)" % ", ".join(test_files))
++for t in test_files:
++    (ok if ("`.claude/hooks/tests/%s`" % t) in agents_md else bad)("hook test %s documented in docs/agents.md" % t)
++# Roster-only artifact work: built-in and unknown agent types never do artifact work.
++for label, text in (("CLAUDE.md", cm_text), ("docs/agents.md", agents_md)):
++    (ok if "built-in agent types never do artifact work" in text else bad)("%s states built-in agent types never do artifact work" % label)
+ for need in ["guard-dangerous.sh","format-scala.sh","verify-tests-ran.sh","validate-agent-files.sh","guard-paths.sh"]:
+     (ok if need in wired else bad)("required hook wired: %s" % need)
+ pre = json.dumps(hooks.get("PreToolUse", []))
+@@ -493,6 +522,67 @@ allow|domain-engineer|mkdir -p modules/core/src/main/scala
+ allow|domain-engineer|rm -rf target
+ allow|experiment-engineer|scripts/run-experiment.sh --env dev --manifest experiments/exp-a/manifest.yaml
+ allow|factory-engineer|chmod +x .claude/hooks/guard-dangerous.sh
++block||echo ‘terraform destroy’
++block||echo “terraform apply”
++block||echo ＇terraform destroy＇
++block||echo „terraform destroy‟
++block||terra‘form’ destroy
++block||echo `terraform destroy`
++block||git push ‘--force’ origin main
++block||git push “-f” origin main
++block||git push `--force-with-lease`
++block||aws s3 rm ‘s3://scholarchain-raw’ --recursive
++block||aws dynamodb ‘delete-table’ --table-name RunLedger
++block||aws `emr` terminate-clusters --cluster-ids j-1
++block||git reset ‘--hard’ HEAD~1
++block||cat ‘.env’
++block||cat “config/.env.local”
++block||cat `.env`
++block||source ‘.env’
++block||bash docs/agent-runs/phase-01/hooktest.sh
++block||sh docs/agent-runs/phase-01/hooktest.sh
++block||./docs/agent-runs/phase-01/hooktest.sh
++block||docs/agent-runs/phase-01/hooktest.sh
++block||source docs/agent-runs/phase-01/hooktest.sh
++block||. docs/agent-runs/phase-01/hooktest.sh
++block||cd docs/agent-runs/phase-01 && bash hooktest.sh
++block||python3 docs/agent-runs/phase-01/probe.py
++block||/usr/bin/python3 docs/agent-runs/phase-01/probe.py
++block||node docs/agent-runs/x.js
++block||awk -f docs/agent-runs/x.awk input.txt
++block||bash -c "bash docs/agent-runs/phase-01/hooktest.sh"
++block||echo `bash docs/agent-runs/x.sh`
++block||echo $(bash docs/agent-runs/x.sh)
++block||bash < docs/agent-runs/x.sh
++block||cat docs/agent-runs/x.sh | bash
++block||ls docs/agent-runs/*.sh | xargs bash
++block||bash /tmp/x.sh
++block||/tmp/x.sh
++block||bash modules/core/run.sh
++block||bash scripts/unlisted.sh
++block|general-purpose|echo x > modules/core/src/main/scala/A.scala
++block|claude|cp a.txt modules/rag/x.txt
++block|Explore|touch docs/architecture.md
++block|unknown-agent|mkdir -p modules/spark/src
++block|general-purpose|echo x > docs/agent-runs/phase-02/human-gate.md
++block|general-purpose|git commit -m wip
++block|general-purpose|echo x > docs/agent-runs/phase-02/notes.md
++allow|general-purpose|echo x > $TMPDIR/notes.md
++allow|general-purpose|git status
++allow||echo ‘hello world’
++allow||bash .claude/hooks/validate-agent-files.sh
++allow||.claude/hooks/validate-agent-files.sh --no-probes
++allow||bash .claude/hooks/tests/hooktest.sh
++allow||scripts/check.sh
++allow||./scripts/check.sh
++allow||bash scripts/check.sh
++allow||bash -n docs/agent-runs/phase-01/hooktest.sh
++allow||cat docs/agent-runs/phase-01/hooktest.sh
++allow||python3 -c 'print(1)'
++allow||python3 - <<'X' import glob; print(sorted(glob.glob(".claude/agents/*.md"))) X
++allow||grep -E 'a|b/c' docs/agents.md
++allow||ls $(git rev-parse --show-toplevel)/docs
++allow||/bin/ls -la
+ EOF
+ 
+   P=guard-paths.sh
+@@ -541,9 +631,37 @@ allow|Write|build-engineer|modules/services/Dockerfile
+ block|Write|spark-engineer|.claude/.last-test-run
+ block|Write|hadoop-engineer|/etc/hosts
+ allow|Write|hadoop-engineer|TMP:scratch.txt
++block|Write|general-purpose|modules/core/src/main/scala/A.scala
++block|Edit|claude|modules/rag/src/main/scala/Rag.scala
++block|Write|Explore|docs/architecture.md
++block|Write|Plan|.claude/agents/code-reviewer.md
++block|Write|unknown-agent|modules/spark/src/main/scala/G.scala
++block|Write|general-purpose|docs/agent-runs/phase-02/notes.md
++block|Write|claude|docs/agent-runs/phase-02/notes.md
++block|Write|Explore|docs/agent-runs/phase-02/notes.md
++block|Write|unknown-agent|docs/agent-runs/phase-02/notes.md
++allow|Write|general-purpose|TMP:scratch.txt
++allow|Read|general-purpose|docs/agents.md
++block|Write|general-purpose|docs/agent-runs/phase-02/human-gate.md
++block|Write|claude|docs/agent-runs/phase-02/commit.txt
++allow|Write|factory-engineer|.claude/hooks/tests/hooktest.sh
++block|Write||.claude/hooks/tests/hooktest.sh
++block|Write|general-purpose|.claude/hooks/tests/hooktest.sh
+ EOF
+ fi
+ 
++# 14. Self-contained hook tests. Any failing check fails validation.
++if [ "$SELFTEST" = 1 ]; then
++  echo "== hook tests (.claude/hooks/tests/*.sh)"
++  for T in "$PROJ"/.claude/hooks/tests/*.sh; do
++    [ -e "$T" ] || { fail "no hook tests found under .claude/hooks/tests/"; break; }
++    TN="${T#$PROJ/}"
++    TOUT="$(CLAUDE_PROJECT_DIR="$PROJ" bash "$T" 2>&1)"; TRC=$?
++    printf '%s\n' "$TOUT" | sed 's/^/    /'
++    if [ "$TRC" -eq 0 ]; then pass "hook test passed: $TN"; else fail "hook test failed (rc=$TRC): $TN"; fi
++  done
++fi
++
+ echo "== summary: $PASSES shell-level passes, $FAILS shell-level failures (structural results above)"
+ if [ "$FAILS" -gt 0 ]; then
+   if [ "$MODE" = "hook" ]; then
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 7f08814..28d2e8b 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -53,6 +53,8 @@ Invariants:
+ - An agent asked to change another owner's artifact declines and names the owner. Hooks deny writes outside the writer's territory.
+ - Reviewers never write. Infrastructure authors never apply. Deployment operators never author.
+ - No agent approves its own work. Constitutional changes need human ratification and a fresh session.
++- Artifact work goes only to the roster agents defined in `.claude/agents/` and listed in `docs/agents.md`. Claude Code built-in agent types (such as `general-purpose`, `claude`, `Explore`, and `Plan`) and any unknown agent type are not roster agents: built-in agent types never do artifact work, and hooks deny them every repository write.
++- Only scripts listed in the script-authority table, plus the control-plane hooks and hook tests under `.claude/hooks/`, may be executed. Phase evidence under `docs/agent-runs/**` is never executable.
+ 
+ ## Engineering invariants
+ 
+diff --git a/docs/agents.md b/docs/agents.md
+index ba0af5a..be1a908 100644
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -8,6 +8,7 @@ This file is constitutional. It is owned by `factory-engineer` and takes effect
+ - **Subagents do not invoke one another.** No subagent has the `Agent` tool. All routing passes through the orchestrator (hub and spoke), so every hand-off is visible in the session record.
+ - Each subagent starts fresh with its role file, `CLAUDE.md` (which imports this file), the current work order, and any prior reports the orchestrator pastes into that work order. Agent reports, committed contracts, and repository artifacts are the only memory that crosses sessions.
+ - One project phase uses one fresh orchestrator session and normally one human-made commit.
++- **Artifact work goes only to roster agents.** Claude Code built-in agent types (for example `general-purpose`, `claude`, `Explore`, `Plan`, `statusline-setup`, and `claude-code-guide`) and any other agent type not in the roster below are outside this constitution, so built-in agent types never do artifact work. The orchestrator never routes a work order to them. The hooks give any non-roster agent type no write authority in the repository, including `docs/agent-runs/**`; only the system temporary directory is writable. Every subagent restriction, such as the git fence and script authority, still applies. Their output reaches the record only when the orchestrator writes it under `docs/agent-runs/**`.
+ 
+ ## Control rules
+ 
+@@ -65,6 +66,8 @@ The spec gives `build-engineer` the build structure and `dependency-updater` the
+ - A path with no matching entry has no owner. Every write to it is denied until `factory-engineer` proposes an amendment and a human ratifies it.
+ - `experiments/*/raw/**` is append-only: no `Edit`, and no `Write` over an existing file.
+ - Writes outside the repository are allowed only under the system temporary directory.
++- Globs are matched as shell `case` patterns, in which `*` also matches `/`. For example `.claude/hooks/*` covers `.claude/hooks/tests/hooktest.sh`.
++- Writer identity is the hook input's `agent_type`. An absent value is the orchestrator. A value that is not in the agent roster has no write authority in the repository.
+ 
+ <!-- ownership-map:begin -->
+ ```text
+@@ -172,6 +175,7 @@ scripts/cleanup.sh                none
+ 
+ - `*` means any subagent and the orchestrator. `none` means no tool call may run it. `scripts/cleanup.sh` needs explicit human invocation outside Claude Code.
+ - No tool call may run a script under `scripts/` that this table does not list.
++- **Executable locations.** A file may be executed as a program only when it is listed in this table, or when it is a control-plane hook or hook test under `.claude/hooks/` (for example `bash .claude/hooks/validate-agent-files.sh`). Every other file is refused, including phase evidence under `docs/agent-runs/**`, other repository files, and files in the temporary directory or elsewhere. This covers direct execution (`./path`, `path`, absolute paths), `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `source`, `.`, interpreters given a file (`python`, `node`, `ruby`, `perl`, `php`, `lua`, `osascript`, `awk -f`, and others), input redirects into a shell or interpreter, and `-c` strings. A shell or interpreter that would read its program from a pipe or process substitution, or that runs under `xargs`, is refused. Inline code (`python3 -c`, `node -e`, a heredoc) stays visible in the command and is allowed.
+ - `incident-responder`'s approved bounded recovery actions are exactly the `scripts/smoke-test.sh` re-verification above plus read-only diagnosis. Any other recovery action needs a constitutional amendment.
+ 
+ ## Lifecycle-to-agent routing
+@@ -245,11 +249,12 @@ Version pinning: every server is pinned to an exact release. Docker images are p
+ 
+ | Hook | Event and matcher | Policy |
+ |---|---|---|
+-| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Enforces script authority, approved environments, and per-agent shell fences. |
+-| `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. |
++| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations, approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types. |
++| `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. |
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+ | `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. |
+-| `.claude/hooks/validate-agent-files.sh` | PostToolUse `--hook` on constitutional edits; also run by hand | Validates JSON, hook syntax and executable bits, hook wiring, agent frontmatter, tool fences, unique names, ownership map, routing table, commands, and guard probes. |
++| `.claude/hooks/validate-agent-files.sh` | PostToolUse `--hook` on constitutional edits; also run by hand | Validates JSON, hook and hook-test syntax and executable bits, hook wiring, agent frontmatter, tool fences, report contracts (`COMMANDS RUN` lists every tool call), unique names, ownership map, routing table, commands, and guard probes, then runs every hook test under `.claude/hooks/tests/` and fails if any check fails. `--no-probes` and `--no-selftest` skip the probes and the hook tests. |
++| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
+ 
+ Run all validations at any time with `bash .claude/hooks/validate-agent-files.sh`.
+ 
+@@ -259,7 +264,7 @@ Naming constraint: the secret-path guard treats any directory named `secrets/` o
+ 
+ Accepted by the human architect on 2026-10-28. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
+ 
+-1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased, quotes removed), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the `Grep` tool to search for such text, and the `Write` or `Edit` tool to create files containing it.
++1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the `Grep` tool to search for such text, and the `Write` or `Edit` tool to create files containing it.
+ 2. **Shell-only edits are not recorded by the stop hook.** `verify-tests-ran.sh` records source edits made through `Write`, `Edit`, and `MultiEdit`. A file changed only through a shell command does not make that agent's test marker stale.
+ 3. **Shell ownership checks are heuristic.** `guard-dangerous.sh` checks redirect targets, `tee`, and the operands of `rm`, `mv`, `cp`, `touch`, `mkdir`, `ln`, and `chmod` against the ownership map. It blocks `sed -i`, `perl -i`, `patch`, `ed`, and `dd`. Writes made by other programs, for example a script or interpreter writing files, are not seen. `cd` is tracked only within a single command. The `guard-paths.sh` fence on file tools and `code-reviewer`'s ownership audit of every diff remain the main controls.
+ 4. **Directories named `secrets/` or `.secrets/` are treated as secret material.** Reads and writes under them are denied for every agent, so source directories must use other names (see the naming constraint above).
+@@ -268,3 +273,5 @@ Accepted by the human architect on 2026-10-28. These are known properties of the
+ 7. **Per-agent fences depend on `agent_type` in hook input.** They read the `agent_type` field (verified in Claude Code 2.1.312). A client that omits it is treated as the orchestrator, which is the more restricted write identity.
+ 8. **Hooks load live.** Claude Code applied `.claude/settings.json` as soon as it was written, so hook and permission changes can take effect in a running session before ratification. Ratification and a session restart are still required for a change to count as constitutional.
+ 9. **Reviewer verification is read-only.** `code-reviewer` has no shell, so its verdicts rely on test output that the orchestrator pastes into the work order.
++10. **Executable-location checks are heuristic.** `guard-dangerous.sh` recognizes program files by command position and by the shells and interpreters listed under "Executable locations". It does not see programs started by other tools (`make`, `npm`, `npx`, `sbt` tasks, `docker`, `git` hooks or aliases, `find -exec`, `scala-cli`, `java` single-file sources, `env -S`), files run by inline interpreter code (`python3 -c`, `node -e`), or a command word that starts with a command substitution such as `$(cmd)/run`. A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright.
++11. **Unicode normalization covers a fixed character list.** Covered quote-like characters: U+2018, U+2019, U+201A, U+201B, U+201C, U+201D, U+201E, U+201F, U+2032, U+2033, U+2035, U+2036, U+2039, U+203A, U+00AB, U+00BB, U+00B4, U+02B9, U+02BA, U+02BB, U+02BC, U+02C8, U+FF02, U+FF07, U+FF40, U+300C, U+300D, U+301D, U+301E, U+301F. Unicode spaces become spaces and zero-width characters are deleted. Look-alike letters (for example fullwidth or Cyrillic letters) are not normalized; bash does not run them as the ASCII command either.
+diff --git a/.claude/hooks/tests/hooktest.sh b/.claude/hooks/tests/hooktest.sh
+new file mode 100755
+index 0000000..0710288
+--- /dev/null
++++ b/.claude/hooks/tests/hooktest.sh
+@@ -0,0 +1,165 @@
++#!/usr/bin/env bash
++# hooktest.sh - self-contained behavioral tests for format-scala.sh, verify-tests-ran.sh,
++# and validate-agent-files.sh --hook, including validation of mutated negative copies.
++# Owner: factory-engineer. Constitutional. Run by validate-agent-files.sh, or by hand:
++#
++#   bash .claude/hooks/tests/hooktest.sh
++#
++# Every fixture lives under one fresh mktemp directory in the system temporary directory.
++# The script removes only that directory on exit, never writes to the repository, and
++# never refers to any other session's files. A stub 'sbt' on PATH keeps results
++# independent of whether sbt is installed.
++# Exit 0 = every check passed. Exit 1 = at least one check failed.
++set -u
++
++H="$(cd "$(dirname "$0")/.." && pwd)"
++REPO="${CLAUDE_PROJECT_DIR:-$(cd "$H/../.." && pwd)}"
++BASE="${TMPDIR:-/tmp}"; BASE="${BASE%/}"
++WORK="$(mktemp -d "$BASE/scholarchain-hooktest.XXXXXX")" || { echo "FAIL  hooktest: mktemp failed under $BASE"; exit 1; }
++case "$WORK" in
++  "$BASE"/scholarchain-hooktest.?*) ;;
++  *) echo "FAIL  hooktest: unexpected temporary directory '$WORK'"; exit 1 ;;
++esac
++cleanup() {
++  case "$WORK" in
++    "$BASE"/scholarchain-hooktest.?*) rm -rf "$WORK" ;;
++  esac
++}
++trap cleanup EXIT INT TERM
++export SC_HOOKTEST_ACTIVE=1   # tells validate-agent-files.sh not to recurse into this script
++
++command -v python3 >/dev/null 2>&1 || { echo "FAIL  hooktest: python3 is required"; exit 1; }
++
++FAILS=0; PASSES=0
++ERR="$WORK/err.txt"
++: > "$ERR"
++check() {
++  # check <name> <expected-rc> <actual-rc>
++  if [ "$3" = "$2" ]; then
++    PASSES=$((PASSES+1)); echo "PASS  hooktest: $1 (rc=$3)"
++  else
++    FAILS=$((FAILS+1)); echo "FAIL  hooktest: $1 (expected rc=$2, got rc=$3)"
++    sed 's/^/      /' "$ERR" | head -8
++  fi
++}
++check_grep() {
++  # check_grep <name> <ere> <file>
++  if grep -Eq -- "$2" "$3"; then
++    PASSES=$((PASSES+1)); echo "PASS  hooktest: $1"
++  else
++    FAILS=$((FAILS+1)); echo "FAIL  hooktest: $1 (no line matching /$2/)"
++  fi
++}
++payload() {
++  # payload <json-template> : substitutes @P@ and @REPO@ and re-serializes as compact JSON.
++  python3 -c 'import json,sys
++t = sys.argv[1].replace("@P@", sys.argv[2]).replace("@REPO@", sys.argv[3])
++print(json.dumps(json.loads(t)))' "$1" "$P" "$REPO"
++}
++
++# --- Fixtures ----------------------------------------------------------------------
++P="$WORK/proj"
++mkdir -p "$P/modules/core/src/main/scala" "$P/.claude" "$P/docs" "$WORK/bin" "$WORK/tmp"
++cp "$REPO/docs/agents.md" "$P/docs/agents.md"
++printf 'object A\n' > "$P/modules/core/src/main/scala/A.scala"
++touch -t 202601010000 "$P/modules/core/src/main/scala/A.scala"
++printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"; chmod +x "$WORK/bin/sbt"   # failing tests
++export PATH="$WORK/bin:$PATH"
++export TMPDIR="$WORK/tmp"   # verify-tests-ran.sh keeps its per-session state here
++
++echo "== hooktest: fixtures under $WORK"
++
++# --- format-scala.sh ---------------------------------------------------------------
++payload '{"tool_name":"Write","tool_input":{"file_path":"@P@/docs/agents.md"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$H/format-scala.sh" 2>"$ERR"
++check "format-scala: non-Scala file is a no-op" 0 $?
++payload '{"tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/A.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$H/format-scala.sh" 2>"$ERR"
++check "format-scala: Scala file without scalafmt or .scalafmt.conf exits 0" 0 $?
++
++# --- verify-tests-ran.sh -----------------------------------------------------------
++payload '{"session_id":"t1","agent_id":"s1","cwd":"@P@","tool_name":"Edit","tool_input":{"file_path":"@P@/modules/core/src/main/scala/A.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" record 2>"$ERR"
++check "verify-tests-ran: record a source edit" 0 $?
++
++STOP='{"session_id":"t1","agent_id":"s1","agent_type":"domain-engineer","last_assistant_message":"STATUS: COMPLETE"}'
++STOPB='{"session_id":"t1","agent_id":"s1","agent_type":"domain-engineer","last_assistant_message":"STATUS: BLOCKED-ON\nBLOCKED-ON OWNER: build-engineer"}'
++STOPR='{"session_id":"t1","agent_id":"r1","agent_type":"code-reviewer","last_assistant_message":"VERDICT: APPROVE"}'
++
++payload "$STOP" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: no build.sbt yet warns and allows" 0 $?
++
++printf 'ThisBuild / scalaVersion := "3.3.4"\n' > "$P/build.sbt"
++payload "$STOP" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: stale (no marker) and sbt check fails -> block" 2 $?
++
++payload "$STOPB" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: stale but agent reports BLOCKED-ON -> allow" 0 $?
++
++touch -t 202601010100 "$P/.claude/.last-test-run"
++payload "$STOP" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: marker newer than edits -> allow" 0 $?
++
++printf 'object A2\n' >> "$P/modules/core/src/main/scala/A.scala"
++touch -t 202601010200 "$P/modules/core/src/main/scala/A.scala"
++payload "$STOP" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: edited after marker and sbt check fails -> block" 2 $?
++
++printf '#!/bin/sh\nexit 0\n' > "$WORK/bin/sbt"   # passing tests
++payload "$STOP" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: edited after marker but sbt check passes -> allow" 0 $?
++printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
++
++payload "$STOPR" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
++check "verify-tests-ran: non-editing reviewer -> allow" 0 $?
++
++# --- validate-agent-files.sh --hook --------------------------------------------------
++payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook >/dev/null 2>"$ERR"
++check "validate --hook: non-constitutional path exits 0 immediately" 0 $?
++
++payload '{"tool_name":"Edit","tool_input":{"file_path":"@REPO@/docs/agents.md"}}' \
++  | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook --no-probes >/dev/null 2>"$ERR"
++RC=$?
++check "validate --hook: constitutional path on the real repository passes" 0 "$RC"
++if grep -q '^FAIL' "$ERR"; then
++  FAILS=$((FAILS+1)); echo "FAIL  hooktest: real repository validation printed FAIL lines:"; grep '^FAIL' "$ERR" | sed 's/^/      /'
++fi
++
++# Negative copies of the control plane, each with one deliberate defect.
++make_copy() {
++  # make_copy <dir>
++  mkdir -p "$1/.claude" "$1/docs"
++  cp -R "$REPO/.claude/agents" "$REPO/.claude/hooks" "$REPO/.claude/commands" "$1/.claude/"
++  cp "$REPO/.claude/settings.json" "$1/.claude/settings.json"
++  cp "$REPO/CLAUDE.md" "$1/CLAUDE.md"
++  cp "$REPO/docs/agents.md" "$1/docs/agents.md"
++  cp "$REPO/.mcp.json" "$1/.mcp.json"
++}
++mutate() {
++  # mutate <file> <sed-expression> : rewrite a fixture file (never a repository file).
++  case "$1" in "$WORK"/*) ;; *) echo "FAIL  hooktest: refusing to mutate '$1' outside $WORK"; exit 1 ;; esac
++  sed -e "$2" "$1" > "$1.new" && mv "$1.new" "$1"
++}
++
++N1="$WORK/neg-reviewer-write"
++make_copy "$N1"
++mutate "$N1/.claude/agents/code-reviewer.md" 's/^tools: Read, Grep, Glob$/tools: Read, Grep, Glob, Write, Bash/'
++check_grep "negative copy 1: code-reviewer was given Write and Bash" '^tools: Read, Grep, Glob, Write, Bash$' "$N1/.claude/agents/code-reviewer.md"
++payload "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$N1/.claude/agents/code-reviewer.md\"}}" \
++  | CLAUDE_PROJECT_DIR="$N1" "$H/validate-agent-files.sh" --hook --no-probes >/dev/null 2>"$ERR"
++check "validate --hook: mutated copy 1 (reviewer with write tools) fails" 2 $?
++check_grep "validate --hook: mutated copy 1 reports the reviewer fence" '^FAIL .*fence: code-reviewer has no Write' "$ERR"
++
++N2="$WORK/neg-report-contract"
++make_copy "$N2"
++mutate "$N2/.claude/agents/domain-engineer.md" 's/^COMMANDS RUN:.*$/COMMANDS RUN:/'
++check_grep "negative copy 2: domain-engineer COMMANDS RUN contract reverted" '^COMMANDS RUN:$' "$N2/.claude/agents/domain-engineer.md"
++payload "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$N2/.claude/agents/domain-engineer.md\"}}" \
++  | CLAUDE_PROJECT_DIR="$N2" "$H/validate-agent-files.sh" --hook --no-probes >/dev/null 2>"$ERR"
++check "validate --hook: mutated copy 2 (weak COMMANDS RUN contract) fails" 2 $?
++check_grep "validate --hook: mutated copy 2 reports the report-contract check" '^FAIL .*domain-engineer.*COMMANDS RUN' "$ERR"
++
++echo "== hooktest summary: $PASSES passed, $FAILS failed"
++[ "$FAILS" -eq 0 ] || exit 1
++exit 0

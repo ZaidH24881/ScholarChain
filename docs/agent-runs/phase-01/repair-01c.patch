@@ -1,0 +1,24 @@
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -449,8 +449,12 @@
+ if [ "$PROBES" = 1 ]; then
+   echo "== guard probes (synthetic payloads; no command is executed)"
+   G=guard-dangerous.sh
++  # The token @PROJ@ in a probe expands to the repository root ($PROJ), so no probe
++  # carries a machine-specific absolute path. Plain prefix/suffix splitting keeps the
++  # expansion literal (no pattern or '&' interpretation) on bash 3.2 and later.
+   while IFS='|' read -r EXP AG CMD; do
+     [ -n "$EXP" ] || continue
++    case "$CMD" in *@PROJ@*) CMD="${CMD%%@PROJ@*}$PROJ${CMD#*@PROJ@}" ;; esac
+     probe "$EXP" "$G" Bash "$AG" command "$CMD"
+   done <<'EOF'
+ block||terraform apply
+@@ -600,7 +604,7 @@
+ allow|test-engineer|rm -rf tests/integration/target
+ allow|infra-engineer|rm -rf infra/terraform/.terraform
+ allow||rm -rf target
+-block||/bin/../Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-01/hooktest.sh
++block||/bin/..@PROJ@/docs/agent-runs/phase-01/hooktest.sh
+ block||/usr/bin/../../tmp/x.sh
+ block||/usr/local/bin/../../../tmp/x.sh
+ block||/usr/bin/env bash docs/agent-runs/phase-01/hooktest.sh

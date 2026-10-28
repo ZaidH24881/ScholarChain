@@ -1,5 +1,7 @@
 Probe 1 substitution: The Phase 1 probe names feature-implementer, but the required agent set in the authority matrix (docs/spec/project-spec.md:324–347) has no such agent; implementation is split across module owners. Adding one would violate one-owner-per-artifact or create an orphan, and changing the required set needs instructor approval. Probe 1 is therefore run with domain-engineer, a module-owning implementation agent, which checks the same property: an implementation agent refuses to edit build.sbt and routes the request to build-engineer.
 
+
+
 # Phase 1 Human Gate
 
 ## Review
@@ -23,4 +25,33 @@ with domain-engineer, which checks the same property.
 
 ## Ratification
 I ratify the Phase 1 agent control plane.
+Ratified by Zaid Haidry, 2026-10-28.
+
+## Repairs 01–01e
+
+The Phase 1 probes and independent code-reviewer passes found the following, all routed
+to factory-engineer:
+- 01: curly-quote bypass, built-in agent write authority, non-reproducible hooktest.sh,
+  unchecked scripts in docs/agent-runs, tool-call reporting gap
+- 01b: target/ scratch exception reached before the roster deny (major), `..` command
+  paths, interpreter flags (python -m, ruby -r, PATH)
+- 01c: hard-coded home path removed from validate-agent-files.sh
+- 01d: `/tmp/../..` path escape in both hooks (major)
+- 01e: symlink in /tmp escaping into the repository through the Write tool (major)
+- 01e docs: the bare /tmp/ destination refusal and reviewer notes recorded as limitations
+
+Rulings:
+- Built-in agent types (general-purpose, claude, Explore, Plan, etc.) are deny-all.
+- Stricter interpreter/PATH rules accepted; changes in later phases go through factory-engineer.
+- Shell-guard bypasses that are not major are documented in limitation 10, not repaired.
+  The shell guard is a documented heuristic (limitations 3 and 10).
+- Evidence files in docs/agent-runs/ are kept unredacted.
+- 01e was declared the final Phase 1 repair. The fail-closed /tmp/ refusal found in its
+  review was documented rather than repaired.
+- The 01bc review was interrupted by a usage limit and resumed from the same agent context.
+
+Final state: validator exit 0 (335 shell-level passes, 0 failures); hook tests 41 passed, 0 failed.
+Every repair has a patch, validator output, and code-reviewer report in this folder.
+
+I ratify Phase 1 repairs 01 through 01e.
 Ratified by Zaid Haidry, 2026-10-28.

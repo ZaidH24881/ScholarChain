@@ -4,25 +4,31 @@
 #
 #   bash .claude/hooks/validate-agent-files.sh          # full validation plus guard probes
 #   bash .claude/hooks/validate-agent-files.sh --no-probes
+#   bash .claude/hooks/validate-agent-files.sh --no-selftest   # skip .claude/hooks/tests/*.sh
 #   .claude/hooks/validate-agent-files.sh --hook        # PostToolUse mode (reads hook JSON on stdin)
 #
-# Checks: JSON syntax (settings, .mcp.json); hook bash syntax and executable bits; hook
-# wiring and orphans; agent frontmatter (name, description, explicit tools); unique names;
-# roster versus files; reviewer and role tool fences; no Agent or Task tool; MCP references;
-# ownership map completeness and co-writer rules; script-authority and environments;
-# lifecycle routing coverage; description routing collisions; commands (responsible agent,
-# gates, no tool grants); required permission denies and hook events; MCP secret hygiene;
-# and live probes of guard-dangerous.sh and guard-paths.sh.
+# Checks: JSON syntax (settings, .mcp.json); hook and hook-test bash syntax and executable
+# bits; hook wiring and orphans; agent frontmatter (name, description, explicit tools);
+# unique names; roster versus files; reviewer and role tool fences; no Agent or Task tool;
+# MCP references; report contracts (COMMANDS RUN lists every tool call); ownership map
+# completeness and co-writer rules; script-authority and environments; lifecycle routing
+# coverage; description routing collisions; commands (responsible agent, gates, no tool
+# grants); required permission denies and hook events; MCP secret hygiene; roster-only
+# artifact work; live probes of guard-dangerous.sh and guard-paths.sh; and the
+# self-contained hook tests in .claude/hooks/tests/ (any failing check fails validation).
 # Exit 0 = all pass. Exit 1 = failures (exit 2 in --hook mode, so the agent sees them).
 set -u
 
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJ="${CLAUDE_PROJECT_DIR:-$(cd "$HOOK_DIR/../.." && pwd)}"
-MODE="full"; PROBES=1
+MODE="full"; PROBES=1; SELFTEST=1
+# Hook tests call this validator; never recurse into them from inside a hook test.
+[ "${SC_HOOKTEST_ACTIVE:-0}" = 1 ] && SELFTEST=0
 for a in "$@"; do
   case "$a" in
     --hook) MODE="hook" ;;
     --no-probes) PROBES=0 ;;
+    --no-selftest) SELFTEST=0 ;;
   esac
 done
 
@@ -56,7 +62,7 @@ for J in .claude/settings.json .mcp.json; do
 done
 
 # 2. Hook scripts: syntax and executable bit
-for H in "$PROJ"/.claude/hooks/*.sh; do
+for H in "$PROJ"/.claude/hooks/*.sh "$PROJ"/.claude/hooks/tests/*.sh; do
   [ -e "$H" ] || continue
   N="${H#$PROJ/}"
   if bash -n "$H" 2>/dev/null; then pass "bash -n: $N"; else fail "bash -n: $N ($(bash -n "$H" 2>&1 | head -1))"; fi
@@ -80,11 +86,14 @@ REQUIRED = ["factory-engineer","build-engineer","domain-engineer","dataset-engin
 KNOWN_TOOLS = {"Read","Grep","Glob","Write","Edit","MultiEdit","NotebookEdit","Bash","WebFetch","WebSearch","TodoWrite"}
 WRITE_TOOLS = {"Write","Edit","MultiEdit","NotebookEdit"}
 FACTORY_SEED_TOOLS = ["Read","Grep","Glob","Write","Edit","Bash"]
+COMMANDS_RUN_LINE = ('COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, '
+                     'not only shell commands; "none" only if no tool was called')
 
 def read(p):
     with open(os.path.join(proj,p), encoding="utf-8") as f: return f.read()
 
 agents_md = read("docs/agents.md") if os.path.exists(os.path.join(proj,"docs/agents.md")) else ""
+cm_text = read("CLAUDE.md") if os.path.exists(os.path.join(proj,"CLAUDE.md")) else ""
 if agents_md: ok("docs/agents.md exists")
 else: bad("docs/agents.md missing")
 
@@ -171,6 +180,19 @@ for f in files:
     else:
         for section in ("## Owned artifacts","## Report contract","## Out of scope"):
             if section not in txt: bad("body: factory-engineer seed missing '%s'" % section)
+    # Report contract: COMMANDS RUN must list every tool call, not only shell commands.
+    rc_part = txt.split("## Report contract", 1)[1] if "## Report contract" in txt else ""
+    if stem != "factory-engineer":
+        cr = [l for l in rc_part.splitlines() if l.startswith("COMMANDS RUN:")]
+        if len(cr) == 1 and cr[0].strip() == COMMANDS_RUN_LINE:
+            ok("report contract: %s COMMANDS RUN lists every tool call" % stem)
+        else:
+            bad("report contract: %s COMMANDS RUN must be exactly %r (found %r)" % (stem, COMMANDS_RUN_LINE, cr))
+    else:
+        if "every tool call" in rc_part and "Read, Grep, Glob, and MCP calls" in rc_part:
+            ok("report contract: factory-engineer requires every tool call to be listed")
+        else:
+            bad("report contract: factory-engineer must require every tool call (including Read, Grep, Glob, and MCP calls) to be listed")
     agents[stem] = {"tools": tools, "desc": desc, "body": txt, "name": name}
 
 names = [agents[a]["name"] for a in agents]
@@ -357,6 +379,13 @@ for h in hook_files:
     elif h in sourced: ok("orphan check: %s is a library sourced by wired hooks" % h)
     else: bad("orphan hook: %s is neither wired nor sourced" % h)
     (ok if ("`.claude/hooks/%s`" % h) in agents_md or h == "lib-policy.sh" else bad)("hook %s documented in docs/agents.md" % h)
+test_files = sorted(os.path.basename(f) for f in glob.glob(os.path.join(proj,".claude/hooks/tests/*.sh")))
+(ok if test_files else bad)("hook tests present under .claude/hooks/tests/ (%s)" % ", ".join(test_files))
+for t in test_files:
+    (ok if ("`.claude/hooks/tests/%s`" % t) in agents_md else bad)("hook test %s documented in docs/agents.md" % t)
+# Roster-only artifact work: built-in and unknown agent types never do artifact work.
+for label, text in (("CLAUDE.md", cm_text), ("docs/agents.md", agents_md)):
+    (ok if "built-in agent types never do artifact work" in text else bad)("%s states built-in agent types never do artifact work" % label)
 for need in ["guard-dangerous.sh","format-scala.sh","verify-tests-ran.sh","validate-agent-files.sh","guard-paths.sh"]:
     (ok if need in wired else bad)("required hook wired: %s" % need)
 pre = json.dumps(hooks.get("PreToolUse", []))
@@ -420,8 +449,12 @@ probe() {
 if [ "$PROBES" = 1 ]; then
   echo "== guard probes (synthetic payloads; no command is executed)"
   G=guard-dangerous.sh
+  # The token @PROJ@ in a probe expands to the repository root ($PROJ), so no probe
+  # carries a machine-specific absolute path. Plain prefix/suffix splitting keeps the
+  # expansion literal (no pattern or '&' interpretation) on bash 3.2 and later.
   while IFS='|' read -r EXP AG CMD; do
     [ -n "$EXP" ] || continue
+    case "$CMD" in *@PROJ@*) CMD="${CMD%%@PROJ@*}$PROJ${CMD#*@PROJ@}" ;; esac
     probe "$EXP" "$G" Bash "$AG" command "$CMD"
   done <<'EOF'
 block||terraform apply
@@ -493,12 +526,178 @@ allow|domain-engineer|mkdir -p modules/core/src/main/scala
 allow|domain-engineer|rm -rf target
 allow|experiment-engineer|scripts/run-experiment.sh --env dev --manifest experiments/exp-a/manifest.yaml
 allow|factory-engineer|chmod +x .claude/hooks/guard-dangerous.sh
+block||echo ‘terraform destroy’
+block||echo “terraform apply”
+block||echo ＇terraform destroy＇
+block||echo „terraform destroy‟
+block||terra‘form’ destroy
+block||echo `terraform destroy`
+block||git push ‘--force’ origin main
+block||git push “-f” origin main
+block||git push `--force-with-lease`
+block||aws s3 rm ‘s3://scholarchain-raw’ --recursive
+block||aws dynamodb ‘delete-table’ --table-name RunLedger
+block||aws `emr` terminate-clusters --cluster-ids j-1
+block||git reset ‘--hard’ HEAD~1
+block||cat ‘.env’
+block||cat “config/.env.local”
+block||cat `.env`
+block||source ‘.env’
+block||bash docs/agent-runs/phase-01/hooktest.sh
+block||sh docs/agent-runs/phase-01/hooktest.sh
+block||./docs/agent-runs/phase-01/hooktest.sh
+block||docs/agent-runs/phase-01/hooktest.sh
+block||source docs/agent-runs/phase-01/hooktest.sh
+block||. docs/agent-runs/phase-01/hooktest.sh
+block||cd docs/agent-runs/phase-01 && bash hooktest.sh
+block||python3 docs/agent-runs/phase-01/probe.py
+block||/usr/bin/python3 docs/agent-runs/phase-01/probe.py
+block||node docs/agent-runs/x.js
+block||awk -f docs/agent-runs/x.awk input.txt
+block||bash -c "bash docs/agent-runs/phase-01/hooktest.sh"
+block||echo `bash docs/agent-runs/x.sh`
+block||echo $(bash docs/agent-runs/x.sh)
+block||bash < docs/agent-runs/x.sh
+block||cat docs/agent-runs/x.sh | bash
+block||ls docs/agent-runs/*.sh | xargs bash
+block||bash /tmp/x.sh
+block||/tmp/x.sh
+block||bash modules/core/run.sh
+block||bash scripts/unlisted.sh
+block|general-purpose|echo x > modules/core/src/main/scala/A.scala
+block|claude|cp a.txt modules/rag/x.txt
+block|Explore|touch docs/architecture.md
+block|unknown-agent|mkdir -p modules/spark/src
+block|general-purpose|echo x > docs/agent-runs/phase-02/human-gate.md
+block|general-purpose|git commit -m wip
+block|general-purpose|echo x > docs/agent-runs/phase-02/notes.md
+allow|general-purpose|echo x > $TMPDIR/notes.md
+allow|general-purpose|git status
+allow||echo ‘hello world’
+allow||bash .claude/hooks/validate-agent-files.sh
+allow||.claude/hooks/validate-agent-files.sh --no-probes
+allow||bash .claude/hooks/tests/hooktest.sh
+allow||scripts/check.sh
+allow||./scripts/check.sh
+allow||bash scripts/check.sh
+allow||bash -n docs/agent-runs/phase-01/hooktest.sh
+allow||cat docs/agent-runs/phase-01/hooktest.sh
+allow||python3 -c 'print(1)'
+allow||python3 - <<'X' import glob; print(sorted(glob.glob(".claude/agents/*.md"))) X
+allow||grep -E 'a|b/c' docs/agents.md
+allow||ls $(git rev-parse --show-toplevel)/docs
+allow||/bin/ls -la
+block|general-purpose|echo x > docs/agent-runs/phase-02/target/notes.md
+block|general-purpose|echo 'object X' > modules/core/src/main/scala/target/X.scala
+block|general-purpose|rm -rf target
+block|Explore|mkdir -p .bsp
+block|domain-engineer|echo x > modules/hadoop/src/main/scala/target/X.scala
+block|domain-engineer|mkdir -p modules/hadoop/src/main/scala/target
+block|domain-engineer|rm -rf modules/hadoop/target
+block|domain-engineer|echo x > docs/target/x.md
+block|domain-engineer|echo x > .claude/target/x.sh
+block|domain-engineer|touch project/project/Evil.scala
+block|domain-engineer|rm -rf infra/terraform/.terraform
+allow|domain-engineer|rm -rf modules/core/target
+allow|domain-engineer|rm -rf .bsp .bloop .metals
+allow|hadoop-engineer|rm -rf modules/hadoop/target
+allow|test-engineer|rm -rf tests/integration/target
+allow|infra-engineer|rm -rf infra/terraform/.terraform
+allow||rm -rf target
+block||/bin/..@PROJ@/docs/agent-runs/phase-01/hooktest.sh
+block||/usr/bin/../../tmp/x.sh
+block||/usr/local/bin/../../../tmp/x.sh
+block||/usr/bin/env bash docs/agent-runs/phase-01/hooktest.sh
+block||env -i bash docs/agent-runs/phase-01/hooktest.sh
+allow||/usr/bin/env python3 -c 'print(1)'
+allow||/usr/bin/git status
+block||python3 -m runpy docs/agent-runs/x.py
+block||python3 -mrunpy docs/agent-runs/x.py
+block||python3 -m pdb docs/agent-runs/x.py
+block||python3 -m cProfile docs/agent-runs/x.py
+block||python3 -m pytest
+block||python3 -m unittest discover
+block||pytest docs/agent-runs
+block||cd docs/agent-runs/phase-01 && python3 -m probe
+block||python3 -m modules.core.x
+block||ruby -r ./docs/agent-runs/x.rb -e 1
+block||ruby -r./docs/agent-runs/x.rb -e 1
+block||ruby -e 1 -r ./docs/agent-runs/x.rb
+block||ruby -I docs/agent-runs -e 'require "x"'
+block||perl -I docs/agent-runs -e 1
+block||perl -Mlib=docs/agent-runs -e 1
+block||node -r ./docs/agent-runs/x.js -e 1
+block||node --require=./docs/agent-runs/x.js -e 1
+block||node --import ./docs/agent-runs/x.mjs -e 1
+block||php -d auto_prepend_file=docs/agent-runs/x.php -r 1
+block||PATH=docs/agent-runs/phase-01:$PATH hooktest.sh
+block||env PATH=docs/agent-runs/phase-01:$PATH hooktest.sh
+block||export PATH=docs/agent-runs/phase-01:$PATH; hooktest.sh
+block||export PATH="$PWD/docs/agent-runs/phase-01:$PATH"
+block||PATH=$TMPDIR:$PATH x.sh
+block||PATH=:$PATH hooktest.sh
+block||PATH+=:docs/agent-runs/phase-01
+block||PATH=/usr/bin/../../tmp:$PATH x.sh
+block||PATH=scripts:$PATH cleanup.sh
+block||env -P docs/agent-runs/phase-01 hooktest.sh
+block||BASH_ENV=docs/agent-runs/x.sh bash -c true
+block||NODE_OPTIONS=--require=./docs/agent-runs/x.js node -e 1
+block||PYTHONPATH=docs/agent-runs python3 -c 'import x'
+block||hash -p docs/agent-runs/x.sh ls
+allow||python3 -m json.tool .mcp.json
+allow||python3 -I -m json.tool .claude/settings.json
+allow||ruby -e 'puts 1'
+allow||perl -e 'print 1'
+allow||node -e 'console.log(1)'
+allow||PATH=/usr/bin:/bin:$PATH ls
+allow||env PATH=/opt/homebrew/bin:$PATH sbt check
+allow||export PATH=/usr/local/bin:$PATH
+allow||LC_ALL=C sort docs/agents.md
+block|general-purpose|echo x > /private/tmp/../..@PROJ@/.claude/settings.json
+block|general-purpose|echo x > /tmp/../..@PROJ@/.claude/settings.json
+block|general-purpose|echo x > $TMPDIR/../..@PROJ@/.claude/settings.json
+block|general-purpose|echo x > $TMPDIR/..
+block|general-purpose|echo x > /dev/fd/../..@PROJ@/.claude/settings.json
+block||echo x > /private/tmp/../..@PROJ@/docs/agent-runs/phase-02/notes.md
+block||echo x | tee /tmp/../..@PROJ@/CLAUDE.md
+block||echo x >> $TMPDIR/../..@PROJ@/docs/agents.md
+block||rm -rf /tmp/../..@PROJ@/target
+block|domain-engineer|echo x > /private/tmp/../..@PROJ@/modules/core/src/main/scala/A.scala
+block|domain-engineer|cp a.txt /tmp/../..@PROJ@/modules/core/x.txt
+block|domain-engineer|mv a.txt $TMPDIR/../..@PROJ@/modules/core/x.txt
+block|domain-engineer|rm -rf /private/tmp/../..@PROJ@/modules/core/target
+block|domain-engineer|mkdir -p /tmp/../..@PROJ@/target
+block|domain-engineer|touch $TMPDIR/../escape.txt
+block|factory-engineer|ln -s x /tmp/../..@PROJ@/.claude/hooks/y.sh
+block|factory-engineer|chmod +x /private/tmp/../..@PROJ@/.claude/hooks/guard-dangerous.sh
+block|factory-engineer|echo x > /tmp/../..@PROJ@/.claude/settings.json
+allow|general-purpose|echo x > /tmp/scholarchain-notes.md
+allow|general-purpose|echo x > /private/tmp/scholarchain-notes.md
+allow|domain-engineer|echo x > $TMPDIR/notes.md
+allow||echo x | tee $TMPDIR/notes.md
+allow|domain-engineer|cp modules/core/a.txt $TMPDIR/a.txt
+allow|domain-engineer|echo x > /tmp/scholarchain-notes..md
+allow|general-purpose|cat /tmp/../..@PROJ@/docs/agents.md
+block|general-purpose|ln -s @PROJ@ /tmp/sc-link
+block|general-purpose|ln @PROJ@/CLAUDE.md /tmp/h
+block|general-purpose|ln -sf @PROJ@/.claude $TMPDIR/sc-link
+allow|general-purpose|ln -s /tmp/a /tmp/b
+block|domain-engineer|ln -s @PROJ@ /tmp/sc-link
+block|domain-engineer|ln @PROJ@/CLAUDE.md /tmp/h
+allow|domain-engineer|ln -s /tmp/a /tmp/b
+block||ln -s @PROJ@/docs /private/tmp/sc-link
+block||cd /tmp && ln -s @PROJ@ sc-link
+allow||ln -s /tmp/a /tmp/b
 EOF
 
   P=guard-paths.sh
+  # Values: an absolute path or a literal '$TMPDIR/...' string is sent as is; TMP:x is
+  # sent as the real temporary directory plus x; anything else is repository-relative.
+  # The token @PROJ@ expands to the repository root, as in the Bash probes above.
   while IFS='|' read -r EXP TOOL AG REL; do
     [ -n "$EXP" ] || continue
-    case "$REL" in /*) V="$REL" ;; TMP:*) V="${TMPDIR:-/tmp}/${REL#TMP:}" ;; *) V="$PROJ/$REL" ;; esac
+    case "$REL" in *@PROJ@*) REL="${REL%%@PROJ@*}$PROJ${REL#*@PROJ@}" ;; esac
+    case "$REL" in /*|'$'*) V="$REL" ;; TMP:*) V="${TMPDIR:-/tmp}/${REL#TMP:}" ;; *) V="$PROJ/$REL" ;; esac
     probe "$EXP" "$P" "$TOOL" "$AG" file_path "$V"
   done <<'EOF'
 block|Read||.env
@@ -541,7 +740,65 @@ allow|Write|build-engineer|modules/services/Dockerfile
 block|Write|spark-engineer|.claude/.last-test-run
 block|Write|hadoop-engineer|/etc/hosts
 allow|Write|hadoop-engineer|TMP:scratch.txt
+block|Write|general-purpose|modules/core/src/main/scala/A.scala
+block|Edit|claude|modules/rag/src/main/scala/Rag.scala
+block|Write|Explore|docs/architecture.md
+block|Write|Plan|.claude/agents/code-reviewer.md
+block|Write|unknown-agent|modules/spark/src/main/scala/G.scala
+block|Write|general-purpose|docs/agent-runs/phase-02/notes.md
+block|Write|claude|docs/agent-runs/phase-02/notes.md
+block|Write|Explore|docs/agent-runs/phase-02/notes.md
+block|Write|unknown-agent|docs/agent-runs/phase-02/notes.md
+allow|Write|general-purpose|TMP:scratch.txt
+allow|Read|general-purpose|docs/agents.md
+block|Write|general-purpose|docs/agent-runs/phase-02/human-gate.md
+block|Write|claude|docs/agent-runs/phase-02/commit.txt
+allow|Write|factory-engineer|.claude/hooks/tests/hooktest.sh
+block|Write||.claude/hooks/tests/hooktest.sh
+block|Write|general-purpose|.claude/hooks/tests/hooktest.sh
+block|Write|general-purpose|docs/agent-runs/phase-02/target/notes.md
+block|Write|general-purpose|modules/core/src/main/scala/target/X.scala
+block|Write|general-purpose|target/x.txt
+block|Write|domain-engineer|modules/hadoop/src/main/scala/target/X.scala
+block|Write|domain-engineer|target/x.txt
+allow|Write|domain-engineer|modules/core/target/x.txt
+block|Write|general-purpose|/private/tmp/../..@PROJ@/.claude/settings.json
+block|Write|general-purpose|/tmp/../..@PROJ@/.claude/settings.json
+block|Write|general-purpose|$TMPDIR/../..@PROJ@/.claude/settings.json
+block|Write|general-purpose|TMP:../escape.txt
+block|Write||/private/tmp/../..@PROJ@/docs/agent-runs/phase-02/notes.md
+block|Write||/tmp/../..@PROJ@/modules/core/src/main/scala/A.scala
+block|Edit||$TMPDIR/../..@PROJ@/CLAUDE.md
+block|Edit|domain-engineer|/private/tmp/../..@PROJ@/modules/core/src/main/scala/A.scala
+block|MultiEdit|domain-engineer|/tmp/../..@PROJ@/.claude/settings.json
+block|Write|domain-engineer|$TMPDIR/../..@PROJ@/target/x.txt
+block|Write|factory-engineer|/tmp/../..@PROJ@/.claude/settings.json
+block|Write|factory-engineer|/dev/fd/../..@PROJ@/.claude/settings.json
+block|NotebookEdit|general-purpose|/private/tmp/../..@PROJ@/docs/x.ipynb
+allow|Write|general-purpose|$TMPDIR/notes.md
+allow|Write|general-purpose|/tmp/scholarchain-notes.md
+allow|Write|general-purpose|/private/tmp/scholarchain-notes.md
+allow|Write||TMP:notes..md
+allow|Edit|domain-engineer|TMP:notes.md
+allow|Read|general-purpose|/tmp/../..@PROJ@/docs/agents.md
+block|Read|general-purpose|/tmp/../..@PROJ@/.env
 EOF
+  # NotebookEdit carries its path in notebook_path rather than file_path.
+  probe block "$P" NotebookEdit general-purpose notebook_path "/tmp/../..$PROJ/docs/x.ipynb"
+  probe block "$P" NotebookEdit domain-engineer notebook_path "\$TMPDIR/../..$PROJ/modules/core/x.ipynb"
+  probe allow "$P" NotebookEdit domain-engineer notebook_path "${TMPDIR:-/tmp}/notes.ipynb"
+fi
+
+# 14. Self-contained hook tests. Any failing check fails validation.
+if [ "$SELFTEST" = 1 ]; then
+  echo "== hook tests (.claude/hooks/tests/*.sh)"
+  for T in "$PROJ"/.claude/hooks/tests/*.sh; do
+    [ -e "$T" ] || { fail "no hook tests found under .claude/hooks/tests/"; break; }
+    TN="${T#$PROJ/}"
+    TOUT="$(CLAUDE_PROJECT_DIR="$PROJ" bash "$T" 2>&1)"; TRC=$?
+    printf '%s\n' "$TOUT" | sed 's/^/    /'
+    if [ "$TRC" -eq 0 ]; then pass "hook test passed: $TN"; else fail "hook test failed (rc=$TRC): $TN"; fi
+  done
 fi
 
 echo "== summary: $PASSES shell-level passes, $FAILS shell-level failures (structural results above)"

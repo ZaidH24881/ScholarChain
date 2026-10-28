@@ -1,0 +1,446 @@
+--- a/.claude/hooks/lib-policy.sh
++++ b/.claude/hooks/lib-policy.sh
+@@ -156,17 +156,34 @@
+   return 0
+ }
+ 
+-# Build output and tool caches that any agent may create or remove through the shell.
++# sc_is_generated_scratch <writer> <relpath> : 0 when a roster agent or the orchestrator
++# may create or remove <relpath> through the shell even though no ownership entry grants it.
++# Only root-level build output and IDE caches qualify: target/, .bsp/, .bloop/, .metals/,
++# and .scala-build/ at the repository root. Nothing under src/, docs/, .claude/, project/,
++# modules/, tests/, or any other owned tree matches; module build output such as
++# modules/core/target is writable only by the module owner through the ownership map.
++# Non-roster writers never qualify, so this exception can never widen the deny-all rule.
++# A path that passes through a symbolic link never qualifies, so a link named target
++# cannot redirect writes into owned territory.
+ sc_is_generated_scratch() {
+-  local r
+-  r="$(sc_lower "$1")"
+-  case "$r" in
+-    target|target/*|*/target|*/target/*|.bsp|.bsp/*|.bloop|.bloop/*|.metals|.metals/*|\
+-    project/project|project/project/*|.scala-build|.scala-build/*|*/.scala-build/*|\
+-    .terraform|.terraform/*|*/.terraform|*/.terraform/*)
+-      return 0 ;;
++  local writer="$1" rel="$2" r cur rest part
++  if [ "$writer" != "orchestrator" ] && ! sc_in_roster "$writer"; then return 1; fi
++  r="$(sc_lower "$rel")"
++  case "$r" in
++    target|target/*|.bsp|.bsp/*|.bloop|.bloop/*|.metals|.metals/*|.scala-build|.scala-build/*) ;;
++    *) return 1 ;;
+   esac
+-  return 1
++  case "/$r/" in */../*|*/./*) return 1 ;; esac
++  cur="${SC_PROJECT_DIR%/}"; rest="$rel"
++  while [ -n "$rest" ]; do
++    part="${rest%%/*}"
++    if [ "$part" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
++    [ -n "$part" ] || continue
++    cur="$cur/$part"
++    [ -L "$cur" ] && return 1
++    [ -e "$cur" ] || return 0
++  done
++  return 0
+ }
+ 
+ # sc_can_write <writer> <relpath> : 0 when allowed; otherwise sets SC_REASON.
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -15,10 +15,16 @@
+ #     under scripts/, and hooks and hook tests under .claude/hooks/), whether run directly,
+ #     through a shell, source or '.', an interpreter (python, node, ruby, perl, php, awk -f,
+ #     and others), an input redirect, a pipe into a shell, or xargs
++#   - indirect program loading: system-binary paths with '..' segments, PATH entries other
++#     than standard system directories, code-loading variables (BASH_ENV, PYTHONPATH,
++#     NODE_OPTIONS, RUBYLIB, PERL5LIB, LD_PRELOAD, and others), hash -p, enable -f,
++#     python -m outside a small standard-library allowlist, pytest, and interpreter
++#     preload flags (ruby -r/-I, perl -I/-Mlib, node -r/--require/--import/--loader, php -c)
+ #   - shell writes (redirects, tee, rm, mv, cp, touch, mkdir, ln) outside the caller's
+ #     owned territory, and in-place editors (sed -i, perl -i, patch, dd). Agent types that
+ #     are not in the roster (built-ins such as general-purpose, claude, Explore, Plan, and
+-#     unknown names) have no write authority in the repository.
++#     unknown names) have no write authority in the repository; that deny runs before the
++#     root-level build-scratch exception (target/, .bsp/, .bloop/, .metals/, .scala-build/).
+ # Plus per-agent shell fences (code-reviewer: no shell; deploy-engineer and
+ # incident-responder: approved scripts plus read-only inspection only; subagents: no git
+ # mutation).
+@@ -176,6 +182,55 @@
+ is_flag() { case "$1" in -*) return 0 ;; esac; return 1; }
+ is_assign() { case "$1" in [a-z_]*=*) case "${1%%=*}" in *[!a-z0-9_]*) return 1 ;; esac; return 0 ;; esac; return 1; }
+ 
++# Standard system binary directories. A command word in one of them may run by absolute
++# path, and PATH may contain only these directories. A path with a '..' segment never
++# qualifies, so /bin/../anything cannot borrow the allowlist.
++SYSDIRS="/bin /sbin /usr/bin /usr/sbin /usr/libexec /usr/local/bin /opt/homebrew/bin /library/developer/commandlinetools/usr/bin /applications/xcode.app/contents/developer/usr/bin"
++has_dotdot() { case "$1" in ..|../*|*/..|*/../*) return 0 ;; esac; return 1; }
++is_sysbin() {
++  local d
++  has_dotdot "$1" && return 1
++  for d in $SYSDIRS; do case "$1" in "$d"/?*) return 0 ;; esac; done
++  return 1
++}
++
++ROUTE_PATH="Run standard tools by name or from the system directories ($SYSDIRS), and approved scripts by their literal repository path. PATH may name only those system directories and the existing \$PATH, so a bare command name can never resolve to a file outside the approved locations."
++# path_check <value> : PATH may contain only system directories and $PATH itself. An empty
++# entry means the current directory and is refused.
++path_check() {
++  local v="$1" e d okd oldifs
++  case "$v" in ''|:*|*:|*::*) block "PATH value '$v' has an empty entry, which means the current directory." "$ROUTE_PATH" ;; esac
++  oldifs="$IFS"; IFS=:
++  for e in $v; do
++    IFS="$oldifs"
++    okd=0
++    case "$e" in
++      '$path'|'${path}') okd=1 ;;
++      *)
++        if ! has_dotdot "$e"; then
++          for d in $SYSDIRS; do case "$e" in "$d"|"$d"/) okd=1 ;; esac; done
++        fi ;;
++    esac
++    [ "$okd" = 1 ] || block "PATH entry '$e' is not a standard system directory, so a bare command name could run a file outside the approved locations." "$ROUTE_PATH"
++    IFS=:
++  done
++  IFS="$oldifs"
++}
++# assign_check <token> : environment assignments that change where programs or code load from.
++assign_check() {
++  local t="$1" name val
++  case "$t" in [a-z_]*=*) ;; *) return 0 ;; esac
++  name="${t%%=*}"; name="${name%+}"
++  case "$name" in ''|*[!a-z0-9_]*) return 0 ;; esac
++  val="${t#*=}"
++  case "$name" in
++    path) case "$t" in path+=*) val="\$path$val" ;; esac; path_check "$val" ;;
++    bash_env|zdotdir|pythonpath|pythonstartup|pythonhome|pythonuserbase|rubylib|rubyopt|perl5lib|perllib|perl5opt|node_path|node_options|ld_preload|ld_library_path|dyld_insert_libraries|dyld_library_path|dyld_framework_path)
++      block "Setting ${name} makes a shell or interpreter load code from '$val', which policy cannot inspect." "$ROUTE_EXEC" ;;
++  esac
++  return 0
++}
++
+ check_target() {
+   # check_target <path> <what>
+   local p="$1" what="$2"
+@@ -186,7 +241,12 @@
+     outside) block "$what targets '$p', which is outside the repository." "Write outside the repo only under the system temporary directory." ;;
+     unknown) block "$what targets '$p', which cannot be resolved to a literal repository path." "Use a literal repository path, or use the Write and Edit tools so the ownership fence applies." ;;
+   esac
+-  sc_is_generated_scratch "$SC_REL" && return 0
++  # The non-roster deny runs first, so no exception below can reach a non-roster writer.
++  if [ "$WRITER" != "orchestrator" ] && ! sc_in_roster "$WRITER"; then
++    sc_can_write "$WRITER" "$SC_REL"
++    block "$what would modify '$SC_REL', but '$WRITER' has no write authority in the repository." "$SC_REASON"
++  fi
++  sc_is_generated_scratch "$WRITER" "$SC_REL" && return 0
+   if ! sc_can_write "$WRITER" "$SC_REL"; then
+     block "$what would modify '$SC_REL' outside the territory of '$WRITER'." "$SC_REASON"
+   fi
+@@ -234,6 +294,31 @@
+   return 0
+ }
+ 
++# python -m runs a module found on sys.path, which starts with the current directory, so
++# any module name can resolve to a repository file. Only these standard-library modules,
++# which read data but never run a program file, are allowed, and only when the current
++# directory holds nothing that could shadow them.
++PY_MODULES="json.tool base64 gzip zipfile tarfile calendar platform sysconfig uuid timeit ast dis tokenize"
++pymod_check() {
++  # pymod_check <module>
++  local m="$1" top okm x
++  m="${m%%[ ;&|]*}"
++  case "$m" in
++    pytest|py.test|unittest|unittest.*|nose|nose2)
++      block "python -m $m discovers and runs repository files as test code, which policy cannot inspect." "ScholarChain tests run through sbt check. $ROUTE_EXEC" ;;
++    runpy|pdb|cprofile|profile|trace|doctest)
++      block "python -m $m runs a program file or module chosen by its arguments, which policy cannot inspect." "$ROUTE_EXEC" ;;
++  esac
++  okm=0
++  for x in $PY_MODULES; do [ "$m" = "$x" ] && okm=1; done
++  [ "$okm" = 1 ] || block "python -m '$m' is not an allowed module, and python -m can run any module file reachable from the current directory." "Allowed modules: $PY_MODULES. Use inline code (python3 -c) or an approved script. $ROUTE_EXEC"
++  top="${m%%.*}"
++  if [ -e "${EFF_CWD%/}/$top" ] || [ -e "${EFF_CWD%/}/$top.py" ]; then
++    block "python -m $m would load '$top' from the current directory '$EFF_CWD' instead of the standard library." "$ROUTE_EXEC"
++  fi
++  return 0
++}
++
+ # Redirection targets (>, >>, N>, &>), excluding fd duplication like 2>&1.
+ REDIRS="$(printf ' %s \n %s \n' "$NORM" "$NORM_JOIN" | grep -oE '[0-9&]?>>?\|? ?[^ ;&|<>()]+' | sed -e 's/^[0-9&]\{0,1\}>\{1,2\}|\{0,1\} \{0,1\}//')"
+ while read -r R; do
+@@ -404,17 +489,32 @@
+   done
+ 
+   # Find the command word after assignments and wrappers.
+-  ci=0
++  # Prefix assignments (NAME=value, NAME+=value) are checked for PATH and code-loading
++  # variables. A wrapper named by absolute system path (/usr/bin/env) counts as the wrapper.
++  ci=0; INENV=0
+   while [ "$ci" -lt "$N" ]; do
+     T="${TOK[$ci]}"
+-    if is_assign "$T"; then ci=$((ci+1)); continue; fi
+     case "$T" in
+-      env|command|builtin|exec|eval|nohup|time|then|do|else|if|while|until|'!'|'{'|'}'|'$') ci=$((ci+1)); continue ;;
++      [a-z_]*=*)
++        AN="${T%%=*}"; AN="${AN%+}"
++        case "$AN" in ''|*[!a-z0-9_]*) ;; *) assign_check "$T"; ci=$((ci+1)); continue ;; esac ;;
++    esac
++    if [ "$INENV" = 1 ]; then
++      case "$T" in
++        -u|-c|--unset|--chdir) ci=$((ci+2)); continue ;;
++        -p) path_check "${TOK[$((ci+1))]:-}"; ci=$((ci+2)); continue ;;
++        -*) ci=$((ci+1)); continue ;;
++      esac
++    fi
++    W="$T"; if is_sysbin "$T"; then W="${T##*/}"; fi
++    case "$W" in
++      env) INENV=1; ci=$((ci+1)); continue ;;
++      command|builtin|exec|eval|nohup|time|then|do|else|if|while|until|'!'|'{'|'}'|'$') ci=$((ci+1)); continue ;;
+       nice|timeout|xargs)
+         ci=$((ci+1))
+         while [ "$ci" -lt "$N" ] && is_flag "${TOK[$ci]}"; do ci=$((ci+1)); done
+-        if [ "$T" = "timeout" ]; then ci=$((ci+1)); fi
+-        if [ "$T" = "xargs" ]; then XARGS=1; XARGS_SEEN=1; fi
++        if [ "$W" = "timeout" ]; then ci=$((ci+1)); fi
++        if [ "$W" = "xargs" ]; then XARGS=1; XARGS_SEEN=1; fi
+         continue ;;
+     esac
+     break
+@@ -424,6 +524,18 @@
+   GIT_SUB="${GIT_SUB:-}"
+   ARGS=("${TOK[@]:$((ci+1))}")
+ 
++  # Builtins that change how command names resolve or what code a shell loads.
++  case "$C" in
++    export|readonly|declare|typeset|local)
++      for A in "${ARGS[@]}"; do assign_check "$A"; done ;;
++    hash)
++      for A in "${ARGS[@]}"; do case "$A" in --*) ;; -*p*) block "hash -p binds a command name to an arbitrary file." "$ROUTE_PATH" ;; esac; done ;;
++    enable)
++      for A in "${ARGS[@]}"; do case "$A" in --*) ;; -*f*) block "enable -f loads a shell builtin from a shared-object file." "$ROUTE_EXEC" ;; esac; done ;;
++    pytest|py.test)
++      block "$C discovers and runs repository files as test code, which policy cannot inspect." "ScholarChain tests run through sbt check. $ROUTE_EXEC" ;;
++  esac
++
+   # Track cd so relative targets resolve correctly.
+   if [ "$C" = "cd" ]; then
+     D="${ARGS[0]:-}"
+@@ -502,6 +614,8 @@
+   DIRECT=0
+   case "$C" in
+     '<'*|'>'*|[0-9]'>'*|'&>'*) ;;
++    /*/..|/*/../*|/..|/../*)
++      block "Command path '$C' contains a '..' segment, so it cannot use the system-binary allowlist." "$ROUTE_EXEC" ;;
+     /bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/libexec/*|/usr/local/bin/*|/opt/homebrew/bin/*|\
+     /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*) ;;
+     /*|./*|../*|'~'*|'$'*|scripts/*) DIRECT=1 ;;
+@@ -526,9 +640,26 @@
+     if [ "${XARGS_SEEN:-0}" = 1 ]; then
+       block "xargs $CB hides the program it runs from policy checks." "Run approved scripts by literal path."
+     fi
++    # Flags that make an interpreter load code from a file before or instead of its program.
+     k=$((ci+1))
+     while [ "$k" -lt "$N" ]; do
+       A="${TOK[$k]}"
++      case "$ITYPE:$CB:$A" in
++        other:ruby:--*) ;;
++        other:ruby:-*r*|other:ruby:-*i*)
++          block "ruby $A requires a library, adds a load path, or edits files in place, outside policy checks." "$ROUTE_EXEC" ;;
++        other:perl:-mlib*|other:perl:-m-lib*)
++          block "perl $A adds a module load path that policy cannot inspect." "$ROUTE_EXEC" ;;
++        other:php:-c*|other:php:*auto_prepend_file*|other:php:*auto_append_file*|other:php:*include_path*)
++          block "php $A makes php load code from a file policy cannot inspect." "$ROUTE_EXEC" ;;
++        node:*:-r|node:*:-r?*|node:*:--require*|node:*:--import*|node:*:--loader*|node:*:--experimental-loader*|node:*:--env-file*)
++          block "node $A preloads code or environment from a file policy cannot inspect." "$ROUTE_EXEC" ;;
++      esac
++      k=$((k+1))
++    done
++    k=$((ci+1))
++    while [ "$k" -lt "$N" ]; do
++      A="${TOK[$k]}"
+       case "$ITYPE:$A" in
+         *:--version|*:--help|*:-version|*:-help|python:-v|node:-v|php:-v|*:-h) INFO=1 ;;
+         *:'<'|*:'>'|*:'>>'|*:[0-9]'>'|*:[0-9]'>>'|*:'&>'|*:'&>>') k=$((k+1)) ;;   # redirect operand
+@@ -542,7 +673,9 @@
+         shell:-*c*|shell:+*c*) INLINE=1 ;;
+         shell:-*n*) INLINE=1 ;;   # bash -n: syntax check only, nothing executes
+         shell:-*s*) STDINP=1 ;;
+-        python:-*c|python:-*m) INLINE=1; break ;;
++        python:-*c) INLINE=1; break ;;
++        python:-m?*) pymod_check "${A#-m}"; INLINE=1; break ;;
++        python:-*m) pymod_check "${TOK[$((k+1))]:-}"; INLINE=1; break ;;
+         node:-e|node:-p|node:-pe) INLINE=1; break ;;
+         other:-*e*|other:-r|other:-c|other:-command) INLINE=1; break ;;
+         *:-*|*:+*) ;;
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -583,6 +583,72 @@
+ allow||grep -E 'a|b/c' docs/agents.md
+ allow||ls $(git rev-parse --show-toplevel)/docs
+ allow||/bin/ls -la
++block|general-purpose|echo x > docs/agent-runs/phase-02/target/notes.md
++block|general-purpose|echo 'object X' > modules/core/src/main/scala/target/X.scala
++block|general-purpose|rm -rf target
++block|Explore|mkdir -p .bsp
++block|domain-engineer|echo x > modules/hadoop/src/main/scala/target/X.scala
++block|domain-engineer|mkdir -p modules/hadoop/src/main/scala/target
++block|domain-engineer|rm -rf modules/hadoop/target
++block|domain-engineer|echo x > docs/target/x.md
++block|domain-engineer|echo x > .claude/target/x.sh
++block|domain-engineer|touch project/project/Evil.scala
++block|domain-engineer|rm -rf infra/terraform/.terraform
++allow|domain-engineer|rm -rf modules/core/target
++allow|domain-engineer|rm -rf .bsp .bloop .metals
++allow|hadoop-engineer|rm -rf modules/hadoop/target
++allow|test-engineer|rm -rf tests/integration/target
++allow|infra-engineer|rm -rf infra/terraform/.terraform
++allow||rm -rf target
++block||/bin/../Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-01/hooktest.sh
++block||/usr/bin/../../tmp/x.sh
++block||/usr/local/bin/../../../tmp/x.sh
++block||/usr/bin/env bash docs/agent-runs/phase-01/hooktest.sh
++block||env -i bash docs/agent-runs/phase-01/hooktest.sh
++allow||/usr/bin/env python3 -c 'print(1)'
++allow||/usr/bin/git status
++block||python3 -m runpy docs/agent-runs/x.py
++block||python3 -mrunpy docs/agent-runs/x.py
++block||python3 -m pdb docs/agent-runs/x.py
++block||python3 -m cProfile docs/agent-runs/x.py
++block||python3 -m pytest
++block||python3 -m unittest discover
++block||pytest docs/agent-runs
++block||cd docs/agent-runs/phase-01 && python3 -m probe
++block||python3 -m modules.core.x
++block||ruby -r ./docs/agent-runs/x.rb -e 1
++block||ruby -r./docs/agent-runs/x.rb -e 1
++block||ruby -e 1 -r ./docs/agent-runs/x.rb
++block||ruby -I docs/agent-runs -e 'require "x"'
++block||perl -I docs/agent-runs -e 1
++block||perl -Mlib=docs/agent-runs -e 1
++block||node -r ./docs/agent-runs/x.js -e 1
++block||node --require=./docs/agent-runs/x.js -e 1
++block||node --import ./docs/agent-runs/x.mjs -e 1
++block||php -d auto_prepend_file=docs/agent-runs/x.php -r 1
++block||PATH=docs/agent-runs/phase-01:$PATH hooktest.sh
++block||env PATH=docs/agent-runs/phase-01:$PATH hooktest.sh
++block||export PATH=docs/agent-runs/phase-01:$PATH; hooktest.sh
++block||export PATH="$PWD/docs/agent-runs/phase-01:$PATH"
++block||PATH=$TMPDIR:$PATH x.sh
++block||PATH=:$PATH hooktest.sh
++block||PATH+=:docs/agent-runs/phase-01
++block||PATH=/usr/bin/../../tmp:$PATH x.sh
++block||PATH=scripts:$PATH cleanup.sh
++block||env -P docs/agent-runs/phase-01 hooktest.sh
++block||BASH_ENV=docs/agent-runs/x.sh bash -c true
++block||NODE_OPTIONS=--require=./docs/agent-runs/x.js node -e 1
++block||PYTHONPATH=docs/agent-runs python3 -c 'import x'
++block||hash -p docs/agent-runs/x.sh ls
++allow||python3 -m json.tool .mcp.json
++allow||python3 -I -m json.tool .claude/settings.json
++allow||ruby -e 'puts 1'
++allow||perl -e 'print 1'
++allow||node -e 'console.log(1)'
++allow||PATH=/usr/bin:/bin:$PATH ls
++allow||env PATH=/opt/homebrew/bin:$PATH sbt check
++allow||export PATH=/usr/local/bin:$PATH
++allow||LC_ALL=C sort docs/agents.md
+ EOF
+ 
+   P=guard-paths.sh
+@@ -647,6 +713,12 @@
+ allow|Write|factory-engineer|.claude/hooks/tests/hooktest.sh
+ block|Write||.claude/hooks/tests/hooktest.sh
+ block|Write|general-purpose|.claude/hooks/tests/hooktest.sh
++block|Write|general-purpose|docs/agent-runs/phase-02/target/notes.md
++block|Write|general-purpose|modules/core/src/main/scala/target/X.scala
++block|Write|general-purpose|target/x.txt
++block|Write|domain-engineer|modules/hadoop/src/main/scala/target/X.scala
++block|Write|domain-engineer|target/x.txt
++allow|Write|domain-engineer|modules/core/target/x.txt
+ EOF
+ fi
+ 
+--- a/.claude/hooks/tests/hooktest.sh
++++ b/.claude/hooks/tests/hooktest.sh
+@@ -1,6 +1,8 @@
+ #!/usr/bin/env bash
+ # hooktest.sh - self-contained behavioral tests for format-scala.sh, verify-tests-ran.sh,
+-# and validate-agent-files.sh --hook, including validation of mutated negative copies.
++# the guard-dangerous.sh build-scratch exception (cases that need filesystem fixtures,
++# such as symbolic links), and validate-agent-files.sh --hook, including validation of
++# mutated negative copies.
+ # Owner: factory-engineer. Constitutional. Run by validate-agent-files.sh, or by hand:
+ #
+ #   bash .claude/hooks/tests/hooktest.sh
+@@ -113,6 +115,20 @@
+ payload "$STOPR" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
+ check "verify-tests-ran: non-editing reviewer -> allow" 0 $?
+ 
++# --- guard-dangerous.sh build-scratch exception ------------------------------------
++# A symbolic link named target must not carry the scratch exception into owned territory.
++mkdir -p "$P/docs/agent-runs" "$P/.bloop"
++ln -s docs "$P/target"
++payload '{"agent_type":"domain-engineer","cwd":"@P@","tool_name":"Bash","tool_input":{"command":"echo x > target/agent-runs/notes.md"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$H/guard-dangerous.sh" >/dev/null 2>"$ERR"
++check "guard-dangerous: scratch path through a symlink (target -> docs) is blocked" 2 $?
++payload '{"agent_type":"domain-engineer","cwd":"@P@","tool_name":"Bash","tool_input":{"command":"echo x > .bloop/notes.txt"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$H/guard-dangerous.sh" >/dev/null 2>"$ERR"
++check "guard-dangerous: real root-level scratch directory (.bloop) is allowed for a roster agent" 0 $?
++payload '{"agent_type":"general-purpose","cwd":"@P@","tool_name":"Bash","tool_input":{"command":"echo x > .bloop/notes.txt"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$H/guard-dangerous.sh" >/dev/null 2>"$ERR"
++check "guard-dangerous: root-level scratch directory is blocked for a non-roster agent" 2 $?
++
+ # --- validate-agent-files.sh --hook --------------------------------------------------
+ payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \
+   | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook >/dev/null 2>"$ERR"
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -68,6 +68,7 @@
+ - Writes outside the repository are allowed only under the system temporary directory.
+ - Globs are matched as shell `case` patterns, in which `*` also matches `/`. For example `.claude/hooks/*` covers `.claude/hooks/tests/hooktest.sh`.
+ - Writer identity is the hook input's `agent_type`. An absent value is the orchestrator. A value that is not in the agent roster has no write authority in the repository.
++- **Build scratch.** Shell commands from a roster agent or the orchestrator may create or remove the repository-root build output and IDE caches `target/`, `.bsp/`, `.bloop/`, `.metals/`, and `.scala-build/`, which have no owner entry. The exception applies only at the repository root, never through a symbolic link, and never to a non-roster agent type (the non-roster deny runs first). It does not apply to the file tools. Build output inside an owned tree, such as `modules/core/target/`, `tests/integration/target/`, or `infra/terraform/.terraform/`, follows the ownership map like any other path.
+ 
+ <!-- ownership-map:begin -->
+ ```text
+@@ -175,7 +176,7 @@
+ 
+ - `*` means any subagent and the orchestrator. `none` means no tool call may run it. `scripts/cleanup.sh` needs explicit human invocation outside Claude Code.
+ - No tool call may run a script under `scripts/` that this table does not list.
+-- **Executable locations.** A file may be executed as a program only when it is listed in this table, or when it is a control-plane hook or hook test under `.claude/hooks/` (for example `bash .claude/hooks/validate-agent-files.sh`). Every other file is refused, including phase evidence under `docs/agent-runs/**`, other repository files, and files in the temporary directory or elsewhere. This covers direct execution (`./path`, `path`, absolute paths), `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `source`, `.`, interpreters given a file (`python`, `node`, `ruby`, `perl`, `php`, `lua`, `osascript`, `awk -f`, and others), input redirects into a shell or interpreter, and `-c` strings. A shell or interpreter that would read its program from a pipe or process substitution, or that runs under `xargs`, is refused. Inline code (`python3 -c`, `node -e`, a heredoc) stays visible in the command and is allowed.
++- **Executable locations.** A file may be executed as a program only when it is listed in this table, or when it is a control-plane hook or hook test under `.claude/hooks/` (for example `bash .claude/hooks/validate-agent-files.sh`). Every other file is refused, including phase evidence under `docs/agent-runs/**`, other repository files, and files in the temporary directory or elsewhere. This covers direct execution (`./path`, `path`, absolute paths), `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `source`, `.`, interpreters given a file (`python`, `node`, `ruby`, `perl`, `php`, `lua`, `osascript`, `awk -f`, and others), input redirects into a shell or interpreter, and `-c` strings. A shell or interpreter that would read its program from a pipe or process substitution, or that runs under `xargs`, is refused. Inline code (`python3 -c`, `node -e`, a heredoc) stays visible in the command and is allowed. Indirect loading is refused too: a system-binary path with a `..` segment (`/bin/../x`), a `PATH` entry other than the standard system directories and `$PATH` itself (including `env PATH=`, `export PATH=`, `PATH+=`, `env -P`, and empty entries), code-loading variables (`BASH_ENV`, `ZDOTDIR`, `PYTHONPATH`, `PYTHONSTARTUP`, `PYTHONHOME`, `PYTHONUSERBASE`, `RUBYLIB`, `RUBYOPT`, `PERL5LIB`, `PERLLIB`, `PERL5OPT`, `NODE_PATH`, `NODE_OPTIONS`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`), `hash -p`, `enable -f`, `pytest`, interpreter preload flags (`ruby -r` and `-I`, `perl -I` and `-Mlib`, `node -r`, `--require`, `--import`, `--loader`, `--env-file`, `php -c` and `auto_prepend_file`), and `python -m` for any module outside the standard-library allowlist `json.tool`, `base64`, `gzip`, `zipfile`, `tarfile`, `calendar`, `platform`, `sysconfig`, `uuid`, `timeit`, `ast`, `dis`, `tokenize`, or when the current directory holds a file or directory with that module's top-level name.
+ - `incident-responder`'s approved bounded recovery actions are exactly the `scripts/smoke-test.sh` re-verification above plus read-only diagnosis. Any other recovery action needs a constitutional amendment.
+ 
+ ## Lifecycle-to-agent routing
+@@ -249,12 +250,12 @@
+ 
+ | Hook | Event and matcher | Policy |
+ |---|---|---|
+-| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations, approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types. |
++| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. |
+ | `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. |
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+ | `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. |
+ | `.claude/hooks/validate-agent-files.sh` | PostToolUse `--hook` on constitutional edits; also run by hand | Validates JSON, hook and hook-test syntax and executable bits, hook wiring, agent frontmatter, tool fences, report contracts (`COMMANDS RUN` lists every tool call), unique names, ownership map, routing table, commands, and guard probes, then runs every hook test under `.claude/hooks/tests/` and fails if any check fails. `--no-probes` and `--no-selftest` skip the probes and the hook tests. |
+-| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
++| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, the `guard-dangerous.sh` build-scratch exception (including a symbolic-link fixture), and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
+ 
+ Run all validations at any time with `bash .claude/hooks/validate-agent-files.sh`.
+ 
+@@ -273,5 +274,17 @@
+ 7. **Per-agent fences depend on `agent_type` in hook input.** They read the `agent_type` field (verified in Claude Code 2.1.312). A client that omits it is treated as the orchestrator, which is the more restricted write identity.
+ 8. **Hooks load live.** Claude Code applied `.claude/settings.json` as soon as it was written, so hook and permission changes can take effect in a running session before ratification. Ratification and a session restart are still required for a change to count as constitutional.
+ 9. **Reviewer verification is read-only.** `code-reviewer` has no shell, so its verdicts rely on test output that the orchestrator pastes into the work order.
+-10. **Executable-location checks are heuristic.** `guard-dangerous.sh` recognizes program files by command position and by the shells and interpreters listed under "Executable locations". It does not see programs started by other tools (`make`, `npm`, `npx`, `sbt` tasks, `docker`, `git` hooks or aliases, `find -exec`, `scala-cli`, `java` single-file sources, `env -S`), files run by inline interpreter code (`python3 -c`, `node -e`), or a command word that starts with a command substitution such as `$(cmd)/run`. A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright.
++10. **Executable-location checks are heuristic.** `guard-dangerous.sh` recognizes program files by command position, by the shells and interpreters listed under "Executable locations", and by the indirect-loading forms listed there. It does not see:
++    - programs started by other tools: `make`, `npm`, `npx`, `pip install` (which runs a package's build code), `sbt` tasks, `docker`, `git` hooks, aliases, and `-c core.*` settings, `find -exec`, `scala-cli`, and `java` single-file sources, `-cp`, and `-jar`;
++    - files loaded by inline interpreter code, for example `python3 -c 'exec(open("x").read())'`, `node -e 'require("./x")'`, `ruby -e 'load "x"'`, and `perl -e 'do "x"'`;
++    - modules that inline code imports from the current directory, for example `python3 -c 'import x'` next to `./x.py`;
++    - a perl `-M` or `-m` module (any name other than `lib`) found through a load path set elsewhere;
++    - startup files that tools read from their own configuration, for example `~/.bashrc`, `package.json` scripts, `pyproject.toml` build hooks, and `sitecustomize.py` in an existing site-packages directory;
++    - variables outside the code-loading list, for example `ENV`, `PROMPT_COMMAND`, `GIT_EXEC_PATH`, `GIT_SSH_COMMAND`, and `EDITOR`;
++    - aliases (bash does not expand them in non-interactive shells by default) and shell functions defined earlier in the same command (`f() { ...; }; f` runs only code that is visible in the command);
++    - a `PATH` changed in the environment the session inherited, because only assignments in the command text are checked;
++    - a command word that starts with a command substitution, such as `$(cmd)/run`.
++
++    A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only because quote removal splits them into ordinary tokens. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
+ 11. **Unicode normalization covers a fixed character list.** Covered quote-like characters: U+2018, U+2019, U+201A, U+201B, U+201C, U+201D, U+201E, U+201F, U+2032, U+2033, U+2035, U+2036, U+2039, U+203A, U+00AB, U+00BB, U+00B4, U+02B9, U+02BA, U+02BB, U+02BC, U+02C8, U+FF02, U+FF07, U+FF40, U+300C, U+300D, U+301D, U+301E, U+301F. Unicode spaces become spaces and zero-width characters are deleted. Look-alike letters (for example fullwidth or Cyrillic letters) are not normalized; bash does not run them as the ASCII command either.
++12. **A broken agent roster blocks every subagent write, including the repair.** `sc_in_roster` reads the agent-roster block in `docs/agents.md`. If that block cannot be parsed (missing markers, a damaged fence, or a deleted file), the roster check fails for every agent type, including `factory-engineer`. `sc_can_write` then denies the write as a non-roster write before it reaches the `factory-engineer` repair fallback (`SC_FACTORY_PATHS` in `lib-policy.sh`), and the build-scratch exception is denied too. The hooks fail closed, so this is a liveness gap, not a security gap. `factory-engineer` cannot repair `docs/agents.md` through Claude Code, and the human must repair the roster block by hand and then run `bash .claude/hooks/validate-agent-files.sh`. The orchestrator identity does not depend on the roster, so the orchestrator can still write `docs/agent-runs/**` while the ownership map parses.

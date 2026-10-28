@@ -1,0 +1,5 @@
+Send repair 01d to factory-engineer, with the same process rules as 01b (Edit tool only, snapshot first):
+
+Required (finding 1): in both guard-paths.sh and guard-dangerous.sh, refuse any write path containing a .. segment before the temp-folder check or any other allow decision. Add probes for the shell route and the Write tool, including /tmp/../.., /private/tmp/../.., and $TMPDIR/.. forms.
+Findings 2–5: do not block. Add each one to limitation 10, and correct the two documentation claims they contradict (env -S checking, and “never through a symbolic link” → “not through a pre-existing symbolic link”).
+Then send a fresh code-reviewer with a narrow scope: verify that finding 1 is closed in both hooks, that limitation 10 and the two corrected claims are accurate, and that 01d introduced no regressions. Do not run a new general search for shell-guard bypasses. The shell guard is a documented heuristic (limitations 3 and 10), and further minor bypasses will be documented, not repaired, in Phase 1. Report only major findings, defined as a ratified rule failing for ordinary commands or file-tool calls.

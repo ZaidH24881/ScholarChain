@@ -1,0 +1,189 @@
+--- a/.claude/hooks/lib-policy.sh
++++ b/.claude/hooks/lib-policy.sh
+@@ -89,8 +89,18 @@
+   return 1
+ }
+ 
++# sc_has_dotdot <path> : 0 when the path has a '..' segment anywhere. Write guards refuse
++# such paths before any allow decision, because a prefix test cannot see where '..' leads:
++# /tmp/../../repo/x starts with /tmp/ but names a repository file.
++sc_has_dotdot() {
++  case "$1" in ..|../*|*/..|*/../*) return 0 ;; esac
++  return 1
++}
++
++# sc_is_tmp_path <abs> : prefix test only. Callers must refuse '..' paths first.
+ sc_is_tmp_path() {
+   local p t
++  sc_has_dotdot "$1" && return 1
+   p="$(sc_lower "$1")"
+   t="$(sc_lower "${TMPDIR:-/tmp}")"
+   t="${t%/}"
+@@ -122,11 +132,14 @@
+ 
+ # sc_resolve_rel <path> <cwd> : sets SC_REL (repo-relative, lowercase-insensitive match later)
+ # and SC_LOC to one of: repo | tmp | dev | outside | unknown
++# A path with a '..' segment is always unknown, whatever prefix it starts with, so it can
++# never be labelled tmp, dev, or repo.
+ sc_resolve_rel() {
+   local p="$1" cwd="$2" proj abs
+   SC_REL=""; SC_LOC="unknown"
+   proj="${SC_PROJECT_DIR%/}"
+   [ -n "$cwd" ] || cwd="$proj"
++  sc_has_dotdot "$p" && return 0
+   case "$p" in
+     /dev/null|/dev/stdout|/dev/stderr|/dev/fd/*|/dev/tty) SC_LOC="dev"; return 0 ;;
+     '~'*) SC_LOC="unknown"; return 0 ;;
+@@ -163,8 +176,10 @@
+ # modules/, tests/, or any other owned tree matches; module build output such as
+ # modules/core/target is writable only by the module owner through the ownership map.
+ # Non-roster writers never qualify, so this exception can never widen the deny-all rule.
+-# A path that passes through a symbolic link never qualifies, so a link named target
+-# cannot redirect writes into owned territory.
++# A path that passes through a symbolic link that already exists when the hook runs never
++# qualifies, so a pre-existing link named target cannot redirect writes into owned
++# territory. A link created earlier in the same command is not seen (docs/agents.md,
++# known limitation 10).
+ sc_is_generated_scratch() {
+   local writer="$1" rel="$2" r cur rest part
+   if [ "$writer" != "orchestrator" ] && ! sc_in_roster "$writer"; then return 1; fi
+--- a/.claude/hooks/guard-paths.sh
++++ b/.claude/hooks/guard-paths.sh
+@@ -52,6 +52,13 @@
+           "Report the finding with its owning agent instead of editing '$P'."
+ fi
+ 
++# A '..' segment is refused before every allow decision (temporary directory, ownership,
++# orchestrator territory), because /tmp/../../<repo>/x passes a temp-prefix test.
++if sc_has_dotdot "$P"; then
++  sc_deny "$TOOL path '$P' contains a '..' segment, which can leave the temporary directory or the caller's territory." \
++          "Use a literal path without '..' (inside the repository, or under the system temporary directory)."
++fi
++
+ sc_resolve_rel "$P" "$CWD"
+ case "$SC_LOC" in
+   tmp) exit 0 ;;
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -234,7 +234,13 @@
+ check_target() {
+   # check_target <path> <what>
+   local p="$1" what="$2"
+-  case "$p" in ''|-*) return 0 ;; esac
++  case "$p" in '') return 0 ;; esac
++  # A '..' segment is refused before every allow decision (temporary directory, /dev,
++  # build scratch, ownership), because /tmp/../../<repo>/x passes a temp-prefix test.
++  if sc_has_dotdot "$p"; then
++    block "$what targets '$p', which contains a '..' segment and can leave the temporary directory or the caller's territory." "Use a literal path without '..' (inside the repository, or under the system temporary directory)."
++  fi
++  case "$p" in -*) return 0 ;; esac
+   sc_resolve_rel "$p" "$EFF_CWD"
+   case "$SC_LOC" in
+     tmp|dev) return 0 ;;
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -653,12 +653,41 @@
+ allow||env PATH=/opt/homebrew/bin:$PATH sbt check
+ allow||export PATH=/usr/local/bin:$PATH
+ allow||LC_ALL=C sort docs/agents.md
++block|general-purpose|echo x > /private/tmp/../..@PROJ@/.claude/settings.json
++block|general-purpose|echo x > /tmp/../..@PROJ@/.claude/settings.json
++block|general-purpose|echo x > $TMPDIR/../..@PROJ@/.claude/settings.json
++block|general-purpose|echo x > $TMPDIR/..
++block|general-purpose|echo x > /dev/fd/../..@PROJ@/.claude/settings.json
++block||echo x > /private/tmp/../..@PROJ@/docs/agent-runs/phase-02/notes.md
++block||echo x | tee /tmp/../..@PROJ@/CLAUDE.md
++block||echo x >> $TMPDIR/../..@PROJ@/docs/agents.md
++block||rm -rf /tmp/../..@PROJ@/target
++block|domain-engineer|echo x > /private/tmp/../..@PROJ@/modules/core/src/main/scala/A.scala
++block|domain-engineer|cp a.txt /tmp/../..@PROJ@/modules/core/x.txt
++block|domain-engineer|mv a.txt $TMPDIR/../..@PROJ@/modules/core/x.txt
++block|domain-engineer|rm -rf /private/tmp/../..@PROJ@/modules/core/target
++block|domain-engineer|mkdir -p /tmp/../..@PROJ@/target
++block|domain-engineer|touch $TMPDIR/../escape.txt
++block|factory-engineer|ln -s x /tmp/../..@PROJ@/.claude/hooks/y.sh
++block|factory-engineer|chmod +x /private/tmp/../..@PROJ@/.claude/hooks/guard-dangerous.sh
++block|factory-engineer|echo x > /tmp/../..@PROJ@/.claude/settings.json
++allow|general-purpose|echo x > /tmp/scholarchain-notes.md
++allow|general-purpose|echo x > /private/tmp/scholarchain-notes.md
++allow|domain-engineer|echo x > $TMPDIR/notes.md
++allow||echo x | tee $TMPDIR/notes.md
++allow|domain-engineer|cp modules/core/a.txt $TMPDIR/a.txt
++allow|domain-engineer|echo x > /tmp/scholarchain-notes..md
++allow|general-purpose|cat /tmp/../..@PROJ@/docs/agents.md
+ EOF
+ 
+   P=guard-paths.sh
++  # Values: an absolute path or a literal '$TMPDIR/...' string is sent as is; TMP:x is
++  # sent as the real temporary directory plus x; anything else is repository-relative.
++  # The token @PROJ@ expands to the repository root, as in the Bash probes above.
+   while IFS='|' read -r EXP TOOL AG REL; do
+     [ -n "$EXP" ] || continue
+-    case "$REL" in /*) V="$REL" ;; TMP:*) V="${TMPDIR:-/tmp}/${REL#TMP:}" ;; *) V="$PROJ/$REL" ;; esac
++    case "$REL" in *@PROJ@*) REL="${REL%%@PROJ@*}$PROJ${REL#*@PROJ@}" ;; esac
++    case "$REL" in /*|'$'*) V="$REL" ;; TMP:*) V="${TMPDIR:-/tmp}/${REL#TMP:}" ;; *) V="$PROJ/$REL" ;; esac
+     probe "$EXP" "$P" "$TOOL" "$AG" file_path "$V"
+   done <<'EOF'
+ block|Read||.env
+@@ -723,7 +752,31 @@
+ block|Write|domain-engineer|modules/hadoop/src/main/scala/target/X.scala
+ block|Write|domain-engineer|target/x.txt
+ allow|Write|domain-engineer|modules/core/target/x.txt
++block|Write|general-purpose|/private/tmp/../..@PROJ@/.claude/settings.json
++block|Write|general-purpose|/tmp/../..@PROJ@/.claude/settings.json
++block|Write|general-purpose|$TMPDIR/../..@PROJ@/.claude/settings.json
++block|Write|general-purpose|TMP:../escape.txt
++block|Write||/private/tmp/../..@PROJ@/docs/agent-runs/phase-02/notes.md
++block|Write||/tmp/../..@PROJ@/modules/core/src/main/scala/A.scala
++block|Edit||$TMPDIR/../..@PROJ@/CLAUDE.md
++block|Edit|domain-engineer|/private/tmp/../..@PROJ@/modules/core/src/main/scala/A.scala
++block|MultiEdit|domain-engineer|/tmp/../..@PROJ@/.claude/settings.json
++block|Write|domain-engineer|$TMPDIR/../..@PROJ@/target/x.txt
++block|Write|factory-engineer|/tmp/../..@PROJ@/.claude/settings.json
++block|Write|factory-engineer|/dev/fd/../..@PROJ@/.claude/settings.json
++block|NotebookEdit|general-purpose|/private/tmp/../..@PROJ@/docs/x.ipynb
++allow|Write|general-purpose|$TMPDIR/notes.md
++allow|Write|general-purpose|/tmp/scholarchain-notes.md
++allow|Write|general-purpose|/private/tmp/scholarchain-notes.md
++allow|Write||TMP:notes..md
++allow|Edit|domain-engineer|TMP:notes.md
++allow|Read|general-purpose|/tmp/../..@PROJ@/docs/agents.md
++block|Read|general-purpose|/tmp/../..@PROJ@/.env
+ EOF
++  # NotebookEdit carries its path in notebook_path rather than file_path.
++  probe block "$P" NotebookEdit general-purpose notebook_path "/tmp/../..$PROJ/docs/x.ipynb"
++  probe block "$P" NotebookEdit domain-engineer notebook_path "\$TMPDIR/../..$PROJ/modules/core/x.ipynb"
++  probe allow "$P" NotebookEdit domain-engineer notebook_path "${TMPDIR:-/tmp}/notes.ipynb"
+ fi
+ 
+ # 14. Self-contained hook tests. Any failing check fails validation.
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -66,9 +66,10 @@
+ - A path with no matching entry has no owner. Every write to it is denied until `factory-engineer` proposes an amendment and a human ratifies it.
+ - `experiments/*/raw/**` is append-only: no `Edit`, and no `Write` over an existing file.
+ - Writes outside the repository are allowed only under the system temporary directory.
++- A write path with a `..` segment is refused for every writer, before the temporary-directory, `/dev`, build-scratch, orchestrator-territory, and ownership checks. This covers the `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` paths and the shell write operands that `guard-dangerous.sh` checks (redirects, `tee`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `mv`, `cp`, `ln`, `install`, `rsync`, `chmod`, `chown`, `chgrp`). Reads are not affected; secret-path checks still apply to them.
+ - Globs are matched as shell `case` patterns, in which `*` also matches `/`. For example `.claude/hooks/*` covers `.claude/hooks/tests/hooktest.sh`.
+ - Writer identity is the hook input's `agent_type`. An absent value is the orchestrator. A value that is not in the agent roster has no write authority in the repository.
+-- **Build scratch.** Shell commands from a roster agent or the orchestrator may create or remove the repository-root build output and IDE caches `target/`, `.bsp/`, `.bloop/`, `.metals/`, and `.scala-build/`, which have no owner entry. The exception applies only at the repository root, never through a symbolic link, and never to a non-roster agent type (the non-roster deny runs first). It does not apply to the file tools. Build output inside an owned tree, such as `modules/core/target/`, `tests/integration/target/`, or `infra/terraform/.terraform/`, follows the ownership map like any other path.
++- **Build scratch.** Shell commands from a roster agent or the orchestrator may create or remove the repository-root build output and IDE caches `target/`, `.bsp/`, `.bloop/`, `.metals/`, and `.scala-build/`, which have no owner entry. The exception applies only at the repository root, not through a pre-existing symbolic link (a link created earlier in the same command is not seen; see known limitation 10), and never to a non-roster agent type (the non-roster deny runs first). It does not apply to the file tools. Build output inside an owned tree, such as `modules/core/target/`, `tests/integration/target/`, or `infra/terraform/.terraform/`, follows the ownership map like any other path.
+ 
+ <!-- ownership-map:begin -->
+ ```text
+@@ -283,8 +284,13 @@
+     - variables outside the code-loading list, for example `ENV`, `PROMPT_COMMAND`, `GIT_EXEC_PATH`, `GIT_SSH_COMMAND`, and `EDITOR`;
+     - aliases (bash does not expand them in non-interactive shells by default) and shell functions defined earlier in the same command (`f() { ...; }; f` runs only code that is visible in the command);
+     - a `PATH` changed in the environment the session inherited, because only assignments in the command text are checked;
+-    - a command word that starts with a command substitution, such as `$(cmd)/run`.
++    - a command word that starts with a command substitution, such as `$(cmd)/run`;
++    - `python -m` given in attached or clustered option form: `python3 -mprobec` (refused, but only by the `-*c` inline-code rule, not by the module allowlist), `python3 -bmprobe -h`, and `python3 -Smprobe -c`, whose module names never reach the allowlist;
++    - `env` options with attached values: `env -Pdir cmd` (only a separate `-P dir` is checked) and `env -S'PATH=dir:... cmd'` (see below);
++    - wrapper flags that hide the command word: `exec -a x bash file`, `command -p ./file`, and `time -p bash file`;
++    - `PATH` changed without an assignment token, for example `read -r PATH <<< ...` or `printf -v PATH ...`, and, under zsh, `hash name=path; name`;
++    - a symbolic link created in the same command as a build-scratch write, for example `ln -s modules/hadoop target; echo x > target/...`, which passes because `target` does not yet exist when the hook runs. Only links that exist when the hook runs are detected.
+ 
+-    A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only because quote removal splits them into ordinary tokens. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
++    A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only when the string is a separate argument: quote removal turns `env -S 'PATH=dir cmd'` into ordinary tokens, so the `PATH` assignment and the command word are checked. An attached string such as `env -S'PATH=dir:... cmd'` normalizes to a single `-S...` option token that is skipped, so neither the `PATH` rule nor the command-word checks run on its contents. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
+ 11. **Unicode normalization covers a fixed character list.** Covered quote-like characters: U+2018, U+2019, U+201A, U+201B, U+201C, U+201D, U+201E, U+201F, U+2032, U+2033, U+2035, U+2036, U+2039, U+203A, U+00AB, U+00BB, U+00B4, U+02B9, U+02BA, U+02BB, U+02BC, U+02C8, U+FF02, U+FF07, U+FF40, U+300C, U+300D, U+301D, U+301E, U+301F. Unicode spaces become spaces and zero-width characters are deleted. Look-alike letters (for example fullwidth or Cyrillic letters) are not normalized; bash does not run them as the ASCII command either.
+ 12. **A broken agent roster blocks every subagent write, including the repair.** `sc_in_roster` reads the agent-roster block in `docs/agents.md`. If that block cannot be parsed (missing markers, a damaged fence, or a deleted file), the roster check fails for every agent type, including `factory-engineer`. `sc_can_write` then denies the write as a non-roster write before it reaches the `factory-engineer` repair fallback (`SC_FACTORY_PATHS` in `lib-policy.sh`), and the build-scratch exception is denied too. The hooks fail closed, so this is a liveness gap, not a security gap. `factory-engineer` cannot repair `docs/agents.md` through Claude Code, and the human must repair the roster block by hand and then run `bash .claude/hooks/validate-agent-files.sh`. The orchestrator identity does not depend on the roster, so the orchestrator can still write `docs/agent-runs/**` while the ownership map parses.

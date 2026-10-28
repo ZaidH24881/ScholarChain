@@ -63,7 +63,7 @@ FINDINGS:
 TEST EVIDENCE CONSIDERED:
 FILES CREATED: none
 FILES MODIFIED: none
-COMMANDS RUN: none
+COMMANDS RUN: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands; "none" only if no tool was called
 ASSUMPTIONS:
 RISKS:
 MANUAL ACTION REQUIRED:

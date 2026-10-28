@@ -89,8 +89,18 @@ EOF
   return 1
 }
 
+# sc_has_dotdot <path> : 0 when the path has a '..' segment anywhere. Write guards refuse
+# such paths before any allow decision, because a prefix test cannot see where '..' leads:
+# /tmp/../../repo/x starts with /tmp/ but names a repository file.
+sc_has_dotdot() {
+  case "$1" in ..|../*|*/..|*/../*) return 0 ;; esac
+  return 1
+}
+
+# sc_is_tmp_path <abs> : prefix test only. Callers must refuse '..' paths first.
 sc_is_tmp_path() {
   local p t
+  sc_has_dotdot "$1" && return 1
   p="$(sc_lower "$1")"
   t="$(sc_lower "${TMPDIR:-/tmp}")"
   t="${t%/}"
@@ -98,6 +108,106 @@ sc_is_tmp_path() {
     "$t"/*|/tmp/*|/private/tmp/*|/var/folders/*|/private/var/folders/*) return 0 ;;
   esac
   return 1
+}
+
+# sc_phys_dir <dir> : print the physical path of an existing directory (every symbolic link
+# resolved), or fail. Portable to bash 3.2; no GNU-only realpath or readlink -f.
+sc_phys_dir() { ( CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P ); }
+
+# sc_phys_path <abs> : print the physical location that a write to <abs> would reach, or
+# fail when it cannot be determined. A target that is itself a symbolic link is followed,
+# so the link is judged by where it points. The deepest existing ancestor
+# is resolved physically and the missing tail is appended. The shell guard lowercases
+# commands, so on a case-sensitive filesystem a missing component is matched
+# case-insensitively: exactly one match is followed as the real entry, and more than one
+# match is ambiguous. Fails closed when an ancestor is a dangling link or not a directory,
+# when the missing tail has '.', '..', or empty segments, on an ambiguous or glob-like
+# name, and after 64 resolution steps.
+sc_phys_path() {
+  local p="$1" n=0 lnk dir tail first rest m pd
+  case "$p" in /*) ;; *) return 1 ;; esac
+  while :; do
+    n=$((n+1)); [ "$n" -le 64 ] || return 1
+    while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
+    if [ -L "$p" ]; then
+      lnk="$(readlink "$p" 2>/dev/null)" || return 1
+      [ -n "$lnk" ] || return 1
+      case "$lnk" in /*) p="$lnk" ;; *) p="${p%/*}/$lnk" ;; esac
+      continue
+    fi
+    if [ -d "$p" ]; then sc_phys_dir "$p"; return $?; fi
+    dir="${p%/*}"; [ -n "$dir" ] || dir="/"
+    tail="${p##*/}"
+    while [ ! -d "$dir" ]; do
+      if [ -L "$dir" ] || [ -e "$dir" ]; then return 1; fi
+      tail="${dir##*/}/$tail"
+      dir="${dir%/*}"; [ -n "$dir" ] || dir="/"
+    done
+    [ -n "$tail" ] || return 1
+    sc_has_dotdot "$tail" && return 1
+    case "/$tail/" in */./*|*//*) return 1 ;; esac
+    first="${tail%%/*}"
+    if [ ! -e "$dir/$first" ] && [ ! -L "$dir/$first" ]; then
+      case "$first" in *[][*?\\]*) return 1 ;; esac
+      m="$(find "$dir" -mindepth 1 -maxdepth 1 -iname "$first" 2>/dev/null | head -2)"
+      case "$m" in
+        '') ;;
+        *"
+"*) return 1 ;;
+        *) rest=""; case "$tail" in */*) rest="/${tail#*/}" ;; esac
+           p="$m$rest"; continue ;;
+      esac
+    fi
+    pd="$(sc_phys_dir "$dir")" || return 1
+    printf '%s/%s' "${pd%/}" "$tail"
+    return 0
+  done
+}
+
+# sc_tmp_phys_ok <abs> : 0 when a write to <abs>, already accepted by the temp-prefix test,
+# physically lands under a temp root (TMPDIR, /tmp, /var/folders, each resolved physically,
+# so /tmp -> /private/tmp and /var -> /private/var on macOS still pass), outside the
+# repository (also resolved physically), and not on an existing file with more than one
+# hard link. Otherwise sets SC_REASON and fails. Fails closed when resolution fails.
+sc_tmp_phys_ok() {
+  local abs="$1" phys plc proj r rp inroot=0 out
+  SC_REASON=""
+  phys="$(sc_phys_path "$abs")" || {
+    SC_REASON="The physical location of '$abs' cannot be determined (a dangling or looping link, a non-directory ancestor, an ambiguous name, or an unusual segment), so the write is refused."
+    return 1
+  }
+  plc="$(sc_lower "$phys")"
+  proj="$(sc_phys_dir "$SC_PROJECT_DIR")" || {
+    SC_REASON="The repository root cannot be resolved physically, so temporary-directory writes fail closed."
+    return 1
+  }
+  proj="$(sc_lower "${proj%/}")"
+  case "$plc" in
+    "$proj"|"$proj"/*)
+      SC_REASON="'$abs' reaches '$phys' inside the repository through a symbolic link. Write repository files by their repository path so the ownership fence applies."
+      return 1 ;;
+  esac
+  for r in "${TMPDIR:-/tmp}" /tmp /private/tmp /var/folders /private/var/folders; do
+    rp="$(sc_phys_dir "$r")" || continue
+    rp="$(sc_lower "${rp%/}")"
+    [ -n "$rp" ] || continue
+    case "$plc" in "$rp"/?*) inroot=1; break ;; esac
+  done
+  if [ "$inroot" != 1 ]; then
+    SC_REASON="'$abs' reaches '$phys', which is outside the system temporary directory, through a symbolic link."
+    return 1
+  fi
+  if [ -e "$phys" ] && [ ! -d "$phys" ]; then
+    out="$(find "$phys" -maxdepth 0 -links +1 -print 2>/dev/null)" || {
+      SC_REASON="The hard-link count of '$phys' cannot be read, so the write is refused."
+      return 1
+    }
+    if [ -n "$out" ]; then
+      SC_REASON="'$abs' is a file with more than one hard link, so it may be another name for a repository file. Write a new temporary file instead."
+      return 1
+    fi
+  fi
+  return 0
 }
 
 # sc_is_secret_path <path> : 0 when the path (or glob) names a secret-bearing file.
@@ -120,25 +230,35 @@ sc_is_secret_path() {
   return 1
 }
 
-# sc_resolve_rel <path> <cwd> : sets SC_REL (repo-relative, lowercase-insensitive match later)
-# and SC_LOC to one of: repo | tmp | dev | outside | unknown
+# sc_resolve_rel <path> <cwd> : sets SC_REL (repo-relative, lowercase-insensitive match later),
+# SC_ABS (the absolute path, when known), and SC_LOC to one of:
+# repo | tmp | tmplink | dev | outside | unknown
+# A path with a '..' segment is always unknown, whatever prefix it starts with, so it can
+# never be labelled tmp, dev, or repo. A path that passes the temp-prefix test is labelled
+# tmp only when sc_tmp_phys_ok accepts its physical location; otherwise it is tmplink and
+# SC_REASON says why.
 sc_resolve_rel() {
   local p="$1" cwd="$2" proj abs
-  SC_REL=""; SC_LOC="unknown"
+  SC_REL=""; SC_LOC="unknown"; SC_ABS=""
   proj="${SC_PROJECT_DIR%/}"
   [ -n "$cwd" ] || cwd="$proj"
+  sc_has_dotdot "$p" && return 0
   case "$p" in
     /dev/null|/dev/stdout|/dev/stderr|/dev/fd/*|/dev/tty) SC_LOC="dev"; return 0 ;;
     '~'*) SC_LOC="unknown"; return 0 ;;
   esac
   case "$p" in
-    '$tmpdir'/*|'${tmpdir}'/*|'$TMPDIR'/*|'${TMPDIR}'/*) SC_LOC="tmp"; return 0 ;;
+    '$tmpdir'/*|'${tmpdir}'/*|'$TMPDIR'/*|'${TMPDIR}'/*)
+      abs="${TMPDIR:-/tmp}"; SC_ABS="${abs%/}/${p#*/}"
+      if sc_tmp_phys_ok "$SC_ABS"; then SC_LOC="tmp"; else SC_LOC="tmplink"; fi
+      return 0 ;;
     *'$'*) SC_LOC="unknown"; return 0 ;;
   esac
   case "$p" in
     /*) abs="$p" ;;
     *)  abs="${cwd%/}/${p#./}" ;;
   esac
+  SC_ABS="$abs"
   local abs_lc proj_lc
   abs_lc="$(sc_lower "$abs")"; proj_lc="$(sc_lower "$proj")"
   # Repository paths are checked first so a checkout under a temp directory is still fenced.
@@ -146,7 +266,11 @@ sc_resolve_rel() {
     "$proj_lc") SC_REL="."; SC_LOC="repo" ;;
     "$proj_lc"/*) SC_REL="${abs:${#proj}+1}"; SC_LOC="repo" ;;
     *)
-      if sc_is_tmp_path "$abs"; then SC_LOC="tmp"; else SC_LOC="outside"; fi
+      if sc_is_tmp_path "$abs"; then
+        if sc_tmp_phys_ok "$abs"; then SC_LOC="tmp"; else SC_LOC="tmplink"; fi
+      else
+        SC_LOC="outside"
+      fi
       return 0 ;;
   esac
   SC_REL="${SC_REL#./}"
@@ -156,23 +280,49 @@ sc_resolve_rel() {
   return 0
 }
 
-# Build output and tool caches that any agent may create or remove through the shell.
+# sc_is_generated_scratch <writer> <relpath> : 0 when a roster agent or the orchestrator
+# may create or remove <relpath> through the shell even though no ownership entry grants it.
+# Only root-level build output and IDE caches qualify: target/, .bsp/, .bloop/, .metals/,
+# and .scala-build/ at the repository root. Nothing under src/, docs/, .claude/, project/,
+# modules/, tests/, or any other owned tree matches; module build output such as
+# modules/core/target is writable only by the module owner through the ownership map.
+# Non-roster writers never qualify, so this exception can never widen the deny-all rule.
+# A path that passes through a symbolic link that already exists when the hook runs never
+# qualifies, so a pre-existing link named target cannot redirect writes into owned
+# territory. A link created earlier in the same command is not seen (docs/agents.md,
+# known limitation 10).
 sc_is_generated_scratch() {
-  local r
-  r="$(sc_lower "$1")"
+  local writer="$1" rel="$2" r cur rest part
+  if [ "$writer" != "orchestrator" ] && ! sc_in_roster "$writer"; then return 1; fi
+  r="$(sc_lower "$rel")"
   case "$r" in
-    target|target/*|*/target|*/target/*|.bsp|.bsp/*|.bloop|.bloop/*|.metals|.metals/*|\
-    project/project|project/project/*|.scala-build|.scala-build/*|*/.scala-build/*|\
-    .terraform|.terraform/*|*/.terraform|*/.terraform/*)
-      return 0 ;;
+    target|target/*|.bsp|.bsp/*|.bloop|.bloop/*|.metals|.metals/*|.scala-build|.scala-build/*) ;;
+    *) return 1 ;;
   esac
-  return 1
+  case "/$r/" in */../*|*/./*) return 1 ;; esac
+  cur="${SC_PROJECT_DIR%/}"; rest="$rel"
+  while [ -n "$rest" ]; do
+    part="${rest%%/*}"
+    if [ "$part" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+    [ -n "$part" ] || continue
+    cur="$cur/$part"
+    [ -L "$cur" ] && return 1
+    [ -e "$cur" ] || return 0
+  done
+  return 0
 }
 
 # sc_can_write <writer> <relpath> : 0 when allowed; otherwise sets SC_REASON.
+# A writer that is neither "orchestrator" nor a roster agent (Claude Code built-in agent
+# types such as general-purpose, claude, Explore, Plan, and any unknown name) has no write
+# authority in the repository. Callers allow only the system temporary directory.
 sc_can_write() {
   local writer="$1" rel="$2" res owner co map
   SC_REASON=""
+  if [ "$writer" != "orchestrator" ] && ! sc_in_roster "$writer"; then
+    SC_REASON="Agent type '$writer' is not in the ScholarChain agent roster (docs/agents.md). Built-in agent types never do artifact work and have no write authority in the repository, including docs/agent-runs/**; only the system temporary directory is writable. Return the result to the orchestrator, which routes artifact work to the owning roster agent."
+    return 1
+  fi
   map="$(sc_block ownership-map 2>/dev/null)"
   if [ -z "$map" ]; then
     if [ "$writer" = "factory-engineer" ]; then

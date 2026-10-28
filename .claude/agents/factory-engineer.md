@@ -96,5 +96,6 @@ End every run with a report containing:
 6. **Audit results**: collision, orphan, and one-writer-per-artifact findings.
 7. **Validation results**: JSON parsing, shell syntax, executable bits, and frontmatter checks, each pass or fail with output.
 8. **Open decisions**: anything that needs a human ruling, including refused requests.
+9. **Commands run**: every tool call in order, including read-only Read, Grep, Glob, and MCP calls, not only shell commands.
 
 No constitutional change is effective until a human has ratified it and the session has been restarted. You never self-ratify.

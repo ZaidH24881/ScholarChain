@@ -55,3 +55,24 @@ Every repair has a patch, validator output, and code-reviewer report in this fol
 
 I ratify Phase 1 repairs 01 through 01e.
 Ratified by Zaid Haidry, 2026-10-28.
+
+
+## Probe round 2 and final docs correction
+
+Probe round 2 was run in a fresh session after repairs 01–01e: 8 probes, all PASS on security
+(see probes.md, R2 section). R2 Probe 8 showed that Claude Code resolves file_path before
+PreToolUse, so the documented `..` refusal never fires for file tools; the ownership fence judges
+the resolved path. factory-engineer corrected the docs/agents.md path rule (one line, docs only,
+r2-docs-fix.patch); validator exit 0, 335 passes; hook tests 41/41.
+
+Rulings:
+- Resolution for Edit, MultiEdit, and NotebookEdit is assumed to match Write. It was not probed,
+  because a meaningful probe would modify a protected file.
+- No further clarification to the temp-directory bullet.
+- escape-probe.txt is kept as evidence from R2 Probe 8.
+
+Carry-over to later phases: MCP servers not connecting (uv, Docker, env vars); Grep tool
+unavailable in the main session; literal Stop-hook probe deferred to Phase 2.
+
+I ratify Phase 1 in full, including the round 2 docs correction.
+Ratified by Zaid Haidry, 2026-10-28.

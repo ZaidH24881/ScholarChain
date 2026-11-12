@@ -1,0 +1,99 @@
+// ScholarChain version ledger.
+//
+// This is the single source of truth for every library, plugin, tool, and
+// runtime-image version used by the build.
+//
+// Ownership (docs/agents.md, "Field-level split on the dependency ledger"):
+//   - build-engineer owns the structure: which names exist, how they are
+//     grouped, and how build.sbt and project/plugins.sbt consume them.
+//   - dependency-updater may change only the string values of existing entries
+//     (patch and minor bumps; majors need human approval).
+//
+// Rules:
+//   - Every value is an exact, released version. No ranges, "+", "latest",
+//     SNAPSHOT, or other dynamic versions. `verifyLedger` (part of `sbt check`)
+//     fails the build if any resolved library dependency revision is dynamic.
+//   - Values that sbt or scalafmt must read before this file is compiled are
+//     mirrored as literals (project/build.properties, .scalafmt.conf).
+//     `verifyLedger` fails the build if a mirror drifts from this ledger.
+//   - Hadoop and Spark values track the Amazon EMR release in `emrRelease`.
+//     Change them together, never independently.
+//
+// This file is compiled twice: by the build definition (for build.sbt) and by
+// the meta-build (for project/plugins.sbt, via project/project/ledger.sbt).
+// Keep it plain Scala 2.12 with no imports and no sbt API.
+object Versions {
+
+  // ---- Toolchain -----------------------------------------------------------
+
+  /**
+   * Scala 3 LTS line. Must be >= the scala3-library version of every _3 dependency, and its
+   * scala3-library_3 must depend on a scala-library no newer than `scalaLibraryCeiling` (3.3.7
+   * depends on 2.13.16; 3.3.8 and 3.3.9 depend on 2.13.18).
+   */
+  val scala = "3.3.7"
+
+  /** Mirrored as a literal in project/build.properties (sbt.version). */
+  val sbt = "1.13.1"
+
+  /** Mirrored as a literal in .scalafmt.conf (version). */
+  val scalafmt = "3.11.5"
+
+  /** Java bytecode and API level for every module (javac --release, scalac -release). */
+  val javaRelease = "17"
+
+  // ---- Runtime platform targets (not resolved by sbt; recorded for policy) --
+
+  /**
+   * Amazon EMR release whose Hadoop and Spark versions the job modules compile against. Release
+   * guide page: emr-spark800-release.html (Spark 4.0.2-amzn-0, Scala 2.13.16, Hadoop components
+   * 3.4.2-amzn-1, Amazon Corretto 17 default).
+   */
+  val emrRelease = "emr-spark-8.0.0"
+
+  /**
+   * The Scala 2.13 standard library the EMR release ships. Job jars never bundle scala-library;
+   * `verifyLedger` fails if any project resolves a scala-library newer than this value.
+   */
+  val scalaLibraryCeiling = "2.13.16"
+
+  /**
+   * Services container base image: Eclipse Temurin JRE 17 on Ubuntu Noble, pinned by tag and
+   * manifest-list digest. Mirrored as a literal in docker/services/Dockerfile.
+   */
+  val javaRuntimeImage =
+    "eclipse-temurin:17.0.20_8-jre-noble@sha256:39d618b8fda3408cfe792db2b666c0e3db8ea4ae263ab4d0c3805933e5355f45"
+
+  // ---- Libraries -----------------------------------------------------------
+
+  /** The one project-wide JSON library (uPickle / ujson). */
+  val upickle = "4.4.3"
+
+  /**
+   * The one project-wide test framework. 1.3.3 is the newest release built on scala3-library 3.3.7
+   * (1.3.4 to 1.3.6 pull 3.3.8, hence scala-library 2.13.18, above `scalaLibraryCeiling`).
+   */
+  val munit = "1.3.3"
+
+  /** Logging API (compile scope where modules log). */
+  val slf4j = "2.0.20"
+
+  /** Logging implementation (Runtime scope only, deployable services only). */
+  val logback = "1.6.6"
+
+  /** Hadoop client API; EMR supplies it at runtime (Provided). Matches emrRelease 3.4.2-amzn-1. */
+  val hadoop = "3.4.2"
+
+  /**
+   * Spark SQL (Scala 2.13 artifacts); EMR supplies Spark at runtime (Provided). Matches emrRelease
+   * 4.0.2-amzn-0.
+   */
+  val spark = "4.0.2"
+
+  // ---- sbt plugins (consumed by project/plugins.sbt) -----------------------
+
+  object Plugins {
+    val sbtScalafmt = "2.6.2"
+    val sbtAssembly = "2.5.0"
+  }
+}

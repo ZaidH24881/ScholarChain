@@ -1,0 +1,271 @@
+diff --git a/.claude/hooks/tests/hooktest.sh b/.claude/hooks/tests/hooktest.sh
+index 7720ae3..0eb0ec8 100755
+--- a/.claude/hooks/tests/hooktest.sh
++++ b/.claude/hooks/tests/hooktest.sh
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env bash
+-# hooktest.sh - self-contained behavioral tests for format-scala.sh, verify-tests-ran.sh,
++# hooktest.sh - self-contained behavioral tests for format-scala.sh, verify-tests-ran.sh
++# (including the main-session Stop union of every agent's recorded edits),
+ # the guard-dangerous.sh build-scratch exception (cases that need filesystem fixtures,
+ # such as symbolic links), and validate-agent-files.sh --hook, including validation of
+ # mutated negative copies.
+@@ -127,6 +128,71 @@ printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
+ payload "$STOPR" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
+ check "verify-tests-ran: non-editing reviewer -> allow" 0 $?
+ 
++# --- verify-tests-ran.sh: main-session Stop judges every agent's recorded edits --------
++# Session t2: a subagent (s2) changed B.scala after the marker; the orchestrator did not edit.
++VT="$H/verify-tests-ran.sh"
++touch -t 202601010300 "$P/.claude/.last-test-run"
++printf 'object B\n' > "$P/modules/core/src/main/scala/B.scala"
++payload '{"session_id":"t2","agent_id":"s2","cwd":"@P@","tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/B.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
++check "verify-tests-ran: record a subagent edit (session t2)" 0 $?
++touch -t 202601010400 "$P/modules/core/src/main/scala/B.scala"
++MAIN2='{"session_id":"t2","last_assistant_message":"The domain-engineer reported STATUS: COMPLETE."}'
++
++payload '{"session_id":"t2","agent_id":"s9","agent_type":"code-reviewer","last_assistant_message":"VERDICT: APPROVE"}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: SubagentStop still reads only that agent's own edits" 0 $?
++
++payload "$MAIN2" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, subagent edit newer than marker, sbt check fails -> block" 2 $?
++check_grep "verify-tests-ran: main Stop refusal names the subagent file and agent" 'B\.scala\[subagent:s2\]' "$ERR"
++check_grep "verify-tests-ran: main Stop refusal tells the orchestrator to treat the result as FAILED" 'treat the result as FAILED' "$ERR"
++
++payload '{"session_id":"t2","stop_hook_active":true,"last_assistant_message":"Done."}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop re-entry (stop_hook_active) with only subagent edits -> allow, no loop" 0 $?
++check_grep "verify-tests-ran: main Stop re-entry warns that the edits are still uncovered" 'avoid a stop-hook loop' "$ERR"
++
++payload '{"session_id":"t2","last_assistant_message":"STATUS: FAILED\nRouted back to domain-engineer."}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop with stale subagent edits but STATUS: FAILED -> allow" 0 $?
++
++printf '#!/bin/sh\nexit 0\n' > "$WORK/bin/sbt"   # passing tests
++payload "$MAIN2" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, subagent edit stale but sbt check passes -> allow" 0 $?
++printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
++
++touch -t 202601010500 "$P/.claude/.last-test-run"
++payload "$MAIN2" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, passing marker newer than all edits -> allow" 0 $?
++
++# Session t3: a subagent (s3) recorded C.scala, which was later deleted. The edits file
++# is newer than the marker, so the deletion is not yet covered by a passing run.
++printf 'object C\n' > "$P/modules/core/src/main/scala/C.scala"
++payload '{"session_id":"t3","agent_id":"s3","cwd":"@P@","tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/C.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
++rm -f "$P/modules/core/src/main/scala/C.scala"
++payload '{"session_id":"t3","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, deleted subagent file recorded after the marker -> block" 2 $?
++check_grep "verify-tests-ran: main Stop refusal marks the deleted file" 'C\.scala\(deleted\)\[subagent:s3\]' "$ERR"
++touch -t 203001010000 "$P/.claude/.last-test-run"
++payload '{"session_id":"t3","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, deleted file covered by a later passing marker -> allow" 0 $?
++
++# Session t4: orchestrator-only edits (main.edits) keep the original behavior, including
++# under stop_hook_active.
++printf 'object D\n' > "$P/modules/core/src/main/scala/D.scala"
++payload '{"session_id":"t4","cwd":"@P@","tool_name":"Edit","tool_input":{"file_path":"@P@/modules/core/src/main/scala/D.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
++touch -t 203101010000 "$P/modules/core/src/main/scala/D.scala"
++payload '{"session_id":"t4","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, orchestrator's own stale edit, sbt check fails -> block" 2 $?
++payload '{"session_id":"t4","stop_hook_active":true,"last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, orchestrator's own stale edit is not relaxed by stop_hook_active" 2 $?
++touch -t 203201010000 "$P/.claude/.last-test-run"
++payload '{"session_id":"t4","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, orchestrator's own edit covered by marker -> allow" 0 $?
++
+ # --- guard-dangerous.sh build-scratch exception ------------------------------------
+ # A symbolic link named target must not carry the scratch exception into owned territory.
+ mkdir -p "$P/docs/agent-runs" "$P/.bloop"
+diff --git a/.claude/hooks/verify-tests-ran.sh b/.claude/hooks/verify-tests-ran.sh
+index 0ecbcea..afc49a7 100755
+--- a/.claude/hooks/verify-tests-ran.sh
++++ b/.claude/hooks/verify-tests-ran.sh
+@@ -15,6 +15,20 @@
+ # yet, tests cannot run; the hook warns and allows the stop. Edits made only through
+ # shell commands are not recorded (documented limitation; guard-dangerous.sh restricts
+ # shell writes).
++#
++# Main-session Stop (no agent_id): a subagent's hand-back reaches the orchestrator before
++# SubagentStop runs, so a SubagentStop refusal can arrive too late (evidence:
++# docs/agent-runs/phase-02/work-order-06-probe-result.md). The orchestrator's Stop
++# therefore checks its own main.edits AND every other *.edits file of the session (the
++# union of all recorded subagent edits). Staleness is judged per file exactly as for the
++# owner: an existing file is stale when it is newer than the marker; a recorded file that
++# no longer exists is stale only when the edits file that recorded it is newer than the
++# marker, so a later passing 'sbt check' covers both. Stale subagent edits are handled like
++# the orchestrator's own: BLOCKED-ON/FAILED escape, then 'sbt check' when sbt is on PATH,
++# else refuse. Loop guard: when stop_hook_active is true and the only stale files were
++# recorded by subagents, the stop is allowed with a warning (the refusal was already
++# delivered once). The orchestrator's own stale edits are never relaxed by
++# stop_hook_active, and SubagentStop still reads only that agent's own edits file.
+ set -u
+ 
+ . "$(dirname "$0")/lib-policy.sh"
+@@ -54,26 +68,48 @@ if [ "$MODE" = "record" ]; then
+ fi
+ 
+ # check mode
+-[ -s "$STATE" ] || exit 0
++# Edits files to judge: this agent's own, plus, on the main-session Stop only, every
++# other agent's edits file in this session.
++HAVE_SUB=""
++if [ "$AGENT" = "main" ] && [ -d "$STATE_DIR" ]; then
++  for E in "$STATE_DIR"/*.edits; do
++    [ -s "$E" ] && [ "$E" != "$STATE" ] && HAVE_SUB=1
++  done
++fi
++[ -s "$STATE" ] || [ -n "$HAVE_SUB" ] || exit 0
+ 
+ if [ ! -f "$SC_PROJECT_DIR/build.sbt" ]; then
+   echo "verify-tests-ran: source files changed but build.sbt does not exist yet, so no tests can run. Report this under TEST RESULTS." >&2
+   exit 0
+ fi
+ 
++# stale_in <edits-file> <label> : print the recorded files that the marker does not cover.
++stale_in() {
++  local E="$1" L="$2" REL F OUT=""
++  for REL in $(sort -u "$E"); do
++    F="$SC_PROJECT_DIR/$REL"
++    if [ ! -e "$MARKER" ]; then
++      OUT="$OUT $REL$L"
++    elif [ -e "$F" ]; then
++      [ "$F" -nt "$MARKER" ] && OUT="$OUT $REL$L"
++    else
++      [ "$E" -nt "$MARKER" ] && OUT="$OUT $REL(deleted)$L"
++    fi
++  done
++  printf '%s' "$OUT"
++}
++
+ STALE=""
+-for REL in $(sort -u "$STATE"); do
+-  F="$SC_PROJECT_DIR/$REL"
+-  if [ ! -e "$MARKER" ]; then
+-    STALE="$STALE $REL"
+-  elif [ -e "$F" ]; then
+-    [ "$F" -nt "$MARKER" ] && STALE="$STALE $REL"
+-  else
+-    [ "$STATE" -nt "$MARKER" ] && STALE="$STALE $REL(deleted)"
+-  fi
+-done
++[ -s "$STATE" ] && STALE="$(stale_in "$STATE" "")"
++SUB_STALE=""
++if [ -n "$HAVE_SUB" ]; then
++  for E in "$STATE_DIR"/*.edits; do
++    [ -s "$E" ] && [ "$E" != "$STATE" ] || continue
++    SUB_STALE="$SUB_STALE$(stale_in "$E" "[subagent:$(basename "$E" .edits)]")"
++  done
++fi
+ 
+-[ -n "$STALE" ] || exit 0
++[ -n "$STALE$SUB_STALE" ] || exit 0
+ 
+ LAST="$(sc_json_get "$INPUT" .last_assistant_message)"
+ if printf '%s' "$LAST" | grep -Eq 'STATUS:[[:space:]]*(BLOCKED-ON|FAILED)'; then
+@@ -81,6 +117,20 @@ if printf '%s' "$LAST" | grep -Eq 'STATUS:[[:space:]]*(BLOCKED-ON|FAILED)'; then
+   exit 0
+ fi
+ 
++# Loop guard for the main-session union only: the refusal for subagent edits is delivered
++# once per stop; the orchestrator's own stale edits keep blocking.
++if [ -z "$STALE" ] && [ "$(sc_json_get "$INPUT" .stop_hook_active)" = "true" ]; then
++  {
++    echo "verify-tests-ran: WARNING: stop allowed only to avoid a stop-hook loop. Subagent source changes are still not covered by a passing 'sbt check':$SUB_STALE"
++    echo "Do not accept STATUS: COMPLETE for them; treat the result as FAILED and route it back to the owner."
++  } >&2
++  exit 0
++fi
++
++SUB_NOTE=""
++[ -n "$SUB_STALE" ] && SUB_NOTE="Entries marked [subagent:<id>] were changed by a subagent. Do not accept its STATUS: COMPLETE: treat the result as FAILED and route it back to the owning agent, then end with STATUS: FAILED or STATUS: BLOCKED-ON."
++STALE="$STALE$SUB_STALE"
++
+ # Run the project's tests now. sbt check refreshes the marker only when they pass.
+ if command -v sbt >/dev/null 2>&1; then
+   LOG="$STATE_DIR/$SAFE_AGENT.sbt-check.log"
+@@ -93,6 +143,7 @@ if command -v sbt >/dev/null 2>&1; then
+     echo "Changed:$STALE"
+     echo "Last lines of the test output ($LOG):"
+     tail -n 40 "$LOG"
++    [ -n "$SUB_NOTE" ] && echo "$SUB_NOTE"
+     echo "Fix the failure in files you own, or end with STATUS: FAILED or STATUS: BLOCKED-ON and the evidence."
+   } >&2
+   exit 2
+@@ -102,6 +153,7 @@ fi
+   echo "ScholarChain policy BLOCKED completion: source changed after the last passing test run."
+   echo "Changed:$STALE"
+   if [ -e "$MARKER" ]; then echo "Test marker: .claude/.last-test-run is older than these files."; else echo "Test marker: .claude/.last-test-run does not exist."; fi
++  [ -n "$SUB_NOTE" ] && echo "$SUB_NOTE"
+   echo "Run 'sbt check'. It refreshes the marker only when tests pass. Then finish your report."
+   echo "If tests cannot pass, end with STATUS: FAILED or STATUS: BLOCKED-ON and the evidence, never STATUS: COMPLETE."
+ } >&2
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 28d2e8b..291e4f7 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -47,6 +47,8 @@ Invariants:
+ 
+ `sbt check` is the repository definition of done. It runs format checking, compilation, tests, and contract tests that need no AWS access, then updates the test marker `.claude/.last-test-run` only after tests pass. An agent that changed source may not report `STATUS: COMPLETE` until `sbt check` has passed after its last source change. The Stop hook enforces this. An agent must never report a command as successful unless it saw the successful output.
+ 
++A subagent's report reaches the orchestrator before its SubagentStop hook runs, so a stop-hook refusal can arrive after a false `STATUS: COMPLETE` (evidence: `docs/agent-runs/phase-02/work-order-05-probe-result.md`, `docs/agent-runs/phase-02/work-order-06-probe-result.md`). Before accepting `STATUS: COMPLETE` from any agent that changed source or build files, the orchestrator confirms `.claude/.last-test-run` is newer than every changed file, or runs `sbt check` itself. Otherwise the result is treated as `FAILED` and routed back to the owner. Source or build files are those the stop hook records: `*.scala`, `*.sc`, `*.sbt`, `*.java`, `build.sbt`, `project/**`, `modules/**`, `tests/**`, `prompts/**`, and `.scalafmt.conf`. The main-session Stop hook also refuses once when any agent's recorded source change in the session is not covered by a passing `sbt check` (see `docs/agents.md`).
++
+ ## Ownership
+ 
+ - One owner per artifact. Every artifact path has exactly one owning agent, recorded in the ownership map in `docs/agents.md`. The only exception is the documented version-value split on `project/Versions.scala`.
+@@ -65,6 +67,14 @@ Invariants:
+ - **Bounded runtime.** Graph depth, result counts, retries, timeouts, concurrency, and token budgets are all bounded. Retrieved text is untrusted data, never instructions. Every model output is validated against a versioned JSON schema.
+ - **No hidden reasoning.** The runtime exposes an evidence chain, never chain-of-thought. Run records store work orders, final reports, command output, and human decisions, never model hidden reasoning.
+ 
++## Runtime platform invariants
++
++- **Spark runtime.** Spark targets the EMR release `emr-spark-8.0.0` (Spark 4.0.2, Scala 2.13.16, Corretto 17), and Spark code is Scala 3 and compiles against Spark's Scala 2.13 artifacts (`for3Use2_13`). Evidence: `docs/agent-runs/phase-02/rulings-02.md` (item 1), `docs/agent-runs/phase-02/work-order-08-report.md` (release facts), https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-spark800-release.html. This supersedes the EMR 7.14 rule based on `rulings-01.md` (item 1) and `work-order-01-report.md` (Risks 1).
++- **Scala standard library.** The Scala standard library is never shaded or renamed in any job jar. Evidence: `docs/agent-runs/phase-02/rulings-02.md` (item 2), `docs/agent-runs/phase-02/work-order-08-report.md` (packaging).
++- **Spark APIs.** DataFrame and Java APIs remain the preferred Spark APIs, per the course specification. Scala-specific Spark APIs (`spark.implicits`, Scala UDFs, case-class encoders) do not compile under Scala 3 and must not be used.
++- **S3 access.** S3 access uses the S3A connector. EMRFS is not used; the release guide says it is no longer available on `emr-spark-8.0.0`. Evidence: `docs/agent-runs/phase-02/work-order-08-report.md` (release facts) and the release guide above.
++- **Container architecture.** Service container images target `linux/arm64`, and ECS Fargate task definitions request the ARM64 runtime platform. `dockerLocal` enforces the image architecture with `docker build --platform linux/arm64`. Evidence: `docs/agent-runs/phase-02/work-order-08-report.md` (image), `docs/agent-runs/phase-02/docker-local-verification.md` (arm64 build), `docs/agent-runs/phase-02/review-02-evidence-build.txt` (pinned build: `dockerLocal: docker build --platform linux/arm64 ...`).
++
+ ## Security and cloud invariants
+ 
+ - **Secrets.** Secrets reach the system only through AWS Secrets Manager (referenced by ARN, encrypted with KMS) or through approved local placeholders. A placeholder is a documented, non-secret dummy value such as `CHANGE_ME` in committed example configuration. No agent reads `.env*` files, private keys, credential stores, or Terraform state. Secrets never appear in source, logs, prompts, plans, or reports.
+diff --git a/docs/agents.md b/docs/agents.md
+index 67073d1..d2827ae 100644
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -22,6 +22,7 @@ This file is constitutional. It is owned by `factory-engineer` and takes effect
+ 8. Constitutional files require human ratification and a fresh session before they take effect.
+ 9. A blocked agent returns `STATUS: BLOCKED-ON` with evidence and the required owner. The orchestrator routes the dependency, validates the repair, and reruns the blocked agent in a fresh context.
+ 10. No agent approves its own work.
++11. A subagent's final report reaches the orchestrator before its SubagentStop hook runs, so the stop hook's refusal can arrive too late (evidence: `docs/agent-runs/phase-02/work-order-05-probe-result.md`, `docs/agent-runs/phase-02/work-order-06-probe-result.md`). Before accepting `STATUS: COMPLETE` from any agent that changed source or build files, the orchestrator confirms `.claude/.last-test-run` is newer than every changed file, or runs `sbt check` itself. Otherwise the result is treated as `FAILED` and routed back to the owner. Source or build files are exactly the set `verify-tests-ran.sh` records: `*.scala`, `*.sc`, `*.sbt`, `*.java`, `build.sbt`, `project/**`, `modules/**`, `tests/**`, `prompts/**`, and `.scalafmt.conf`. The main-session Stop hook backs this rule mechanically (see the hooks table and known limitation 13).
+ 
+ ## Artifact ownership table
+ 
+@@ -254,7 +255,7 @@ Version pinning: every server is pinned to an exact release. Docker images are p
+ | `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. |
+ | `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. |
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+-| `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. |
++| `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. On SubagentStop it judges only that agent's edits. On the main-session Stop it judges the union of every agent's recorded edits in the session: an existing file is stale when it is newer than the marker, and a recorded file that no longer exists is stale only when the edits file that recorded it is newer than the marker, so a later passing `sbt check` covers both. Stale files get the same treatment as the agent's own: the `BLOCKED-ON` or `FAILED` escape, then `sbt check` when `sbt` is on PATH, otherwise a refusal that tells the orchestrator to treat the subagent result as `FAILED`. When `stop_hook_active` is true and only subagent edits are stale, it allows the stop with a warning so it cannot loop; the orchestrator's own stale edits keep blocking. |
+ | `.claude/hooks/validate-agent-files.sh` | PostToolUse `--hook` on constitutional edits; also run by hand | Validates JSON, hook and hook-test syntax and executable bits, hook wiring, agent frontmatter, tool fences, report contracts (`COMMANDS RUN` lists every tool call), unique names, ownership map, routing table, commands, and guard probes, then runs every hook test under `.claude/hooks/tests/` and fails if any check fails. `--no-probes` and `--no-selftest` skip the probes and the hook tests. |
+ | `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, the `guard-dangerous.sh` build-scratch exception (including a symbolic-link fixture), physical-location checks on temporary-directory writes in `guard-paths.sh` and `guard-dangerous.sh` (symbolic links, hard links, and dangling links in the temporary directory that lead into a fixture project, `ln` sources, and ordinary temporary writes), and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
+ 
+@@ -264,7 +265,7 @@ Naming constraint: the secret-path guard treats any directory named `secrets/` o
+ 
+ ## Known limitations
+ 
+-Accepted by the human architect on 2026-10-28. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
++Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitations 13 and 14 were accepted in Phase 2 on 2026-11-12. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
+ 
+ 1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the `Grep` tool to search for such text, and the `Write` or `Edit` tool to create files containing it.
+ 2. **Shell-only edits are not recorded by the stop hook.** `verify-tests-ran.sh` records source edits made through `Write`, `Edit`, and `MultiEdit`. A file changed only through a shell command does not make that agent's test marker stale.
+@@ -299,3 +300,5 @@ Accepted by the human architect on 2026-10-28. These are known properties of the
+     A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only when the string is a separate argument: quote removal turns `env -S 'PATH=dir cmd'` into ordinary tokens, so the `PATH` assignment and the command word are checked. An attached string such as `env -S'PATH=dir:... cmd'` loses its ASCII quotes during normalization, so `cmd` still becomes a separate command word and is checked; only the `PATH=dir:...` assignment attached to `-S` forms a single `-S...` option token that is skipped, so that assignment escapes the `PATH` rule. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
+ 11. **Unicode normalization covers a fixed character list.** Covered quote-like characters: U+2018, U+2019, U+201A, U+201B, U+201C, U+201D, U+201E, U+201F, U+2032, U+2033, U+2035, U+2036, U+2039, U+203A, U+00AB, U+00BB, U+00B4, U+02B9, U+02BA, U+02BB, U+02BC, U+02C8, U+FF02, U+FF07, U+FF40, U+300C, U+300D, U+301D, U+301E, U+301F. Unicode spaces become spaces and zero-width characters are deleted. Look-alike letters (for example fullwidth or Cyrillic letters) are not normalized; bash does not run them as the ASCII command either.
+ 12. **A broken agent roster blocks every subagent write, including the repair.** `sc_in_roster` reads the agent-roster block in `docs/agents.md`. If that block cannot be parsed (missing markers, a damaged fence, or a deleted file), the roster check fails for every agent type, including `factory-engineer`. `sc_can_write` then denies the write as a non-roster write before it reaches the `factory-engineer` repair fallback (`SC_FACTORY_PATHS` in `lib-policy.sh`), and the build-scratch exception is denied too. The hooks fail closed, so this is a liveness gap, not a security gap. `factory-engineer` cannot repair `docs/agents.md` through Claude Code, and the human must repair the roster block by hand and then run `bash .claude/hooks/validate-agent-files.sh`. The orchestrator identity does not depend on the roster, so the orchestrator can still write `docs/agent-runs/**` while the ownership map parses.
++13. **The main-session Stop check for subagent edits refuses once per stop and cannot recall a delivered report.** It runs only when the orchestrator ends its turn, after the subagent's report has already arrived, so it cannot stop a false `STATUS: COMPLETE` from being delivered; it stops the orchestrator from ending the turn on it. To avoid a stop-hook loop, a re-entry with `stop_hook_active` true is allowed with a warning when only subagent edits are stale, so an orchestrator that ignores the first refusal can still stop; control rule 11 remains the primary control. The check sees only edits recorded through `Write`, `Edit`, and `MultiEdit` (limitation 2) under the session's state directory in the system temporary directory, and judges deleted files by the time of the last recorded edit, not the deletion. While any recorded file stays stale, each orchestrator turn end that does not report `BLOCKED-ON` or `FAILED` runs `sbt check` again when `sbt` is on PATH. Claude Code delivers no `agent_id` on the main-session Stop; if a future version did, the union check would not run and only the agent's own edits would be judged.
++14. **A quoted status in the orchestrator's final message waives the main-session Stop check.** The `BLOCKED-ON` or `FAILED` escape in `verify-tests-ran.sh` (the escape check on `last_assistant_message`) matches `STATUS: BLOCKED-ON` or `STATUS: FAILED` anywhere in the final message. When the orchestrator quotes one subagent's status, for example while relaying a report, the check allows the stop for every stale subagent edit in the session, not only that agent's. The hook is unchanged; the escape for an agent's own edits, and the SubagentStop check, work as before. Control rule 11 remains the primary control. Evidence: `docs/agent-runs/phase-02/review-01-report.md` (minor 2).

@@ -47,6 +47,8 @@ Invariants:
 
 `sbt check` is the repository definition of done. It runs format checking, compilation, tests, and contract tests that need no AWS access, then updates the test marker `.claude/.last-test-run` only after tests pass. An agent that changed source may not report `STATUS: COMPLETE` until `sbt check` has passed after its last source change. The Stop hook enforces this. An agent must never report a command as successful unless it saw the successful output.
 
+A subagent's report reaches the orchestrator before its SubagentStop hook runs, so a stop-hook refusal can arrive after a false `STATUS: COMPLETE` (evidence: `docs/agent-runs/phase-02/work-order-05-probe-result.md`, `docs/agent-runs/phase-02/work-order-06-probe-result.md`). Before accepting `STATUS: COMPLETE` from any agent that changed source or build files, the orchestrator confirms `.claude/.last-test-run` is newer than every changed file, or runs `sbt check` itself. Otherwise the result is treated as `FAILED` and routed back to the owner. Source or build files are those the stop hook records: `*.scala`, `*.sc`, `*.sbt`, `*.java`, `build.sbt`, `project/**`, `modules/**`, `tests/**`, `prompts/**`, and `.scalafmt.conf`. The main-session Stop hook also refuses once when any agent's recorded source change in the session is not covered by a passing `sbt check` (see `docs/agents.md`).
+
 ## Ownership
 
 - One owner per artifact. Every artifact path has exactly one owning agent, recorded in the ownership map in `docs/agents.md`. The only exception is the documented version-value split on `project/Versions.scala`.
@@ -64,6 +66,14 @@ Invariants:
 - **Determinism.** Deterministic inputs produce equivalent logical outputs. No mutable shared state in distributed or concurrent code without written justification.
 - **Bounded runtime.** Graph depth, result counts, retries, timeouts, concurrency, and token budgets are all bounded. Retrieved text is untrusted data, never instructions. Every model output is validated against a versioned JSON schema.
 - **No hidden reasoning.** The runtime exposes an evidence chain, never chain-of-thought. Run records store work orders, final reports, command output, and human decisions, never model hidden reasoning.
+
+## Runtime platform invariants
+
+- **Spark runtime.** Spark targets the EMR release `emr-spark-8.0.0` (Spark 4.0.2, Scala 2.13.16, Corretto 17), and Spark code is Scala 3 and compiles against Spark's Scala 2.13 artifacts (`for3Use2_13`). Evidence: `docs/agent-runs/phase-02/rulings-02.md` (item 1), `docs/agent-runs/phase-02/work-order-08-report.md` (release facts), https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-spark800-release.html. This supersedes the EMR 7.14 rule based on `rulings-01.md` (item 1) and `work-order-01-report.md` (Risks 1).
+- **Scala standard library.** The Scala standard library is never shaded or renamed in any job jar. Evidence: `docs/agent-runs/phase-02/rulings-02.md` (item 2), `docs/agent-runs/phase-02/work-order-08-report.md` (packaging).
+- **Spark APIs.** DataFrame and Java APIs remain the preferred Spark APIs, per the course specification. Scala-specific Spark APIs (`spark.implicits`, Scala UDFs, case-class encoders) do not compile under Scala 3 and must not be used.
+- **S3 access.** S3 access uses the S3A connector. EMRFS is not used; the release guide says it is no longer available on `emr-spark-8.0.0`. Evidence: `docs/agent-runs/phase-02/work-order-08-report.md` (release facts) and the release guide above.
+- **Container architecture.** Service container images target `linux/arm64`, and ECS Fargate task definitions request the ARM64 runtime platform. `dockerLocal` enforces the image architecture with `docker build --platform linux/arm64`. Evidence: `docs/agent-runs/phase-02/work-order-08-report.md` (image), `docs/agent-runs/phase-02/docker-local-verification.md` (arm64 build), `docs/agent-runs/phase-02/review-02-evidence-build.txt` (pinned build: `dockerLocal: docker build --platform linux/arm64 ...`).
 
 ## Security and cloud invariants
 

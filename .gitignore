@@ -1,0 +1,32 @@
+# --- Secrets and local environment (never commit) ---
+.env
+.env*
+*.pem
+*.key
+
+# --- Claude Code local and generated state ---
+.claude/.last-test-run
+.claude/settings.local.json
+
+# --- Terraform state and caches ---
+*.tfstate
+*.tfstate*
+.terraform/
+*.tfplan
+crash.log
+
+# --- sbt / Scala build output and IDE caches ---
+target/
+project/target/
+project/project/target/
+project/project/project/
+.bsp/
+.bloop/
+.metals/
+.scala-build/
+.idea/
+.vscode/
+metals.sbt
+
+# --- OS noise ---
+.DS_Store

@@ -1,0 +1,1 @@
+Now that Docker is running, run sbt dockerLocal and report whether the image builds, the image digest, the user it runs as, and the JVM memory flags. Also report which CPU architecture the image was built for and whether the pinned base-image digest is a multi-architecture index. Do not push anything.

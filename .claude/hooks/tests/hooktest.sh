@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# hooktest.sh - self-contained behavioral tests for format-scala.sh, verify-tests-ran.sh,
+# hooktest.sh - self-contained behavioral tests for format-scala.sh, verify-tests-ran.sh
+# (including the main-session Stop union of every agent's recorded edits),
 # the guard-dangerous.sh build-scratch exception (cases that need filesystem fixtures,
 # such as symbolic links), and validate-agent-files.sh --hook, including validation of
 # mutated negative copies.
@@ -126,6 +127,71 @@ printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
 
 payload "$STOPR" | CLAUDE_PROJECT_DIR="$P" "$H/verify-tests-ran.sh" check 2>"$ERR"
 check "verify-tests-ran: non-editing reviewer -> allow" 0 $?
+
+# --- verify-tests-ran.sh: main-session Stop judges every agent's recorded edits --------
+# Session t2: a subagent (s2) changed B.scala after the marker; the orchestrator did not edit.
+VT="$H/verify-tests-ran.sh"
+touch -t 202601010300 "$P/.claude/.last-test-run"
+printf 'object B\n' > "$P/modules/core/src/main/scala/B.scala"
+payload '{"session_id":"t2","agent_id":"s2","cwd":"@P@","tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/B.scala"}}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
+check "verify-tests-ran: record a subagent edit (session t2)" 0 $?
+touch -t 202601010400 "$P/modules/core/src/main/scala/B.scala"
+MAIN2='{"session_id":"t2","last_assistant_message":"The domain-engineer reported STATUS: COMPLETE."}'
+
+payload '{"session_id":"t2","agent_id":"s9","agent_type":"code-reviewer","last_assistant_message":"VERDICT: APPROVE"}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: SubagentStop still reads only that agent's own edits" 0 $?
+
+payload "$MAIN2" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, subagent edit newer than marker, sbt check fails -> block" 2 $?
+check_grep "verify-tests-ran: main Stop refusal names the subagent file and agent" 'B\.scala\[subagent:s2\]' "$ERR"
+check_grep "verify-tests-ran: main Stop refusal tells the orchestrator to treat the result as FAILED" 'treat the result as FAILED' "$ERR"
+
+payload '{"session_id":"t2","stop_hook_active":true,"last_assistant_message":"Done."}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop re-entry (stop_hook_active) with only subagent edits -> allow, no loop" 0 $?
+check_grep "verify-tests-ran: main Stop re-entry warns that the edits are still uncovered" 'avoid a stop-hook loop' "$ERR"
+
+payload '{"session_id":"t2","last_assistant_message":"STATUS: FAILED\nRouted back to domain-engineer."}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop with stale subagent edits but STATUS: FAILED -> allow" 0 $?
+
+printf '#!/bin/sh\nexit 0\n' > "$WORK/bin/sbt"   # passing tests
+payload "$MAIN2" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, subagent edit stale but sbt check passes -> allow" 0 $?
+printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
+
+touch -t 202601010500 "$P/.claude/.last-test-run"
+payload "$MAIN2" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, passing marker newer than all edits -> allow" 0 $?
+
+# Session t3: a subagent (s3) recorded C.scala, which was later deleted. The edits file
+# is newer than the marker, so the deletion is not yet covered by a passing run.
+printf 'object C\n' > "$P/modules/core/src/main/scala/C.scala"
+payload '{"session_id":"t3","agent_id":"s3","cwd":"@P@","tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/C.scala"}}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
+rm -f "$P/modules/core/src/main/scala/C.scala"
+payload '{"session_id":"t3","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, deleted subagent file recorded after the marker -> block" 2 $?
+check_grep "verify-tests-ran: main Stop refusal marks the deleted file" 'C\.scala\(deleted\)\[subagent:s3\]' "$ERR"
+touch -t 203001010000 "$P/.claude/.last-test-run"
+payload '{"session_id":"t3","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, deleted file covered by a later passing marker -> allow" 0 $?
+
+# Session t4: orchestrator-only edits (main.edits) keep the original behavior, including
+# under stop_hook_active.
+printf 'object D\n' > "$P/modules/core/src/main/scala/D.scala"
+payload '{"session_id":"t4","cwd":"@P@","tool_name":"Edit","tool_input":{"file_path":"@P@/modules/core/src/main/scala/D.scala"}}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
+touch -t 203101010000 "$P/modules/core/src/main/scala/D.scala"
+payload '{"session_id":"t4","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, orchestrator's own stale edit, sbt check fails -> block" 2 $?
+payload '{"session_id":"t4","stop_hook_active":true,"last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, orchestrator's own stale edit is not relaxed by stop_hook_active" 2 $?
+touch -t 203201010000 "$P/.claude/.last-test-run"
+payload '{"session_id":"t4","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, orchestrator's own edit covered by marker -> allow" 0 $?
 
 # --- guard-dangerous.sh build-scratch exception ------------------------------------
 # A symbolic link named target must not carry the scratch exception into owned territory.

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "query-plan-v1",
+  "queryId": "qry-0001",
+  "operation": "RANK_RESEARCHERS",
+  "window": {
+    "startYear": 2015,
+    "endYear": 2026
+  },
+  "researcherIds": [],
+  "topics": [
+    "distributed systems"
+  ],
+  "institutions": [],
+  "venues": [],
+  "rankingMetric": "DISTINCT_COAUTHOR_COUNT",
+  "parameters": {
+    "includeBridgeMetrics": "true"
+  },
+  "bounds": {
+    "graphLimit": 100,
+    "vectorLimit": 30,
+    "maxPathDepth": 6
+  },
+  "provenance": {
+    "sourceDataset": "SCHOLARCHAIN",
+    "snapshot": "2026-11-01",
+    "sourceRecordId": "qry-0001",
+    "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+    "policyVersion": "planner-v1",
+    "contentHash": null,
+    "schemaVersion": "query-plan-v1"
+  }
+}

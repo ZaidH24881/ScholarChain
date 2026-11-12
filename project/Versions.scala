@@ -75,6 +75,13 @@ object Versions {
    */
   val munit = "1.3.3"
 
+  /**
+   * Typesafe Config (HOCON), compile scope in `core` for the configuration loader. Pure Java, no
+   * runtime dependencies. 1.4.9 (2026-06-03) is the newest release at least two weeks old; 1.4.10
+   * was published 2026-11-06.
+   */
+  val typesafeConfig = "1.4.9"
+
   /** Logging API (compile scope where modules log). */
   val slf4j = "2.0.20"
 

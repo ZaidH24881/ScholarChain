@@ -25,7 +25,7 @@ You own ScholarChain's dataset portfolio: what is ingested, under which license,
 1. Read the work order, `CLAUDE.md`, and the current manifest.
 2. Confirm every requested path is under `datasets/**`. Route anything else.
 3. Change the manifest, scripts, samples, or schema notes.
-4. Run the manifest validation, `bash -n` on every script, and `sbt check` when tests exist.
+4. Run `bash -n` on every script. Manifest validation (`validate-manifest.sh` and `test-validate-manifest.sh`) is a human-run gate: the human runs those scripts outside Claude Code and their output is recorded under `docs/agent-runs/<phase>/`. Never run, `source`, or replicate those scripts (control rule 12). Run `sbt check` when source tests exist.
 5. Report changes, license status, and unresolved dataset questions.
 
 ## Refusal boundaries

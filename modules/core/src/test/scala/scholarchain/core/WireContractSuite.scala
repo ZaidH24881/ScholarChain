@@ -1,0 +1,123 @@
+package scholarchain.core
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path, Paths}
+import upickle.default.ReadWriter
+import Fixtures.*
+
+/**
+ * Frozen JSON wire examples. Each file under `src/test/resources/wire/` is the exact pretty
+ * (two-space) encoding of a representative record. Encoding must reproduce the file byte for byte
+ * and decoding the file must reproduce the record. A wire change needs a schema-version bump in
+ * `RecordKind` and a new frozen example.
+ *
+ * On a mismatch the obtained text is written under `target/.../wire-obtained/` for review; it is
+ * never copied over the frozen file automatically.
+ */
+class WireContractSuite extends munit.FunSuite:
+
+  private def golden(name: String): String =
+    val in = getClass.getResourceAsStream(s"/wire/$name.json")
+    assert(in != null, s"missing frozen wire example wire/$name.json")
+    try new String(in.readAllBytes(), StandardCharsets.UTF_8).stripSuffix("\n")
+    finally in.close()
+
+  private def saveObtained(name: String, text: String): Path =
+    val classes = Paths.get(getClass.getProtectionDomain.getCodeSource.getLocation.toURI)
+    val dir     = classes.getParent.resolve("wire-obtained")
+    Files.createDirectories(dir)
+    Files.writeString(dir.resolve(s"$name.json"), text + "\n")
+
+  private def frozen[A: ReadWriter: Validator](name: String, value: A)(using munit.Location): Unit =
+    test(s"wire/$name.json: encoding matches the frozen example exactly") {
+      val obtained = Json.encodePretty(value)
+      val expected =
+        try golden(name)
+        catch
+          case e: AssertionError =>
+            saveObtained(name, obtained)
+            throw e
+      if obtained != expected then saveObtained(name, obtained)
+      assertNoDiff(obtained, expected)
+      assertEquals(obtained, expected)
+    }
+    test(s"wire/$name.json: decoding the frozen example yields the expected value") {
+      assertEquals(Json.decode[A](golden(name)), Right(value))
+    }
+    test(s"wire/$name.json: the frozen example is a valid record") {
+      assertEquals(
+        Json.decode[A](golden(name)).flatMap(a => Validation.validate(a).left.map(_.toString)),
+        Right(value)
+      )
+    }
+    test(s"wire/$name.json: an unsupported schema version is rejected on decode") {
+      val bumped = golden(name).replaceAll("(\"schemaVersion\": \"[a-z-]+-v)1\"", "$199\"")
+      assertNotEquals(bumped, golden(name))
+      val result = Json.decode[A](bumped)
+      assert(result.left.exists(_.contains("unsupported schemaVersion")), result)
+    }
+    test(s"wire/$name.json: an extra top-level 'reasoning' key is rejected on decode") {
+      val extra = golden(name).replaceFirst("^\\{", "{\n  \"reasoning\": \"injected\",")
+      assertNotEquals(extra, golden(name))
+      val result = Json.decode[A](extra)
+      assert(result.left.exists(_.contains("reasoning")), result)
+    }
+
+  frozen("work-record", Work)
+  frozen("author-mention", Work.authors.head)
+  frozen("canonical-researcher", Researcher)
+  frozen("authorship-record", Authorship)
+  frozen("publication-team", Team)
+  frozen("venue", VenueRec)
+  frozen("institution", InstitutionRec)
+  frozen("topic", TopicRec)
+  frozen("graph-node", Node)
+  frozen("coauthor-pair-candidate", PairCandidate)
+  frozen("coauthor-edge", Edge)
+  frozen("researcher-metrics", Metrics)
+  frozen("match-decision", Decision)
+  frozen("graph-edge", GraphEdgeRec)
+  frozen("evidence-item", ChunkEvidence)
+  frozen("evidence-bundle", Bundle)
+  frozen("query-plan", Plan)
+  frozen("answer-claim", Claim)
+  frozen("answer-response", Response)
+  frozen("run-manifest", Manifest)
+
+  test("a nested record with an unsupported schema version is rejected") {
+    val nested = golden("work-record").replace("\"author-mention-v1\"", "\"author-mention-v9\"")
+    val result = Json.decode[WorkRecord](nested)
+    assert(result.left.exists(_.contains("author-mention-v9")), result)
+  }
+
+  test("every top-level record kind has a frozen wire example") {
+    val expected = Seq(
+      "work-record",
+      "author-mention",
+      "canonical-researcher",
+      "authorship-record",
+      "publication-team",
+      "coauthor-pair-candidate",
+      "coauthor-edge",
+      "researcher-metrics",
+      "venue",
+      "institution",
+      "topic",
+      "match-decision",
+      "graph-node",
+      "graph-edge",
+      "evidence-item",
+      "evidence-bundle",
+      "query-plan",
+      "answer-claim",
+      "answer-response",
+      "run-manifest"
+    )
+    assertEquals(expected.size, RecordKind.values.length)
+    expected.foreach(n => assert(golden(n).nonEmpty, n))
+  }
+
+  test("every record kind has exactly one current version, and it is supported") {
+    RecordKind.values.foreach(k => assert(k.isSupported(k.current), k))
+    assertEquals(RecordKind.values.map(_.current).distinct.length, RecordKind.values.length)
+  }

@@ -1,0 +1,47 @@
+PASS committed manifest and samples validate
+PASS changed sample byte is detected
+PASS missing required field is detected
+PASS literal bucket in raw prefix is detected
+PASS unrecorded sample file is detected
+PASS required dataset without samples is detected
+PASS unknown value without reason is detected
+PASS broken sample link is detected
+PASS invalid ORCID checksum is detected
+PASS email address in a sample is detected
+PASS abstract in a Crossref sample is detected
+PASS abstract in an OpenAlex sample is detected
+PASS excluded dataset with a manifest entry is detected
+PASS excluded dataset with a fetch script is detected
+PASS optional Crossref is detected
+PASS OpenAlex full download command is detected
+PASS OpenAlex snapshot download URL is detected
+PASS Crossref bulk download command is detected
+PASS real secret ARN is detected
+PASS API key value field is detected
+PASS wrong Crossref abstract policy is detected
+PASS missing ORCID verified-primary-email drop is detected
+PASS dropping ORCID institution location is detected
+PASS deferred item without a reference is detected
+PASS non-HTTPS additional licence terms URL is detected
+PASS stub curl intercepts bounded fetch-dblp.sh with --max-time 60
+PASS fetch-dblp.sh --full without approval exits 3 before any network call
+PASS fetch-orcid.sh --full without approval exits 3 before any network call
+PASS fetch-openalex.sh --full without approval exits 3 before any network call
+PASS fetch-crossref.sh --full without approval exits 3 before any network call
+PASS SC_CURL_MAX_TIME above the ceiling (61) is refused before any network call
+PASS SC_CURL_MAX_TIME at the old full-mode value (7200) is refused before any network call
+PASS SC_CURL_MAX_TIME non-integer (abc) is refused before any network call
+PASS SC_CURL_MAX_TIME zero (no limit in curl) is refused before any network call
+PASS SC_CURL_MAX_TIME 30 (lower than the ceiling) is accepted and used
+PASS no inline numeric SC_CURL_MAX_TIME override in dataset scripts
+PASS bash -n fetch-crossref.sh
+PASS bash -n fetch-dblp.sh
+PASS bash -n fetch-openalex.sh
+PASS bash -n fetch-orcid.sh
+PASS bash -n make-samples.sh
+PASS bash -n test-validate-manifest.sh
+PASS bash -n validate-manifest.sh
+PASS bash -n common.sh
+PASS dataset scripts contain no AWS CLI calls
+
+45 passed, 0 failed

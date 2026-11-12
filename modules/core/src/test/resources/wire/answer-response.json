@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "answer-response-v1",
+  "queryId": "qry-0001",
+  "summary": "One researcher ranked by distinct coauthors in 2015 to 2026.",
+  "window": {
+    "startYear": 2015,
+    "endYear": 2026
+  },
+  "researchers": [
+    {
+      "researcherId": "orcid:0000-0002-1825-0097",
+      "displayName": "Ada Example",
+      "publicationCount": 87,
+      "distinctCoauthorCount": 142,
+      "weightedDegree": 211,
+      "averageCoauthorsPerPaper": 4.6,
+      "maximumCoauthorsOnOnePaper": 28,
+      "maximumTeamWorkIds": [
+        "doi:10.1234/example.2024"
+      ],
+      "componentId": "cc-1",
+      "communityId": "community-17",
+      "bridgeMetric": {
+        "name": "approxBetweenness",
+        "value": 0.812
+      },
+      "claimIds": [
+        "claim-1"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "schemaVersion": "answer-claim-v1",
+      "claimId": "claim-1",
+      "text": "The researcher has 142 distinct coauthors in the selected 2015 to 2026 window.",
+      "evidenceIds": [
+        "ev:ee71a7336309e4fdb85a87ec39d7d4d4"
+      ],
+      "verificationStatus": "VERIFIED",
+      "uncertainty": "The value depends on the researcher-identity resolution policy and dataset snapshots.",
+      "provenance": {
+        "sourceDataset": "SCHOLARCHAIN",
+        "snapshot": "2026-11-01",
+        "sourceRecordId": "qry-0001",
+        "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+        "policyVersion": "verifier-v1",
+        "contentHash": "sha256:a26a3d6301f2d186640e0db80042c484a70ae4ebe1a3bb32f3f3a4d30eb05e69",
+        "schemaVersion": "answer-claim-v1"
+      }
+    }
+  ],
+  "evidenceIds": [
+    "ev:ee71a7336309e4fdb85a87ec39d7d4d4",
+    "ev:3fd41576feb5a52596b52f5e6101996e"
+  ],
+  "provenance": {
+    "sourceDataset": "SCHOLARCHAIN",
+    "snapshot": "2026-11-01",
+    "sourceRecordId": "qry-0001",
+    "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+    "policyVersion": "synthesis-v1",
+    "contentHash": "sha256:9d0534e7ef5ab50eee1cd16a1ace706019f8f780f190d39fe09969fe1ce08c61",
+    "schemaVersion": "answer-response-v1"
+  }
+}

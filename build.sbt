@@ -60,10 +60,11 @@ val AwsLiveTag = "AwsLive"
 // Dependencies (all versions from project/Versions.scala)
 // ---------------------------------------------------------------------------
 
-lazy val upickle = "com.lihaoyi"   %% "upickle"         % Versions.upickle
-lazy val munit   = "org.scalameta" %% "munit"           % Versions.munit   % Test
-lazy val slf4j   = "org.slf4j"      % "slf4j-api"       % Versions.slf4j
-lazy val logback = "ch.qos.logback" % "logback-classic" % Versions.logback % Runtime
+lazy val upickle        = "com.lihaoyi"   %% "upickle"         % Versions.upickle
+lazy val munit          = "org.scalameta" %% "munit"           % Versions.munit   % Test
+lazy val typesafeConfig = "com.typesafe"   % "config"          % Versions.typesafeConfig
+lazy val slf4j          = "org.slf4j"      % "slf4j-api"       % Versions.slf4j
+lazy val logback        = "ch.qos.logback" % "logback-classic" % Versions.logback % Runtime
 
 // Hadoop: Java-only artifacts, no Scala binary suffix. Supplied by EMR.
 lazy val hadoopProvided = Seq(
@@ -165,7 +166,7 @@ lazy val core = (project in file("modules/core"))
   .settings(commonSettings)
   .settings(
     name := "scholarchain-core",
-    libraryDependencies += upickle
+    libraryDependencies ++= Seq(upickle, typesafeConfig)
   )
 
 lazy val entityResolution = (project in file("modules/entity-resolution"))

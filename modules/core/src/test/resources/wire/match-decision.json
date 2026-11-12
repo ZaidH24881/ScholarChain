@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "match-decision-v1",
+  "sourceId": "am:c8ab010515821e9c73eda858a0e08980",
+  "targetId": "orcid:0000-0002-1825-0097",
+  "features": {
+    "coauthorOverlap": 0.5,
+    "titleSimilarity": 0.98,
+    "yearDistance": 0
+  },
+  "rulesFired": [
+    "exact-orcid"
+  ],
+  "modelVersion": null,
+  "promptVersion": null,
+  "decision": "ACCEPTED",
+  "confidence": 0.99,
+  "reasonCodes": [
+    "ORCID_EXACT"
+  ],
+  "decidedAt": "2026-11-01T12:00:00Z",
+  "provenance": {
+    "sourceDataset": "DBLP",
+    "snapshot": "2026-11-01",
+    "sourceRecordId": "conf/example/Example2024",
+    "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+    "policyVersion": "er-v1",
+    "contentHash": null,
+    "schemaVersion": "match-decision-v1"
+  }
+}

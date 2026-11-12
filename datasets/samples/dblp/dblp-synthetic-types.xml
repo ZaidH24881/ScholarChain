@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!DOCTYPE dblp SYSTEM "dblp-2023-06-28.dtd">
+<!--
+  SYNTHETIC DATA. Hand-constructed by dataset-engineer for ScholarChain parser tests.
+  These records are NOT real dblp records and must never be presented as real data.
+  Every key starts with "synthetic/", every person name starts with "Synthetic",
+  no record carries a DOI, and every link points to example.org (RFC 2606).
+  Purpose: cover dblp record types that the real excerpt does not contain
+  (article, inproceedings, proceedings, www person record) and edge cases:
+  a character entity in a name, a homonym number suffix, a missing DOI,
+  a deliberately invalid ORCID check digit, and a self-coauthor duplicate.
+  Validates against dblp-2023-06-28.dtd (CC0, https://doi.org/10.4230/dblp.xml.dtd.2023-06-28).
+-->
+<dblp>
+<article mdate="2026-01-15" key="synthetic/journals/sj/AlphaB26">
+<author>Synthetic Alpha</author>
+<author>Synthetic B&eacute;ta 0001</author>
+<title>A Synthetic Journal Article Without a DOI.</title>
+<pages>1-10</pages>
+<year>2026</year>
+<volume>1</volume>
+<journal>Synthetic Journal</journal>
+<number>1</number>
+<ee>https://example.org/synthetic/article/1</ee>
+<url>db/synthetic/sj/sj1.html#AlphaB26</url>
+</article>
+<inproceedings mdate="2026-01-15" key="synthetic/conf/sc/AlphaGD26">
+<author>Synthetic Alpha</author>
+<author orcid="0000-0002-1825-0098">Synthetic Gamma</author>
+<author>Synthetic Delta</author>
+<author>Synthetic Alpha</author>
+<title>A Synthetic Conference Paper With an Invalid ORCID Check Digit and a Repeated Author.</title>
+<pages>11-20</pages>
+<year>2026</year>
+<booktitle>SC</booktitle>
+<ee>https://example.org/synthetic/inproceedings/1</ee>
+<crossref>synthetic/conf/sc/2026</crossref>
+<url>db/synthetic/sc/sc2026.html#AlphaGD26</url>
+</inproceedings>
+<proceedings mdate="2026-01-15" key="synthetic/conf/sc/2026">
+<editor>Synthetic Epsilon</editor>
+<title>Proceedings of the Synthetic Conference, SC 2026.</title>
+<year>2026</year>
+<publisher>Synthetic Publisher</publisher>
+<booktitle>SC</booktitle>
+<url>db/synthetic/sc/sc2026.html</url>
+</proceedings>
+<www mdate="2026-01-15" key="synthetic/homepages/00/0001">
+<author>Synthetic Alpha</author>
+<author>S. Alpha</author>
+<title>Home Page</title>
+<url>https://example.org/synthetic/people/alpha</url>
+</www>
+</dblp>

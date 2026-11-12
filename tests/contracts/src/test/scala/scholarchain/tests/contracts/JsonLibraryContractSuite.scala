@@ -36,10 +36,28 @@ class JsonLibraryContractSuite extends munit.FunSuite {
   }
 }
 
-/** Tripwire: proves that `sbt check` excludes the `AwsLive` tag. It fails whenever it runs. */
+/**
+ * Tripwire: proves that `sbt check` excludes the `AwsLive` tag. The tagged test fails whenever it
+ * runs.
+ *
+ * The untagged companion test keeps the suite non-empty after tag filtering. Without it, MUnit
+ * reports the whole suite as ignored through a suite-level `testIgnored` event. junit-interface
+ * 1.3.3 (pulled in by MUnit 1.3.3) throws a NullPointerException on that event, because a suite
+ * description has no method name. JUnit then records a "Test mechanism" failure that only its own
+ * `Result` sees: the console printed "1 failed, 1 ignored, 0 total" while sbt counted nothing.
+ */
 class AwsLiveExclusionTripwireSuite extends munit.FunSuite {
 
-  test("AwsLive tripwire fails if it ever runs".tag(Tags.AwsLive)) {
+  private val tripwireName = "AwsLive tripwire fails if it ever runs"
+
+  test(tripwireName.tag(Tags.AwsLive)) {
     fail("AwsLive test ran; check must exclude AwsLive")
+  }
+
+  test("tripwire carries the AwsLive tag whose name the build excludes") {
+    // build.sbt passes --exclude-tags=AwsLive; the tag name must match it exactly.
+    assertEquals(Tags.AwsLive.value, "AwsLive")
+    val tagged = munitTests().filter(_.tags.contains(Tags.AwsLive)).map(_.name).toList
+    assertEquals(tagged, List(tripwireName))
   }
 }

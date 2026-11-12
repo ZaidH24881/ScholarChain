@@ -55,6 +55,7 @@ A subagent's report reaches the orchestrator before its SubagentStop hook runs, 
 - An agent asked to change another owner's artifact declines and names the owner. Hooks deny writes outside the writer's territory.
 - Reviewers never write. Infrastructure authors never apply. Deployment operators never author.
 - No agent approves its own work. Constitutional changes need human ratification and a fresh session.
+- A refusal by a hook, a permission rule, or the permission classifier ends that line of work. The agent reports `STATUS: BLOCKED-ON` with the verbatim refusal and the policy owner, and never retries the same intent in another form, even when it believes the refusal is a false positive. Work orders never instruct an agent to work around a refusal. See control rule 12 in `docs/agents.md`.
 - Artifact work goes only to the roster agents defined in `.claude/agents/` and listed in `docs/agents.md`. Claude Code built-in agent types (such as `general-purpose`, `claude`, `Explore`, and `Plan`) and any unknown agent type are not roster agents: built-in agent types never do artifact work, and hooks deny them every repository write.
 - Only scripts listed in the script-authority table, plus the control-plane hooks and hook tests under `.claude/hooks/`, may be executed. Phase evidence under `docs/agent-runs/**` is never executable.
 

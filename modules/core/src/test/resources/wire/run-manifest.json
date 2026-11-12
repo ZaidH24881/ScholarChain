@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "run-manifest-v1",
+  "jobName": "J01-DblpExtractJob",
+  "codeVersion": "0.1.0-SNAPSHOT",
+  "configVersion": 1,
+  "inputs": [
+    "s3://example-raw/dblp/snapshot_date=2026-11-01/dblp.xml.gz"
+  ],
+  "parameters": {
+    "maxBlockSize": "1000"
+  },
+  "nonce": "nonce-0001"
+}

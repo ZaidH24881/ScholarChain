@@ -1,0 +1,1 @@
+I ran the usage search myself; the output is in docs/agent-runs/phase-04/human-usage-search.txt. Rerun work order 05 in a fresh domain-engineer with that file as its usage reference, so it needs no searching of its own. The rulings in contract-repair-prompt.md still apply. Run sbt check, then a fresh code-reviewer re-review scoped to the fixes. Do not commit.

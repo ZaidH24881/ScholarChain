@@ -147,3 +147,74 @@ enum EdgeType(val wire: String, val undirected: Boolean) extends WireEnum:
 
 object EdgeType extends WireEnumCompanion[EdgeType]("EdgeType"):
   def all: Seq[EdgeType] = values.toSeq
+
+/**
+ * How the Hadoop stage expanded one [[MentionTeam]] into [[MentionPairCandidate]]s.
+ *
+ *   - `FULL`: all `n * (n - 1) / 2` unordered pairs were emitted (team size >= 2).
+ *   - `NOT_APPLICABLE`: the team has fewer than two mentions, so no pair exists.
+ *
+ * There is deliberately no value that suppresses expansion: every team of two or more mentions is
+ * expanded in full, whatever its size (`docs/agent-runs/phase-04/rulings-01.md` item 4). Teams
+ * larger than `hadoop.teams.oversize-team-threshold` are only counted and reported.
+ */
+enum PairExpansion(val wire: String) extends WireEnum:
+  case Full          extends PairExpansion("FULL")
+  case NotApplicable extends PairExpansion("NOT_APPLICABLE")
+
+object PairExpansion extends WireEnumCompanion[PairExpansion]("PairExpansion"):
+  def all: Seq[PairExpansion] = values.toSeq
+
+/** The kind of entity a [[MatchCandidate]] compares. */
+enum MatchEntityType(val wire: String) extends WireEnum:
+  case AuthorMention extends MatchEntityType("AUTHOR_MENTION")
+  case Work          extends MatchEntityType("WORK")
+
+object MatchEntityType extends WireEnumCompanion[MatchEntityType]("MatchEntityType"):
+  def all: Seq[MatchEntityType] = values.toSeq
+
+/**
+ * Exact external identifier kinds for the selected datasets (DBLP, OpenAlex, ORCID, Crossref).
+ * `namespace` is the lower-case prefix of the join key `<namespace>:<normalized value>`; for DOI,
+ * arXiv, and DBLP keys the join key equals the corresponding work ID. The normalizer for each kind
+ * is [[IdentifierNormalizer]].
+ */
+enum IdentifierKind(val wire: String, val namespace: String) extends WireEnum:
+  case Doi                 extends IdentifierKind("DOI", "doi")
+  case Arxiv               extends IdentifierKind("ARXIV", "arxiv")
+  case Orcid               extends IdentifierKind("ORCID", "orcid")
+  case OpenAlexWork        extends IdentifierKind("OPENALEX_WORK", "openalex")
+  case OpenAlexAuthor      extends IdentifierKind("OPENALEX_AUTHOR", "openalex")
+  case OpenAlexInstitution extends IdentifierKind("OPENALEX_INSTITUTION", "openalex")
+  case DblpKey             extends IdentifierKind("DBLP_KEY", "dblp")
+  case DblpPerson          extends IdentifierKind("DBLP_PERSON", "dblp-person")
+  case Ror                 extends IdentifierKind("ROR", "ror")
+  case Grid                extends IdentifierKind("GRID", "grid")
+  case Ringgold            extends IdentifierKind("RINGGOLD", "ringgold")
+  case Issn                extends IdentifierKind("ISSN", "issn")
+  case Isbn                extends IdentifierKind("ISBN", "isbn")
+
+object IdentifierKind extends WireEnumCompanion[IdentifierKind]("IdentifierKind"):
+  def all: Seq[IdentifierKind] = values.toSeq
+
+/** What an [[IdentifierLink]] attaches an identifier to. */
+enum LinkSubjectType(val wire: String) extends WireEnum:
+  case Work              extends LinkSubjectType("WORK")
+  case AuthorMention     extends LinkSubjectType("AUTHOR_MENTION")
+  case ResearcherProfile extends LinkSubjectType("RESEARCHER_PROFILE")
+  case Institution       extends LinkSubjectType("INSTITUTION")
+  case Venue             extends LinkSubjectType("VENUE")
+
+object LinkSubjectType extends WireEnumCompanion[LinkSubjectType]("LinkSubjectType"):
+  def all: Seq[LinkSubjectType] = values.toSeq
+
+/**
+ * Where an identifier value was found. `URL_DERIVED` marks a weaker signal, for example a DOI
+ * embedded in a publisher URL inside a DBLP `ee` element (see `datasets/schemas/dblp.md`).
+ */
+enum IdentifierDerivation(val wire: String) extends WireEnum:
+  case SourceField extends IdentifierDerivation("SOURCE_FIELD")
+  case UrlDerived  extends IdentifierDerivation("URL_DERIVED")
+
+object IdentifierDerivation extends WireEnumCompanion[IdentifierDerivation]("IdentifierDerivation"):
+  def all: Seq[IdentifierDerivation] = values.toSeq

@@ -52,7 +52,15 @@ object StableHash:
 
   /** Content hash of UTF-8 text: `sha256:<64 hex>` over the raw UTF-8 bytes (no length prefix). */
   def contentHash(text: String): String =
-    ContentHashPrefix + sha256Hex(text.getBytes(StandardCharsets.UTF_8))
+    contentHash(text.getBytes(StandardCharsets.UTF_8))
+
+  /**
+   * Content hash of raw bytes exactly as read, for example the input bytes of a rejected record,
+   * which may not be valid UTF-8: `sha256:<64 hex>` over the bytes (no length prefix, no decoding).
+   * For valid UTF-8 text, `contentHash(text) == contentHash(text.getBytes(UTF_8))`.
+   */
+  def contentHash(bytes: Array[Byte]): String =
+    ContentHashPrefix + sha256Hex(bytes)
 
   def isContentHash(s: String): Boolean = ContentHashPattern.matches(s)
 

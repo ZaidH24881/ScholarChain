@@ -1,8 +1,10 @@
 package scholarchain.core
 
 /**
- * Representative valid records. Every ID and hash below is a literal computed independently (with
- * Python's hashlib over the encoding documented in `StableHash`), not by the code under test.
+ * Representative valid records. Every ID and hash below is a frozen literal. The Phase 3 values and
+ * the Phase 4 mention IDs were computed independently (with Python's hashlib over the encoding
+ * documented in `StableHash`); the Phase 4 pipeline-record IDs at the end were computed with the
+ * project's own ID functions through sbt (ruling 2) and await independent human cross-checking.
  * Bucket-like strings are synthetic placeholders.
  */
 object Fixtures:
@@ -308,6 +310,127 @@ object Fixtures:
       QueryId,
       Some("verifier-v1"),
       Some(ClaimHash)
+    )
+  )
+
+  // Phase 4: mention-level Hadoop records of a three-author version of the example DBLP record.
+  // Mention IDs are AuthorMentionId("DBLP", DblpKey, position), computed with Python hashlib.
+  val Mention2Id = "am:e58f37070ab989a34140cd1c009cc7c4"
+
+  val Team3: MentionTeam = MentionTeam(
+    schemaVersion = "mention-team-v1",
+    workId = WorkIdValue,
+    year = Some(2024),
+    mentionIds = Vector(Mention0Id, Mention1Id, Mention2Id),
+    teamSize = 3,
+    expectedPairCount = 3,
+    pairExpansion = PairExpansion.Full,
+    provenance = prov("mention-team-v1", policy = Some("hadoop-v1"))
+  )
+
+  val AuthorPaper: AuthorPaperRecord = AuthorPaperRecord(
+    schemaVersion = "author-paper-v1",
+    mentionId = Mention1Id,
+    workId = WorkIdValue,
+    position = 1,
+    teamSize = 3,
+    year = Some(2024),
+    provenance = prov("author-paper-v1", policy = Some("hadoop-v1"))
+  )
+
+  // Mention2Id sorts before Mention1Id, so mentionA sits at position 2 and mentionB at position 1.
+  val MentionPairRec: MentionPairCandidate = MentionPairCandidate(
+    schemaVersion = "mention-pair-candidate-v1",
+    mentionA = Mention2Id,
+    mentionB = Mention1Id,
+    positionA = 2,
+    positionB = 1,
+    workId = WorkIdValue,
+    year = Some(2024),
+    teamSize = 3,
+    provenance = prov("mention-pair-candidate-v1", policy = Some("hadoop-v1"))
+  )
+
+  // Phase 4 pipeline records. Their IDs are known answers computed with the project's own ID
+  // functions in a Scala test run through sbt (docs/agent-runs/phase-04/rulings-01.md item 2);
+  // `HadoopContractSuite` asserts that each function reproduces each literal. The human
+  // cross-checks them independently.
+
+  /** AuthorMentionId.derive(OPENALEX, "W123", 0). */
+  val OpenAlexMention0Id = "am:9cf5ee7a073a6fd039586e4c5d889a42"
+
+  val MatchCandidateIdV = "mc:0ed96c449635e841102a9c1823ea4370"
+  // Work order 06 (rulings-04 item 1, finding 4): the identifier-link formula now hashes
+  // provenance.sourceRecordId and derivation, and the reject formula always hashes inputPath and
+  // the optional byte offset, so both literals were recomputed through sbt.
+  val IdentifierLinkIdV = "il:81e360198536f6f78622f5aee3568c4c"
+  val RejectIdV         = "rj:99fe6d640599bcc64eb6dac4dc6e6f09"
+
+  /**
+   * The reject bounds of the packaged defaults, loaded through `ConfigLoader.loadHadoop`, so the
+   * excerpt limit in tests comes from configuration, never from a Scala literal.
+   */
+  lazy val RejectLimits: scholarchain.core.config.RejectConfig =
+    scholarchain.core.config.ConfigLoader
+      .loadHadoop(Map.empty)
+      .fold(e => throw new IllegalStateException(s"packaged hadoop defaults: $e"), _.rejects)
+
+  given rejectValidator: Validator[RejectRecord] = Validator.rejectRecord(RejectLimits)
+
+  val RejectInputPath = "s3://example-raw/dblp/snapshot_date=2026-11-01/dblp.xml.gz"
+  val RejectOffset    = 1048576L
+  val RejectLocator   = s"$RejectInputPath@$RejectOffset"
+  val RejectRaw       = "<article mdate=\"2024-01-01\"><title>Unclosed title</article>"
+  val RejectRawHash   = "sha256:5b2ef27056ac0e0926e55d285fed3b2b2520ce5551123f71c2b212b5c33640fb"
+
+  val MatchCandidateRec: MatchCandidate = MatchCandidate(
+    schemaVersion = "match-candidate-v1",
+    candidateId = MatchCandidateIdV,
+    entityType = MatchEntityType.AuthorMention,
+    // OpenAlexMention0Id (am:9...) sorts before Mention0Id (am:c...), so it is the left record.
+    leftId = OpenAlexMention0Id,
+    rightId = Mention0Id,
+    leftSource = SourceType.OpenAlex,
+    rightSource = SourceType.Dblp,
+    blockKeys = Vector("fi-ln:a|example", "ln-y:example|2024"),
+    features = Map("nameSimilarity" -> 1.0, "coauthorOverlap" -> 0.5, "yearDistance" -> 0.0),
+    featureSetVersion = "features-v1",
+    provenance = prov(
+      "match-candidate-v1",
+      SourceType.ScholarChain,
+      "blocks/run_id=" + RunIdValue,
+      Some("hadoop-v1")
+    )
+  )
+
+  val IdentifierLinkRec: IdentifierLink = IdentifierLink(
+    schemaVersion = "identifier-link-v1",
+    linkId = IdentifierLinkIdV,
+    subjectType = LinkSubjectType.Work,
+    subjectId = WorkIdValue,
+    kind = IdentifierKind.Doi,
+    normalizedValue = "10.1234/example.2024",
+    rawValue = "https://doi.org/10.1234/Example.2024",
+    derivation = IdentifierDerivation.UrlDerived,
+    provenance = prov("identifier-link-v1", policy = Some("hadoop-v1"))
+  )
+
+  val RejectRec: RejectRecord = RejectRecord(
+    schemaVersion = "reject-v1",
+    rejectId = RejectIdV,
+    stage = "J01-DblpExtractJob",
+    reasonCode = "MALFORMED_XML",
+    detail = Some("title element is not closed"),
+    inputPath = RejectInputPath,
+    sourceRecordId = None,
+    byteOffset = Some(RejectOffset),
+    excerpt = Some(RejectRaw),
+    excerptTruncated = false,
+    provenance = prov(
+      "reject-v1",
+      recordId = RejectLocator,
+      policy = Some("hadoop-v1"),
+      hash = Some(RejectRawHash)
     )
   )
 

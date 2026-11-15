@@ -3,7 +3,7 @@ package scholarchain.core
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import upickle.default.ReadWriter
-import Fixtures.*
+import Fixtures.{*, given}
 
 /**
  * Frozen JSON wire examples. Each file under `src/test/resources/wire/` is the exact pretty
@@ -83,6 +83,12 @@ class WireContractSuite extends munit.FunSuite:
   frozen("answer-claim", Claim)
   frozen("answer-response", Response)
   frozen("run-manifest", Manifest)
+  frozen("mention-team", Team3)
+  frozen("author-paper", AuthorPaper)
+  frozen("mention-pair-candidate", MentionPairRec)
+  frozen("match-candidate", MatchCandidateRec)
+  frozen("identifier-link", IdentifierLinkRec)
+  frozen("reject", RejectRec)
 
   test("a nested record with an unsupported schema version is rejected") {
     val nested = golden("work-record").replace("\"author-mention-v1\"", "\"author-mention-v9\"")
@@ -111,7 +117,13 @@ class WireContractSuite extends munit.FunSuite:
       "query-plan",
       "answer-claim",
       "answer-response",
-      "run-manifest"
+      "run-manifest",
+      "mention-team",
+      "author-paper",
+      "mention-pair-candidate",
+      "match-candidate",
+      "identifier-link",
+      "reject"
     )
     assertEquals(expected.size, RecordKind.values.length)
     expected.foreach(n => assert(golden(n).nonEmpty, n))

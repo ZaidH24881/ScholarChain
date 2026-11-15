@@ -177,6 +177,268 @@ class ConfigLoaderSuite extends munit.FunSuite:
     assert(!errs.head.message.contains("plain-secret-value"), errs.head.message)
   }
 
+  // Phase 4: hadoop section.
+
+  private def hadoopErrorsOf(env: Map[String, String]): Vector[ConfigError] =
+    ConfigLoader.loadHadoop(env).left.toOption.getOrElse(fail("expected configuration errors"))
+
+  test("hadoop section: packaged defaults load, with no cloud keys required") {
+    val h = ConfigLoader.loadHadoop(Map.empty).fold(e => fail(s"unexpected errors: $e"), identity)
+    assertEquals(h.policyVersion, "hadoop-v1")
+    assertEquals(h.dblpRecordTypes, Vector("article", "inproceedings"))
+    assertEquals(h.blocking, BlockingConfig(1000, OversizeBlockPolicy.Split))
+    assertEquals(h.teams, TeamConfig(100))
+    assertEquals(h.intermediateCompressionCodec, "deflate")
+    assertEquals(h.rejects.maxExcerptChars, 512)
+    assertEquals(h.reducersFor("blocking"), 8)
+    assertEquals(h.reducersFor("no-such-job"), 4)
+  }
+
+  test("hadoop section: environment and file overrides") {
+    val file = tempConf(
+      """hadoop {
+        |  dblp.record-types = ["article", "inproceedings", "proceedings"]
+        |  reducers { team-expansion = 32 }
+        |}""".stripMargin
+    )
+    val h = ConfigLoader
+      .loadHadoop(
+        Map(
+          "SCHOLARCHAIN_CONFIG_FILE"                    -> file.toString,
+          "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"          -> "250",
+          "SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY"   -> "TRUNCATE",
+          "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD" -> "2000",
+          "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"        -> "16",
+          "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"      -> "snappy",
+          "SCHOLARCHAIN_HADOOP_POLICY_VERSION"          -> "hadoop-v2"
+        )
+      )
+      .fold(e => fail(s"unexpected errors: $e"), identity)
+    assertEquals(h.dblpRecordTypes, Vector("article", "inproceedings", "proceedings"))
+    assertEquals(h.blocking, BlockingConfig(250, OversizeBlockPolicy.Truncate))
+    assertEquals(h.teams, TeamConfig(2000))
+    assertEquals(h.reducersFor("team-expansion"), 32)
+    assertEquals(h.reducersFor("unknown-job"), 16)
+    assertEquals(h.intermediateCompressionCodec, "snappy")
+    assertEquals(h.policyVersion, "hadoop-v2")
+  }
+
+  test("hadoop section: invalid values are rejected with their key paths") {
+    val file = tempConf(
+      """hadoop {
+        |  dblp.record-types = ["article", "article", "thesis"]
+        |  reducers { blocking = 0 }
+        |}""".stripMargin
+    )
+    val errs = hadoopErrorsOf(
+      Map(
+        "SCHOLARCHAIN_CONFIG_FILE"                     -> file.toString,
+        "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"           -> "1",
+        "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD"  -> "1",
+        "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"       -> "none",
+        "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "0"
+      )
+    )
+    assertEquals(
+      errs.map(_.path).toSet,
+      Set(
+        "hadoop.dblp.record-types",
+        "hadoop.blocking.max-block-size",
+        "hadoop.teams.oversize-team-threshold",
+        "hadoop.reducers.blocking",
+        "hadoop.intermediate-compression-codec",
+        "hadoop.rejects.max-excerpt-chars"
+      )
+    )
+    assert(errs.exists(_.message.contains("unknown DBLP record type 'thesis'")), errs)
+    assert(errs.exists(_.message.contains("must not repeat")), errs)
+  }
+
+  test("hadoop section (ruling 4): no configuration key can cap pair expansion") {
+    // The removed cap has no environment binding and no packaged default.
+    assert(
+      !ConfigLoader.EnvBindings.exists((e, p) =>
+        e.contains("MAX_PAIR_EXPANSION") || p.contains("max-pair-expansion")
+      ),
+      ConfigLoader.EnvBindings
+    )
+    val ref = new String(
+      getClass.getClassLoader
+        .getResourceAsStream(ConfigLoader.DefaultsResource)
+        .readAllBytes(),
+      java.nio.charset.StandardCharsets.UTF_8
+    )
+    assert(!ref.contains("max-pair-expansion-team-size"))
+    // TeamConfig carries only the reporting threshold.
+    assertEquals(TeamConfig(100).productArity, 1)
+    assertEquals(TeamConfig(100).productElementName(0), "oversizeTeamThreshold")
+    // A stale file that still sets the removed key is rejected, not silently ignored.
+    val file = tempConf("hadoop.teams.max-pair-expansion-team-size = 500")
+    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString))
+    assertEquals(errs.map(_.path), Vector("hadoop.teams.max-pair-expansion-team-size"))
+    assert(errs.head.message.contains("n(n-1)/2"), errs.head.message)
+    // Ruling 3: the general loader never reads the hadoop section, so the stale key does not
+    // affect services or rag; only the Hadoop loader rejects it.
+    loaded(required + ("SCHOLARCHAIN_CONFIG_FILE" -> file.toString))
+  }
+
+  test("hadoop section: an unknown oversize-block policy is rejected") {
+    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY" -> "DROP"))
+    assertEquals(errs.map(_.path), Vector("hadoop.blocking.oversize-policy"))
+    assert(errs.head.message.contains("SPLIT, TRUNCATE"), errs.head.message)
+  }
+
+  test("hadoop section: loadHadoop reports hadoop range errors") {
+    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC" -> "lzo"))
+    assertEquals(errs.map(_.path), Vector("hadoop.intermediate-compression-codec"))
+  }
+
+  // Ruling 3 (docs/agent-runs/phase-04/rulings-04.md item 3): the hadoop section is required only
+  // by the Hadoop loader.
+
+  private val NoHadoopResource = "scholarchain-no-hadoop.conf"
+
+  test("ruling 3: the test resource really has no hadoop section") {
+    val c =
+      com.typesafe.config.ConfigFactory.parseResources(getClass.getClassLoader, NoHadoopResource)
+    assert(c.hasPath("config-version"), "resource not found or empty")
+    assert(!c.hasPath("hadoop"))
+  }
+
+  test("ruling 3: the general loader succeeds when the hadoop section is absent") {
+    val c =
+      ConfigLoader.load(required, NoHadoopResource).fold(e => fail(s"unexpected: $e"), identity)
+    assertEquals(c, loaded(required))
+    assert(!c.productElementNames.contains("hadoop"), c.productElementNames.toList)
+  }
+
+  test("ruling 3: the hadoop loader fails when the hadoop section is absent") {
+    val errs = ConfigLoader
+      .loadHadoop(Map.empty, NoHadoopResource)
+      .left
+      .toOption
+      .getOrElse(fail("expected configuration errors"))
+    assert(errs.nonEmpty)
+    assert(errs.forall(_.path.startsWith("hadoop.")), errs)
+    assert(errs.exists(_.path == "hadoop.policy-version"), errs)
+    assert(errs.exists(_.path == "hadoop.rejects.max-excerpt-chars"), errs)
+    assert(errs.exists(_.message.contains("Missing required configuration")), errs)
+  }
+
+  test("ruling 3: malformed SCHOLARCHAIN_HADOOP_* variables do not break the general loader") {
+    val malformed = Map(
+      "SCHOLARCHAIN_HADOOP_POLICY_VERSION"           -> "CHANGE_ME",
+      "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"           -> "not-a-number",
+      "SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY"    -> "DROP",
+      "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD"  -> "-5",
+      "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"         -> "many",
+      "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"       -> "lzo",
+      "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "999999999999"
+    )
+    assertEquals(
+      malformed.keySet,
+      ConfigLoader.EnvBindings.map(_._1).filter(_.startsWith("SCHOLARCHAIN_HADOOP_")).toSet
+    )
+    assertEquals(loaded(required ++ malformed), loaded(required))
+    assertEquals(
+      ConfigLoader.load(required ++ malformed, NoHadoopResource),
+      Right(loaded(required))
+    )
+    // The Hadoop loader still fails. It reports read errors (missing, wrong type, unknown policy)
+    // first; range errors (the negative threshold, the unknown codec) follow once those are fixed.
+    assertEquals(
+      hadoopErrorsOf(malformed).map(_.path).toSet,
+      Set(
+        "hadoop.policy-version",
+        "hadoop.blocking.max-block-size",
+        "hadoop.blocking.oversize-policy",
+        "hadoop.reducers.default",
+        "hadoop.rejects.max-excerpt-chars"
+      )
+    )
+    assertEquals(
+      hadoopErrorsOf(
+        Map(
+          "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD" -> "-5",
+          "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"      -> "lzo"
+        )
+      ).map(_.path).toSet,
+      Set("hadoop.teams.oversize-team-threshold", "hadoop.intermediate-compression-codec")
+    )
+  }
+
+  // Finding 7: upper bounds on the numeric hadoop keys.
+
+  private def hadoopWith(env: Map[String, String]): HadoopConfig =
+    ConfigLoader.loadHadoop(env).fold(e => fail(s"unexpected errors: $e"), identity)
+
+  test("finding 7: numeric hadoop keys at their upper limit load") {
+    val file = tempConf(s"hadoop.reducers { blocking = ${HadoopConfig.ReducersLimit} }")
+    val h    = hadoopWith(
+      Map(
+        "SCHOLARCHAIN_CONFIG_FILE"                    -> file.toString,
+        "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"          -> HadoopConfig.MaxBlockSizeLimit.toString,
+        "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD" ->
+          HadoopConfig.OversizeTeamThresholdLimit.toString,
+        "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"         -> HadoopConfig.ReducersLimit.toString,
+        "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> HadoopConfig.MaxExcerptCharsLimit.toString
+      )
+    )
+    assertEquals(h.blocking.maxBlockSize, HadoopConfig.MaxBlockSizeLimit)
+    assertEquals(h.teams.oversizeTeamThreshold, HadoopConfig.OversizeTeamThresholdLimit)
+    assertEquals(h.reducersFor("blocking"), HadoopConfig.ReducersLimit)
+    assertEquals(h.reducersFor("default"), HadoopConfig.ReducersLimit)
+    assertEquals(h.rejects.maxExcerptChars, HadoopConfig.MaxExcerptCharsLimit)
+  }
+
+  test("finding 7: each numeric hadoop key one over its upper limit is rejected") {
+    Seq(
+      (
+        "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE",
+        HadoopConfig.MaxBlockSizeLimit,
+        "hadoop.blocking.max-block-size"
+      ),
+      (
+        "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD",
+        HadoopConfig.OversizeTeamThresholdLimit,
+        "hadoop.teams.oversize-team-threshold"
+      ),
+      (
+        "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS",
+        HadoopConfig.ReducersLimit,
+        "hadoop.reducers.default"
+      ),
+      (
+        "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS",
+        HadoopConfig.MaxExcerptCharsLimit,
+        "hadoop.rejects.max-excerpt-chars"
+      )
+    ).foreach { (env, limit, path) =>
+      val errs = hadoopErrorsOf(Map(env -> (limit + 1).toString))
+      assertEquals(errs.map(_.path), Vector(path), env)
+      assert(errs.head.message.contains(s", $limit]"), errs.head.message)
+    }
+    val file = tempConf(s"hadoop.reducers { blocking = ${HadoopConfig.ReducersLimit + 1} }")
+    assertEquals(
+      hadoopErrorsOf(Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString)).map(_.path),
+      Vector("hadoop.reducers.blocking")
+    )
+  }
+
+  test("finding 7: the packaged hadoop defaults lie within the upper limits") {
+    val h = hadoopWith(Map.empty)
+    assert(h.blocking.maxBlockSize <= HadoopConfig.MaxBlockSizeLimit)
+    assert(h.teams.oversizeTeamThreshold <= HadoopConfig.OversizeTeamThresholdLimit)
+    assert(h.reducers.values.forall(_ <= HadoopConfig.ReducersLimit))
+    assert(h.rejects.maxExcerptChars <= HadoopConfig.MaxExcerptCharsLimit)
+  }
+
+  test("hadoop section: loadHadoop still rejects an unsupported config-version") {
+    val file = tempConf("config-version = 2")
+    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString))
+    assertEquals(errs.map(_.path), Vector("config-version"))
+  }
+
   test("every environment binding targets a distinct key, and every required key is bindable") {
     val paths = ConfigLoader.EnvBindings.map(_._2)
     assertEquals(paths.distinct.size, paths.size)

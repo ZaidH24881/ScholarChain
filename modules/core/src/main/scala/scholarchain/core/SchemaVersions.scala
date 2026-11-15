@@ -28,6 +28,15 @@ enum RecordKind(val current: String, val supported: Set[String]):
   case AnswerClaim       extends RecordKind("answer-claim-v1", Set("answer-claim-v1"))
   case AnswerResponse    extends RecordKind("answer-response-v1", Set("answer-response-v1"))
   case RunManifest       extends RecordKind("run-manifest-v1", Set("run-manifest-v1"))
+  // Phase 4 additions: mention-level and pipeline records of the Hadoop stage, which runs before
+  // entity resolution.
+  case MentionTeam extends RecordKind("mention-team-v1", Set("mention-team-v1"))
+  case AuthorPaper extends RecordKind("author-paper-v1", Set("author-paper-v1"))
+  case MentionPairCandidate
+      extends RecordKind("mention-pair-candidate-v1", Set("mention-pair-candidate-v1"))
+  case MatchCandidate extends RecordKind("match-candidate-v1", Set("match-candidate-v1"))
+  case IdentifierLink extends RecordKind("identifier-link-v1", Set("identifier-link-v1"))
+  case Reject         extends RecordKind("reject-v1", Set("reject-v1"))
 
   def isSupported(version: String): Boolean = supported.contains(version)
 

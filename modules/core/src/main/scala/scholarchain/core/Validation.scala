@@ -2,12 +2,17 @@ package scholarchain.core
 
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import scholarchain.core.config.RejectConfig
 
-/** Machine-readable reason for a validation failure. */
+/**
+ * Machine-readable reason for a validation failure. `MalformedValue` (Phase 4) marks a non-blank
+ * value that fails its required format, for example a reject `reasonCode` outside
+ * `[A-Z][A-Z0-9_]*`; malformed identifiers keep `MalformedId`.
+ */
 enum ValidationCode:
   case MissingProvenanceField, BlankField, OutOfRange, UnsupportedSchemaVersion,
     SchemaVersionMismatch, MalformedId, UnorderedPair, SelfPair, InvertedWindow, MalformedHash,
-    ContentHashMismatch, Inconsistent, Duplicate, MalformedTimestamp, Empty
+    ContentHashMismatch, Inconsistent, Duplicate, MalformedTimestamp, Empty, MalformedValue
 
 /** One validation failure. `path` is a JSON-style field path such as `provenance.runId`. */
 final case class ValidationError(path: String, code: ValidationCode, message: String)
@@ -28,6 +33,14 @@ object Validation:
     Checks.positiveWithin("bounds.graphLimit", bounds.graphLimit, max.graphLimit) ++
       Checks.positiveWithin("bounds.vectorLimit", bounds.vectorLimit, max.vectorLimit) ++
       Checks.positiveWithin("bounds.maxPathDepth", bounds.maxPathDepth, max.maxPathDepth)
+
+  /**
+   * Check a reject excerpt against the configured bound (`HadoopConfig.rejects.maxExcerptChars`),
+   * counted in Unicode code points. [[Validator.rejectRecord]] applies this check; it is exposed
+   * for producers that bound an excerpt before building the record.
+   */
+  def checkExcerpt(r: RejectRecord, maxChars: Int): Vector[ValidationError] =
+    Checks.excerptBound("excerpt", r.excerpt, maxChars)
 
 /** Building blocks shared by the record validators. */
 object Checks:
@@ -70,6 +83,18 @@ object Checks:
   def positiveWithin(path: String, n: Int, max: Int): Errs =
     check(n >= 1 && n <= max, path, OutOfRange, s"$path must be in [1, $max], was $n")
 
+  /** An optional text of at most `maxChars` Unicode code points (a surrogate pair counts once). */
+  def excerptBound(path: String, text: Option[String], maxChars: Int): Errs =
+    text.filter(_ != null).fold(ok) { e =>
+      val n = e.codePointCount(0, e.length)
+      check(
+        n <= maxChars,
+        path,
+        OutOfRange,
+        s"$path has $n code points; the configured maximum is $maxChars"
+      )
+    }
+
   def id(path: String, s: String, validator: String => Either[String, String]): Errs =
     validator(s).fold(msg => Vector(ValidationError(path, MalformedId, msg)), _ => ok)
 
@@ -93,10 +118,35 @@ object Checks:
       s"$path start year ${w.startYear} exceeds end year ${w.endYear}"
     )
 
-  /** Canonical undirected pair: both IDs valid, distinct, and `a < b`. */
+  /** Canonical undirected researcher pair: both IDs valid, distinct, and `a < b`. */
   def pair(path: String, aField: String, bField: String, a: String, b: String): Errs =
-    val idErrs = id(at(path, aField), a, ResearcherId.validate) ++
-      id(at(path, bField), b, ResearcherId.validate)
+    orderedPair(path, aField, bField, a, b, ResearcherId.validate)
+
+  /**
+   * A mention ID that matches `AuthorMentionId.derive(source, sourceRecordId, position)` of the
+   * record's provenance.
+   */
+  def mentionAt(path: String, mentionId: String, p: Provenance, position: Int): Errs =
+    if p.sourceRecordId == null then ok // reported as MissingProvenanceField by provenance
+    else
+      val expected = AuthorMentionId.derive(p.sourceDataset, p.sourceRecordId, position)
+      consistent(
+        mentionId == expected,
+        path,
+        s"$path '$mentionId' is not the mention ID of position $position of " +
+          s"${p.sourceDataset.wire} record '${p.sourceRecordId}': expected $expected"
+      )
+
+  /** Canonical undirected pair under any ID validator: both valid, distinct, and `a < b`. */
+  def orderedPair(
+      path: String,
+      aField: String,
+      bField: String,
+      a: String,
+      b: String,
+      validator: String => Either[String, String]
+  ): Errs =
+    val idErrs    = id(at(path, aField), a, validator) ++ id(at(path, bField), b, validator)
     val orderErrs =
       if a == b then
         Vector(ValidationError(at(path, bField), SelfPair, s"self-pair: '$a' equals '$b'"))
@@ -649,3 +699,247 @@ object Validator:
         "configVersion must be >= 1"
       ) ++
       m.inputs.zipWithIndex.flatMap((s, i) => nonBlank(at(p, s"inputs[$i]"), s))
+
+  // Phase 4 additions.
+
+  private def year(path: String, y: Option[Int]): Errs =
+    y.fold(ok)(v => check(v >= 0, path, ValidationCode.OutOfRange, s"$path must be >= 0, was $v"))
+
+  given Validator[MentionTeam] = (t, p) =>
+    val n           = t.mentionIds.size
+    val positionErr = t.mentionIds.zipWithIndex.flatMap { (m, i) =>
+      val mp = at(p, s"mentionIds[$i]")
+      val v  = id(mp, m, AuthorMentionId.validate)
+      if v.nonEmpty then v else mentionAt(mp, m, t.provenance, i)
+    }
+    val expansionErr = t.pairExpansion match
+      case PairExpansion.NotApplicable =>
+        consistent(n < 2, at(p, "pairExpansion"), "NOT_APPLICABLE needs a team of fewer than 2")
+      case PairExpansion.Full =>
+        consistent(n >= 2, at(p, "pairExpansion"), "FULL needs a team of at least 2")
+    schema(p, RecordKind.MentionTeam, t.schemaVersion) ++
+      provenance(p, t.provenance, t.schemaVersion) ++
+      id(at(p, "workId"), t.workId, WorkId.validate) ++
+      year(at(p, "year"), t.year) ++
+      distinct(at(p, "mentionIds"), t.mentionIds) ++ positionErr ++
+      consistent(
+        t.teamSize == n,
+        at(p, "teamSize"),
+        s"teamSize ${t.teamSize} must equal mentionIds size $n"
+      ) ++
+      consistent(
+        t.expectedPairCount == MentionTeam.pairCount(n),
+        at(p, "expectedPairCount"),
+        s"expectedPairCount ${t.expectedPairCount} must be n * (n - 1) / 2 = " +
+          MentionTeam.pairCount(n)
+      ) ++ expansionErr
+
+  given Validator[AuthorPaperRecord] = (a, p) =>
+    val mentionErrs =
+      val v = id(at(p, "mentionId"), a.mentionId, AuthorMentionId.validate)
+      if v.nonEmpty then v else mentionAt(at(p, "mentionId"), a.mentionId, a.provenance, a.position)
+    schema(p, RecordKind.AuthorPaper, a.schemaVersion) ++
+      provenance(p, a.provenance, a.schemaVersion) ++
+      id(at(p, "workId"), a.workId, WorkId.validate) ++
+      year(at(p, "year"), a.year) ++
+      check(
+        a.teamSize >= 1,
+        at(p, "teamSize"),
+        ValidationCode.OutOfRange,
+        "teamSize must be >= 1"
+      ) ++
+      check(
+        a.position >= 0 && a.position < a.teamSize,
+        at(p, "position"),
+        ValidationCode.OutOfRange,
+        s"position must be in [0, teamSize), was ${a.position}"
+      ) ++ mentionErrs
+
+  given Validator[MentionPairCandidate] = (c, p) =>
+    def positionErrs(field: String, pos: Int): Errs =
+      check(
+        pos >= 0 && pos < c.teamSize,
+        at(p, field),
+        ValidationCode.OutOfRange,
+        s"$field must be in [0, teamSize), was $pos"
+      )
+    val pairErrs =
+      orderedPair(p, "mentionA", "mentionB", c.mentionA, c.mentionB, AuthorMentionId.validate)
+    val derivedErrs =
+      if pairErrs.exists(_.code == ValidationCode.MalformedId) then ok
+      else
+        mentionAt(at(p, "mentionA"), c.mentionA, c.provenance, c.positionA) ++
+          mentionAt(at(p, "mentionB"), c.mentionB, c.provenance, c.positionB)
+    schema(p, RecordKind.MentionPairCandidate, c.schemaVersion) ++
+      provenance(p, c.provenance, c.schemaVersion) ++
+      pairErrs ++
+      id(at(p, "workId"), c.workId, WorkId.validate) ++
+      year(at(p, "year"), c.year) ++
+      check(
+        c.teamSize >= 2,
+        at(p, "teamSize"),
+        ValidationCode.OutOfRange,
+        "teamSize must be >= 2"
+      ) ++
+      positionErrs("positionA", c.positionA) ++ positionErrs("positionB", c.positionB) ++
+      check(
+        c.positionA != c.positionB,
+        at(p, "positionB"),
+        ValidationCode.SelfPair,
+        "positionA and positionB must differ"
+      ) ++ derivedErrs
+
+  given Validator[MatchCandidate] = (c, p) =>
+    val featureErrs = c.features.toSeq.sortBy(_._1).flatMap { (k, v) =>
+      nonBlank(at(p, "features"), k) ++
+        check(
+          !v.isNaN && !v.isInfinite,
+          at(p, s"features.$k"),
+          ValidationCode.OutOfRange,
+          s"feature '$k' must be finite, was $v"
+        )
+    }
+    val sortedKeys = c.blockKeys.sliding(2).forall {
+      case Seq(x, y) => x.compareTo(y) < 0
+      case _         => true
+    }
+    schema(p, RecordKind.MatchCandidate, c.schemaVersion) ++
+      provenance(p, c.provenance, c.schemaVersion, requirePolicy = true) ++
+      orderedPair(
+        p,
+        "leftId",
+        "rightId",
+        c.leftId,
+        c.rightId,
+        MatchCandidateId.subjectValidator(c.entityType)
+      ) ++
+      nonEmpty(at(p, "blockKeys"), c.blockKeys) ++
+      c.blockKeys.zipWithIndex.flatMap((k, i) => nonBlank(at(p, s"blockKeys[$i]"), k)) ++
+      check(
+        sortedKeys,
+        at(p, "blockKeys"),
+        ValidationCode.Duplicate,
+        "blockKeys must be distinct and in ordinal order"
+      ) ++
+      nonEmpty(at(p, "features"), c.features.toSeq) ++ featureErrs ++
+      nonBlank(at(p, "featureSetVersion"), c.featureSetVersion) ++
+      id(at(p, "candidateId"), c.candidateId, MatchCandidateId.validate) ++
+      derivedId(
+        at(p, "candidateId"),
+        c.candidateId,
+        MatchCandidateId.derive(
+          c.entityType,
+          c.leftId,
+          c.rightId,
+          c.featureSetVersion,
+          c.provenance.policyVersion.getOrElse("")
+        )
+      )
+
+  given Validator[IdentifierLink] = (l, p) =>
+    val valueErrs = IdentifierNormalizer.normalize(l.kind, l.normalizedValue) match
+      case Left(msg) =>
+        Vector(ValidationError(at(p, "normalizedValue"), ValidationCode.MalformedId, msg))
+      case Right(n) =>
+        consistent(
+          n == l.normalizedValue,
+          at(p, "normalizedValue"),
+          s"normalizedValue '${l.normalizedValue}' is not in normalized ${l.kind.wire} form: $n"
+        )
+    schema(p, RecordKind.IdentifierLink, l.schemaVersion) ++
+      provenance(p, l.provenance, l.schemaVersion) ++
+      id(at(p, "subjectId"), l.subjectId, IdentifierLinkId.subjectValidator(l.subjectType)) ++
+      valueErrs ++
+      nonBlank(at(p, "rawValue"), l.rawValue) ++
+      id(at(p, "linkId"), l.linkId, IdentifierLinkId.validate) ++
+      // A null input is reported above (MalformedId, MissingProvenanceField); hashing it would throw.
+      (if Seq(l.subjectId, l.normalizedValue, l.provenance.sourceRecordId).contains(null) then ok
+       else
+         derivedId(
+           at(p, "linkId"),
+           l.linkId,
+           Right(
+             IdentifierLinkId.derive(
+               l.subjectType,
+               l.subjectId,
+               l.kind,
+               l.normalizedValue,
+               l.provenance.sourceDataset,
+               l.provenance.sourceRecordId,
+               l.derivation
+             )
+           )
+         ))
+
+  private val ReasonCode = "^[A-Z][A-Z0-9_]*$".r
+
+  /**
+   * The [[RejectRecord]] validator. It is built from the loaded `hadoop.rejects` configuration
+   * (`ConfigLoader.loadHadoop(env).map(_.rejects)`), so the excerpt bound always comes from
+   * configuration and never from a Scala literal; there is deliberately no unbounded given
+   * instance. Bring it into scope with `given Validator[RejectRecord] = Validator.rejectRecord(c)`.
+   */
+  def rejectRecord(rejects: RejectConfig): Validator[RejectRecord] = (r, p) =>
+    rejectBase(r, p) ++ excerptBound(at(p, "excerpt"), r.excerpt, rejects.maxExcerptChars)
+
+  private def rejectBase(r: RejectRecord, p: String): Errs =
+    val locator    = RejectId.locator(r.inputPath, r.sourceRecordId, r.byteOffset)
+    val locatorErr = locator match
+      case Left(msg) =>
+        Vector(ValidationError(at(p, "sourceRecordId"), ValidationCode.MissingProvenanceField, msg))
+      case Right(loc) =>
+        consistent(
+          r.provenance.sourceRecordId == loc,
+          at(p, "provenance.sourceRecordId"),
+          s"provenance.sourceRecordId must be the reject locator '$loc'"
+        )
+    schema(p, RecordKind.Reject, r.schemaVersion) ++
+      provenance(p, r.provenance, r.schemaVersion, requireHash = true) ++
+      nonBlank(at(p, "stage"), r.stage) ++
+      (if r.reasonCode == null || r.reasonCode.trim.isEmpty then
+         nonBlank(at(p, "reasonCode"), r.reasonCode)
+       else
+         check(
+           ReasonCode.matches(r.reasonCode),
+           at(p, "reasonCode"),
+           ValidationCode.MalformedValue,
+           s"reasonCode must match [A-Z][A-Z0-9_]*, was '${r.reasonCode}'"
+         )) ++
+      nonBlankOpt(at(p, "detail"), r.detail) ++
+      nonBlank(at(p, "inputPath"), r.inputPath) ++
+      nonBlankOpt(at(p, "sourceRecordId"), r.sourceRecordId) ++
+      r.byteOffset.fold(ok)(o => nonNegative(at(p, "byteOffset"), o)) ++
+      consistent(
+        !r.excerptTruncated || r.excerpt.nonEmpty,
+        at(p, "excerptTruncated"),
+        "excerptTruncated needs an excerpt"
+      ) ++
+      r.excerpt.fold(ok)(e =>
+        check(e.nonEmpty, at(p, "excerpt"), ValidationCode.BlankField, "excerpt must not be empty")
+      ) ++ locatorErr ++
+      id(at(p, "rejectId"), r.rejectId, RejectId.validate) ++
+      locator.fold(
+        _ => ok,
+        loc =>
+          // A null input is reported above; hashing it would throw.
+          if Seq(r.stage, r.inputPath, r.reasonCode, r.provenance.snapshot, r.provenance.runId)
+              .contains(null)
+          then ok
+          else
+            derivedId(
+              at(p, "rejectId"),
+              r.rejectId,
+              Right(
+                RejectId.derive(
+                  r.stage,
+                  r.provenance.sourceDataset,
+                  r.provenance.snapshot,
+                  r.provenance.runId,
+                  r.inputPath,
+                  r.byteOffset,
+                  loc,
+                  r.reasonCode
+                )
+              )
+            )
+      )

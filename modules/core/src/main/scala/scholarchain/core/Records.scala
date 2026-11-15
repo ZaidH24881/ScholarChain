@@ -440,3 +440,165 @@ final case class RunManifest(
 
 object RunManifest:
   given ReadWriter[RunManifest] = JsonSupport.versioned(RecordKind.RunManifest, macroRW)
+
+// ---------------------------------------------------------------------------------------------
+// Phase 4 additions. The Hadoop stage runs before entity resolution, so these records are keyed by
+// author mention IDs, never by researcher IDs. A mention ID is
+// `AuthorMentionId.derive(provenance.sourceDataset, provenance.sourceRecordId, position)`, and the
+// validators check that every mention ID matches its stated position under that formula.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The ordered author mentions of one source work record, before resolution. `mentionIds(i)` is the
+ * mention at author position `i`. A work with no authors has an empty team (`teamSize = 0`).
+ * `expectedPairCount` is always `n * (n - 1) / 2`, so the quadratic cost of a large team is
+ * visible. Every team of two or more mentions is expanded into exactly `expectedPairCount`
+ * [[MentionPairCandidate]]s (`pairExpansion = FULL`); no team size suppresses expansion.
+ */
+@allowUnknownKeys(false)
+final case class MentionTeam(
+    schemaVersion: String,
+    workId: String,
+    year: Option[Int],
+    mentionIds: Vector[String],
+    teamSize: Int,
+    expectedPairCount: Long,
+    pairExpansion: PairExpansion,
+    provenance: Provenance
+) extends Versioned
+
+object MentionTeam:
+  given ReadWriter[MentionTeam] = JsonSupport.versioned(RecordKind.MentionTeam, macroRW)
+
+  /** `n * (n - 1) / 2` in `Long` arithmetic; 0 for `n < 2`. */
+  def pairCount(teamSize: Int): Long =
+    if teamSize < 2 then 0L else teamSize.toLong * (teamSize.toLong - 1L) / 2L
+
+/** One author mention on one work, keyed by mention ID and work ID. */
+@allowUnknownKeys(false)
+final case class AuthorPaperRecord(
+    schemaVersion: String,
+    mentionId: String,
+    workId: String,
+    position: Int,
+    teamSize: Int,
+    year: Option[Int],
+    provenance: Provenance
+) extends Versioned
+
+object AuthorPaperRecord:
+  given ReadWriter[AuthorPaperRecord] = JsonSupport.versioned(RecordKind.AuthorPaper, macroRW)
+
+/**
+ * One unordered coauthor pair of author mentions from one work, before resolution. `mentionA <
+ * mentionB` (see [[MentionPair]]); `positionA` and `positionB` are the author positions of
+ * `mentionA` and `mentionB` respectively, so `positionA` may exceed `positionB`.
+ */
+@allowUnknownKeys(false)
+final case class MentionPairCandidate(
+    schemaVersion: String,
+    mentionA: String,
+    mentionB: String,
+    positionA: Int,
+    positionB: Int,
+    workId: String,
+    year: Option[Int],
+    teamSize: Int,
+    provenance: Provenance
+) extends Versioned
+
+object MentionPairCandidate:
+  given ReadWriter[MentionPairCandidate] =
+    JsonSupport.versioned(RecordKind.MentionPairCandidate, macroRW)
+
+/**
+ * A candidate pair found inside one or more blocks, with deterministic match features and no
+ * decision. Entity resolution turns candidates into [[MatchDecision]]s. `leftId < rightId`
+ * (ordinal); `leftSource` and `rightSource` are the datasets of the left and right records.
+ * `blockKeys` is sorted and distinct. `featureSetVersion` names the feature functions (owned by
+ * entity resolution); `provenance.policyVersion` (required) is the Hadoop pipeline policy version.
+ * `candidateId` follows [[MatchCandidateId]].
+ */
+@allowUnknownKeys(false)
+final case class MatchCandidate(
+    schemaVersion: String,
+    candidateId: String,
+    entityType: MatchEntityType,
+    leftId: String,
+    rightId: String,
+    leftSource: SourceType,
+    rightSource: SourceType,
+    blockKeys: Vector[String],
+    features: Map[String, Double],
+    featureSetVersion: String,
+    provenance: Provenance
+) extends Versioned
+
+object MatchCandidate:
+  given ReadWriter[MatchCandidate] = JsonSupport.versioned(RecordKind.MatchCandidate, macroRW)
+
+/**
+ * An exact external identifier found on one subject record: an identity-link input. `rawValue` is
+ * the value as found in the source (for `URL_DERIVED`, the URL it was extracted from);
+ * `normalizedValue` is its [[IdentifierNormalizer]] form. `linkId` follows [[IdentifierLinkId]].
+ */
+@allowUnknownKeys(false)
+final case class IdentifierLink(
+    schemaVersion: String,
+    linkId: String,
+    subjectType: LinkSubjectType,
+    subjectId: String,
+    kind: IdentifierKind,
+    normalizedValue: String,
+    rawValue: String,
+    derivation: IdentifierDerivation,
+    provenance: Provenance
+) extends Versioned:
+  def joinKey: String = IdentifierNormalizer.joinKey(kind, normalizedValue)
+
+object IdentifierLink:
+  given ReadWriter[IdentifierLink] = JsonSupport.versioned(RecordKind.IdentifierLink, macroRW)
+
+/**
+ * A malformed or unsupported input record, written to the versioned reject output instead of being
+ * dropped. The reason codes and their meanings belong to the producing stage.
+ *
+ * @param stage
+ *   producing job or step, for example `J01-DblpExtractJob`
+ * @param reasonCode
+ *   upper-case code `[A-Z][A-Z0-9_]*`
+ * @param inputPath
+ *   input file or split the record came from
+ * @param sourceRecordId
+ *   source record ID, when one could be read
+ * @param byteOffset
+ *   byte offset of the record in `inputPath`; required when there is no source record ID
+ * @param excerpt
+ *   bounded excerpt of the raw input (untrusted data): non-empty and at most
+ *   `hadoop.rejects.max-excerpt-chars` Unicode code points. There is no unbounded validator: the
+ *   only validator is [[Validator.rejectRecord]], built from the loaded `RejectConfig`.
+ * @param excerptTruncated
+ *   true when `excerpt` is shorter than the raw input
+ * @param provenance
+ *   `sourceRecordId` must equal the [[RejectId.locator]]; `contentHash` (required) is
+ *   `StableHash.contentHash(rawBytes)` over the raw input bytes as read (the `Array[Byte]`
+ *   overload), which may differ from the hash of the excerpt. Validation checks its format only,
+ *   because the raw bytes are not part of the record. `rejectId` follows [[RejectId]].
+ */
+@allowUnknownKeys(false)
+final case class RejectRecord(
+    schemaVersion: String,
+    rejectId: String,
+    stage: String,
+    reasonCode: String,
+    detail: Option[String],
+    inputPath: String,
+    sourceRecordId: Option[String],
+    byteOffset: Option[Long],
+    excerpt: Option[String],
+    excerptTruncated: Boolean,
+    provenance: Provenance
+) extends Versioned
+
+object RejectRecord:
+  given ReadWriter[RejectRecord] = JsonSupport.versioned(RecordKind.Reject, macroRW)

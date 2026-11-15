@@ -82,7 +82,14 @@ object ConfigLoader:
     "SCHOLARCHAIN_SYNC_DEADLINE_MS"                -> "operations.synchronous-deadline-ms",
     "SCHOLARCHAIN_DOWNSTREAM_TIMEOUT_MS"           -> "operations.downstream-timeout-ms",
     "SCHOLARCHAIN_MAX_WORKFLOW_RETRIES"            -> "operations.max-workflow-retries",
-    "SCHOLARCHAIN_MAX_CONCURRENT_LLM_CALLS"        -> "operations.max-concurrent-llm-calls"
+    "SCHOLARCHAIN_MAX_CONCURRENT_LLM_CALLS"        -> "operations.max-concurrent-llm-calls",
+    "SCHOLARCHAIN_HADOOP_POLICY_VERSION"           -> "hadoop.policy-version",
+    "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"           -> "hadoop.blocking.max-block-size",
+    "SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY"    -> "hadoop.blocking.oversize-policy",
+    "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD"  -> "hadoop.teams.oversize-team-threshold",
+    "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"         -> "hadoop.reducers.default",
+    "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"       -> "hadoop.intermediate-compression-codec",
+    "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "hadoop.rejects.max-excerpt-chars"
   )
 
   /** Keys with no packaged default; loading fails until they are supplied. */
@@ -116,6 +123,43 @@ object ConfigLoader:
       defaultsResource: String
   ): Either[Vector[ConfigError], ScholarChainConfig] =
     layered(env, defaultsResource).flatMap(read)
+
+  /**
+   * Load only `config-version` and the `hadoop` section, with the same layering as [[load]]. This
+   * is the only entry point that reads the `hadoop` section, and it requires that section: a
+   * missing or malformed `hadoop` key fails here. [[load]] never reads the section, so services and
+   * rag load without it and are not affected by `SCHOLARCHAIN_HADOOP_*` variables
+   * (`docs/agent-runs/phase-04/rulings-04.md` item 3). A Hadoop job needs no bucket, endpoint,
+   * Region, account, or model value to read its own bounds, so this does not require the keys in
+   * [[RequiredKeys]].
+   */
+  def loadHadoop(env: Map[String, String]): Either[Vector[ConfigError], HadoopConfig] =
+    loadHadoop(env, DefaultsResource)
+
+  def loadHadoop(
+      env: Map[String, String],
+      defaultsResource: String
+  ): Either[Vector[ConfigError], HadoopConfig] =
+    layered(env, defaultsResource).flatMap { c =>
+      val r = Reader(c)
+      checkVersion(r, r.int("config-version"))
+      val hadoop = readHadoop(r)
+      val errs   = r.errors.distinct.toVector
+      hadoop match
+        case Some(h) if errs.isEmpty =>
+          val rangeErrors = ConfigValidation.hadoopErrors(h)
+          if rangeErrors.isEmpty then Right(h) else Left(rangeErrors)
+        case _ => Left(errs)
+    }
+
+  private def checkVersion(r: Reader, version: Option[Int]): Unit =
+    version.foreach { v =>
+      if !SupportedConfigVersions.contains(v) then
+        r.fail(
+          "config-version",
+          s"Unsupported config-version $v; this loader supports ${SupportedConfigVersions.toSeq.sorted.mkString(", ")}"
+        )
+    }
 
   private def set(env: Map[String, String], name: String): Option[String] =
     env.get(name).map(_.trim).filter(_.nonEmpty)
@@ -164,6 +208,8 @@ object ConfigLoader:
 
     def fail(path: String, msg: String): Unit = errors += ConfigError(path, msg)
 
+    def has(path: String): Boolean = c.hasPath(path)
+
     private def attempt[A](path: String)(f: => A): Option[A] =
       try Some(f)
       catch
@@ -197,6 +243,21 @@ object ConfigLoader:
     def double(path: String): Option[Double] = attempt(path)(c.getDouble(path))
     def bool(path: String): Option[Boolean]  = attempt(path)(c.getBoolean(path))
 
+    def strList(path: String): Option[Vector[String]] =
+      attempt(path)(c.getStringList(path).asScala.toVector.map(_.trim))
+
+    /** An object whose values are all integers, for example `hadoop.reducers`. */
+    def intMap(path: String): Option[Map[String, Int]] =
+      attempt(path)(c.getConfig(path)).flatMap { sub =>
+        val keys    = sub.root().keySet().asScala.toVector.sorted
+        val entries = keys.map { k =>
+          // Quote the key so a job name containing '.' stays one path element.
+          val quoted = com.typesafe.config.ConfigUtil.joinPath(k)
+          attempt(s"$path.$k")(sub.getInt(quoted)).map(k -> _)
+        }
+        if entries.forall(_.isDefined) then Some(entries.flatten.toMap) else None
+      }
+
     def windows(path: String): Option[Vector[NamedWindow]] =
       attempt(path)(c.getConfigList(path).asScala.toVector).map { list =>
         list.zipWithIndex.flatMap { (w, i) =>
@@ -214,13 +275,7 @@ object ConfigLoader:
   private def read(c: Config): Either[Vector[ConfigError], ScholarChainConfig] =
     val r       = Reader(c)
     val version = r.int("config-version")
-    version.foreach { v =>
-      if !SupportedConfigVersions.contains(v) then
-        r.fail(
-          "config-version",
-          s"Unsupported config-version $v; this loader supports ${SupportedConfigVersions.toSeq.sorted.mkString(", ")}"
-        )
-    }
+    checkVersion(r, version)
     // Every section is read before combining, so all missing keys are reported at once.
     val environmentO = r.str("application.environment")
     val regionO      = r.str("aws.region")
@@ -358,6 +413,35 @@ object ConfigLoader:
     for d <- deadline; t <- timeout; rt <- retries; c <- concurrency
     yield OperationsConfig(d, t, rt, c)
 
+  private def readHadoop(r: Reader): Option[HadoopConfig] =
+    val policy       = r.str("hadoop.policy-version")
+    val recordTypes  = r.strList("hadoop.dblp.record-types")
+    val maxBlock     = r.int("hadoop.blocking.max-block-size")
+    val blockPolicyS = r.str("hadoop.blocking.oversize-policy")
+    val blockPolicy  = blockPolicyS.flatMap { s =>
+      OversizeBlockPolicy.fromWire(s) match
+        case Right(p)  => Some(p)
+        case Left(msg) =>
+          r.fail("hadoop.blocking.oversize-policy", s"'hadoop.blocking.oversize-policy' $msg")
+          None
+    }
+    val oversizeTeam = r.int("hadoop.teams.oversize-team-threshold")
+    TeamConfig.RemovedKeys.filter(r.has).foreach { k =>
+      r.fail(
+        k,
+        s"'$k' was removed: every team of two or more authors is expanded into all " +
+          "n(n-1)/2 pairs; 'hadoop.teams.oversize-team-threshold' only counts and reports " +
+          "large teams. Delete the key."
+      )
+    }
+    val reducers = r.intMap("hadoop.reducers")
+    val codec    = r.str("hadoop.intermediate-compression-codec")
+    val excerpt  = r.int("hadoop.rejects.max-excerpt-chars")
+    for
+      p  <- policy; rt   <- recordTypes; mb <- maxBlock; bp <- blockPolicy; ot <- oversizeTeam
+      rd <- reducers; cd <- codec; ex       <- excerpt
+    yield HadoopConfig(p, rt, BlockingConfig(mb, bp), TeamConfig(ot), rd, cd, RejectConfig(ex))
+
 /** Range, format, and ordering rules for a loaded configuration. */
 object ConfigValidation:
   private val Bucket      = "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$".r
@@ -494,4 +578,67 @@ object ConfigValidation:
     atLeast(o.downstreamTimeoutMs, 1, "operations.downstream-timeout-ms")
     atLeast(o.maxWorkflowRetries, 0, "operations.max-workflow-retries")
     atLeast(o.maxConcurrentLlmCalls, 1, "operations.max-concurrent-llm-calls")
+    b.result()
+
+  /**
+   * Range and consistency rules for the `hadoop` section. Every numeric key has a lower bound and
+   * an inclusive upper bound from [[HadoopConfig]] (`MaxBlockSizeLimit` and the others).
+   */
+  def hadoopErrors(h: HadoopConfig): Vector[ConfigError] =
+    val b                                                      = Vector.newBuilder[ConfigError]
+    def req(cond: Boolean, path: String, msg: => String): Unit =
+      if !cond then b += ConfigError(path, msg)
+    def within(n: Long, min: Long, max: Long, path: String): Unit =
+      req(n >= min && n <= max, path, s"'$path' must be in [$min, $max], was $n")
+
+    req(
+      h.dblpRecordTypes.nonEmpty,
+      "hadoop.dblp.record-types",
+      "'hadoop.dblp.record-types' must select at least one DBLP record type"
+    )
+    req(
+      h.dblpRecordTypes.distinct.size == h.dblpRecordTypes.size,
+      "hadoop.dblp.record-types",
+      "'hadoop.dblp.record-types' must not repeat a record type"
+    )
+    h.dblpRecordTypes.filterNot(HadoopConfig.KnownDblpRecordTypes.contains).foreach { t =>
+      b += ConfigError(
+        "hadoop.dblp.record-types",
+        s"unknown DBLP record type '$t'; expected one of " +
+          HadoopConfig.KnownDblpRecordTypes.toSeq.sorted.mkString(", ")
+      )
+    }
+    within(
+      h.blocking.maxBlockSize,
+      2,
+      HadoopConfig.MaxBlockSizeLimit,
+      "hadoop.blocking.max-block-size"
+    )
+    within(
+      h.teams.oversizeTeamThreshold,
+      2,
+      HadoopConfig.OversizeTeamThresholdLimit,
+      "hadoop.teams.oversize-team-threshold"
+    )
+    req(
+      h.reducers.contains(HadoopConfig.DefaultReducerKey),
+      "hadoop.reducers.default",
+      "Missing required configuration 'hadoop.reducers.default'"
+    )
+    h.reducers.toSeq
+      .sortBy(_._1)
+      .foreach((k, n) => within(n, 1, HadoopConfig.ReducersLimit, s"hadoop.reducers.$k"))
+    req(
+      HadoopConfig.CompressionCodecs.contains(h.intermediateCompressionCodec),
+      "hadoop.intermediate-compression-codec",
+      s"'hadoop.intermediate-compression-codec' must be one of " +
+        s"${HadoopConfig.CompressionCodecs.toSeq.sorted.mkString(", ")}, " +
+        s"was '${h.intermediateCompressionCodec}'"
+    )
+    within(
+      h.rejects.maxExcerptChars,
+      1,
+      HadoopConfig.MaxExcerptCharsLimit,
+      "hadoop.rejects.max-excerpt-chars"
+    )
     b.result()

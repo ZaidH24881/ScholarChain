@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "reject-v1",
+  "rejectId": "rj:99fe6d640599bcc64eb6dac4dc6e6f09",
+  "stage": "J01-DblpExtractJob",
+  "reasonCode": "MALFORMED_XML",
+  "detail": "title element is not closed",
+  "inputPath": "s3://example-raw/dblp/snapshot_date=2026-11-01/dblp.xml.gz",
+  "sourceRecordId": null,
+  "byteOffset": 1048576,
+  "excerpt": "<article mdate=\"2024-01-01\"><title>Unclosed title</article>",
+  "excerptTruncated": false,
+  "provenance": {
+    "sourceDataset": "DBLP",
+    "snapshot": "2026-11-01",
+    "sourceRecordId": "s3://example-raw/dblp/snapshot_date=2026-11-01/dblp.xml.gz@1048576",
+    "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+    "policyVersion": "hadoop-v1",
+    "contentHash": "sha256:5b2ef27056ac0e0926e55d285fed3b2b2520ce5551123f71c2b212b5c33640fb",
+    "schemaVersion": "reject-v1"
+  }
+}

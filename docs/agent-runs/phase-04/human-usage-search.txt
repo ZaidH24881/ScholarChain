@@ -1,0 +1,54 @@
+modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala:33:  private def loaded(env: Map[String, String]): ScholarChainConfig =
+modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala:183:    ConfigLoader.loadHadoop(env).left.toOption.getOrElse(fail("expected configuration errors"))
+modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala:186:    val h = ConfigLoader.loadHadoop(Map.empty).fold(e => fail(s"unexpected errors: $e"), identity)
+modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala:206:      .loadHadoop(
+modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala:296:  test("hadoop section: loadHadoop still rejects an unsupported config-version") {
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:69:  test("known answer: IdentifierLinkId of the frozen identifier-link example") {
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:71:      IdentifierLinkId.derive(
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:78:      IdentifierLinkIdV
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:86:  test("known answer: RejectId and raw-input hash of the frozen reject example") {
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:87:    assertEquals(RejectId.locator(RejectInputPath, None, Some(RejectOffset)), Right(RejectLocator))
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:89:      RejectId.derive(
+modules/core/src/test/scala/scholarchain/core/HadoopContractSuite.scala:97:      RejectIdV
+modules/core/src/test/scala/scholarchain/core/Fixtures.scala:363:  val IdentifierLinkIdV = "il:40685c70f7bbec1462739fa078193852"
+modules/core/src/test/scala/scholarchain/core/Fixtures.scala:364:  val RejectIdV         = "rj:5c7803fdb5faba58f8272572f7a7f87f"
+modules/core/src/test/scala/scholarchain/core/Fixtures.scala:394:    linkId = IdentifierLinkIdV,
+modules/core/src/test/scala/scholarchain/core/Fixtures.scala:406:    rejectId = RejectIdV,
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:115:  def loadFromProcessEnvironment(): Either[Vector[ConfigError], ScholarChainConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:118:  def load(env: Map[String, String]): Either[Vector[ConfigError], ScholarChainConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:124:  ): Either[Vector[ConfigError], ScholarChainConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:132:  def loadHadoop(env: Map[String, String]): Either[Vector[ConfigError], HadoopConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:133:    loadHadoop(env, DefaultsResource)
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:135:  def loadHadoop(
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:138:  ): Either[Vector[ConfigError], HadoopConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:271:  private def read(c: Config): Either[Vector[ConfigError], ScholarChainConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:308:    yield ScholarChainConfig(
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:415:  private def readHadoop(r: Reader): Option[HadoopConfig] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:442:    yield HadoopConfig(p, rt, BlockingConfig(mb, bp), TeamConfig(ot), rd, cd, RejectConfig(ex))
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:454:  def errors(c: ScholarChainConfig): Vector[ConfigError] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:583:  def hadoopErrors(h: HadoopConfig): Vector[ConfigError] =
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:600:    h.dblpRecordTypes.filterNot(HadoopConfig.KnownDblpRecordTypes.contains).foreach { t =>
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:604:          HadoopConfig.KnownDblpRecordTypes.toSeq.sorted.mkString(", ")
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:610:      h.reducers.contains(HadoopConfig.DefaultReducerKey),
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:616:      HadoopConfig.CompressionCodecs.contains(h.intermediateCompressionCodec),
+modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala:619:        s"${HadoopConfig.CompressionCodecs.toSeq.sorted.mkString(", ")}, " +
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:10:final case class ScholarChainConfig(
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:25:    hadoop: HadoopConfig
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:119: *   DBLP record elements to extract; a subset of [[HadoopConfig.KnownDblpRecordTypes]]
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:128: *   [[HadoopConfig.CompressionCodecs]]. The Hadoop module maps it to a codec class.
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:132:final case class HadoopConfig(
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:142:    reducers.getOrElse(jobName, reducers(HadoopConfig.DefaultReducerKey))
+modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala:144:object HadoopConfig:
+modules/core/src/main/scala/scholarchain/core/Validation.scala:33:   * Check a reject excerpt against the configured bound (`HadoopConfig.rejects.maxExcerptChars`),
+modules/core/src/main/scala/scholarchain/core/Validation.scala:36:  def checkExcerpt(r: RejectRecord, maxChars: Int): Vector[ValidationError] =
+modules/core/src/main/scala/scholarchain/core/Validation.scala:841:      id(at(p, "subjectId"), l.subjectId, IdentifierLinkId.subjectValidator(l.subjectType)) ++
+modules/core/src/main/scala/scholarchain/core/Validation.scala:844:      id(at(p, "linkId"), l.linkId, IdentifierLinkId.validate) ++
+modules/core/src/main/scala/scholarchain/core/Validation.scala:849:          IdentifierLinkId.derive(
+modules/core/src/main/scala/scholarchain/core/Validation.scala:862:    val locator    = RejectId.locator(r.inputPath, r.sourceRecordId, r.byteOffset)
+modules/core/src/main/scala/scholarchain/core/Validation.scala:893:      id(at(p, "rejectId"), r.rejectId, RejectId.validate) ++
+modules/core/src/main/scala/scholarchain/core/Validation.scala:901:              RejectId.derive(
+modules/core/src/main/scala/scholarchain/core/Records.scala:543: * `normalizedValue` is its [[IdentifierNormalizer]] form. `linkId` follows [[IdentifierLinkId]].
+modules/core/src/main/scala/scholarchain/core/Records.scala:578: *   `hadoop.rejects.max-excerpt-chars` through [[Validation.checkExcerpt]]
+modules/core/src/main/scala/scholarchain/core/Records.scala:582: *   `sourceRecordId` must equal the [[RejectId.locator]]; `contentHash` (required) is the SHA-256
+modules/core/src/main/scala/scholarchain/core/Ids.scala:621:object IdentifierLinkId:
+modules/core/src/main/scala/scholarchain/core/Ids.scala:662:object RejectId:

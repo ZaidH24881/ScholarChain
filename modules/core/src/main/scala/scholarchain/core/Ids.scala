@@ -374,3 +374,398 @@ object RunId:
     Prefix + StableHash.idHash(Domain, parts*)
 
   val validate: String => Either[String, String] = IdSupport.hashedValidator(Prefix, "run ID")
+
+// ---------------------------------------------------------------------------------------------
+// Phase 4 additions: identifier normalizers for the selected datasets and pipeline-record IDs.
+// ---------------------------------------------------------------------------------------------
+
+private[core] object PrefixSupport:
+  /** One character of white space: ASCII white space or any Unicode space separator (`\p{Z}`). */
+  val Space: String = "[\\s\\p{Z}]"
+
+  private val Edges = s"^$Space+|$Space+$$".r
+
+  /**
+   * Trim ASCII white space (`\s`: space, tab, line feed, vertical tab, form feed, carriage return)
+   * and Unicode space separators (`\p{Z}`, for example U+00A0 and U+3000) at both ends.
+   *
+   * This is deliberately stricter than `String.trim`, which strips every character at or below
+   * U+0020. Other control characters, such as U+0001 or U+001F, are not stripped, so they stay in
+   * the value and the normalizer rejects it as malformed instead of silently accepting a corrupted
+   * input (`docs/agent-runs/phase-04/rulings-05.md` item 3).
+   */
+  def trimAll(raw: String): String = Edges.replaceAllIn(raw, "")
+
+  /** Trim, then strip the first case-insensitively matching prefix. */
+  def strip(raw: String, prefixes: Seq[String]): String =
+    val trimmed = trimAll(raw)
+    prefixes
+      .find(p => trimmed.toLowerCase(Locale.ROOT).startsWith(p))
+      .fold(trimmed)(p => trimmed.drop(p.length))
+
+  /**
+   * Trim, then strip a leading case-insensitive label (a regular expression such as `issn`)
+   * followed by a colon (with optional spaces around it) or by at least one space. A label run into
+   * the value without a separator (`ISSN00280836`) is left in place, so the value stays malformed.
+   */
+  def stripLabel(raw: String, label: String): String =
+    val re = s"(?i)^(?:$label)(?:$Space*:$Space*|$Space+)".r
+    re.replaceFirstIn(trimAll(raw), "")
+
+/**
+ * DBLP record key (the `key` attribute), for example `conf/sigmod/Name21` or `homepages/g/MingGu2`:
+ * a lower-case first segment followed by one or more slash-separated segments without whitespace.
+ * Normalization trims only; the key is otherwise opaque and case-sensitive. The work ID of a DBLP
+ * record without DOI or arXiv ID is `dblp:<key>`.
+ */
+object DblpKey:
+  private val Pattern = "^[a-z]+(/[^\\s/]+)+$".r
+
+  def normalize(raw: String): Either[String, String] =
+    val trimmed = raw.trim
+    if Pattern.matches(trimmed) then Right(trimmed)
+    else Left(s"malformed DBLP key '$raw': expected <type>/<segment>[/<segment>...]")
+
+/**
+ * A DBLP person name as written in an `author` element. DBLP gives each distinct name string,
+ * including its optional four-digit homonym number (`Ming Gu 0002`), exactly one person profile, so
+ * the full string is an exact identifier inside DBLP. It is not evidence of identity across
+ * datasets.
+ *
+ * Normalization: Unicode NFC; every run of white space, including U+00A0 and the other Unicode
+ * space separators (`\p{Z}`), becomes one ASCII space; the ends are trimmed. A blank name, or one
+ * that still contains a control character (`\p{Cc}`, for example U+0000), is malformed. This
+ * includes leading or trailing control characters other than ASCII white space, such as U+0001 or
+ * U+001F: unlike `String.trim`, the trim does not strip them, so the name is rejected
+ * (`docs/agent-runs/phase-04/rulings-05.md` item 3).
+ *
+ * @param key
+ *   the identifier value: Unicode NFC, trimmed, runs of whitespace collapsed to one space, homonym
+ *   number kept
+ * @param baseName
+ *   `key` without the homonym number, for name-similarity features only
+ * @param homonym
+ *   the four-digit homonym number, when present
+ */
+final case class DblpPersonName(key: String, baseName: String, homonym: Option[String])
+
+object DblpPersonName:
+  private val Homonym = "^(.*\\S) ([0-9]{4})$".r
+  private val Runs    = s"${PrefixSupport.Space}+".r
+  private val Control = "\\p{Cc}".r
+
+  def normalize(raw: String): Either[String, DblpPersonName] =
+    val collapsed = PrefixSupport.trimAll(
+      Runs.replaceAllIn(java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC), " ")
+    )
+    if collapsed.isEmpty then Left("blank DBLP person name")
+    else if Control.findFirstIn(collapsed).nonEmpty then
+      Left(s"DBLP person name '$raw' contains a control character")
+    else
+      collapsed match
+        case Homonym(base, n) => Right(DblpPersonName(collapsed, base, Some(n)))
+        case _                => Right(DblpPersonName(collapsed, collapsed, None))
+
+/**
+ * ROR ID: `0` + six Crockford base-32 characters + a two-digit checksum, where the checksum is
+ * `98 - (N * 100 mod 97)` and `N` is the base-32 value of the first seven characters (ISO 7064 MOD
+ * 97-10). Resolver URLs (with or without the `https://` or `http://` scheme, with or without
+ * `www.`) and a `ror:` prefix are stripped; the result is lower case.
+ */
+object Ror:
+  private val Alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
+  private val Prefixes = Seq(
+    "https://ror.org/",
+    "http://ror.org/",
+    "https://www.ror.org/",
+    "http://www.ror.org/",
+    "www.ror.org/",
+    "ror.org/",
+    "ror:"
+  )
+  private val Pattern = "^0[0-9a-hjkmnp-tv-z]{6}[0-9]{2}$".r
+
+  def checksum(first7: String): String =
+    val n = first7.foldLeft(BigInt(0))((acc, c) => acc * 32 + Alphabet.indexOf(c))
+    f"${(98 - (n * 100 % 97)).toInt}%02d"
+
+  def normalize(raw: String): Either[String, String] =
+    val bare = PrefixSupport.strip(raw, Prefixes).toLowerCase(Locale.ROOT)
+    if !Pattern.matches(bare) then Left(s"malformed ROR ID '$raw': expected 0<6 base-32><2 digits>")
+    else
+      val expected = checksum(bare.take(7))
+      if bare.drop(7) == expected then Right(bare)
+      else Left(s"ROR ID '$raw' fails its MOD 97-10 checksum (expected '$expected')")
+
+/** GRID ID, for example `grid.38142.3c`: trimmed and lower case. */
+object Grid:
+  private val Pattern = "^grid\\.[0-9]+\\.[0-9a-f]+$".r
+
+  def normalize(raw: String): Either[String, String] =
+    val bare = raw.trim.toLowerCase(Locale.ROOT)
+    if Pattern.matches(bare) then Right(bare)
+    else Left(s"malformed GRID ID '$raw': expected grid.<digits>.<hex>")
+
+/**
+ * Ringgold ID: a positive decimal integer without leading zeros (a `ringgold:` prefix is stripped).
+ */
+object Ringgold:
+  private val Pattern = "^[1-9][0-9]{0,9}$".r
+
+  def normalize(raw: String): Either[String, String] =
+    val bare = PrefixSupport.strip(raw, Seq("ringgold:"))
+    if Pattern.matches(bare) then Right(bare)
+    else Left(s"malformed Ringgold ID '$raw': expected a positive integer")
+
+/**
+ * ISSN: `NNNN-NNNC` where `C` is the MOD 11 check character over the first seven digits with
+ * weights 8 to 2 (`X` for 10). Accepts the unhyphenated form and an `ISSN` label followed by a
+ * colon or by spaces (`issn:0028-0836`, `ISSN 0028-0836`, `ISSN: 0028-0836`); the result is
+ * hyphenated and upper case.
+ */
+object Issn:
+  private val Pattern = "^[0-9]{7}[0-9X]$".r
+
+  def checkCharacter(first7Digits: String): Char =
+    val total = first7Digits.zip(8 to 2 by -1).map((c, w) => (c - '0') * w).sum
+    val check = (11 - total % 11) % 11
+    if check == 10 then 'X' else ('0' + check).toChar
+
+  def normalize(raw: String): Either[String, String] =
+    val bare = PrefixSupport.stripLabel(raw, "issn").toUpperCase(Locale.ROOT).replace("-", "")
+    if !Pattern.matches(bare) then Left(s"malformed ISSN '$raw': expected NNNN-NNNC")
+    else
+      val expected = checkCharacter(bare.take(7))
+      if bare.last == expected then Right(s"${bare.take(4)}-${bare.drop(4)}")
+      else Left(s"ISSN '$raw' fails its MOD 11 check (expected check '$expected')")
+
+/**
+ * ISBN, normalized to the 13-digit form without separators. Hyphens, spaces (including Unicode
+ * space separators), and an `ISBN`, `ISBN-10`, or `ISBN-13` label followed by a colon or by spaces
+ * (`isbn:978...`, `ISBN 978...`, `ISBN-13: 978...`) are removed. An ISBN-10 (MOD 11 check, `X`
+ * allowed) is converted to `978` + its first nine digits + the ISBN-13 check digit; an ISBN-13 must
+ * start with 978 or 979 and pass the alternating 1-3 weighted MOD 10 check.
+ */
+object Isbn:
+  private val Ten      = "^[0-9]{9}[0-9X]$".r
+  private val Thirteen = "^97[89][0-9]{10}$".r
+
+  def check13(first12Digits: String): Char =
+    val total =
+      first12Digits.zipWithIndex.map((c, i) => (c - '0') * (if i % 2 == 0 then 1 else 3)).sum
+    ('0' + (10 - total % 10) % 10).toChar
+
+  def check10(first9Digits: String): Char =
+    val total = first9Digits.zipWithIndex.map((c, i) => (c - '0') * (10 - i)).sum
+    val check = (11 - total % 11) % 11
+    if check == 10 then 'X' else ('0' + check).toChar
+
+  def normalize(raw: String): Either[String, String] =
+    val bare =
+      PrefixSupport
+        .stripLabel(raw, "isbn(?:-?1[03])?")
+        .toUpperCase(Locale.ROOT)
+        .replaceAll("[\\s\\p{Z}-]", "")
+    if Ten.matches(bare) then
+      if bare.last != check10(bare.take(9)) then Left(s"ISBN-10 '$raw' fails its MOD 11 check")
+      else
+        val body = "978" + bare.take(9)
+        Right(body + check13(body))
+    else if Thirteen.matches(bare) then
+      if bare.last == check13(bare.take(12)) then Right(bare)
+      else Left(s"ISBN-13 '$raw' fails its MOD 10 check")
+    else Left(s"malformed ISBN '$raw': expected an ISBN-10 or ISBN-13")
+
+/**
+ * One normalizer per [[IdentifierKind]]. Every normalizer is idempotent: normalizing a normalized
+ * value returns it unchanged. Normalized forms: DOI `10.x/y` (lower case), arXiv `2101.00001`,
+ * ORCID `0000-0002-1825-0097`, OpenAlex `W123` / `A123` / `I123`, DBLP key as written, DBLP person
+ * name per [[DblpPersonName]], ROR `03vek6s52`, GRID `grid.1.2`, Ringgold `1234`, ISSN `0028-0836`,
+ * ISBN 13 digits.
+ */
+object IdentifierNormalizer:
+  def normalize(kind: IdentifierKind, raw: String): Either[String, String] =
+    if raw == null then Left(s"null ${kind.wire} value")
+    else
+      kind match
+        case IdentifierKind.Doi                 => Doi.normalize(raw)
+        case IdentifierKind.Arxiv               => ArxivId.normalize(raw)
+        case IdentifierKind.Orcid               => Orcid.normalize(raw)
+        case IdentifierKind.OpenAlexWork        => OpenAlexId.normalize(raw, 'W')
+        case IdentifierKind.OpenAlexAuthor      => OpenAlexId.normalize(raw, 'A')
+        case IdentifierKind.OpenAlexInstitution => OpenAlexId.normalize(raw, 'I')
+        case IdentifierKind.DblpKey             => DblpKey.normalize(raw)
+        case IdentifierKind.DblpPerson          => DblpPersonName.normalize(raw).map(_.key)
+        case IdentifierKind.Ror                 => Ror.normalize(raw)
+        case IdentifierKind.Grid                => Grid.normalize(raw)
+        case IdentifierKind.Ringgold            => Ringgold.normalize(raw)
+        case IdentifierKind.Issn                => Issn.normalize(raw)
+        case IdentifierKind.Isbn                => Isbn.normalize(raw)
+
+  /**
+   * Exact-match join key: `<kind.namespace>:<normalized value>`, a valid [[NamespacedId]] for every
+   * normalized value. A normalized DBLP person name is the only normalized form that contains
+   * spaces, so for `DBLP_PERSON` the value is escaped: `%` becomes `%25`, then every space becomes
+   * `%20` (`Ming Gu 0002` gives `dblp-person:Ming%20Gu%200002`). The escape is injective, so
+   * distinct names never share a join key.
+   */
+  def joinKey(kind: IdentifierKind, normalizedValue: String): String =
+    kind match
+      case IdentifierKind.DblpPerson =>
+        s"${kind.namespace}:${normalizedValue.replace("%", "%25").replace(" ", "%20")}"
+      case _ => s"${kind.namespace}:$normalizedValue"
+
+/**
+ * Canonical unordered pair of author mention IDs. Ordering rule: `a < b` in ordinal
+ * `String.compareTo` order on the full `am:` ID (ASCII, so byte order). A self-pair is rejected.
+ * Note that the order follows the mention IDs, not the author positions.
+ */
+final case class MentionPair private (a: String, b: String)
+
+object MentionPair:
+  def of(x: String, y: String): Either[String, MentionPair] =
+    for
+      vx <- AuthorMentionId.validate(x)
+      vy <- AuthorMentionId.validate(y)
+      _ <- if vx == vy then Left(s"self-pair: mention '$vx' cannot pair with itself") else Right(())
+    yield if vx.compareTo(vy) < 0 then MentionPair(vx, vy) else MentionPair(vy, vx)
+
+  /** Accept only a pair already stored in canonical order. */
+  def ordered(a: String, b: String): Either[String, MentionPair] =
+    if a == b then Left(s"self-pair: mention '$a' cannot pair with itself")
+    else if a.compareTo(b) > 0 then
+      Left(s"undirected pair not canonically ordered: '$a' must sort before '$b'")
+    else of(a, b)
+
+/**
+ * Match candidate ID: `mc:` + idHash("scholarchain/match-candidate/v1", entityType, left, right,
+ * featureSetVersion, policyVersion) with `(left, right)` in ordinal order. Independent of argument
+ * order and of the blocks the pair was found in, so one candidate per pair and version exists.
+ */
+object MatchCandidateId:
+  val Prefix: String = "mc:"
+  val Domain: String = "scholarchain/match-candidate/v1"
+
+  def subjectValidator(t: MatchEntityType): String => Either[String, String] =
+    t match
+      case MatchEntityType.AuthorMention => AuthorMentionId.validate
+      case MatchEntityType.Work          => WorkId.validate
+
+  def derive(
+      entityType: MatchEntityType,
+      x: String,
+      y: String,
+      featureSetVersion: String,
+      policyVersion: String
+  ): Either[String, String] =
+    val v = subjectValidator(entityType)
+    for
+      vx <- v(x)
+      vy <- v(y)
+      _  <- if vx == vy then Left(s"self-pair: '$vx' cannot be matched with itself") else Right(())
+    yield
+      val (l, r) = if vx.compareTo(vy) < 0 then (vx, vy) else (vy, vx)
+      Prefix + StableHash.idHash(Domain, entityType.wire, l, r, featureSetVersion, policyVersion)
+
+  val validate: String => Either[String, String] =
+    IdSupport.hashedValidator(Prefix, "match candidate ID")
+
+/**
+ * Identifier link ID: `il:` + idHash("scholarchain/identifier-link/v1", subjectType, subjectId,
+ * kind, normalizedValue, sourceDataset, sourceRecordId, derivation), where `sourceDataset` and
+ * `sourceRecordId` are the link's `provenance.sourceDataset` (wire string) and
+ * `provenance.sourceRecordId`, and `derivation` is the [[IdentifierDerivation]] wire string.
+ *
+ * Every distinct observation gets its own ID: the same identifier on the same subject from two
+ * datasets, from two source records of one dataset, or found once in a source field and once in a
+ * URL gives distinct links. Duplicates and conflicts are therefore counted, never collapsed into
+ * one overwritten link (`docs/agent-runs/phase-04/rulings-04.md` item 1).
+ *
+ * `rawValue` is deliberately not hashed (`docs/agent-runs/phase-04/rulings-05.md` item 2).
+ * Same-record observations that share subject type, subject ID, identifier kind, normalized value,
+ * source dataset, source record ID, and derivation are one link by design, even when their
+ * `rawValue`s differ: for example, two `ee` URLs of one DBLP record that resolve to the same DOI
+ * (`https://doi.org/10.1234/X` and `https://dx.doi.org/10.1234/x`) collapse to one link ID. The
+ * Hadoop job that emits links counts such duplicates with a counter and keeps the lexicographically
+ * smallest (ordinal `String.compareTo`) `rawValue`, so the emitted link never depends on input or
+ * write order.
+ */
+object IdentifierLinkId:
+  val Prefix: String = "il:"
+  val Domain: String = "scholarchain/identifier-link/v1"
+
+  def subjectValidator(t: LinkSubjectType): String => Either[String, String] =
+    t match
+      case LinkSubjectType.Work              => WorkId.validate
+      case LinkSubjectType.AuthorMention     => AuthorMentionId.validate
+      case LinkSubjectType.ResearcherProfile => ResearcherId.validate
+      case LinkSubjectType.Institution       => NamespacedId.validate
+      case LinkSubjectType.Venue             => NamespacedId.validate
+
+  def derive(
+      subjectType: LinkSubjectType,
+      subjectId: String,
+      kind: IdentifierKind,
+      normalizedValue: String,
+      sourceDataset: SourceType,
+      sourceRecordId: String,
+      derivation: IdentifierDerivation
+  ): String =
+    Prefix + StableHash.idHash(
+      Domain,
+      subjectType.wire,
+      subjectId,
+      kind.wire,
+      normalizedValue,
+      sourceDataset.wire,
+      sourceRecordId,
+      derivation.wire
+    )
+
+  val validate: String => Either[String, String] =
+    IdSupport.hashedValidator(Prefix, "identifier link ID")
+
+/**
+ * Reject record ID and locator.
+ *
+ * Locator: the source record ID when one is available, else `<inputPath>@<byteOffset>`. The locator
+ * is also the reject's `provenance.sourceRecordId`.
+ *
+ * ID: `rj:` + idHash("scholarchain/reject/v1", stage, sourceDataset, snapshot, runId, inputPath,
+ * opt(byteOffset), locator, reasonCode), where `opt(None) = "0"` and `opt(Some(n)) = "1", n` (two
+ * parts, `n` in ASCII decimal), as in [[WorkContentHash]]. The input path and the optional offset
+ * are always hashed, so the same source record ID rejected in two input files, or at two offsets of
+ * one file, gets two reject IDs. Deterministic, so a re-run of the same manifest over the same
+ * input yields the same reject IDs.
+ */
+object RejectId:
+  val Prefix: String = "rj:"
+  val Domain: String = "scholarchain/reject/v1"
+
+  def locator(
+      inputPath: String,
+      sourceRecordId: Option[String],
+      byteOffset: Option[Long]
+  ): Either[String, String] =
+    (sourceRecordId, byteOffset) match
+      case (Some(id), _)     => Right(id)
+      case (None, Some(off)) => Right(s"$inputPath@$off")
+      case (None, None)      => Left("a reject needs a source record ID or a byte offset")
+
+  def derive(
+      stage: String,
+      sourceDataset: SourceType,
+      snapshot: String,
+      runId: String,
+      inputPath: String,
+      byteOffset: Option[Long],
+      locator: String,
+      reasonCode: String
+  ): String =
+    val offsetParts = byteOffset.fold(Seq("0"))(n => Seq("1", n.toString))
+    val parts       =
+      Seq(stage, sourceDataset.wire, snapshot, runId, inputPath) ++ offsetParts ++
+        Seq(locator, reasonCode)
+    Prefix + StableHash.idHash(Domain, parts*)
+
+  val validate: String => Either[String, String] = IdSupport.hashedValidator(Prefix, "reject ID")

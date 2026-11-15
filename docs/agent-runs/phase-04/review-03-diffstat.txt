@@ -1,0 +1,14 @@
+ .../src/main/resources/scholarchain-reference.conf |  47 +++
+ .../src/main/scala/scholarchain/core/Enums.scala   |  71 ++++
+ .../src/main/scala/scholarchain/core/Ids.scala     | 375 +++++++++++++++++++++
+ .../src/main/scala/scholarchain/core/Records.scala | 162 +++++++++
+ .../scala/scholarchain/core/SchemaVersions.scala   |   9 +
+ .../main/scala/scholarchain/core/StableHash.scala  |  10 +-
+ .../main/scala/scholarchain/core/Validation.scala  | 304 ++++++++++++++++-
+ .../scholarchain/core/config/ConfigLoader.scala    | 163 ++++++++-
+ .../core/config/ScholarChainConfig.scala           | 110 ++++++
+ .../test/scala/scholarchain/core/Fixtures.scala    | 127 ++++++-
+ .../scholarchain/core/SerializationSuite.scala     |   6 +
+ .../scholarchain/core/WireContractSuite.scala      |  16 +-
+ .../core/config/ConfigLoaderSuite.scala            | 262 ++++++++++++++
+ 13 files changed, 1644 insertions(+), 18 deletions(-)

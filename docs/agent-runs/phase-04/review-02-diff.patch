@@ -1,0 +1,1569 @@
+diff --git a/modules/core/src/main/resources/scholarchain-reference.conf b/modules/core/src/main/resources/scholarchain-reference.conf
+index b0493d8..fd4ddec 100644
+--- a/modules/core/src/main/resources/scholarchain-reference.conf
++++ b/modules/core/src/main/resources/scholarchain-reference.conf
+@@ -116,3 +116,47 @@ operations {
+   max-workflow-retries = 2
+   max-concurrent-llm-calls = 8
+ }
++
++# Hadoop MapReduce stage (Phase 4). Starting values for review by hadoop-engineer and
++# entity-resolution-engineer; a change here needs review. Added in config-version 1 as new keys
++# only; no existing key changed meaning or shape. ConfigLoader.loadHadoop reads this section without
++# requiring the cloud keys above.
++hadoop {
++  policy-version = "hadoop-v1"                    # SCHOLARCHAIN_HADOOP_POLICY_VERSION
++
++  dblp {
++    # Approved subsets (docs/agent-runs/phase-03/rulings-03.md ruling 2): article, inproceedings.
++    record-types = ["article", "inproceedings"]   # file only
++  }
++
++  blocking {
++    max-block-size = 1000                         # SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE
++    oversize-policy = "SPLIT"                     # SPLIT | TRUNCATE; SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY
++  }
++
++  teams {
++    # Reporting threshold only: teams larger than this are counted and reported as unusually
++    # large. Every team of two or more authors is still expanded into all n(n-1)/2 pairs; no key
++    # suppresses expansion (docs/agent-runs/phase-04/rulings-01.md item 4).
++    oversize-team-threshold = 100                 # SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD
++  }
++
++  # Reducer count per job name. `default` is required and applies to jobs without an entry.
++  reducers {
++    default = 4                                   # SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS
++    dblp-extract = 4
++    source-normalize = 4
++    identifier-extract = 4
++    blocking = 8
++    candidate-features = 8
++    team-expansion = 8
++    export = 4
++  }
++
++  # Map-output and intermediate compression: deflate | gzip | bzip2 | snappy | lz4 | zstd.
++  intermediate-compression-codec = "deflate"      # SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC
++
++  rejects {
++    max-excerpt-chars = 512                       # SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS
++  }
++}
+diff --git a/modules/core/src/main/scala/scholarchain/core/Enums.scala b/modules/core/src/main/scala/scholarchain/core/Enums.scala
+index 64c890c..81e2310 100644
+--- a/modules/core/src/main/scala/scholarchain/core/Enums.scala
++++ b/modules/core/src/main/scala/scholarchain/core/Enums.scala
+@@ -147,3 +147,74 @@ enum EdgeType(val wire: String, val undirected: Boolean) extends WireEnum:
+ 
+ object EdgeType extends WireEnumCompanion[EdgeType]("EdgeType"):
+   def all: Seq[EdgeType] = values.toSeq
++
++/**
++ * How the Hadoop stage expanded one [[MentionTeam]] into [[MentionPairCandidate]]s.
++ *
++ *   - `FULL`: all `n * (n - 1) / 2` unordered pairs were emitted (team size >= 2).
++ *   - `NOT_APPLICABLE`: the team has fewer than two mentions, so no pair exists.
++ *
++ * There is deliberately no value that suppresses expansion: every team of two or more mentions is
++ * expanded in full, whatever its size (`docs/agent-runs/phase-04/rulings-01.md` item 4). Teams
++ * larger than `hadoop.teams.oversize-team-threshold` are only counted and reported.
++ */
++enum PairExpansion(val wire: String) extends WireEnum:
++  case Full          extends PairExpansion("FULL")
++  case NotApplicable extends PairExpansion("NOT_APPLICABLE")
++
++object PairExpansion extends WireEnumCompanion[PairExpansion]("PairExpansion"):
++  def all: Seq[PairExpansion] = values.toSeq
++
++/** The kind of entity a [[MatchCandidate]] compares. */
++enum MatchEntityType(val wire: String) extends WireEnum:
++  case AuthorMention extends MatchEntityType("AUTHOR_MENTION")
++  case Work          extends MatchEntityType("WORK")
++
++object MatchEntityType extends WireEnumCompanion[MatchEntityType]("MatchEntityType"):
++  def all: Seq[MatchEntityType] = values.toSeq
++
++/**
++ * Exact external identifier kinds for the selected datasets (DBLP, OpenAlex, ORCID, Crossref).
++ * `namespace` is the lower-case prefix of the join key `<namespace>:<normalized value>`; for DOI,
++ * arXiv, and DBLP keys the join key equals the corresponding work ID. The normalizer for each kind
++ * is [[IdentifierNormalizer]].
++ */
++enum IdentifierKind(val wire: String, val namespace: String) extends WireEnum:
++  case Doi                 extends IdentifierKind("DOI", "doi")
++  case Arxiv               extends IdentifierKind("ARXIV", "arxiv")
++  case Orcid               extends IdentifierKind("ORCID", "orcid")
++  case OpenAlexWork        extends IdentifierKind("OPENALEX_WORK", "openalex")
++  case OpenAlexAuthor      extends IdentifierKind("OPENALEX_AUTHOR", "openalex")
++  case OpenAlexInstitution extends IdentifierKind("OPENALEX_INSTITUTION", "openalex")
++  case DblpKey             extends IdentifierKind("DBLP_KEY", "dblp")
++  case DblpPerson          extends IdentifierKind("DBLP_PERSON", "dblp-person")
++  case Ror                 extends IdentifierKind("ROR", "ror")
++  case Grid                extends IdentifierKind("GRID", "grid")
++  case Ringgold            extends IdentifierKind("RINGGOLD", "ringgold")
++  case Issn                extends IdentifierKind("ISSN", "issn")
++  case Isbn                extends IdentifierKind("ISBN", "isbn")
++
++object IdentifierKind extends WireEnumCompanion[IdentifierKind]("IdentifierKind"):
++  def all: Seq[IdentifierKind] = values.toSeq
++
++/** What an [[IdentifierLink]] attaches an identifier to. */
++enum LinkSubjectType(val wire: String) extends WireEnum:
++  case Work              extends LinkSubjectType("WORK")
++  case AuthorMention     extends LinkSubjectType("AUTHOR_MENTION")
++  case ResearcherProfile extends LinkSubjectType("RESEARCHER_PROFILE")
++  case Institution       extends LinkSubjectType("INSTITUTION")
++  case Venue             extends LinkSubjectType("VENUE")
++
++object LinkSubjectType extends WireEnumCompanion[LinkSubjectType]("LinkSubjectType"):
++  def all: Seq[LinkSubjectType] = values.toSeq
++
++/**
++ * Where an identifier value was found. `URL_DERIVED` marks a weaker signal, for example a DOI
++ * embedded in a publisher URL inside a DBLP `ee` element (see `datasets/schemas/dblp.md`).
++ */
++enum IdentifierDerivation(val wire: String) extends WireEnum:
++  case SourceField extends IdentifierDerivation("SOURCE_FIELD")
++  case UrlDerived  extends IdentifierDerivation("URL_DERIVED")
++
++object IdentifierDerivation extends WireEnumCompanion[IdentifierDerivation]("IdentifierDerivation"):
++  def all: Seq[IdentifierDerivation] = values.toSeq
+diff --git a/modules/core/src/main/scala/scholarchain/core/Ids.scala b/modules/core/src/main/scala/scholarchain/core/Ids.scala
+index 3b56ca4..7b239c9 100644
+--- a/modules/core/src/main/scala/scholarchain/core/Ids.scala
++++ b/modules/core/src/main/scala/scholarchain/core/Ids.scala
+@@ -374,3 +374,321 @@ object RunId:
+     Prefix + StableHash.idHash(Domain, parts*)
+ 
+   val validate: String => Either[String, String] = IdSupport.hashedValidator(Prefix, "run ID")
++
++// ---------------------------------------------------------------------------------------------
++// Phase 4 additions: identifier normalizers for the selected datasets and pipeline-record IDs.
++// ---------------------------------------------------------------------------------------------
++
++private[core] object PrefixSupport:
++  /** Trim, then strip the first case-insensitively matching prefix. */
++  def strip(raw: String, prefixes: Seq[String]): String =
++    val trimmed = raw.trim
++    prefixes
++      .find(p => trimmed.toLowerCase(Locale.ROOT).startsWith(p))
++      .fold(trimmed)(p => trimmed.drop(p.length))
++
++/**
++ * DBLP record key (the `key` attribute), for example `conf/sigmod/Name21` or `homepages/g/MingGu2`:
++ * a lower-case first segment followed by one or more slash-separated segments without whitespace.
++ * Normalization trims only; the key is otherwise opaque and case-sensitive. The work ID of a DBLP
++ * record without DOI or arXiv ID is `dblp:<key>`.
++ */
++object DblpKey:
++  private val Pattern = "^[a-z]+(/[^\\s/]+)+$".r
++
++  def normalize(raw: String): Either[String, String] =
++    val trimmed = raw.trim
++    if Pattern.matches(trimmed) then Right(trimmed)
++    else Left(s"malformed DBLP key '$raw': expected <type>/<segment>[/<segment>...]")
++
++/**
++ * A DBLP person name as written in an `author` element. DBLP gives each distinct name string,
++ * including its optional four-digit homonym number (`Ming Gu 0002`), exactly one person profile, so
++ * the full string is an exact identifier inside DBLP. It is not evidence of identity across
++ * datasets.
++ *
++ * @param key
++ *   the identifier value: Unicode NFC, trimmed, runs of whitespace collapsed to one space, homonym
++ *   number kept
++ * @param baseName
++ *   `key` without the homonym number, for name-similarity features only
++ * @param homonym
++ *   the four-digit homonym number, when present
++ */
++final case class DblpPersonName(key: String, baseName: String, homonym: Option[String])
++
++object DblpPersonName:
++  private val Homonym = "^(.*\\S) ([0-9]{4})$".r
++
++  def normalize(raw: String): Either[String, DblpPersonName] =
++    val collapsed =
++      java.text.Normalizer
++        .normalize(raw, java.text.Normalizer.Form.NFC)
++        .trim
++        .replaceAll("\\s+", " ")
++    if collapsed.isEmpty then Left("blank DBLP person name")
++    else
++      collapsed match
++        case Homonym(base, n) => Right(DblpPersonName(collapsed, base, Some(n)))
++        case _                => Right(DblpPersonName(collapsed, collapsed, None))
++
++/**
++ * ROR ID: `0` + six Crockford base-32 characters + a two-digit checksum, where the checksum is
++ * `98 - (N * 100 mod 97)` and `N` is the base-32 value of the first seven characters (ISO 7064 MOD
++ * 97-10). Resolver URLs and a `ror:` prefix are stripped; the result is lower case.
++ */
++object Ror:
++  private val Alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
++  private val Prefixes = Seq("https://ror.org/", "http://ror.org/", "ror:")
++  private val Pattern  = "^0[0-9a-hjkmnp-tv-z]{6}[0-9]{2}$".r
++
++  def checksum(first7: String): String =
++    val n = first7.foldLeft(BigInt(0))((acc, c) => acc * 32 + Alphabet.indexOf(c))
++    f"${(98 - (n * 100 % 97)).toInt}%02d"
++
++  def normalize(raw: String): Either[String, String] =
++    val bare = PrefixSupport.strip(raw, Prefixes).toLowerCase(Locale.ROOT)
++    if !Pattern.matches(bare) then Left(s"malformed ROR ID '$raw': expected 0<6 base-32><2 digits>")
++    else
++      val expected = checksum(bare.take(7))
++      if bare.drop(7) == expected then Right(bare)
++      else Left(s"ROR ID '$raw' fails its MOD 97-10 checksum (expected '$expected')")
++
++/** GRID ID, for example `grid.38142.3c`: trimmed and lower case. */
++object Grid:
++  private val Pattern = "^grid\\.[0-9]+\\.[0-9a-f]+$".r
++
++  def normalize(raw: String): Either[String, String] =
++    val bare = raw.trim.toLowerCase(Locale.ROOT)
++    if Pattern.matches(bare) then Right(bare)
++    else Left(s"malformed GRID ID '$raw': expected grid.<digits>.<hex>")
++
++/**
++ * Ringgold ID: a positive decimal integer without leading zeros (a `ringgold:` prefix is stripped).
++ */
++object Ringgold:
++  private val Pattern = "^[1-9][0-9]{0,9}$".r
++
++  def normalize(raw: String): Either[String, String] =
++    val bare = PrefixSupport.strip(raw, Seq("ringgold:"))
++    if Pattern.matches(bare) then Right(bare)
++    else Left(s"malformed Ringgold ID '$raw': expected a positive integer")
++
++/**
++ * ISSN: `NNNN-NNNC` where `C` is the MOD 11 check character over the first seven digits with
++ * weights 8 to 2 (`X` for 10). Accepts the unhyphenated form and an `issn:` prefix; the result is
++ * hyphenated and upper case.
++ */
++object Issn:
++  private val Pattern = "^[0-9]{7}[0-9X]$".r
++
++  def checkCharacter(first7Digits: String): Char =
++    val total = first7Digits.zip(8 to 2 by -1).map((c, w) => (c - '0') * w).sum
++    val check = (11 - total % 11) % 11
++    if check == 10 then 'X' else ('0' + check).toChar
++
++  def normalize(raw: String): Either[String, String] =
++    val bare = PrefixSupport.strip(raw, Seq("issn:")).toUpperCase(Locale.ROOT).replace("-", "")
++    if !Pattern.matches(bare) then Left(s"malformed ISSN '$raw': expected NNNN-NNNC")
++    else
++      val expected = checkCharacter(bare.take(7))
++      if bare.last == expected then Right(s"${bare.take(4)}-${bare.drop(4)}")
++      else Left(s"ISSN '$raw' fails its MOD 11 check (expected check '$expected')")
++
++/**
++ * ISBN, normalized to the 13-digit form without separators. Hyphens, spaces, and an `isbn:` prefix
++ * are removed. An ISBN-10 (MOD 11 check, `X` allowed) is converted to `978` + its first nine digits
++ * + the ISBN-13 check digit; an ISBN-13 must start with 978 or 979 and pass the alternating 1-3
++ * weighted MOD 10 check.
++ */
++object Isbn:
++  private val Ten      = "^[0-9]{9}[0-9X]$".r
++  private val Thirteen = "^97[89][0-9]{10}$".r
++
++  def check13(first12Digits: String): Char =
++    val total =
++      first12Digits.zipWithIndex.map((c, i) => (c - '0') * (if i % 2 == 0 then 1 else 3)).sum
++    ('0' + (10 - total % 10) % 10).toChar
++
++  def check10(first9Digits: String): Char =
++    val total = first9Digits.zipWithIndex.map((c, i) => (c - '0') * (10 - i)).sum
++    val check = (11 - total % 11) % 11
++    if check == 10 then 'X' else ('0' + check).toChar
++
++  def normalize(raw: String): Either[String, String] =
++    val bare =
++      PrefixSupport.strip(raw, Seq("isbn:")).toUpperCase(Locale.ROOT).replaceAll("[\\s-]", "")
++    if Ten.matches(bare) then
++      if bare.last != check10(bare.take(9)) then Left(s"ISBN-10 '$raw' fails its MOD 11 check")
++      else
++        val body = "978" + bare.take(9)
++        Right(body + check13(body))
++    else if Thirteen.matches(bare) then
++      if bare.last == check13(bare.take(12)) then Right(bare)
++      else Left(s"ISBN-13 '$raw' fails its MOD 10 check")
++    else Left(s"malformed ISBN '$raw': expected an ISBN-10 or ISBN-13")
++
++/**
++ * One normalizer per [[IdentifierKind]]. Every normalizer is idempotent: normalizing a normalized
++ * value returns it unchanged. Normalized forms: DOI `10.x/y` (lower case), arXiv `2101.00001`,
++ * ORCID `0000-0002-1825-0097`, OpenAlex `W123` / `A123` / `I123`, DBLP key as written, DBLP person
++ * name per [[DblpPersonName]], ROR `03vek6s52`, GRID `grid.1.2`, Ringgold `1234`, ISSN `0028-0836`,
++ * ISBN 13 digits.
++ */
++object IdentifierNormalizer:
++  def normalize(kind: IdentifierKind, raw: String): Either[String, String] =
++    if raw == null then Left(s"null ${kind.wire} value")
++    else
++      kind match
++        case IdentifierKind.Doi                 => Doi.normalize(raw)
++        case IdentifierKind.Arxiv               => ArxivId.normalize(raw)
++        case IdentifierKind.Orcid               => Orcid.normalize(raw)
++        case IdentifierKind.OpenAlexWork        => OpenAlexId.normalize(raw, 'W')
++        case IdentifierKind.OpenAlexAuthor      => OpenAlexId.normalize(raw, 'A')
++        case IdentifierKind.OpenAlexInstitution => OpenAlexId.normalize(raw, 'I')
++        case IdentifierKind.DblpKey             => DblpKey.normalize(raw)
++        case IdentifierKind.DblpPerson          => DblpPersonName.normalize(raw).map(_.key)
++        case IdentifierKind.Ror                 => Ror.normalize(raw)
++        case IdentifierKind.Grid                => Grid.normalize(raw)
++        case IdentifierKind.Ringgold            => Ringgold.normalize(raw)
++        case IdentifierKind.Issn                => Issn.normalize(raw)
++        case IdentifierKind.Isbn                => Isbn.normalize(raw)
++
++  /** Exact-match join key: `<kind.namespace>:<normalized value>`. */
++  def joinKey(kind: IdentifierKind, normalizedValue: String): String =
++    s"${kind.namespace}:$normalizedValue"
++
++/**
++ * Canonical unordered pair of author mention IDs. Ordering rule: `a < b` in ordinal
++ * `String.compareTo` order on the full `am:` ID (ASCII, so byte order). A self-pair is rejected.
++ * Note that the order follows the mention IDs, not the author positions.
++ */
++final case class MentionPair private (a: String, b: String)
++
++object MentionPair:
++  def of(x: String, y: String): Either[String, MentionPair] =
++    for
++      vx <- AuthorMentionId.validate(x)
++      vy <- AuthorMentionId.validate(y)
++      _ <- if vx == vy then Left(s"self-pair: mention '$vx' cannot pair with itself") else Right(())
++    yield if vx.compareTo(vy) < 0 then MentionPair(vx, vy) else MentionPair(vy, vx)
++
++  /** Accept only a pair already stored in canonical order. */
++  def ordered(a: String, b: String): Either[String, MentionPair] =
++    if a == b then Left(s"self-pair: mention '$a' cannot pair with itself")
++    else if a.compareTo(b) > 0 then
++      Left(s"undirected pair not canonically ordered: '$a' must sort before '$b'")
++    else of(a, b)
++
++/**
++ * Match candidate ID: `mc:` + idHash("scholarchain/match-candidate/v1", entityType, left, right,
++ * featureSetVersion, policyVersion) with `(left, right)` in ordinal order. Independent of argument
++ * order and of the blocks the pair was found in, so one candidate per pair and version exists.
++ */
++object MatchCandidateId:
++  val Prefix: String = "mc:"
++  val Domain: String = "scholarchain/match-candidate/v1"
++
++  def subjectValidator(t: MatchEntityType): String => Either[String, String] =
++    t match
++      case MatchEntityType.AuthorMention => AuthorMentionId.validate
++      case MatchEntityType.Work          => WorkId.validate
++
++  def derive(
++      entityType: MatchEntityType,
++      x: String,
++      y: String,
++      featureSetVersion: String,
++      policyVersion: String
++  ): Either[String, String] =
++    val v = subjectValidator(entityType)
++    for
++      vx <- v(x)
++      vy <- v(y)
++      _  <- if vx == vy then Left(s"self-pair: '$vx' cannot be matched with itself") else Right(())
++    yield
++      val (l, r) = if vx.compareTo(vy) < 0 then (vx, vy) else (vy, vx)
++      Prefix + StableHash.idHash(Domain, entityType.wire, l, r, featureSetVersion, policyVersion)
++
++  val validate: String => Either[String, String] =
++    IdSupport.hashedValidator(Prefix, "match candidate ID")
++
++/**
++ * Identifier link ID: `il:` + idHash("scholarchain/identifier-link/v1", subjectType, subjectId,
++ * kind, normalizedValue, sourceDataset). The same identifier on the same subject from two datasets
++ * gives two links, so duplicates and conflicts stay countable per source.
++ */
++object IdentifierLinkId:
++  val Prefix: String = "il:"
++  val Domain: String = "scholarchain/identifier-link/v1"
++
++  def subjectValidator(t: LinkSubjectType): String => Either[String, String] =
++    t match
++      case LinkSubjectType.Work              => WorkId.validate
++      case LinkSubjectType.AuthorMention     => AuthorMentionId.validate
++      case LinkSubjectType.ResearcherProfile => ResearcherId.validate
++      case LinkSubjectType.Institution       => NamespacedId.validate
++      case LinkSubjectType.Venue             => NamespacedId.validate
++
++  def derive(
++      subjectType: LinkSubjectType,
++      subjectId: String,
++      kind: IdentifierKind,
++      normalizedValue: String,
++      sourceDataset: SourceType
++  ): String =
++    Prefix + StableHash.idHash(
++      Domain,
++      subjectType.wire,
++      subjectId,
++      kind.wire,
++      normalizedValue,
++      sourceDataset.wire
++    )
++
++  val validate: String => Either[String, String] =
++    IdSupport.hashedValidator(Prefix, "identifier link ID")
++
++/**
++ * Reject record ID and locator.
++ *
++ * Locator: the source record ID when one is available, else `<inputPath>@<byteOffset>`. The locator
++ * is also the reject's `provenance.sourceRecordId`.
++ *
++ * ID: `rj:` + idHash("scholarchain/reject/v1", stage, sourceDataset, snapshot, runId, locator,
++ * reasonCode). Deterministic, so a re-run of the same manifest over the same input yields the same
++ * reject IDs.
++ */
++object RejectId:
++  val Prefix: String = "rj:"
++  val Domain: String = "scholarchain/reject/v1"
++
++  def locator(
++      inputPath: String,
++      sourceRecordId: Option[String],
++      byteOffset: Option[Long]
++  ): Either[String, String] =
++    (sourceRecordId, byteOffset) match
++      case (Some(id), _)     => Right(id)
++      case (None, Some(off)) => Right(s"$inputPath@$off")
++      case (None, None)      => Left("a reject needs a source record ID or a byte offset")
++
++  def derive(
++      stage: String,
++      sourceDataset: SourceType,
++      snapshot: String,
++      runId: String,
++      locator: String,
++      reasonCode: String
++  ): String =
++    Prefix + StableHash.idHash(
++      Domain,
++      stage,
++      sourceDataset.wire,
++      snapshot,
++      runId,
++      locator,
++      reasonCode
++    )
++
++  val validate: String => Either[String, String] = IdSupport.hashedValidator(Prefix, "reject ID")
+diff --git a/modules/core/src/main/scala/scholarchain/core/Records.scala b/modules/core/src/main/scala/scholarchain/core/Records.scala
+index ead1ed5..2cb34a0 100644
+--- a/modules/core/src/main/scala/scholarchain/core/Records.scala
++++ b/modules/core/src/main/scala/scholarchain/core/Records.scala
+@@ -440,3 +440,162 @@ final case class RunManifest(
+ 
+ object RunManifest:
+   given ReadWriter[RunManifest] = JsonSupport.versioned(RecordKind.RunManifest, macroRW)
++
++// ---------------------------------------------------------------------------------------------
++// Phase 4 additions. The Hadoop stage runs before entity resolution, so these records are keyed by
++// author mention IDs, never by researcher IDs. A mention ID is
++// `AuthorMentionId.derive(provenance.sourceDataset, provenance.sourceRecordId, position)`, and the
++// validators check that every mention ID matches its stated position under that formula.
++// ---------------------------------------------------------------------------------------------
++
++/**
++ * The ordered author mentions of one source work record, before resolution. `mentionIds(i)` is the
++ * mention at author position `i`. A work with no authors has an empty team (`teamSize = 0`).
++ * `expectedPairCount` is always `n * (n - 1) / 2`, so the quadratic cost of a large team is
++ * visible. Every team of two or more mentions is expanded into exactly `expectedPairCount`
++ * [[MentionPairCandidate]]s (`pairExpansion = FULL`); no team size suppresses expansion.
++ */
++@allowUnknownKeys(false)
++final case class MentionTeam(
++    schemaVersion: String,
++    workId: String,
++    year: Option[Int],
++    mentionIds: Vector[String],
++    teamSize: Int,
++    expectedPairCount: Long,
++    pairExpansion: PairExpansion,
++    provenance: Provenance
++) extends Versioned
++
++object MentionTeam:
++  given ReadWriter[MentionTeam] = JsonSupport.versioned(RecordKind.MentionTeam, macroRW)
++
++  /** `n * (n - 1) / 2` in `Long` arithmetic; 0 for `n < 2`. */
++  def pairCount(teamSize: Int): Long =
++    if teamSize < 2 then 0L else teamSize.toLong * (teamSize.toLong - 1L) / 2L
++
++/** One author mention on one work, keyed by mention ID and work ID. */
++@allowUnknownKeys(false)
++final case class AuthorPaperRecord(
++    schemaVersion: String,
++    mentionId: String,
++    workId: String,
++    position: Int,
++    teamSize: Int,
++    year: Option[Int],
++    provenance: Provenance
++) extends Versioned
++
++object AuthorPaperRecord:
++  given ReadWriter[AuthorPaperRecord] = JsonSupport.versioned(RecordKind.AuthorPaper, macroRW)
++
++/**
++ * One unordered coauthor pair of author mentions from one work, before resolution. `mentionA <
++ * mentionB` (see [[MentionPair]]); `positionA` and `positionB` are the author positions of
++ * `mentionA` and `mentionB` respectively, so `positionA` may exceed `positionB`.
++ */
++@allowUnknownKeys(false)
++final case class MentionPairCandidate(
++    schemaVersion: String,
++    mentionA: String,
++    mentionB: String,
++    positionA: Int,
++    positionB: Int,
++    workId: String,
++    year: Option[Int],
++    teamSize: Int,
++    provenance: Provenance
++) extends Versioned
++
++object MentionPairCandidate:
++  given ReadWriter[MentionPairCandidate] =
++    JsonSupport.versioned(RecordKind.MentionPairCandidate, macroRW)
++
++/**
++ * A candidate pair found inside one or more blocks, with deterministic match features and no
++ * decision. Entity resolution turns candidates into [[MatchDecision]]s. `leftId < rightId`
++ * (ordinal); `leftSource` and `rightSource` are the datasets of the left and right records.
++ * `blockKeys` is sorted and distinct. `featureSetVersion` names the feature functions (owned by
++ * entity resolution); `provenance.policyVersion` (required) is the Hadoop pipeline policy version.
++ * `candidateId` follows [[MatchCandidateId]].
++ */
++@allowUnknownKeys(false)
++final case class MatchCandidate(
++    schemaVersion: String,
++    candidateId: String,
++    entityType: MatchEntityType,
++    leftId: String,
++    rightId: String,
++    leftSource: SourceType,
++    rightSource: SourceType,
++    blockKeys: Vector[String],
++    features: Map[String, Double],
++    featureSetVersion: String,
++    provenance: Provenance
++) extends Versioned
++
++object MatchCandidate:
++  given ReadWriter[MatchCandidate] = JsonSupport.versioned(RecordKind.MatchCandidate, macroRW)
++
++/**
++ * An exact external identifier found on one subject record: an identity-link input. `rawValue` is
++ * the value as found in the source (for `URL_DERIVED`, the URL it was extracted from);
++ * `normalizedValue` is its [[IdentifierNormalizer]] form. `linkId` follows [[IdentifierLinkId]].
++ */
++@allowUnknownKeys(false)
++final case class IdentifierLink(
++    schemaVersion: String,
++    linkId: String,
++    subjectType: LinkSubjectType,
++    subjectId: String,
++    kind: IdentifierKind,
++    normalizedValue: String,
++    rawValue: String,
++    derivation: IdentifierDerivation,
++    provenance: Provenance
++) extends Versioned:
++  def joinKey: String = IdentifierNormalizer.joinKey(kind, normalizedValue)
++
++object IdentifierLink:
++  given ReadWriter[IdentifierLink] = JsonSupport.versioned(RecordKind.IdentifierLink, macroRW)
++
++/**
++ * A malformed or unsupported input record, written to the versioned reject output instead of being
++ * dropped. The reason codes and their meanings belong to the producing stage.
++ *
++ * @param stage
++ *   producing job or step, for example `J01-DblpExtractJob`
++ * @param reasonCode
++ *   upper-case code `[A-Z][A-Z0-9_]*`
++ * @param inputPath
++ *   input file or split the record came from
++ * @param sourceRecordId
++ *   source record ID, when one could be read
++ * @param byteOffset
++ *   byte offset of the record in `inputPath`; required when there is no source record ID
++ * @param excerpt
++ *   bounded excerpt of the raw input (untrusted data); bounded by
++ *   `hadoop.rejects.max-excerpt-chars` through [[Validation.checkExcerpt]]
++ * @param excerptTruncated
++ *   true when `excerpt` is shorter than the raw input
++ * @param provenance
++ *   `sourceRecordId` must equal the [[RejectId.locator]]; `contentHash` (required) is the SHA-256
++ *   of the raw input bytes as read
++ */
++@allowUnknownKeys(false)
++final case class RejectRecord(
++    schemaVersion: String,
++    rejectId: String,
++    stage: String,
++    reasonCode: String,
++    detail: Option[String],
++    inputPath: String,
++    sourceRecordId: Option[String],
++    byteOffset: Option[Long],
++    excerpt: Option[String],
++    excerptTruncated: Boolean,
++    provenance: Provenance
++) extends Versioned
++
++object RejectRecord:
++  given ReadWriter[RejectRecord] = JsonSupport.versioned(RecordKind.Reject, macroRW)
+diff --git a/modules/core/src/main/scala/scholarchain/core/SchemaVersions.scala b/modules/core/src/main/scala/scholarchain/core/SchemaVersions.scala
+index 0fde61a..8ee89ac 100644
+--- a/modules/core/src/main/scala/scholarchain/core/SchemaVersions.scala
++++ b/modules/core/src/main/scala/scholarchain/core/SchemaVersions.scala
+@@ -28,6 +28,15 @@ enum RecordKind(val current: String, val supported: Set[String]):
+   case AnswerClaim       extends RecordKind("answer-claim-v1", Set("answer-claim-v1"))
+   case AnswerResponse    extends RecordKind("answer-response-v1", Set("answer-response-v1"))
+   case RunManifest       extends RecordKind("run-manifest-v1", Set("run-manifest-v1"))
++  // Phase 4 additions: mention-level and pipeline records of the Hadoop stage, which runs before
++  // entity resolution.
++  case MentionTeam extends RecordKind("mention-team-v1", Set("mention-team-v1"))
++  case AuthorPaper extends RecordKind("author-paper-v1", Set("author-paper-v1"))
++  case MentionPairCandidate
++      extends RecordKind("mention-pair-candidate-v1", Set("mention-pair-candidate-v1"))
++  case MatchCandidate extends RecordKind("match-candidate-v1", Set("match-candidate-v1"))
++  case IdentifierLink extends RecordKind("identifier-link-v1", Set("identifier-link-v1"))
++  case Reject         extends RecordKind("reject-v1", Set("reject-v1"))
+ 
+   def isSupported(version: String): Boolean = supported.contains(version)
+ 
+diff --git a/modules/core/src/main/scala/scholarchain/core/Validation.scala b/modules/core/src/main/scala/scholarchain/core/Validation.scala
+index eea22f1..6e220aa 100644
+--- a/modules/core/src/main/scala/scholarchain/core/Validation.scala
++++ b/modules/core/src/main/scala/scholarchain/core/Validation.scala
+@@ -29,6 +29,21 @@ object Validation:
+       Checks.positiveWithin("bounds.vectorLimit", bounds.vectorLimit, max.vectorLimit) ++
+       Checks.positiveWithin("bounds.maxPathDepth", bounds.maxPathDepth, max.maxPathDepth)
+ 
++  /**
++   * Check a reject excerpt against the configured bound (`HadoopConfig.rejects.maxExcerptChars`),
++   * counted in Unicode code points.
++   */
++  def checkExcerpt(r: RejectRecord, maxChars: Int): Vector[ValidationError] =
++    r.excerpt.fold(Vector.empty[ValidationError]) { e =>
++      val n = e.codePointCount(0, e.length)
++      Checks.check(
++        n <= maxChars,
++        "excerpt",
++        ValidationCode.OutOfRange,
++        s"excerpt has $n code points; the configured maximum is $maxChars"
++      )
++    }
++
+ /** Building blocks shared by the record validators. */
+ object Checks:
+   import ValidationCode.*
+@@ -93,10 +108,35 @@ object Checks:
+       s"$path start year ${w.startYear} exceeds end year ${w.endYear}"
+     )
+ 
+-  /** Canonical undirected pair: both IDs valid, distinct, and `a < b`. */
++  /** Canonical undirected researcher pair: both IDs valid, distinct, and `a < b`. */
+   def pair(path: String, aField: String, bField: String, a: String, b: String): Errs =
+-    val idErrs = id(at(path, aField), a, ResearcherId.validate) ++
+-      id(at(path, bField), b, ResearcherId.validate)
++    orderedPair(path, aField, bField, a, b, ResearcherId.validate)
++
++  /**
++   * A mention ID that matches `AuthorMentionId.derive(source, sourceRecordId, position)` of the
++   * record's provenance.
++   */
++  def mentionAt(path: String, mentionId: String, p: Provenance, position: Int): Errs =
++    if p.sourceRecordId == null then ok // reported as MissingProvenanceField by provenance
++    else
++      val expected = AuthorMentionId.derive(p.sourceDataset, p.sourceRecordId, position)
++      consistent(
++        mentionId == expected,
++        path,
++        s"$path '$mentionId' is not the mention ID of position $position of " +
++          s"${p.sourceDataset.wire} record '${p.sourceRecordId}': expected $expected"
++      )
++
++  /** Canonical undirected pair under any ID validator: both valid, distinct, and `a < b`. */
++  def orderedPair(
++      path: String,
++      aField: String,
++      bField: String,
++      a: String,
++      b: String,
++      validator: String => Either[String, String]
++  ): Errs =
++    val idErrs    = id(at(path, aField), a, validator) ++ id(at(path, bField), b, validator)
+     val orderErrs =
+       if a == b then
+         Vector(ValidationError(at(path, bField), SelfPair, s"self-pair: '$a' equals '$b'"))
+@@ -649,3 +689,223 @@ object Validator:
+         "configVersion must be >= 1"
+       ) ++
+       m.inputs.zipWithIndex.flatMap((s, i) => nonBlank(at(p, s"inputs[$i]"), s))
++
++  // Phase 4 additions.
++
++  private def year(path: String, y: Option[Int]): Errs =
++    y.fold(ok)(v => check(v >= 0, path, ValidationCode.OutOfRange, s"$path must be >= 0, was $v"))
++
++  given Validator[MentionTeam] = (t, p) =>
++    val n           = t.mentionIds.size
++    val positionErr = t.mentionIds.zipWithIndex.flatMap { (m, i) =>
++      val mp = at(p, s"mentionIds[$i]")
++      val v  = id(mp, m, AuthorMentionId.validate)
++      if v.nonEmpty then v else mentionAt(mp, m, t.provenance, i)
++    }
++    val expansionErr = t.pairExpansion match
++      case PairExpansion.NotApplicable =>
++        consistent(n < 2, at(p, "pairExpansion"), "NOT_APPLICABLE needs a team of fewer than 2")
++      case PairExpansion.Full =>
++        consistent(n >= 2, at(p, "pairExpansion"), "FULL needs a team of at least 2")
++    schema(p, RecordKind.MentionTeam, t.schemaVersion) ++
++      provenance(p, t.provenance, t.schemaVersion) ++
++      id(at(p, "workId"), t.workId, WorkId.validate) ++
++      year(at(p, "year"), t.year) ++
++      distinct(at(p, "mentionIds"), t.mentionIds) ++ positionErr ++
++      consistent(
++        t.teamSize == n,
++        at(p, "teamSize"),
++        s"teamSize ${t.teamSize} must equal mentionIds size $n"
++      ) ++
++      consistent(
++        t.expectedPairCount == MentionTeam.pairCount(n),
++        at(p, "expectedPairCount"),
++        s"expectedPairCount ${t.expectedPairCount} must be n * (n - 1) / 2 = " +
++          MentionTeam.pairCount(n)
++      ) ++ expansionErr
++
++  given Validator[AuthorPaperRecord] = (a, p) =>
++    val mentionErrs =
++      val v = id(at(p, "mentionId"), a.mentionId, AuthorMentionId.validate)
++      if v.nonEmpty then v else mentionAt(at(p, "mentionId"), a.mentionId, a.provenance, a.position)
++    schema(p, RecordKind.AuthorPaper, a.schemaVersion) ++
++      provenance(p, a.provenance, a.schemaVersion) ++
++      id(at(p, "workId"), a.workId, WorkId.validate) ++
++      year(at(p, "year"), a.year) ++
++      check(
++        a.teamSize >= 1,
++        at(p, "teamSize"),
++        ValidationCode.OutOfRange,
++        "teamSize must be >= 1"
++      ) ++
++      check(
++        a.position >= 0 && a.position < a.teamSize,
++        at(p, "position"),
++        ValidationCode.OutOfRange,
++        s"position must be in [0, teamSize), was ${a.position}"
++      ) ++ mentionErrs
++
++  given Validator[MentionPairCandidate] = (c, p) =>
++    def positionErrs(field: String, pos: Int): Errs =
++      check(
++        pos >= 0 && pos < c.teamSize,
++        at(p, field),
++        ValidationCode.OutOfRange,
++        s"$field must be in [0, teamSize), was $pos"
++      )
++    val pairErrs =
++      orderedPair(p, "mentionA", "mentionB", c.mentionA, c.mentionB, AuthorMentionId.validate)
++    val derivedErrs =
++      if pairErrs.exists(_.code == ValidationCode.MalformedId) then ok
++      else
++        mentionAt(at(p, "mentionA"), c.mentionA, c.provenance, c.positionA) ++
++          mentionAt(at(p, "mentionB"), c.mentionB, c.provenance, c.positionB)
++    schema(p, RecordKind.MentionPairCandidate, c.schemaVersion) ++
++      provenance(p, c.provenance, c.schemaVersion) ++
++      pairErrs ++
++      id(at(p, "workId"), c.workId, WorkId.validate) ++
++      year(at(p, "year"), c.year) ++
++      check(
++        c.teamSize >= 2,
++        at(p, "teamSize"),
++        ValidationCode.OutOfRange,
++        "teamSize must be >= 2"
++      ) ++
++      positionErrs("positionA", c.positionA) ++ positionErrs("positionB", c.positionB) ++
++      check(
++        c.positionA != c.positionB,
++        at(p, "positionB"),
++        ValidationCode.SelfPair,
++        "positionA and positionB must differ"
++      ) ++ derivedErrs
++
++  given Validator[MatchCandidate] = (c, p) =>
++    val featureErrs = c.features.toSeq.sortBy(_._1).flatMap { (k, v) =>
++      nonBlank(at(p, "features"), k) ++
++        check(
++          !v.isNaN && !v.isInfinite,
++          at(p, s"features.$k"),
++          ValidationCode.OutOfRange,
++          s"feature '$k' must be finite, was $v"
++        )
++    }
++    val sortedKeys = c.blockKeys.sliding(2).forall {
++      case Seq(x, y) => x.compareTo(y) < 0
++      case _         => true
++    }
++    schema(p, RecordKind.MatchCandidate, c.schemaVersion) ++
++      provenance(p, c.provenance, c.schemaVersion, requirePolicy = true) ++
++      orderedPair(
++        p,
++        "leftId",
++        "rightId",
++        c.leftId,
++        c.rightId,
++        MatchCandidateId.subjectValidator(c.entityType)
++      ) ++
++      nonEmpty(at(p, "blockKeys"), c.blockKeys) ++
++      c.blockKeys.zipWithIndex.flatMap((k, i) => nonBlank(at(p, s"blockKeys[$i]"), k)) ++
++      check(
++        sortedKeys,
++        at(p, "blockKeys"),
++        ValidationCode.Duplicate,
++        "blockKeys must be distinct and in ordinal order"
++      ) ++
++      nonEmpty(at(p, "features"), c.features.toSeq) ++ featureErrs ++
++      nonBlank(at(p, "featureSetVersion"), c.featureSetVersion) ++
++      id(at(p, "candidateId"), c.candidateId, MatchCandidateId.validate) ++
++      derivedId(
++        at(p, "candidateId"),
++        c.candidateId,
++        MatchCandidateId.derive(
++          c.entityType,
++          c.leftId,
++          c.rightId,
++          c.featureSetVersion,
++          c.provenance.policyVersion.getOrElse("")
++        )
++      )
++
++  given Validator[IdentifierLink] = (l, p) =>
++    val valueErrs = IdentifierNormalizer.normalize(l.kind, l.normalizedValue) match
++      case Left(msg) =>
++        Vector(ValidationError(at(p, "normalizedValue"), ValidationCode.MalformedId, msg))
++      case Right(n) =>
++        consistent(
++          n == l.normalizedValue,
++          at(p, "normalizedValue"),
++          s"normalizedValue '${l.normalizedValue}' is not in normalized ${l.kind.wire} form: $n"
++        )
++    schema(p, RecordKind.IdentifierLink, l.schemaVersion) ++
++      provenance(p, l.provenance, l.schemaVersion) ++
++      id(at(p, "subjectId"), l.subjectId, IdentifierLinkId.subjectValidator(l.subjectType)) ++
++      valueErrs ++
++      nonBlank(at(p, "rawValue"), l.rawValue) ++
++      id(at(p, "linkId"), l.linkId, IdentifierLinkId.validate) ++
++      derivedId(
++        at(p, "linkId"),
++        l.linkId,
++        Right(
++          IdentifierLinkId.derive(
++            l.subjectType,
++            l.subjectId,
++            l.kind,
++            l.normalizedValue,
++            l.provenance.sourceDataset
++          )
++        )
++      )
++
++  private val ReasonCode = "^[A-Z][A-Z0-9_]*$".r
++
++  given Validator[RejectRecord] = (r, p) =>
++    val locator    = RejectId.locator(r.inputPath, r.sourceRecordId, r.byteOffset)
++    val locatorErr = locator match
++      case Left(msg) =>
++        Vector(ValidationError(at(p, "sourceRecordId"), ValidationCode.MissingProvenanceField, msg))
++      case Right(loc) =>
++        consistent(
++          r.provenance.sourceRecordId == loc,
++          at(p, "provenance.sourceRecordId"),
++          s"provenance.sourceRecordId must be the reject locator '$loc'"
++        )
++    schema(p, RecordKind.Reject, r.schemaVersion) ++
++      provenance(p, r.provenance, r.schemaVersion, requireHash = true) ++
++      nonBlank(at(p, "stage"), r.stage) ++
++      check(
++        r.reasonCode != null && ReasonCode.matches(r.reasonCode),
++        at(p, "reasonCode"),
++        ValidationCode.BlankField,
++        s"reasonCode must match [A-Z][A-Z0-9_]*, was '${r.reasonCode}'"
++      ) ++
++      nonBlankOpt(at(p, "detail"), r.detail) ++
++      nonBlank(at(p, "inputPath"), r.inputPath) ++
++      nonBlankOpt(at(p, "sourceRecordId"), r.sourceRecordId) ++
++      r.byteOffset.fold(ok)(o => nonNegative(at(p, "byteOffset"), o)) ++
++      consistent(
++        !r.excerptTruncated || r.excerpt.nonEmpty,
++        at(p, "excerptTruncated"),
++        "excerptTruncated needs an excerpt"
++      ) ++
++      r.excerpt.fold(ok)(e =>
++        check(e.nonEmpty, at(p, "excerpt"), ValidationCode.BlankField, "excerpt must not be empty")
++      ) ++ locatorErr ++
++      id(at(p, "rejectId"), r.rejectId, RejectId.validate) ++
++      locator.fold(
++        _ => ok,
++        loc =>
++          derivedId(
++            at(p, "rejectId"),
++            r.rejectId,
++            Right(
++              RejectId.derive(
++                r.stage,
++                r.provenance.sourceDataset,
++                r.provenance.snapshot,
++                r.provenance.runId,
++                loc,
++                r.reasonCode
++              )
++            )
++          )
++      )
+diff --git a/modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala b/modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala
+index 3ad2332..09b5b80 100644
+--- a/modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala
++++ b/modules/core/src/main/scala/scholarchain/core/config/ConfigLoader.scala
+@@ -82,7 +82,14 @@ object ConfigLoader:
+     "SCHOLARCHAIN_SYNC_DEADLINE_MS"                -> "operations.synchronous-deadline-ms",
+     "SCHOLARCHAIN_DOWNSTREAM_TIMEOUT_MS"           -> "operations.downstream-timeout-ms",
+     "SCHOLARCHAIN_MAX_WORKFLOW_RETRIES"            -> "operations.max-workflow-retries",
+-    "SCHOLARCHAIN_MAX_CONCURRENT_LLM_CALLS"        -> "operations.max-concurrent-llm-calls"
++    "SCHOLARCHAIN_MAX_CONCURRENT_LLM_CALLS"        -> "operations.max-concurrent-llm-calls",
++    "SCHOLARCHAIN_HADOOP_POLICY_VERSION"           -> "hadoop.policy-version",
++    "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"           -> "hadoop.blocking.max-block-size",
++    "SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY"    -> "hadoop.blocking.oversize-policy",
++    "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD"  -> "hadoop.teams.oversize-team-threshold",
++    "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"         -> "hadoop.reducers.default",
++    "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"       -> "hadoop.intermediate-compression-codec",
++    "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "hadoop.rejects.max-excerpt-chars"
+   )
+ 
+   /** Keys with no packaged default; loading fails until they are supplied. */
+@@ -117,6 +124,39 @@ object ConfigLoader:
+   ): Either[Vector[ConfigError], ScholarChainConfig] =
+     layered(env, defaultsResource).flatMap(read)
+ 
++  /**
++   * Load only `config-version` and the `hadoop` section, with the same layering and validation as
++   * [[load]]. A Hadoop job needs no bucket, endpoint, Region, account, or model value to read its
++   * own bounds, so this does not require the keys in [[RequiredKeys]].
++   */
++  def loadHadoop(env: Map[String, String]): Either[Vector[ConfigError], HadoopConfig] =
++    loadHadoop(env, DefaultsResource)
++
++  def loadHadoop(
++      env: Map[String, String],
++      defaultsResource: String
++  ): Either[Vector[ConfigError], HadoopConfig] =
++    layered(env, defaultsResource).flatMap { c =>
++      val r = Reader(c)
++      checkVersion(r, r.int("config-version"))
++      val hadoop = readHadoop(r)
++      val errs   = r.errors.distinct.toVector
++      hadoop match
++        case Some(h) if errs.isEmpty =>
++          val rangeErrors = ConfigValidation.hadoopErrors(h)
++          if rangeErrors.isEmpty then Right(h) else Left(rangeErrors)
++        case _ => Left(errs)
++    }
++
++  private def checkVersion(r: Reader, version: Option[Int]): Unit =
++    version.foreach { v =>
++      if !SupportedConfigVersions.contains(v) then
++        r.fail(
++          "config-version",
++          s"Unsupported config-version $v; this loader supports ${SupportedConfigVersions.toSeq.sorted.mkString(", ")}"
++        )
++    }
++
+   private def set(env: Map[String, String], name: String): Option[String] =
+     env.get(name).map(_.trim).filter(_.nonEmpty)
+ 
+@@ -164,6 +204,8 @@ object ConfigLoader:
+ 
+     def fail(path: String, msg: String): Unit = errors += ConfigError(path, msg)
+ 
++    def has(path: String): Boolean = c.hasPath(path)
++
+     private def attempt[A](path: String)(f: => A): Option[A] =
+       try Some(f)
+       catch
+@@ -197,6 +239,21 @@ object ConfigLoader:
+     def double(path: String): Option[Double] = attempt(path)(c.getDouble(path))
+     def bool(path: String): Option[Boolean]  = attempt(path)(c.getBoolean(path))
+ 
++    def strList(path: String): Option[Vector[String]] =
++      attempt(path)(c.getStringList(path).asScala.toVector.map(_.trim))
++
++    /** An object whose values are all integers, for example `hadoop.reducers`. */
++    def intMap(path: String): Option[Map[String, Int]] =
++      attempt(path)(c.getConfig(path)).flatMap { sub =>
++        val keys    = sub.root().keySet().asScala.toVector.sorted
++        val entries = keys.map { k =>
++          // Quote the key so a job name containing '.' stays one path element.
++          val quoted = com.typesafe.config.ConfigUtil.joinPath(k)
++          attempt(s"$path.$k")(sub.getInt(quoted)).map(k -> _)
++        }
++        if entries.forall(_.isDefined) then Some(entries.flatten.toMap) else None
++      }
++
+     def windows(path: String): Option[Vector[NamedWindow]] =
+       attempt(path)(c.getConfigList(path).asScala.toVector).map { list =>
+         list.zipWithIndex.flatMap { (w, i) =>
+@@ -214,13 +271,7 @@ object ConfigLoader:
+   private def read(c: Config): Either[Vector[ConfigError], ScholarChainConfig] =
+     val r       = Reader(c)
+     val version = r.int("config-version")
+-    version.foreach { v =>
+-      if !SupportedConfigVersions.contains(v) then
+-        r.fail(
+-          "config-version",
+-          s"Unsupported config-version $v; this loader supports ${SupportedConfigVersions.toSeq.sorted.mkString(", ")}"
+-        )
+-    }
++    checkVersion(r, version)
+     // Every section is read before combining, so all missing keys are reported at once.
+     val environmentO = r.str("application.environment")
+     val regionO      = r.str("aws.region")
+@@ -236,6 +287,7 @@ object ConfigLoader:
+     val graphO       = readGraph(r)
+     val retrievalO   = readRetrieval(r)
+     val operationsO  = readOperations(r)
++    val hadoopO      = readHadoop(r)
+     val built        = for
+       v           <- version
+       environment <- environmentO
+@@ -252,6 +304,7 @@ object ConfigLoader:
+       graph       <- graphO
+       retrieval   <- retrievalO
+       operations  <- operationsO
++      hadoop      <- hadoopO
+     yield ScholarChainConfig(
+       v,
+       ApplicationConfig(environment),
+@@ -266,7 +319,8 @@ object ConfigLoader:
+       er,
+       graph,
+       retrieval,
+-      operations
++      operations,
++      hadoop
+     )
+     val readErrors = r.errors.distinct.toVector
+     built match
+@@ -358,6 +412,35 @@ object ConfigLoader:
+     for d <- deadline; t <- timeout; rt <- retries; c <- concurrency
+     yield OperationsConfig(d, t, rt, c)
+ 
++  private def readHadoop(r: Reader): Option[HadoopConfig] =
++    val policy       = r.str("hadoop.policy-version")
++    val recordTypes  = r.strList("hadoop.dblp.record-types")
++    val maxBlock     = r.int("hadoop.blocking.max-block-size")
++    val blockPolicyS = r.str("hadoop.blocking.oversize-policy")
++    val blockPolicy  = blockPolicyS.flatMap { s =>
++      OversizeBlockPolicy.fromWire(s) match
++        case Right(p)  => Some(p)
++        case Left(msg) =>
++          r.fail("hadoop.blocking.oversize-policy", s"'hadoop.blocking.oversize-policy' $msg")
++          None
++    }
++    val oversizeTeam = r.int("hadoop.teams.oversize-team-threshold")
++    TeamConfig.RemovedKeys.filter(r.has).foreach { k =>
++      r.fail(
++        k,
++        s"'$k' was removed: every team of two or more authors is expanded into all " +
++          "n(n-1)/2 pairs; 'hadoop.teams.oversize-team-threshold' only counts and reports " +
++          "large teams. Delete the key."
++      )
++    }
++    val reducers = r.intMap("hadoop.reducers")
++    val codec    = r.str("hadoop.intermediate-compression-codec")
++    val excerpt  = r.int("hadoop.rejects.max-excerpt-chars")
++    for
++      p  <- policy; rt   <- recordTypes; mb <- maxBlock; bp <- blockPolicy; ot <- oversizeTeam
++      rd <- reducers; cd <- codec; ex       <- excerpt
++    yield HadoopConfig(p, rt, BlockingConfig(mb, bp), TeamConfig(ot), rd, cd, RejectConfig(ex))
++
+ /** Range, format, and ordering rules for a loaded configuration. */
+ object ConfigValidation:
+   private val Bucket      = "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$".r
+@@ -494,4 +577,47 @@ object ConfigValidation:
+     atLeast(o.downstreamTimeoutMs, 1, "operations.downstream-timeout-ms")
+     atLeast(o.maxWorkflowRetries, 0, "operations.max-workflow-retries")
+     atLeast(o.maxConcurrentLlmCalls, 1, "operations.max-concurrent-llm-calls")
++    b.result() ++ hadoopErrors(c.hadoop)
++
++  /** Range and consistency rules for the `hadoop` section. */
++  def hadoopErrors(h: HadoopConfig): Vector[ConfigError] =
++    val b                                                      = Vector.newBuilder[ConfigError]
++    def req(cond: Boolean, path: String, msg: => String): Unit =
++      if !cond then b += ConfigError(path, msg)
++    def atLeast(n: Long, min: Long, path: String): Unit =
++      req(n >= min, path, s"'$path' must be >= $min, was $n")
++
++    req(
++      h.dblpRecordTypes.nonEmpty,
++      "hadoop.dblp.record-types",
++      "'hadoop.dblp.record-types' must select at least one DBLP record type"
++    )
++    req(
++      h.dblpRecordTypes.distinct.size == h.dblpRecordTypes.size,
++      "hadoop.dblp.record-types",
++      "'hadoop.dblp.record-types' must not repeat a record type"
++    )
++    h.dblpRecordTypes.filterNot(HadoopConfig.KnownDblpRecordTypes.contains).foreach { t =>
++      b += ConfigError(
++        "hadoop.dblp.record-types",
++        s"unknown DBLP record type '$t'; expected one of " +
++          HadoopConfig.KnownDblpRecordTypes.toSeq.sorted.mkString(", ")
++      )
++    }
++    atLeast(h.blocking.maxBlockSize, 2, "hadoop.blocking.max-block-size")
++    atLeast(h.teams.oversizeTeamThreshold, 2, "hadoop.teams.oversize-team-threshold")
++    req(
++      h.reducers.contains(HadoopConfig.DefaultReducerKey),
++      "hadoop.reducers.default",
++      "Missing required configuration 'hadoop.reducers.default'"
++    )
++    h.reducers.toSeq.sortBy(_._1).foreach((k, n) => atLeast(n, 1, s"hadoop.reducers.$k"))
++    req(
++      HadoopConfig.CompressionCodecs.contains(h.intermediateCompressionCodec),
++      "hadoop.intermediate-compression-codec",
++      s"'hadoop.intermediate-compression-codec' must be one of " +
++        s"${HadoopConfig.CompressionCodecs.toSeq.sorted.mkString(", ")}, " +
++        s"was '${h.intermediateCompressionCodec}'"
++    )
++    atLeast(h.rejects.maxExcerptChars, 1, "hadoop.rejects.max-excerpt-chars")
+     b.result()
+diff --git a/modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala b/modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala
+index 63c99ee..47527a6 100644
+--- a/modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala
++++ b/modules/core/src/main/scala/scholarchain/core/config/ScholarChainConfig.scala
+@@ -21,7 +21,8 @@ final case class ScholarChainConfig(
+     entityResolution: EntityResolutionConfig,
+     graph: GraphConfig,
+     retrieval: RetrievalConfig,
+-    operations: OperationsConfig
++    operations: OperationsConfig,
++    hadoop: HadoopConfig
+ )
+ 
+ final case class ApplicationConfig(environment: String)
+@@ -109,5 +110,92 @@ final case class OperationsConfig(
+     maxConcurrentLlmCalls: Int
+ )
+ 
++/**
++ * Hadoop MapReduce stage settings (HOCON section `hadoop`).
++ *
++ * @param policyVersion
++ *   pipeline policy version written to `provenance.policyVersion` of pipeline records
++ * @param dblpRecordTypes
++ *   DBLP record elements to extract; a subset of [[HadoopConfig.KnownDblpRecordTypes]]
++ * @param blocking
++ *   candidate-block bounds
++ * @param teams
++ *   author-team bounds for pair expansion
++ * @param reducers
++ *   reducer count per job name; jobs without an entry use `reducers("default")`
++ * @param intermediateCompressionCodec
++ *   symbolic codec name for map output and intermediate files; one of
++ *   [[HadoopConfig.CompressionCodecs]]. The Hadoop module maps it to a codec class.
++ * @param rejects
++ *   reject-output bounds
++ */
++final case class HadoopConfig(
++    policyVersion: String,
++    dblpRecordTypes: Vector[String],
++    blocking: BlockingConfig,
++    teams: TeamConfig,
++    reducers: Map[String, Int],
++    intermediateCompressionCodec: String,
++    rejects: RejectConfig
++):
++  def reducersFor(jobName: String): Int =
++    reducers.getOrElse(jobName, reducers(HadoopConfig.DefaultReducerKey))
++
++object HadoopConfig:
++  /** Record elements of the DBLP DTD 2023-06-28 (`datasets/schemas/dblp.md`). */
++  val KnownDblpRecordTypes: Set[String] = Set(
++    "article",
++    "inproceedings",
++    "proceedings",
++    "book",
++    "incollection",
++    "phdthesis",
++    "mastersthesis",
++    "www",
++    "person",
++    "data"
++  )
++
++  /** Accepted symbolic codec names. No `none`: intermediate output is always compressed. */
++  val CompressionCodecs: Set[String] = Set("deflate", "gzip", "bzip2", "snappy", "lz4", "zstd")
++
++  val DefaultReducerKey: String = "default"
++
++/**
++ * Oversize-block behavior when a block holds more than `maxBlockSize` records. Both behaviors are
++ * counted by the producing job; neither drops records silently.
++ */
++enum OversizeBlockPolicy(val wire: String):
++  /** Split the block deterministically into sub-blocks of at most `maxBlockSize` records. */
++  case Split extends OversizeBlockPolicy("SPLIT")
++
++  /** Keep the first `maxBlockSize` records in a deterministic order; count the remainder. */
++  case Truncate extends OversizeBlockPolicy("TRUNCATE")
++
++object OversizeBlockPolicy:
++  def fromWire(s: String): Either[String, OversizeBlockPolicy] =
++    values
++      .find(_.wire == s)
++      .toRight(s"must be one of ${values.map(_.wire).mkString(", ")}, was '$s'")
++
++final case class BlockingConfig(maxBlockSize: Int, oversizePolicy: OversizeBlockPolicy)
++
++/**
++ * @param oversizeTeamThreshold
++ *   reporting threshold only: teams with more mentions than this are counted and reported as
++ *   unusually large. They are still expanded in full; no setting suppresses pair expansion
++ *   (`docs/agent-runs/phase-04/rulings-01.md` item 4).
++ */
++final case class TeamConfig(oversizeTeamThreshold: Int)
++
++object TeamConfig:
++  /**
++   * Keys removed by ruling 4. A configuration that still sets one is rejected, so a stale file
++   * cannot appear to cap pair expansion.
++   */
++  val RemovedKeys: Vector[String] = Vector("hadoop.teams.max-pair-expansion-team-size")
++
++final case class RejectConfig(maxExcerptChars: Int)
++
+ /** One configuration problem, with the key path and an actionable message. */
+ final case class ConfigError(path: String, message: String)
+diff --git a/modules/core/src/test/scala/scholarchain/core/Fixtures.scala b/modules/core/src/test/scala/scholarchain/core/Fixtures.scala
+index 70f13d1..e77fd7f 100644
+--- a/modules/core/src/test/scala/scholarchain/core/Fixtures.scala
++++ b/modules/core/src/test/scala/scholarchain/core/Fixtures.scala
+@@ -1,8 +1,10 @@
+ package scholarchain.core
+ 
+ /**
+- * Representative valid records. Every ID and hash below is a literal computed independently (with
+- * Python's hashlib over the encoding documented in `StableHash`), not by the code under test.
++ * Representative valid records. Every ID and hash below is a frozen literal. The Phase 3 values and
++ * the Phase 4 mention IDs were computed independently (with Python's hashlib over the encoding
++ * documented in `StableHash`); the Phase 4 pipeline-record IDs at the end were computed with the
++ * project's own ID functions through sbt (ruling 2) and await independent human cross-checking.
+  * Bucket-like strings are synthetic placeholders.
+  */
+ object Fixtures:
+@@ -311,6 +313,113 @@ object Fixtures:
+     )
+   )
+ 
++  // Phase 4: mention-level Hadoop records of a three-author version of the example DBLP record.
++  // Mention IDs are AuthorMentionId("DBLP", DblpKey, position), computed with Python hashlib.
++  val Mention2Id = "am:e58f37070ab989a34140cd1c009cc7c4"
++
++  val Team3: MentionTeam = MentionTeam(
++    schemaVersion = "mention-team-v1",
++    workId = WorkIdValue,
++    year = Some(2024),
++    mentionIds = Vector(Mention0Id, Mention1Id, Mention2Id),
++    teamSize = 3,
++    expectedPairCount = 3,
++    pairExpansion = PairExpansion.Full,
++    provenance = prov("mention-team-v1", policy = Some("hadoop-v1"))
++  )
++
++  val AuthorPaper: AuthorPaperRecord = AuthorPaperRecord(
++    schemaVersion = "author-paper-v1",
++    mentionId = Mention1Id,
++    workId = WorkIdValue,
++    position = 1,
++    teamSize = 3,
++    year = Some(2024),
++    provenance = prov("author-paper-v1", policy = Some("hadoop-v1"))
++  )
++
++  // Mention2Id sorts before Mention1Id, so mentionA sits at position 2 and mentionB at position 1.
++  val MentionPairRec: MentionPairCandidate = MentionPairCandidate(
++    schemaVersion = "mention-pair-candidate-v1",
++    mentionA = Mention2Id,
++    mentionB = Mention1Id,
++    positionA = 2,
++    positionB = 1,
++    workId = WorkIdValue,
++    year = Some(2024),
++    teamSize = 3,
++    provenance = prov("mention-pair-candidate-v1", policy = Some("hadoop-v1"))
++  )
++
++  // Phase 4 pipeline records. Their IDs are known answers computed with the project's own ID
++  // functions in a Scala test run through sbt (docs/agent-runs/phase-04/rulings-01.md item 2);
++  // `HadoopContractSuite` asserts that each function reproduces each literal. The human
++  // cross-checks them independently.
++
++  /** AuthorMentionId.derive(OPENALEX, "W123", 0). */
++  val OpenAlexMention0Id = "am:9cf5ee7a073a6fd039586e4c5d889a42"
++
++  val MatchCandidateIdV = "mc:0ed96c449635e841102a9c1823ea4370"
++  val IdentifierLinkIdV = "il:40685c70f7bbec1462739fa078193852"
++  val RejectIdV         = "rj:5c7803fdb5faba58f8272572f7a7f87f"
++
++  val RejectInputPath = "s3://example-raw/dblp/snapshot_date=2026-11-01/dblp.xml.gz"
++  val RejectOffset    = 1048576L
++  val RejectLocator   = s"$RejectInputPath@$RejectOffset"
++  val RejectRaw       = "<article mdate=\"2024-01-01\"><title>Unclosed title</article>"
++  val RejectRawHash   = "sha256:5b2ef27056ac0e0926e55d285fed3b2b2520ce5551123f71c2b212b5c33640fb"
++
++  val MatchCandidateRec: MatchCandidate = MatchCandidate(
++    schemaVersion = "match-candidate-v1",
++    candidateId = MatchCandidateIdV,
++    entityType = MatchEntityType.AuthorMention,
++    // OpenAlexMention0Id (am:9...) sorts before Mention0Id (am:c...), so it is the left record.
++    leftId = OpenAlexMention0Id,
++    rightId = Mention0Id,
++    leftSource = SourceType.OpenAlex,
++    rightSource = SourceType.Dblp,
++    blockKeys = Vector("fi-ln:a|example", "ln-y:example|2024"),
++    features = Map("nameSimilarity" -> 1.0, "coauthorOverlap" -> 0.5, "yearDistance" -> 0.0),
++    featureSetVersion = "features-v1",
++    provenance = prov(
++      "match-candidate-v1",
++      SourceType.ScholarChain,
++      "blocks/run_id=" + RunIdValue,
++      Some("hadoop-v1")
++    )
++  )
++
++  val IdentifierLinkRec: IdentifierLink = IdentifierLink(
++    schemaVersion = "identifier-link-v1",
++    linkId = IdentifierLinkIdV,
++    subjectType = LinkSubjectType.Work,
++    subjectId = WorkIdValue,
++    kind = IdentifierKind.Doi,
++    normalizedValue = "10.1234/example.2024",
++    rawValue = "https://doi.org/10.1234/Example.2024",
++    derivation = IdentifierDerivation.UrlDerived,
++    provenance = prov("identifier-link-v1", policy = Some("hadoop-v1"))
++  )
++
++  val RejectRec: RejectRecord = RejectRecord(
++    schemaVersion = "reject-v1",
++    rejectId = RejectIdV,
++    stage = "J01-DblpExtractJob",
++    reasonCode = "MALFORMED_XML",
++    detail = Some("title element is not closed"),
++    inputPath = RejectInputPath,
++    sourceRecordId = None,
++    byteOffset = Some(RejectOffset),
++    excerpt = Some(RejectRaw),
++    excerptTruncated = false,
++    provenance = prov(
++      "reject-v1",
++      recordId = RejectLocator,
++      policy = Some("hadoop-v1"),
++      hash = Some(RejectRawHash)
++    )
++  )
++
+   val Response: AnswerResponse = AnswerResponse(
+     schemaVersion = "answer-response-v1",
+     queryId = QueryId,
+diff --git a/modules/core/src/test/scala/scholarchain/core/SerializationSuite.scala b/modules/core/src/test/scala/scholarchain/core/SerializationSuite.scala
+index 9cea0bd..7cc688a 100644
+--- a/modules/core/src/test/scala/scholarchain/core/SerializationSuite.scala
++++ b/modules/core/src/test/scala/scholarchain/core/SerializationSuite.scala
+@@ -34,6 +34,12 @@ class SerializationSuite extends munit.FunSuite:
+   roundTrip("AnswerResponse", Response)
+   roundTrip("RunManifest", Manifest)
+   roundTrip("YearWindow", Window)
++  roundTrip("MentionTeam", Team3)
++  roundTrip("AuthorPaperRecord", AuthorPaper)
++  roundTrip("MentionPairCandidate", MentionPairRec)
++  roundTrip("MatchCandidate", MatchCandidateRec)
++  roundTrip("IdentifierLink", IdentifierLinkRec)
++  roundTrip("RejectRecord", RejectRec)
+ 
+   test("None is written as an explicit null and decodes back to None") {
+     val js = ujson.read(Json.encode(Metrics))
+diff --git a/modules/core/src/test/scala/scholarchain/core/WireContractSuite.scala b/modules/core/src/test/scala/scholarchain/core/WireContractSuite.scala
+index 778e0d1..878e6bd 100644
+--- a/modules/core/src/test/scala/scholarchain/core/WireContractSuite.scala
++++ b/modules/core/src/test/scala/scholarchain/core/WireContractSuite.scala
+@@ -83,6 +83,12 @@ class WireContractSuite extends munit.FunSuite:
+   frozen("answer-claim", Claim)
+   frozen("answer-response", Response)
+   frozen("run-manifest", Manifest)
++  frozen("mention-team", Team3)
++  frozen("author-paper", AuthorPaper)
++  frozen("mention-pair-candidate", MentionPairRec)
++  frozen("match-candidate", MatchCandidateRec)
++  frozen("identifier-link", IdentifierLinkRec)
++  frozen("reject", RejectRec)
+ 
+   test("a nested record with an unsupported schema version is rejected") {
+     val nested = golden("work-record").replace("\"author-mention-v1\"", "\"author-mention-v9\"")
+@@ -111,7 +117,13 @@ class WireContractSuite extends munit.FunSuite:
+       "query-plan",
+       "answer-claim",
+       "answer-response",
+-      "run-manifest"
++      "run-manifest",
++      "mention-team",
++      "author-paper",
++      "mention-pair-candidate",
++      "match-candidate",
++      "identifier-link",
++      "reject"
+     )
+     assertEquals(expected.size, RecordKind.values.length)
+     expected.foreach(n => assert(golden(n).nonEmpty, n))
+diff --git a/modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala b/modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala
+index 0ce3439..a95aced 100644
+--- a/modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala
++++ b/modules/core/src/test/scala/scholarchain/core/config/ConfigLoaderSuite.scala
+@@ -177,6 +177,128 @@ class ConfigLoaderSuite extends munit.FunSuite:
+     assert(!errs.head.message.contains("plain-secret-value"), errs.head.message)
+   }
+ 
++  // Phase 4: hadoop section.
++
++  private def hadoopErrorsOf(env: Map[String, String]): Vector[ConfigError] =
++    ConfigLoader.loadHadoop(env).left.toOption.getOrElse(fail("expected configuration errors"))
++
++  test("hadoop section: packaged defaults load, with no cloud keys required") {
++    val h = ConfigLoader.loadHadoop(Map.empty).fold(e => fail(s"unexpected errors: $e"), identity)
++    assertEquals(h.policyVersion, "hadoop-v1")
++    assertEquals(h.dblpRecordTypes, Vector("article", "inproceedings"))
++    assertEquals(h.blocking, BlockingConfig(1000, OversizeBlockPolicy.Split))
++    assertEquals(h.teams, TeamConfig(100))
++    assertEquals(h.intermediateCompressionCodec, "deflate")
++    assertEquals(h.rejects.maxExcerptChars, 512)
++    assertEquals(h.reducersFor("blocking"), 8)
++    assertEquals(h.reducersFor("no-such-job"), 4)
++    assertEquals(loaded(required).hadoop, h)
++  }
++
++  test("hadoop section: environment and file overrides") {
++    val file = tempConf(
++      """hadoop {
++        |  dblp.record-types = ["article", "inproceedings", "proceedings"]
++        |  reducers { team-expansion = 32 }
++        |}""".stripMargin
++    )
++    val h = ConfigLoader
++      .loadHadoop(
++        Map(
++          "SCHOLARCHAIN_CONFIG_FILE"                    -> file.toString,
++          "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"          -> "250",
++          "SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY"   -> "TRUNCATE",
++          "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD" -> "2000",
++          "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"        -> "16",
++          "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"      -> "snappy",
++          "SCHOLARCHAIN_HADOOP_POLICY_VERSION"          -> "hadoop-v2"
++        )
++      )
++      .fold(e => fail(s"unexpected errors: $e"), identity)
++    assertEquals(h.dblpRecordTypes, Vector("article", "inproceedings", "proceedings"))
++    assertEquals(h.blocking, BlockingConfig(250, OversizeBlockPolicy.Truncate))
++    assertEquals(h.teams, TeamConfig(2000))
++    assertEquals(h.reducersFor("team-expansion"), 32)
++    assertEquals(h.reducersFor("unknown-job"), 16)
++    assertEquals(h.intermediateCompressionCodec, "snappy")
++    assertEquals(h.policyVersion, "hadoop-v2")
++  }
++
++  test("hadoop section: invalid values are rejected with their key paths") {
++    val file = tempConf(
++      """hadoop {
++        |  dblp.record-types = ["article", "article", "thesis"]
++        |  reducers { blocking = 0 }
++        |}""".stripMargin
++    )
++    val errs = hadoopErrorsOf(
++      Map(
++        "SCHOLARCHAIN_CONFIG_FILE"                     -> file.toString,
++        "SCHOLARCHAIN_HADOOP_MAX_BLOCK_SIZE"           -> "1",
++        "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD"  -> "1",
++        "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"       -> "none",
++        "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "0"
++      )
++    )
++    assertEquals(
++      errs.map(_.path).toSet,
++      Set(
++        "hadoop.dblp.record-types",
++        "hadoop.blocking.max-block-size",
++        "hadoop.teams.oversize-team-threshold",
++        "hadoop.reducers.blocking",
++        "hadoop.intermediate-compression-codec",
++        "hadoop.rejects.max-excerpt-chars"
++      )
++    )
++    assert(errs.exists(_.message.contains("unknown DBLP record type 'thesis'")), errs)
++    assert(errs.exists(_.message.contains("must not repeat")), errs)
++  }
++
++  test("hadoop section (ruling 4): no configuration key can cap pair expansion") {
++    // The removed cap has no environment binding and no packaged default.
++    assert(
++      !ConfigLoader.EnvBindings.exists((e, p) =>
++        e.contains("MAX_PAIR_EXPANSION") || p.contains("max-pair-expansion")
++      ),
++      ConfigLoader.EnvBindings
++    )
++    val ref = new String(
++      getClass.getClassLoader
++        .getResourceAsStream(ConfigLoader.DefaultsResource)
++        .readAllBytes(),
++      java.nio.charset.StandardCharsets.UTF_8
++    )
++    assert(!ref.contains("max-pair-expansion-team-size"))
++    // TeamConfig carries only the reporting threshold.
++    assertEquals(TeamConfig(100).productArity, 1)
++    assertEquals(TeamConfig(100).productElementName(0), "oversizeTeamThreshold")
++    // A stale file that still sets the removed key is rejected, not silently ignored.
++    val file = tempConf("hadoop.teams.max-pair-expansion-team-size = 500")
++    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString))
++    assertEquals(errs.map(_.path), Vector("hadoop.teams.max-pair-expansion-team-size"))
++    assert(errs.head.message.contains("n(n-1)/2"), errs.head.message)
++    val fullErrs = errorsOf(required + ("SCHOLARCHAIN_CONFIG_FILE" -> file.toString))
++    assertEquals(fullErrs.map(_.path), Vector("hadoop.teams.max-pair-expansion-team-size"))
++  }
++
++  test("hadoop section: an unknown oversize-block policy is rejected") {
++    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_HADOOP_OVERSIZE_BLOCK_POLICY" -> "DROP"))
++    assertEquals(errs.map(_.path), Vector("hadoop.blocking.oversize-policy"))
++    assert(errs.head.message.contains("SPLIT, TRUNCATE"), errs.head.message)
++  }
++
++  test("hadoop section: the full loader reports hadoop range errors too") {
++    val errs = errorsOf(required + ("SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC" -> "lzo"))
++    assertEquals(errs.map(_.path), Vector("hadoop.intermediate-compression-codec"))
++  }
++
++  test("hadoop section: loadHadoop still rejects an unsupported config-version") {
++    val file = tempConf("config-version = 2")
++    val errs = hadoopErrorsOf(Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString))
++    assertEquals(errs.map(_.path), Vector("config-version"))
++  }
++
+   test("every environment binding targets a distinct key, and every required key is bindable") {
+     val paths = ConfigLoader.EnvBindings.map(_._2)
+     assertEquals(paths.distinct.size, paths.size)

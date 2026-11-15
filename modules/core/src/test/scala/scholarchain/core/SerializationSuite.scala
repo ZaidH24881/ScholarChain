@@ -34,6 +34,12 @@ class SerializationSuite extends munit.FunSuite:
   roundTrip("AnswerResponse", Response)
   roundTrip("RunManifest", Manifest)
   roundTrip("YearWindow", Window)
+  roundTrip("MentionTeam", Team3)
+  roundTrip("AuthorPaperRecord", AuthorPaper)
+  roundTrip("MentionPairCandidate", MentionPairRec)
+  roundTrip("MatchCandidate", MatchCandidateRec)
+  roundTrip("IdentifierLink", IdentifierLinkRec)
+  roundTrip("RejectRecord", RejectRec)
 
   test("None is written as an explicit null and decodes back to None") {
     val js = ujson.read(Json.encode(Metrics))

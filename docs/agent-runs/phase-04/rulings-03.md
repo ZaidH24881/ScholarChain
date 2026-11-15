@@ -1,0 +1,5 @@
+# Phase 4 rulings 03 (human, after review 01; recorded by orchestrator)
+
+1. **Revert.** The human reverted work order 02 with `git checkout` on `.claude/hooks/guard-dangerous.sh`, `.claude/hooks/validate-agent-files.sh`, `docs/agents.md`, and `CLAUDE.md`. Validator after the revert: `human-validate-after-revert.txt` (335 shell-level passes, 0 failures; hooktest 57 passed, 0 failed). The guard is back to its ratified state.
+2. **No further guard-loosening work in this phase.** The four false positives (cases A to D, `work-order-02-factory-engineer.md`) are accepted as known limitations. The code-reviewer findings in `review-01-report.md` are carried over.
+3. **Rule 12 text only.** factory-engineer adds the rule 12 clarification to `docs/agents.md` and `CLAUDE.md`: using the designated tool (Read, Write, Edit, or Grep where available) for an action is not a workaround, but a designated tool used as one step of retrying a refused intent is still a retry. Limitation 1 is made consistent with that wording. Text only, Edit tool only, validator run. Then stop for ratification.

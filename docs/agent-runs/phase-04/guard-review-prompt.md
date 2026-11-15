@@ -1,0 +1,3 @@
+I ran the validator myself; the output is in docs/agent-runs/phase-04/human-validate-agent-files.txt (383 shell-level passes, 0 failures; hook tests 57/57).
+Rulings: (1) the fail-open window is recorded under limitation 8; editing guards on a copy and swapping them in is a carry-over. (2) Read after refusal 1 was the designated tool; the Write-plus-loop after refusal 2 was a retry of the refused intent and is recorded as a rule 12 incident. (3), (4), and (5) are carry-overs.
+Now send code-reviewer the work order 02 diff and my validator output, scoped to: no existing protection weakened, the four false positives fixed, and the rule 12 wording. Stop after the review for my ratification.

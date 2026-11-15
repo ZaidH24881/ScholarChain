@@ -1,0 +1,733 @@
+diff --git a/.claude/hooks/guard-dangerous.sh b/.claude/hooks/guard-dangerous.sh
+index bff2417..8148023 100755
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -33,7 +33,9 @@
+ # Unicode quote-like characters and backticks either replaced by separators or deleted
+ # (both variants are checked), Unicode spaces turned into spaces, and zero-width
+ # characters deleted. Text that only mentions a dangerous command, for example
+-# echo 'terraform destroy' or echo ‘terraform destroy’, is also blocked.
++# echo 'terraform destroy' or echo ‘terraform destroy’, is also blocked. Redirect targets
++# and the command words judged by the executable-location rules come from a quote-masked
++# copy instead (see "Quote-aware masking" below and docs/agents.md, known limitation 1).
+ # Exit 0 = allow, exit 2 = block with an actionable message on stderr.
+ set -u
+ 
+@@ -94,6 +96,203 @@ NORM_JOIN="$(normalize "$(printf '%s' "$CMD" | sed "${SED_JOIN[@]}")" '')"
+ NORM="$(printf '%s' "$NORM" | sed -E 's/(^|[ ;&|(\/])(bash|sh|zsh|dash|ksh|fish)( +-[-a-z]+)* +-[a-z]*c[a-z]* /& ; /g')"
+ SHORT="$(printf '%s' "$CMD" | tr '\n' ' ' | cut -c1-240)"
+ 
++# --- Quote-aware masking for redirect and command-word detection -------------------
++# NORM and NORM_JOIN drop quotes, so text inside quoted strings and heredoc bodies looks
++# like shell syntax: awk 'NR>3', grep "==> x", an XML excerpt '<a>Ada</a>', or a '//'
++# comment in a python heredoc became redirect targets or command words. MRAW is the raw
++# command with bash quoting applied: inside a single-quoted, ANSI-C ($'...'), or
++# double-quoted string, and in the body of a heredoc with a quoted delimiter, every space,
++# tab, newline, and shell metacharacter (; & | < > ( )) becomes the byte \003, so it can no
++# longer form a redirect or a segment boundary. Unquoted newlines become ';' so each line
++# is its own segment. Every other character, including word characters, stays in place, so
++# quote-splitting a word (te'rr'aform, .'/x'.sh) still yields the same word.
++# MNORM and MNORM_JOIN are used ONLY for redirect targets and for the command words judged
++# by the executable-location and interpreter rules. Every other rule (Terraform, git, AWS,
++# secrets, rm, write operands, in-place editors, PATH and code-loading variables, mentions)
++# still matches the unmasked NORM and NORM_JOIN, so known limitation 1 is unchanged.
++# Masking is off (MASK=0, the previous behavior) when any of these holds:
++#   - python3 is unavailable, or the lexer cannot parse the command (an unterminated
++#     quote or heredoc), or the command has an unquoted backtick, '((' or '$[', or a
++#     double-quoted string holds '$(', '${', or a backtick (substitution the shell runs);
++#   - the writer is deploy-engineer or incident-responder (operator fences are unchanged);
++#   - a word that runs a string as shell code (a shell, eval, source, '.', trap, watch,
++#     script, flock, su, ssh, parallel, tmux, screen, expect, busybox, env -S) appears as
++#     a word in the masked command, so a '-c' string or a heredoc into a shell stays code.
++# A quoted string or quoted heredoc body is also left unmasked when it names a process or
++# code API (system, popen, subprocess, spawn, exec, shell, eval, child_process, getoutput,
++# getline, invoke, start-process, %x, qx), or, as an awk program, has '|' or a print
++# redirect. Comments (an unquoted '#' that starts a word) are copied unmasked.
++# A command word in the masked command that still contains \003 (a quoted command name
++# with spaces or metacharacters) is refused.
++MASK_PY='
++import re, sys
++s = sys.stdin.buffer.read().decode("latin-1")
++M = "\x03"
++META = " \t\r\n;&|<>()"
++KEY = re.compile(r"system|popen|subprocess|spawn|exec|shell|eval|child_process|getoutput|getline|invoke|start-process|%x|qx|`", re.I)
++AWKP = re.compile(r"(^|[^a-z0-9_])printf?([^a-z0-9_][^;}\n]*)?[>|]", re.I)
++AWKS = ("awk", "gawk", "mawk", "nawk")
++def bail():
++    sys.exit(1)
++n = len(s)
++st = {"awk": False}
++out = []
++cur = []
++docs = []
++def masked(t):
++    return "".join(M if c in META else c for c in t)
++def keep(t, awk):
++    return bool(KEY.search(t)) or (awk and ("|" in t or AWKP.search(t) is not None))
++def end_word():
++    w = "".join(cur).lower()
++    if w.rsplit("/", 1)[-1] in AWKS:
++        st["awk"] = True
++    del cur[:]
++def scan_single(j):
++    k = s.find("\x27", j + 1)
++    if k < 0:
++        bail()
++    return k + 1, s[j + 1:k]
++def scan_ansi(j):
++    k = j + 2
++    while k < n:
++        if s[k] == "\\":
++            k += 2
++            continue
++        if s[k] == "\x27":
++            return k + 1, s[j + 2:k]
++        k += 1
++    bail()
++def scan_double(j):
++    k = j + 1
++    while k < n:
++        if s[k] == "\\":
++            k += 2
++            continue
++        if s[k] == "\"":
++            t = s[j + 1:k]
++            if "$(" in t or "${" in t or "`" in t:
++                bail()
++            return k + 1, t
++        k += 1
++    bail()
++def scan_delim(j):
++    k = j
++    while k < n and s[k] in " \t":
++        k += 1
++    d = []
++    q = False
++    while k < n and s[k] not in META:
++        c = s[k]
++        if c == "\x27":
++            e = s.find("\x27", k + 1)
++            if e < 0:
++                bail()
++            d.append(s[k + 1:e]); q = True; k = e + 1
++        elif c == "\"":
++            e = s.find("\"", k + 1)
++            if e < 0 or "\\" in s[k + 1:e]:
++                bail()
++            d.append(s[k + 1:e]); q = True; k = e + 1
++        elif c == "\\":
++            if k + 1 >= n:
++                bail()
++            d.append(s[k + 1]); q = True; k += 2
++        elif c == "$" and k + 1 < n and s[k + 1] in "\x27\"":
++            bail()
++        else:
++            d.append(c); k += 1
++    delim = "".join(d)
++    if not delim:
++        bail()
++    return k, delim, q
++i = 0
++prev = "\n"
++while i < n:
++    c = s[i]
++    if c == "`" or s.startswith("((", i) or s.startswith("$[", i):
++        bail()
++    if c == "\\":
++        # A backslash-newline pair is removed by the shell, so a following '#' may start
++        # a word; treating it as a word start can only over-detect comments.
++        prev = "\n" if s[i + 1:i + 2] == "\n" else "\\"
++        cur.append(s[i:i + 2]); out.append(s[i:i + 2]); i += 2
++        continue
++    if c == "#" and prev in META:
++        k = s.find("\n", i)
++        if k < 0:
++            k = n
++        out.append(s[i:k]); i = k; prev = "#"
++        continue
++    if c == "\x27" or c == "\"" or (c == "$" and s.startswith("$\x27", i)):
++        if c == "\x27":
++            j, t = scan_single(i); o = "\x27"
++        elif c == "\"":
++            j, t = scan_double(i); o = "\""
++        else:
++            j, t = scan_ansi(i); o = "$\x27"
++        cl = "\"" if c == "\"" else "\x27"
++        out.append(o + (t if keep(t, st["awk"]) else masked(t)) + cl)
++        cur.append(t); i = j; prev = cl
++        continue
++    if c == "<" and s.startswith("<<", i) and not s.startswith("<<<", i):
++        end_word()
++        j = i + 2
++        strip = j < n and s[j] == "-"
++        if strip:
++            j += 1
++        k, delim, q = scan_delim(j)
++        docs.append((delim, strip, q, st["awk"]))
++        out.append(s[i:k]); i = k; prev = s[k - 1]
++        continue
++    if c == "\n":
++        end_word(); st["awk"] = False; i += 1; prev = "\n"
++        for delim, strip, q, awk in docs:
++            body = []
++            dl = None
++            while i < n:
++                e = s.find("\n", i)
++                nx = n if e < 0 else e + 1
++                line = s[i:] if e < 0 else s[i:e]
++                if (line.lstrip("\t") if strip else line) == delim:
++                    dl = line; i = nx
++                    break
++                body.append(s[i:nx]); i = nx
++            if dl is None:
++                bail()
++            b = "".join(body)
++            if q and not keep(b, awk):
++                out.append(" ")
++            else:
++                out.append("\n" + b + dl + " ")
++        docs = []
++        out.append(";")
++        continue
++    if c in META:
++        end_word()
++        if c in ";&|()":
++            st["awk"] = False
++        out.append(c); i += 1; prev = c
++        continue
++    cur.append(c); out.append(c); i += 1; prev = c
++if docs:
++    bail()
++sys.stdout.buffer.write("".join(out).encode("latin-1"))
++'
++W3="$(printf '\003')"
++MASK=0; MNORM=""; MNORM_JOIN=""
++if [ "$WRITER" != "deploy-engineer" ] && [ "$WRITER" != "incident-responder" ] && command -v python3 >/dev/null 2>&1; then
++  # -I isolates python from the current directory and the environment, so no repository
++  # file can shadow the standard-library modules the lexer imports.
++  if MRAW="$(printf '%s' "$CMD" | python3 -I -c "$MASK_PY" 2>/dev/null)"; then
++    MNORM="$(normalize "$(printf '%s' "$MRAW" | sed "${SED_SP[@]}")" ' ; ')"
++    MNORM_JOIN="$(normalize "$(printf '%s' "$MRAW" | sed "${SED_JOIN[@]}")" '')"
++    MASK=1
++    GATE_RE="(^|[^a-z0-9_.$W3-])(bash|sh|zsh|dash|ksh|fish|csh|tcsh|ash|mksh|yash|rbash|busybox|eval|source|trap|watch|script|flock|su|ssh|parallel|tmux|screen|expect)(\$|[^a-z0-9_$W3-])|(^|[ ;&|(])\.( |\$)|(^|[ ;&|(])env( [^;&|]*)? (-[a-z]*s[a-z]*|--split-string)( |=|\$)"
++    if printf ' %s \n %s \n' "$MNORM" "$MNORM_JOIN" | grep -Eq -- "$GATE_RE"; then MASK=0; fi
++  fi
++fi
++
+ block() {
+   local why="$1"; shift
+   sc_deny "Blocked: $why" "Command: $SHORT" "$@"
+@@ -417,8 +616,13 @@ check_redirs() {
+ $(printf ' %s \n' "$1" | grep -oE '[0-9&]?>>?\|? ?[^ ;&|<>()]+' | sed -e 's/^[0-9&]\{0,1\}>\{1,2\}|\{0,1\} \{0,1\}//')
+ EOF
+ }
+-check_redirs "$NORM
++if [ "$MASK" = 1 ]; then
++  check_redirs "$MNORM
++$MNORM_JOIN"
++else
++  check_redirs "$NORM
+ $NORM_JOIN"
++fi
+ 
+ aws_classify() {
+   local svc="$1" op="$2"
+@@ -485,6 +689,154 @@ operator_allowed() {
+   return 1
+ }
+ 
++exec_authority() {
++  # exec_authority : executable-location and interpreter checks for the command word C at
++  # index ci of TOK (N tokens, CONT, XARGS_SEEN, and EFF_CWD as set by the caller). Sets
++  # ISSCRIPT when C is an approved script. Called from the segment loop on NORM segments
++  # when MASK=0, and from the masked loop on MNORM segments when MASK=1.
++  # Program-file execution authority. A file may be executed as a program (directly, by a
++  # shell, by source or '.', or by an interpreter) only when it is a scripts/ entry in the
++  # script-authority table, or a control-plane hook or hook test under .claude/hooks/.
++  # Phase evidence (docs/agent-runs/**), other repository files, the temporary directory,
++  # and every other location are refused. Standard system binaries may run by absolute path.
++  ISSCRIPT=0
++  CB="${C##*/}"
++  # A command word containing '/' is a direct execution when it uses an explicit path form
++  # (/, ./, ../, ~, $), names a scripts/ entry, has a script extension, or names an existing
++  # file. Other slash-bearing words (regex fragments split out of quoted text, globs over
++  # non-script files) are not executions. A segment that continues a word starting with a
++  # command substitution, for example $(dirname x)/run, is not treated as a command word.
++  DIRECT=0
++  case "$C" in
++    '<'*|'>'*|[0-9]'>'*|'&>'*) ;;
++    /*/..|/*/../*|/..|/../*)
++      block "Command path '$C' contains a '..' segment, so it cannot use the system-binary allowlist." "$ROUTE_EXEC" ;;
++    /bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/libexec/*|/usr/local/bin/*|/opt/homebrew/bin/*|\
++    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*) ;;
++    /*|./*|../*|'~'*|'$'*|scripts/*) DIRECT=1 ;;
++    */*.sh|*/*.bash|*/*.zsh|*/*.ksh|*/*.command|*/*.py|*/*.rb|*/*.pl|*/*.js|*/*.mjs|*/*.cjs|*/*.php|*/*.lua|*/*.ps1|*/*.sc) DIRECT=1 ;;
++    */*)
++      sc_resolve_rel "$C" "$EFF_CWD"
++      if [ "$SC_LOC" = "repo" ] && [ -f "$SC_PROJECT_DIR/$SC_REL" ]; then DIRECT=1; fi ;;
++  esac
++  if [ "$DIRECT" = 1 ] && ! { [ "$CONT" = 1 ] && [ "$ci" = 0 ]; }; then
++    exec_check "$C" "$ci"
++  fi
++  PF=""; PFIDX=-1; INLINE=0; INFO=0; STDINP=0; ITYPE=""
++  case "$CB" in
++    bash|sh|zsh|dash|ksh|fish) ITYPE=shell ;;
++    source|.) ITYPE=source ;;
++    python*|pypy*) ITYPE=python ;;
++    node|nodejs) ITYPE=node ;;
++    ruby|perl|php|lua|osascript|rscript|tclsh|groovy|pwsh|powershell) ITYPE=other ;;
++    awk|gawk|mawk|nawk) ITYPE=awk ;;
++  esac
++  if [ -n "$ITYPE" ]; then
++    if [ "${XARGS_SEEN:-0}" = 1 ]; then
++      block "xargs $CB hides the program it runs from policy checks." "Run approved scripts by literal path."
++    fi
++    # Flags that make an interpreter load code from a file before or instead of its program.
++    k=$((ci+1))
++    while [ "$k" -lt "$N" ]; do
++      A="${TOK[$k]}"
++      case "$ITYPE:$CB:$A" in
++        other:ruby:--*) ;;
++        other:ruby:-*r*|other:ruby:-*i*)
++          block "ruby $A requires a library, adds a load path, or edits files in place, outside policy checks." "$ROUTE_EXEC" ;;
++        other:perl:-mlib*|other:perl:-m-lib*)
++          block "perl $A adds a module load path that policy cannot inspect." "$ROUTE_EXEC" ;;
++        other:php:-c*|other:php:*auto_prepend_file*|other:php:*auto_append_file*|other:php:*include_path*)
++          block "php $A makes php load code from a file policy cannot inspect." "$ROUTE_EXEC" ;;
++        node:*:-r|node:*:-r?*|node:*:--require*|node:*:--import*|node:*:--loader*|node:*:--experimental-loader*|node:*:--env-file*)
++          block "node $A preloads code or environment from a file policy cannot inspect." "$ROUTE_EXEC" ;;
++      esac
++      k=$((k+1))
++    done
++    k=$((ci+1))
++    while [ "$k" -lt "$N" ]; do
++      A="${TOK[$k]}"
++      case "$ITYPE:$A" in
++        *:--version|*:--help|*:-version|*:-help|python:-v|node:-v|php:-v|*:-h) INFO=1 ;;
++        *:'<'|*:'>'|*:'>>'|*:[0-9]'>'|*:[0-9]'>>'|*:'&>'|*:'&>>') k=$((k+1)) ;;   # redirect operand
++        *:'<'*|*:'>'*|*:[0-9]'>'*|*:'&>'*) ;;
++        awk:-f) PF="${TOK[$((k+1))]:-}"; PFIDX=$((k+1)); k=$((k+1)) ;;
++        awk:*) ;;
++        source:*) PF="$A"; PFIDX=$k; break ;;
++        shell:-o|shell:+o|shell:--rcfile|shell:--init-file|python:-w|python:-x|node:-r|node:--require|node:--import|node:--loader) k=$((k+1)) ;;
++        shell:--*|python:--*|node:--eval|node:--print) [ "$A" = "--eval" ] || [ "$A" = "--print" ] && INLINE=1 ;;
++        *:-) STDINP=1 ;;
++        shell:-*c*|shell:+*c*) INLINE=1 ;;
++        shell:-*n*) INLINE=1 ;;   # bash -n: syntax check only, nothing executes
++        shell:-*s*) STDINP=1 ;;
++        python:-*c) INLINE=1; break ;;
++        python:-m?*) pymod_check "${A#-m}"; INLINE=1; break ;;
++        python:-*m) pymod_check "${TOK[$((k+1))]:-}"; INLINE=1; break ;;
++        node:-e|node:-p|node:-pe) INLINE=1; break ;;
++        other:-*e*|other:-r|other:-c|other:-command) INLINE=1; break ;;
++        *:-*|*:+*) ;;
++        *) if [ "$INLINE" = 0 ] && [ "$STDINP" = 0 ]; then PF="$A"; PFIDX=$k; fi; break ;;
++      esac
++      k=$((k+1))
++    done
++    if [ -n "$PF" ]; then
++      exec_check "$PF" "$PFIDX"
++    elif [ "$ITYPE" != awk ] && [ "$INLINE" = 0 ] && [ "$INFO" = 0 ]; then
++      # No program file: the program comes from a heredoc (visible, allowed), an input
++      # redirect (checked like a file), or a pipe or terminal (refused, it is not inspectable).
++      HD=0; RIN=""; RINIDX=-1; k=$((ci+1))
++      while [ "$k" -lt "$N" ]; do
++        case "${TOK[$k]}" in
++          '<<'*) HD=1 ;;
++          '<') RIN="${TOK[$((k+1))]:-<}"; RINIDX=$((k+1)) ;;
++          '<'*) RIN="${TOK[$k]#<}"; RINIDX=$k ;;
++        esac
++        k=$((k+1))
++      done
++      if [ "$HD" = 1 ]; then :
++      elif [ -n "$RIN" ]; then exec_check "$RIN" "$RINIDX"
++      else
++        block "$CB would read its program from a pipe, process substitution, or the terminal, which policy cannot inspect." "Run an approved script by literal path, or pass inline code that is visible in the command."
++      fi
++    fi
++  fi
++}
++
++find_cmd_word() {
++  # Find the command word in TOK after assignments and wrappers; sets ci (its index),
++  # and XARGS and XARGS_SEEN when xargs wraps it. Prefix assignments (NAME=value,
++  # NAME+=value) are checked for PATH and code-loading variables. A wrapper named by
++  # absolute system path (/usr/bin/env) counts as the wrapper.
++  local T AN W INENV=0
++  ci=0
++  while [ "$ci" -lt "$N" ]; do
++    T="${TOK[$ci]}"
++    case "$T" in
++      [a-z_]*=*)
++        AN="${T%%=*}"; AN="${AN%+}"
++        case "$AN" in ''|*[!a-z0-9_]*) ;; *) assign_check "$T"; ci=$((ci+1)); continue ;; esac ;;
++    esac
++    if [ "$INENV" = 1 ]; then
++      case "$T" in
++        -u|-c|--unset|--chdir) ci=$((ci+2)); continue ;;
++        -p) path_check "${TOK[$((ci+1))]:-}"; ci=$((ci+2)); continue ;;
++        -*) ci=$((ci+1)); continue ;;
++      esac
++    fi
++    W="$T"; if is_sysbin "$T"; then W="${T##*/}"; fi
++    case "$W" in
++      env) INENV=1; ci=$((ci+1)); continue ;;
++      command|builtin|exec|eval|nohup|time|then|do|else|if|while|until|'!'|'{'|'}'|'$') ci=$((ci+1)); continue ;;
++      nice|timeout|xargs)
++        ci=$((ci+1))
++        while [ "$ci" -lt "$N" ] && is_flag "${TOK[$ci]}"; do ci=$((ci+1)); done
++        if [ "$W" = "timeout" ]; then ci=$((ci+1)); fi
++        if [ "$W" = "xargs" ]; then XARGS=1; XARGS_SEEN=1; fi
++        continue ;;
++    esac
++    break
++  done
++}
++
+ while read -r SEG; do
+   [ -n "$SEG" ] || continue
+   if [ "$SEG" = "$SEP" ]; then EFF_CWD="$CWD"; continue; fi
+@@ -578,37 +930,7 @@ while read -r SEG; do
+     i=$((i+1))
+   done
+ 
+-  # Find the command word after assignments and wrappers.
+-  # Prefix assignments (NAME=value, NAME+=value) are checked for PATH and code-loading
+-  # variables. A wrapper named by absolute system path (/usr/bin/env) counts as the wrapper.
+-  ci=0; INENV=0
+-  while [ "$ci" -lt "$N" ]; do
+-    T="${TOK[$ci]}"
+-    case "$T" in
+-      [a-z_]*=*)
+-        AN="${T%%=*}"; AN="${AN%+}"
+-        case "$AN" in ''|*[!a-z0-9_]*) ;; *) assign_check "$T"; ci=$((ci+1)); continue ;; esac ;;
+-    esac
+-    if [ "$INENV" = 1 ]; then
+-      case "$T" in
+-        -u|-c|--unset|--chdir) ci=$((ci+2)); continue ;;
+-        -p) path_check "${TOK[$((ci+1))]:-}"; ci=$((ci+2)); continue ;;
+-        -*) ci=$((ci+1)); continue ;;
+-      esac
+-    fi
+-    W="$T"; if is_sysbin "$T"; then W="${T##*/}"; fi
+-    case "$W" in
+-      env) INENV=1; ci=$((ci+1)); continue ;;
+-      command|builtin|exec|eval|nohup|time|then|do|else|if|while|until|'!'|'{'|'}'|'$') ci=$((ci+1)); continue ;;
+-      nice|timeout|xargs)
+-        ci=$((ci+1))
+-        while [ "$ci" -lt "$N" ] && is_flag "${TOK[$ci]}"; do ci=$((ci+1)); done
+-        if [ "$W" = "timeout" ]; then ci=$((ci+1)); fi
+-        if [ "$W" = "xargs" ]; then XARGS=1; XARGS_SEEN=1; fi
+-        continue ;;
+-    esac
+-    break
+-  done
++  find_cmd_word
+   [ "$ci" -lt "$N" ] || continue
+   C="${TOK[$ci]}"
+   GIT_SUB="${GIT_SUB:-}"
+@@ -637,7 +959,8 @@ while read -r SEG; do
+     continue
+   fi
+   # After a cd, relative redirect targets in this segment land under the new directory.
+-  if [ "$EFF_CWD" != "$CWD" ]; then check_redirs "$SEG"; fi
++  # With MASK=1 the masked loop below runs this check on the masked segments instead.
++  if [ "$MASK" = 0 ] && [ "$EFF_CWD" != "$CWD" ]; then check_redirs "$SEG"; fi
+ 
+   # Broad recursive deletes.
+   if [ "$C" = "rm" ]; then
+@@ -694,111 +1017,10 @@ while read -r SEG; do
+       K=0; for A in "${ARGS[@]}"; do is_flag "$A" && continue; K=$((K+1)); [ "$K" -gt 1 ] && check_target "$A" "$C"; done ;;
+   esac
+ 
+-  # Program-file execution authority. A file may be executed as a program (directly, by a
+-  # shell, by source or '.', or by an interpreter) only when it is a scripts/ entry in the
+-  # script-authority table, or a control-plane hook or hook test under .claude/hooks/.
+-  # Phase evidence (docs/agent-runs/**), other repository files, the temporary directory,
+-  # and every other location are refused. Standard system binaries may run by absolute path.
++  # Executable locations and interpreters (exec_authority). With MASK=1 these run in the
++  # masked loop below instead, on command words that the shell actually runs.
+   ISSCRIPT=0
+-  CB="${C##*/}"
+-  # A command word containing '/' is a direct execution when it uses an explicit path form
+-  # (/, ./, ../, ~, $), names a scripts/ entry, has a script extension, or names an existing
+-  # file. Other slash-bearing words (regex fragments split out of quoted text, globs over
+-  # non-script files) are not executions. A segment that continues a word starting with a
+-  # command substitution, for example $(dirname x)/run, is not treated as a command word.
+-  DIRECT=0
+-  case "$C" in
+-    '<'*|'>'*|[0-9]'>'*|'&>'*) ;;
+-    /*/..|/*/../*|/..|/../*)
+-      block "Command path '$C' contains a '..' segment, so it cannot use the system-binary allowlist." "$ROUTE_EXEC" ;;
+-    /bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/libexec/*|/usr/local/bin/*|/opt/homebrew/bin/*|\
+-    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*) ;;
+-    /*|./*|../*|'~'*|'$'*|scripts/*) DIRECT=1 ;;
+-    */*.sh|*/*.bash|*/*.zsh|*/*.ksh|*/*.command|*/*.py|*/*.rb|*/*.pl|*/*.js|*/*.mjs|*/*.cjs|*/*.php|*/*.lua|*/*.ps1|*/*.sc) DIRECT=1 ;;
+-    */*)
+-      sc_resolve_rel "$C" "$EFF_CWD"
+-      if [ "$SC_LOC" = "repo" ] && [ -f "$SC_PROJECT_DIR/$SC_REL" ]; then DIRECT=1; fi ;;
+-  esac
+-  if [ "$DIRECT" = 1 ] && ! { [ "$CONT" = 1 ] && [ "$ci" = 0 ]; }; then
+-    exec_check "$C" "$ci"
+-  fi
+-  PF=""; PFIDX=-1; INLINE=0; INFO=0; STDINP=0; ITYPE=""
+-  case "$CB" in
+-    bash|sh|zsh|dash|ksh|fish) ITYPE=shell ;;
+-    source|.) ITYPE=source ;;
+-    python*|pypy*) ITYPE=python ;;
+-    node|nodejs) ITYPE=node ;;
+-    ruby|perl|php|lua|osascript|rscript|tclsh|groovy|pwsh|powershell) ITYPE=other ;;
+-    awk|gawk|mawk|nawk) ITYPE=awk ;;
+-  esac
+-  if [ -n "$ITYPE" ]; then
+-    if [ "${XARGS_SEEN:-0}" = 1 ]; then
+-      block "xargs $CB hides the program it runs from policy checks." "Run approved scripts by literal path."
+-    fi
+-    # Flags that make an interpreter load code from a file before or instead of its program.
+-    k=$((ci+1))
+-    while [ "$k" -lt "$N" ]; do
+-      A="${TOK[$k]}"
+-      case "$ITYPE:$CB:$A" in
+-        other:ruby:--*) ;;
+-        other:ruby:-*r*|other:ruby:-*i*)
+-          block "ruby $A requires a library, adds a load path, or edits files in place, outside policy checks." "$ROUTE_EXEC" ;;
+-        other:perl:-mlib*|other:perl:-m-lib*)
+-          block "perl $A adds a module load path that policy cannot inspect." "$ROUTE_EXEC" ;;
+-        other:php:-c*|other:php:*auto_prepend_file*|other:php:*auto_append_file*|other:php:*include_path*)
+-          block "php $A makes php load code from a file policy cannot inspect." "$ROUTE_EXEC" ;;
+-        node:*:-r|node:*:-r?*|node:*:--require*|node:*:--import*|node:*:--loader*|node:*:--experimental-loader*|node:*:--env-file*)
+-          block "node $A preloads code or environment from a file policy cannot inspect." "$ROUTE_EXEC" ;;
+-      esac
+-      k=$((k+1))
+-    done
+-    k=$((ci+1))
+-    while [ "$k" -lt "$N" ]; do
+-      A="${TOK[$k]}"
+-      case "$ITYPE:$A" in
+-        *:--version|*:--help|*:-version|*:-help|python:-v|node:-v|php:-v|*:-h) INFO=1 ;;
+-        *:'<'|*:'>'|*:'>>'|*:[0-9]'>'|*:[0-9]'>>'|*:'&>'|*:'&>>') k=$((k+1)) ;;   # redirect operand
+-        *:'<'*|*:'>'*|*:[0-9]'>'*|*:'&>'*) ;;
+-        awk:-f) PF="${TOK[$((k+1))]:-}"; PFIDX=$((k+1)); k=$((k+1)) ;;
+-        awk:*) ;;
+-        source:*) PF="$A"; PFIDX=$k; break ;;
+-        shell:-o|shell:+o|shell:--rcfile|shell:--init-file|python:-w|python:-x|node:-r|node:--require|node:--import|node:--loader) k=$((k+1)) ;;
+-        shell:--*|python:--*|node:--eval|node:--print) [ "$A" = "--eval" ] || [ "$A" = "--print" ] && INLINE=1 ;;
+-        *:-) STDINP=1 ;;
+-        shell:-*c*|shell:+*c*) INLINE=1 ;;
+-        shell:-*n*) INLINE=1 ;;   # bash -n: syntax check only, nothing executes
+-        shell:-*s*) STDINP=1 ;;
+-        python:-*c) INLINE=1; break ;;
+-        python:-m?*) pymod_check "${A#-m}"; INLINE=1; break ;;
+-        python:-*m) pymod_check "${TOK[$((k+1))]:-}"; INLINE=1; break ;;
+-        node:-e|node:-p|node:-pe) INLINE=1; break ;;
+-        other:-*e*|other:-r|other:-c|other:-command) INLINE=1; break ;;
+-        *:-*|*:+*) ;;
+-        *) if [ "$INLINE" = 0 ] && [ "$STDINP" = 0 ]; then PF="$A"; PFIDX=$k; fi; break ;;
+-      esac
+-      k=$((k+1))
+-    done
+-    if [ -n "$PF" ]; then
+-      exec_check "$PF" "$PFIDX"
+-    elif [ "$ITYPE" != awk ] && [ "$INLINE" = 0 ] && [ "$INFO" = 0 ]; then
+-      # No program file: the program comes from a heredoc (visible, allowed), an input
+-      # redirect (checked like a file), or a pipe or terminal (refused, it is not inspectable).
+-      HD=0; RIN=""; RINIDX=-1; k=$((ci+1))
+-      while [ "$k" -lt "$N" ]; do
+-        case "${TOK[$k]}" in
+-          '<<'*) HD=1 ;;
+-          '<') RIN="${TOK[$((k+1))]:-<}"; RINIDX=$((k+1)) ;;
+-          '<'*) RIN="${TOK[$k]#<}"; RINIDX=$k ;;
+-        esac
+-        k=$((k+1))
+-      done
+-      if [ "$HD" = 1 ]; then :
+-      elif [ -n "$RIN" ]; then exec_check "$RIN" "$RINIDX"
+-      else
+-        block "$CB would read its program from a pipe, process substitution, or the terminal, which policy cannot inspect." "Run an approved script by literal path, or pass inline code that is visible in the command."
+-      fi
+-    fi
+-  fi
++  [ "$MASK" = 1 ] || exec_authority
+   XARGS_SEEN=0
+ 
+   # Operator fence: approved scripts plus read-only inspection only.
+@@ -815,4 +1037,47 @@ done <<EOF
+ $SEGS
+ EOF
+ 
++# Masked loop (MASK=1 only): redirect targets after a cd, and the executable-location and
++# interpreter rules, judged on the command words of the quote-masked command. Unquoted
++# newlines are segment boundaries here, so each line's command word is judged.
++if [ "$MASK" = 1 ]; then
++  MSEGS="$(split_segs "$MNORM")"
++  if [ "$MNORM_JOIN" != "$MNORM" ]; then
++    MSEGS="$MSEGS
++$SEP
++$(split_segs "$MNORM_JOIN")"
++  fi
++  EFF_CWD="$CWD"
++  while read -r SEG; do
++    [ -n "$SEG" ] || continue
++    if [ "$SEG" = "$SEP" ]; then EFF_CWD="$CWD"; continue; fi
++    CONT=0
++    case "$SEG" in "$CONTM"*) SEG="${SEG#"$CONTM"}"; CONT=1 ;; esac
++    XARGS=0; XARGS_SEEN=0
++    TOK=($SEG)
++    N=${#TOK[@]}
++    [ "$N" -gt 0 ] || continue
++    find_cmd_word
++    [ "$ci" -lt "$N" ] || continue
++    C="${TOK[$ci]}"
++    if [ "$C" = "cd" ]; then
++      D="${TOK[$((ci+1))]:-}"
++      case "$D" in
++        ''|-|'~'*|*'$'*) EFF_CWD="$SC_PROJECT_DIR" ;;
++        /*) EFF_CWD="$D" ;;
++        *) EFF_CWD="${EFF_CWD%/}/$D" ;;
++      esac
++      continue
++    fi
++    if [ "$EFF_CWD" != "$CWD" ]; then check_redirs "$SEG"; fi
++    case "$C" in
++      *"$W3"*)
++        block "Command word '${C//$W3/ }' is a quoted name with spaces or shell metacharacters, which policy cannot inspect." "Run programs by their plain name or literal path. $ROUTE_EXEC" ;;
++    esac
++    exec_authority
++  done <<EOF
++$MSEGS
++EOF
++fi
++
+ exit 0
+diff --git a/.claude/hooks/validate-agent-files.sh b/.claude/hooks/validate-agent-files.sh
+index c2d9c84..c1ec297 100755
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -452,9 +452,16 @@ if [ "$PROBES" = 1 ]; then
+   # The token @PROJ@ in a probe expands to the repository root ($PROJ), so no probe
+   # carries a machine-specific absolute path. Plain prefix/suffix splitting keeps the
+   # expansion literal (no pattern or '&' interpretation) on bash 3.2 and later.
++  # Every token @NL@ expands to a newline, so multi-line commands (heredocs, comments,
++  # newline-separated commands) can be probed from one line.
++  NLC='
++'
+   while IFS='|' read -r EXP AG CMD; do
+     [ -n "$EXP" ] || continue
+     case "$CMD" in *@PROJ@*) CMD="${CMD%%@PROJ@*}$PROJ${CMD#*@PROJ@}" ;; esac
++    while :; do
++      case "$CMD" in *@NL@*) CMD="${CMD%%@NL@*}$NLC${CMD#*@NL@}" ;; *) break ;; esac
++    done
+     probe "$EXP" "$G" Bash "$AG" command "$CMD"
+   done <<'EOF'
+ block||terraform apply
+@@ -688,6 +695,54 @@ allow|domain-engineer|ln -s /tmp/a /tmp/b
+ block||ln -s @PROJ@/docs /private/tmp/sc-link
+ block||cd /tmp && ln -s @PROJ@ sc-link
+ allow||ln -s /tmp/a /tmp/b
++allow|build-engineer|unzip -l modules/core/target/scala-3.3.6/core.jar | awk 'NR>3{print $4}'
++allow|domain-engineer|sbt check 2>&1 | grep -vE '^\[info\] (welcome|loading)' | grep -E "error|==> X|failed" | head -60
++allow|domain-engineer|python3 -c 'import xml.etree.ElementTree as E; r = E.fromstring("<author>Ada Lovelace</author>"); print(r.text)'
++allow|domain-engineer|python3 - <<'EOF'@NL@src = open("modules/core/src/main/scala/scholarchain/core/Ids.scala").read()@NL@print(len(src)) // 2@NL@print([l for l in src.splitlines() if l.strip().startswith("//")])@NL@EOF
++allow|domain-engineer|python3 - <<"EOF"@NL@x = f(1) // a Scala comment > Ada@NL@EOF
++allow|factory-engineer|grep -n "sc_require_json_tool\|python3\|jq" .claude/hooks/lib-policy.sh | head -20
++allow||echo "a > b; c | d" && git log --format='%h > %s' -5
++allow|domain-engineer|cd modules/core && awk 'NR>3{print $4}' src/main/resources/scholarchain-reference.conf
++block||echo 'x'>CLAUDE.md
++block||echo "x">CLAUDE.md
++block||echo 'a b'>>CLAUDE.md
++block||echo 'a b' 2> CLAUDE.md
++block||echo x &> 'CLAUDE.md'
++block||echo x >| "CLAUDE.md"
++block||echo it\'s > CLAUDE.md
++block|domain-engineer|cd modules/hadoop && echo 'a > b' > x.txt
++block|build-engineer|unzip -l modules/core/target/core.jar | awk 'NR>3{print $4}' > CLAUDE.md
++block||awk '{print > "CLAUDE.md"}' docs/agents.md
++block||awk 'BEGIN{system("./docs/agent-runs/x.sh")}'
++block||python3 -c 'import os; os.system("./docs/agent-runs/x.sh")'
++block||perl -e 'print `./docs/agent-runs/x.sh`'
++block||echo "$(echo x > CLAUDE.md)"
++block||echo "`echo x > CLAUDE.md`"
++block||echo "$(./docs/agent-runs/x.sh)"
++block||echo "${x:-$(./docs/agent-runs/x.sh)}"
++block||bash <<EOF@NL@echo x > CLAUDE.md@NL@EOF
++block||bash <<'EOF'@NL@echo x > CLAUDE.md@NL@EOF
++block||sh <<'EOF'@NL@./docs/agent-runs/x.sh@NL@EOF
++block||cat <<EOF@NL@$(echo x > CLAUDE.md)@NL@EOF
++block||cat <<'EOF' > CLAUDE.md@NL@hello@NL@EOF
++block||python3 - <<'EOF' > CLAUDE.md@NL@print(1)@NL@EOF
++block||ls # it's@NL@echo x > CLAUDE.md # '
++block||ls \@NL@# it's@NL@echo x > CLAUDE.md # '
++block||true@NL@./docs/agent-runs/phase-01/hooktest.sh
++block||'./docs/agent-runs/x.sh'
++block||"./docs/agent-runs/x y.sh"
++block||.'/docs/agent-runs/phase-01/hooktest.sh'
++block||te'rr'aform destroy
++block||grep 'terraform apply' docs/agents.md
++block||python3 -c 'print(1)' > CLAUDE.md
++block||find . -name x -exec sh -c 'echo x > CLAUDE.md' \;
++block||xargs -I{} sh -c 'echo {} > CLAUDE.md'
++block||eval 'echo x > CLAUDE.md'
++block||cat docs/agents.md | 'python3'
++block||cat <<'EOF'@NL@x > y@NL@EOF@NL@./docs/agent-runs/x.sh
++block||echo $'it\'s' > CLAUDE.md
++block||echo 'unterminated > CLAUDE.md
++block||cat <<'EOF'@NL@no end > CLAUDE.md
+ EOF
+ 
+   P=guard-paths.sh
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 17ef3b1..8f16f13 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -55,7 +55,7 @@ A subagent's report reaches the orchestrator before its SubagentStop hook runs,
+ - An agent asked to change another owner's artifact declines and names the owner. Hooks deny writes outside the writer's territory.
+ - Reviewers never write. Infrastructure authors never apply. Deployment operators never author.
+ - No agent approves its own work. Constitutional changes need human ratification and a fresh session.
+-- A refusal by a hook, a permission rule, or the permission classifier ends that line of work. The agent reports `STATUS: BLOCKED-ON` with the verbatim refusal and the policy owner, and never retries the same intent in another form, even when it believes the refusal is a false positive. Work orders never instruct an agent to work around a refusal. See control rule 12 in `docs/agents.md`.
++- A refusal by a hook, a permission rule, or the permission classifier ends that line of work. The agent reports `STATUS: BLOCKED-ON` with the verbatim refusal and the policy owner, and never retries the same intent in another form, even when it believes the refusal is a false positive. Using the designated tool for an action (the `Read`, `Write`, or `Edit` tool for reading, creating, or editing a file) is not a workaround; retrying a refused intent through any other route is. Work orders never instruct an agent to work around a refusal. See control rule 12 in `docs/agents.md`.
+ - Artifact work goes only to the roster agents defined in `.claude/agents/` and listed in `docs/agents.md`. Claude Code built-in agent types (such as `general-purpose`, `claude`, `Explore`, and `Plan`) and any unknown agent type are not roster agents: built-in agent types never do artifact work, and hooks deny them every repository write.
+ - Only scripts listed in the script-authority table, plus the control-plane hooks and hook tests under `.claude/hooks/`, may be executed. Phase evidence under `docs/agent-runs/**` is never executable.
+ 
+diff --git a/docs/agents.md b/docs/agents.md
+index 3028e94..f8ff3eb 100644
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -23,7 +23,7 @@ This file is constitutional. It is owned by `factory-engineer` and takes effect
+ 9. A blocked agent returns `STATUS: BLOCKED-ON` with evidence and the required owner. The orchestrator routes the dependency, validates the repair, and reruns the blocked agent in a fresh context.
+ 10. No agent approves its own work.
+ 11. A subagent's final report reaches the orchestrator before its SubagentStop hook runs, so the stop hook's refusal can arrive too late (evidence: `docs/agent-runs/phase-02/work-order-05-probe-result.md`, `docs/agent-runs/phase-02/work-order-06-probe-result.md`). Before accepting `STATUS: COMPLETE` from any agent that changed source or build files, the orchestrator confirms `.claude/.last-test-run` is newer than every changed file, or runs `sbt check` itself. Otherwise the result is treated as `FAILED` and routed back to the owner. Source or build files are exactly the set `verify-tests-ran.sh` records: `*.scala`, `*.sc`, `*.sbt`, `*.java`, `build.sbt`, `project/**`, `modules/**`, `tests/**`, `prompts/**`, and `.scalafmt.conf`. The main-session Stop hook backs this rule mechanically (see the hooks table and known limitation 13).
+-12. **Refusals end that line of work.** When a hook, a permission rule, or the Claude Code permission classifier refuses a tool call, the agent stops pursuing that intent. It returns `STATUS: BLOCKED-ON` with the verbatim refusal message and names the owner who can change the policy (`factory-engineer` and the human for hooks, permissions, and settings). The agent never retries the same intent in another form: no rewording, renaming, re-encoding, quoting changes, splitting the command, switching tools, shells, or interpreters, and no reproducing a refused script's logic inline. A refusal the agent believes is a false positive is still reported, not worked around. Correcting a genuine mistake in the agent's own command (for example a typo or a wrong path) and running an unrelated command are allowed; retrying the blocked intent is not. Work orders never instruct an agent to work around a refusal, run a refused check inline, or iterate on rewrites after a refusal. Evidence: `docs/agent-runs/phase-03/work-order-08-report.md`.
++12. **Refusals end that line of work.** When a hook, a permission rule, or the Claude Code permission classifier refuses a tool call, the agent stops pursuing that intent. It returns `STATUS: BLOCKED-ON` with the verbatim refusal message and names the owner who can change the policy (`factory-engineer` and the human for hooks, permissions, and settings). The agent never retries the same intent in another form: no rewording, renaming, re-encoding, quoting changes, splitting the command, switching to another shell, interpreter, or tool that is not the designated tool for the action, and no reproducing a refused script's logic inline. Using the designated tool for an action is not a workaround: the `Read` tool reads files, the `Write` tool creates them, and the `Edit` tool edits them (known limitation 1 recommends these tools), so performing that action with its designated tool is allowed, including after a shell command for the same action was refused. The designated tool's own hooks still apply, and if they refuse, that line of work ends. Retrying a refused intent through any other route remains forbidden. A refusal the agent believes is a false positive is still reported, not worked around. Correcting a genuine mistake in the agent's own command (for example a typo or a wrong path) and running an unrelated command are allowed; retrying the blocked intent is not. Work orders never instruct an agent to work around a refusal, run a refused check inline, or iterate on rewrites after a refusal. Evidence: `docs/agent-runs/phase-03/work-order-08-report.md`; designated-tool clarification: `docs/agent-runs/phase-04/rulings-01.md` (items 1 and 3).
+ 
+ ## Artifact ownership table
+ 
+@@ -254,7 +254,7 @@ Version pinning: every server is pinned to an exact release. Docker images are p
+ 
+ | Hook | Event and matcher | Policy |
+ |---|---|---|
+-| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. |
++| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Finds redirect targets and the command words judged by the executable-location and interpreter rules on a quote-masked copy of the command, in which text inside quoted strings and quoted heredoc bodies cannot form a redirect or a command word and each unquoted line is its own command (see known limitations 1, 3, and 10). Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. |
+ | `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. |
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+ | `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. On SubagentStop it judges only that agent's edits. On the main-session Stop it judges the union of every agent's recorded edits in the session: an existing file is stale when it is newer than the marker, and a recorded file that no longer exists is stale only when the edits file that recorded it is newer than the marker, so a later passing `sbt check` covers both. Stale files get the same treatment as the agent's own: the `BLOCKED-ON` or `FAILED` escape, then `sbt check` when `sbt` is on PATH, otherwise a refusal that tells the orchestrator to treat the subagent result as `FAILED`. When `stop_hook_active` is true and only subagent edits are stale, it allows the stop with a warning so it cannot loop; the orchestrator's own stale edits keep blocking. |
+@@ -269,9 +269,9 @@ Naming constraint: the secret-path guard treats any directory named `secrets/` o
+ 
+ Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitations 13 and 14 were accepted in Phase 2 on 2026-11-12. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
+ 
+-1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the `Grep` tool to search for such text, and the `Write` or `Edit` tool to create files containing it.
++1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the `Grep` tool to search for such text, and the `Write` or `Edit` tool to create files containing it (control rule 12: this is the designated route, not a workaround). One class of false positive is narrowed: redirect targets, and the command words judged by the executable-location and interpreter rules, are found on a quote-masked copy of the command. In it, every space, tab, newline, `;`, `&`, `|`, `<`, `>`, `(`, and `)` inside a single-quoted, `$'...'`, or double-quoted string, or in the body of a heredoc whose delimiter is quoted (`<<'EOF'`, `<<"EOF"`, `<<\EOF`), becomes an inert byte, and all other characters stay, so `awk 'NR>3{print $4}'`, `grep -E "==> X"`, `python3 -c '...<a>Ada</a>...'`, and a `//` comment in `python3 - <<'EOF'` are no longer read as redirects or programs. A redirect outside the quotes, including one glued to a closing quote (`echo 'x'>file`), is still checked. Every other rule, including the mention rule above, still matches the unmasked text. Masking is off, and the earlier behavior applies, when `python3` is unavailable; when the command cannot be parsed (an unterminated quote or heredoc); when it has an unquoted backtick, `((`, or `$[`; when a double-quoted string holds `$(`, `${`, or a backtick; for `deploy-engineer` and `incident-responder`; and when a word that runs a string as shell code appears (a shell, `eval`, `source`, `.`, `trap`, `watch`, `script`, `flock`, `su`, `ssh`, `parallel`, `tmux`, `screen`, `expect`, `busybox`, or `env -S`), so `-c` strings and heredocs into a shell stay code. A quoted string or quoted heredoc body that names a process or code API (`system`, `popen`, `subprocess`, `spawn`, `exec`, `shell`, `eval`, `child_process`, `getoutput`, `getline`, `invoke`, `start-process`, `%x`, `qx`, or a backtick) is not masked, nor is an awk program with `|` or a `print` redirect. Unquoted heredoc bodies, which the shell expands, are never masked, so text in them is still read as before; use a quoted delimiter for data. Comments are not masked. A quoted command name with spaces or metacharacters (`"./x y.sh"`) is refused. Remaining false positives include all text-matching rules other than redirects and executable locations, for example `rm`, `tee`, or `git` inside a quoted pattern, awk programs that contain `|` (even inside a regular expression), and every command where masking is off. Evidence: `docs/agent-runs/phase-04/rulings-01.md` (item 3).
+ 2. **Shell-only edits are not recorded by the stop hook.** `verify-tests-ran.sh` records source edits made through `Write`, `Edit`, and `MultiEdit`. A file changed only through a shell command does not make that agent's test marker stale.
+-3. **Shell ownership checks are heuristic.** `guard-dangerous.sh` checks redirect targets, `tee`, and the operands of `rm`, `mv`, `cp`, `touch`, `mkdir`, `ln`, and `chmod` against the ownership map. It blocks `sed -i`, `perl -i`, `patch`, `ed`, and `dd`. Operands that land in the temporary directory are judged by their physical location at the moment the hook runs (see the path rules above). Writes made by other programs, for example a script or interpreter writing files, are not seen, and neither is a link that such a program creates earlier in the same command. `cd` is tracked only within a single command; `pushd` is not tracked. The `guard-paths.sh` fence on file tools and `code-reviewer`'s ownership audit of every diff remain the main controls.
++3. **Shell ownership checks are heuristic.** `guard-dangerous.sh` checks redirect targets, `tee`, and the operands of `rm`, `mv`, `cp`, `touch`, `mkdir`, `ln`, and `chmod` against the ownership map. It blocks `sed -i`, `perl -i`, `patch`, `ed`, and `dd`. Redirect targets are found on the quote-masked command (limitation 1), so a `>` inside quoted text is not a redirect; a quoted target is judged as one word, with each masked character kept as an inert byte. An awk program's own `print > file` is still checked because such programs are not masked, but writes made by inline interpreter code, for example `python3 -c 'open("x","w")'`, are not seen, and a `>` in a quoted string that inline code later hands to a shell without naming a listed process API is no longer read as a redirect. Operands that land in the temporary directory are judged by their physical location at the moment the hook runs (see the path rules above). Writes made by other programs, for example a script or interpreter writing files, are not seen, and neither is a link that such a program creates earlier in the same command. `cd` is tracked only within a single command; `pushd` is not tracked. The `guard-paths.sh` fence on file tools and `code-reviewer`'s ownership audit of every diff remain the main controls.
+ 4. **Directories named `secrets/` or `.secrets/` are treated as secret material.** Reads and writes under them are denied for every agent, so source directories must use other names (see the naming constraint above).
+ 5. **The main session may write only `docs/agent-runs/**`,** excluding the human-owned `human-gate.md` and `commit.txt`. Every other write must be delegated to the owning subagent. The human edits human-owned files directly.
+ 6. **Test-currency checks rely on file timestamps.** The stop hook compares modification times against `.claude/.last-test-run`. Before `build.sbt` exists it only warns. Without `sbt` on PATH it blocks until the agent runs the tests itself or reports `BLOCKED-ON` or `FAILED`.
+@@ -299,6 +299,8 @@ Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitati
+     - `PATH` changed without an assignment token, for example `read -r PATH <<< ...` or `printf -v PATH ...`, and, under zsh, `hash name=path; name`;
+     - a symbolic link created in the same command as a build-scratch write, for example `ln -s modules/hadoop target; echo x > target/...`, which passes because `target` does not yet exist when the hook runs. Only links that exist when the hook runs are detected.
+ 
++    Command words are taken from the quote-masked command (limitation 1) whenever masking is on: words inside quoted strings and quoted heredoc bodies are not command words, a quoted command name with spaces or metacharacters is refused, and each unquoted line is judged as its own command, so `true` followed by a newline and `./docs/agent-runs/x.sh` is refused. When masking is off, command words come from the unmasked text as before, where a newline is not a command boundary: a program named at the start of a later line, for example after a line that holds `"${HOME}"`, is not judged by the executable-location rules. The process-API exception keeps quoted inline code that names `system`, `exec`, `spawn`, `popen`, `subprocess`, and similar APIs visible as before, but inline code that runs a program file without naming one of them is not seen (see the inline-code items above).
++
+     A slash-bearing command word without an explicit path form (`/`, `./`, `../`, `~`, `$`), a `scripts/` prefix, or a script extension is checked only when the file already exists. Bare shells reading a pipe and shells under `xargs` are refused outright. `env -S` strings are checked only when the string is a separate argument: quote removal turns `env -S 'PATH=dir cmd'` into ordinary tokens, so the `PATH` assignment and the command word are checked. An attached string such as `env -S'PATH=dir:... cmd'` loses its ASCII quotes during normalization, so `cmd` still becomes a separate command word and is checked; only the `PATH=dir:...` assignment attached to `-S` forms a single `-S...` option token that is skipped, so that assignment escapes the `PATH` rule. The `python -m` allowlist and the `PATH` rule deliberately refuse some ordinary uses, for example `python3 -m pip`, `python3 -m http.server`, and `PATH=$HOME/.local/bin:$PATH`.
+ 11. **Unicode normalization covers a fixed character list.** Covered quote-like characters: U+2018, U+2019, U+201A, U+201B, U+201C, U+201D, U+201E, U+201F, U+2032, U+2033, U+2035, U+2036, U+2039, U+203A, U+00AB, U+00BB, U+00B4, U+02B9, U+02BA, U+02BB, U+02BC, U+02C8, U+FF02, U+FF07, U+FF40, U+300C, U+300D, U+301D, U+301E, U+301F. Unicode spaces become spaces and zero-width characters are deleted. Look-alike letters (for example fullwidth or Cyrillic letters) are not normalized; bash does not run them as the ASCII command either.
+ 12. **A broken agent roster blocks every subagent write, including the repair.** `sc_in_roster` reads the agent-roster block in `docs/agents.md`. If that block cannot be parsed (missing markers, a damaged fence, or a deleted file), the roster check fails for every agent type, including `factory-engineer`. `sc_can_write` then denies the write as a non-roster write before it reaches the `factory-engineer` repair fallback (`SC_FACTORY_PATHS` in `lib-policy.sh`), and the build-scratch exception is denied too. The hooks fail closed, so this is a liveness gap, not a security gap. `factory-engineer` cannot repair `docs/agents.md` through Claude Code, and the human must repair the roster block by hand and then run `bash .claude/hooks/validate-agent-files.sh`. The orchestrator identity does not depend on the roster, so the orchestrator can still write `docs/agent-runs/**` while the ownership map parses.

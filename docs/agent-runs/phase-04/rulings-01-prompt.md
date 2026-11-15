@@ -1,0 +1,7 @@
+Rulings on work order 01:
+
+The Edit-tool switch was acceptable. The Edit tool is the designated way to edit files, not a workaround.
+Missing IDs: domain-engineer computes them with the project’s own ID functions (in a test or a test helper), freezes the examples, and reports the values. I will cross-check them independently.
+Pause the chain and fix the guard false positives first. Use the factory-engineer agent to fix guard-dangerous.sh so that text inside quoted strings, grep/awk/sed patterns, and heredoc bodies is not treated as redirects or commands. Cover the specific cases: NR>3, ==> X, >Ada inside a quoted XML string, and // comments in heredocs. Add each as an allow probe, and confirm that every existing block probe still blocks (no real redirect or command may become allowed). Also clarify rule 12: using the designated tool for an action (such as the Edit tool for file edits) is not a workaround. Edit tool only; run the validator and hook tests. Then run a code-reviewer pass scoped to these changes, checking specifically that no existing protection was weakened.
+Team cap: remove the rule that teams over 500 produce no pairs. Every team with two or more authors is expanded into pairs, as the work order requires; large teams are only counted and reported, with the threshold kept in configuration for reporting.
+After the guard fix is reviewed, stop. I will ratify it and restart the session before the domain-engineer repair.

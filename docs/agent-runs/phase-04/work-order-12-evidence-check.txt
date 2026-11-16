@@ -1,0 +1,21 @@
+Orchestrator verification for work order 12 (control rule 11; rulings-09 item 1: plain `sbt -batch check`)
+
+Command: cd /Users/zaidhaidry/ScholarChain && sbt -batch check   (run as a background task by the orchestrator; no redirect, pipe, or filter)
+Exit code: 0
+Completed: Nov 15, 2026, 8:56:40 PM, total time 630 s
+Lines from the output (extracted after completion with grep over the task output file):
+[info] verifyLedger: 44 dependency declarations pinned; ledger mirrors consistent
+[info] verifyLedger: resolved scala-library 2.13.16 (ceiling 2.13.16)
+[info] Passed: Total 99, Failed 0, Errors 0, Passed 99      (entity resolution)
+[info] Passed: Total 322, Failed 0, Errors 0, Passed 322    (core)
+[info] Passed: Total 87, Failed 0, Errors 0, Passed 87      (hadoop)
+[info] Passed: Total 4, Failed 0, Errors 0, Passed 4        (contracts)
+[info] Passed: Total 40, Failed 0, Errors 0, Passed 40      (adversarial)
+[info] markTestRun: updated /Users/zaidhaidry/ScholarChain/.claude/.last-test-run
+[success] Total time: 630 s (0:10:30.0), completed Nov 15, 2026, 8:56:40 PM
+
+Marker: 2026-11-16T02:57:23.279793Z sbt check: tests passed
+Source or build files newer than the marker (modules, tests, project, build.sbt, .scalafmt.conf; *.scala, *.sbt, *.java, *.sc): none
+Full log not archived (about 57 MB, mostly Hadoop DEBUG output from the cross-module test projects).
+
+Note: test-engineer's work order 16 agent and entity-resolution-engineer's work order 15 agent each produced a "stalled" notification after delivering their reports; no source file is newer than this passing check.

@@ -560,6 +560,38 @@ object IdentifierLink:
   given ReadWriter[IdentifierLink] = JsonSupport.versioned(RecordKind.IdentifierLink, macroRW)
 
 /**
+ * One topic assignment observed on one source work record (Phase 4 repair, rulings-10 item 1). It
+ * keeps the work-to-topic link that neither [[WorkRecord]] nor [[Topic]] carries, so merging topic
+ * entities never loses which works name a topic.
+ *
+ * @param linkId
+ *   follows [[WorkTopicLinkId]]
+ * @param workId
+ *   the work's [[WorkId]]
+ * @param topicId
+ *   the topic's [[NamespacedId]], the same value as the matching [[Topic.topicId]] (for example
+ *   `openalex:T10471`)
+ * @param score
+ *   the source's assignment score, when the source gives one. Range: the closed unit interval
+ *   `[0, 1]` (OpenAlex topic scores lie in `0..1`); NaN and infinities are rejected
+ * @param provenance
+ *   `sourceDataset` and `sourceRecordId` name the source work record the topic was found on;
+ *   `policyVersion` is required (see [[PolicyVersion]])
+ */
+@allowUnknownKeys(false)
+final case class WorkTopicLink(
+    schemaVersion: String,
+    linkId: String,
+    workId: String,
+    topicId: String,
+    score: Option[Double],
+    provenance: Provenance
+) extends Versioned
+
+object WorkTopicLink:
+  given ReadWriter[WorkTopicLink] = JsonSupport.versioned(RecordKind.WorkTopicLink, macroRW)
+
+/**
  * A malformed or unsupported input record, written to the versioned reject output instead of being
  * dropped. The reason codes and their meanings belong to the producing stage.
  *

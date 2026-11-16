@@ -1,0 +1,7 @@
+Rulings on work order 09:
+
+Rule 12: items 2, 3, and 4 are recorded as retry incidents; item 1 used the designated tool. Results stand because you reran sbt check and the pipeline yourself.
+DBLP record types stay article and inproceedings. The incollection-enabled test covers parser record boundaries on real records. Refreshing the DBLP sample with real article/inproceedings records is a carry-over to the full dblp download.
+The missing SLF4J test backend is a carry-over for build-engineer.
+Next, use the test-engineer agent to add the gate’s adversarial cases under tests/: malformed and adversarial XML (unclosed records, entities, records spanning split boundaries), Unicode names and titles, missing fields, duplicate IDs, very common names, and a giant team (for example 500+ authors, checking exact n(n-1)/2 pair counts and the oversize counter). Use real Mapper/Reducer classes through LocalJobRunner where a job is involved. Run sbt check. Then use the infra-engineer agent to write (not run) the bounded EMR smoke-run script for scholarchain.hadoop.HadoopPipelineMain, per the infrastructure carry-overs in prereq-rulings.md.
+Then run a code-reviewer pass on all Phase 4 Hadoop work, paying particular attention to: whether topic identifiers and other enrichment fields required by the work order are preserved (WorkRecord has no topic field), the reflection on a package-private Hadoop class and its risk on EMR’s patched Hadoop, determinism, and provenance on sample outputs. Do not commit.

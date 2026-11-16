@@ -1,0 +1,23 @@
+Orchestrator verification for work order 28 (control rule 11; rulings-09 item 1; rulings-11 item 3: output read with the Read tool)
+
+1. First `sbt -batch check` after work order 25 (completed 2026-11-15 23:09:28, exit 1): `adversarialTests / Test / compileIncremental` failed, 6 type errors at tests/adversarial/.../AdversarialSupport.scala:67-72 (old PipelineRun constructor). Routed to test-engineer as work order 27 (regression from the repair).
+
+2. `sbt -batch check` after work orders 25, 26, 27 (background task, completed 2026-11-15 23:31:46, exit 0, 688 s). Lines read:
+[info] verifyLedger: 44 dependency declarations pinned; ledger mirrors consistent
+[info] verifyLedger: resolved scala-library 2.13.16 (ceiling 2.13.16)
+[info] Passed: Total 101, Failed 0, Errors 0, Passed 101      (entity resolution)
+[info] Passed: Total 348, Failed 0, Errors 0, Passed 348      (core)
+[info] Passed: Total 106, Failed 0, Errors 0, Passed 106      (hadoop)
+[info] Passed: Total 45, Failed 0, Errors 0, Passed 45        (adversarial)
+[info] Passed: Total 4, Failed 0, Errors 0, Passed 4          (contracts)
+[info] markTestRun: updated /Users/zaidhaidry/ScholarChain/.claude/.last-test-run
+[success] Total time: 688 s (0:11:28.0), completed Nov 15, 2026, 11:31:46 PM
+Marker: 2026-11-16T05:31:56.843648Z sbt check: tests passed
+Source or build files newer than the marker: none.
+
+3. Local bounded pipeline `sbt -batch "hadoop/Test/runMain scholarchain.hadoop.LocalBoundedPipeline --run-id local-p4-001"`: success, 39 s, 11:32:58 PM. Output: work-order-28-orchestrator-pipeline-run.txt.
+- Stdout: RUN_ID=run-5ac532a0065fe7e6214f1f5590b6ea1d, RUN_ID_SOURCE=derived, RUN_ROOT, RUN_MANIFEST, RUN_INDEX lines printed before the jobs.
+- Same run ID as the work order 24 run: commit (f575642…), dirty flag (true), code and ER versions, and configuration are unchanged; a dirty tree is not distinguished (carry-over, rulings-10 "jar provenance beyond the commit hash").
+- Index entry target/local-pipeline/_run-index/label=local-p4-001/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json: hadoop-run-index-v1, runIdSource derived, commit f575642e3433a35f2c55009a134a76b98511a5e4, dirty true.
+- Manifest <run root>/_run-manifest.json: hadoop-run-manifest-v1, runIdSource derived, manifestRunId = runId, record policy version hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2, inputs (8 repository-relative sample paths), parameters with build identity, four ER versions, every hadoop.* value, reducers, snapshots, nonce local-p4-001.
+- Counters unchanged: J07 INPUT 941, ACCEPTED 940, DUPLICATE 1; work-topic-links 12; rejects none; max team 17; largest pair expansion 136; largest blocking group 4/4.

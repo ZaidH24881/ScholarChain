@@ -3,6 +3,10 @@
 .env*
 *.pem
 *.key
+# Local developer configuration (for example smoke-test configs). Matches only
+# names ending in .dev.conf, so *.example.conf and
+# scripts/config/bounded-pipeline.inputs.conf stay tracked.
+*.dev.conf
 
 # --- Claude Code local and generated state ---
 .claude/.last-test-run

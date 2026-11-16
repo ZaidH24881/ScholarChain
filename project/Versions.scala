@@ -52,8 +52,11 @@ object Versions {
   val emrRelease = "emr-spark-8.0.0"
 
   /**
-   * The Scala 2.13 standard library the EMR release ships. Job jars never bundle scala-library;
-   * `verifyLedger` fails if any project resolves a scala-library newer than this value.
+   * The Scala 2.13 standard library on the EMR release's Spark classpath. The Spark job jar
+   * excludes scala-library and relies on Spark's copy. The Hadoop job jar bundles scala-library
+   * unshaded, because the release guide does not say the YARN MapReduce classpath provides it; its
+   * `assembly` fails unless the bundled copy is no newer than this value. `verifyLedger` fails if
+   * any project resolves a scala-library newer than this value.
    */
   val scalaLibraryCeiling = "2.13.16"
 

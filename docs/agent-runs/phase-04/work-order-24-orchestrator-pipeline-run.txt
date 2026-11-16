@@ -1,0 +1,614 @@
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10615 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[info] running (fork) scholarchain.hadoop.LocalBoundedPipeline --run-id local-p4-001
+[error] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[error] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[error] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] === ScholarChain Hadoop pipeline summary ===
+[info] run label         : local-p4-001
+[info] run ID            : run-5ac532a0065fe7e6214f1f5590b6ea1d
+[info] dataset snapshot  : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[info] run root          : file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[info] Job graph (execution order):
+[info]   1. j01-dblp-extract         map tasks (input splits) = 2, reducers (partitions) = 4 [hadoop.reducers.dblp-extract]
+[info]   2. j02-source-normalize     map tasks (input splits) = 5, reducers (partitions) = 4 [hadoop.reducers.source-normalize]
+[info]   3. j03-identifier-extract   map tasks (input splits) = 6, reducers (partitions) = 4 [hadoop.reducers.identifier-extract]
+[info]   4. j04-blocking             map tasks (input splits) = 5, reducers (partitions) = 8 [hadoop.reducers.blocking]
+[info]   5. j05-candidate-features   map tasks (input splits) = 8, reducers (partitions) = 8 [hadoop.reducers.candidate-features]
+[info]   6. j06-team-expansion       map tasks (input splits) = 5, reducers (partitions) = 8 [hadoop.reducers.team-expansion]
+[info]   7. j07-export               map tasks (input splits) = 55, reducers (partitions) = 4 [hadoop.reducers.export]
+[info] --- 1. j01-dblp-extract ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/dblp/dblp-2026-11-01-excerpt.xml
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/dblp/dblp-synthetic-types.xml
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/author-mentions  (6)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/identifier-observations  (8)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/venue-observations  (2)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works  (2)
+[info]   outcomes: ACCEPTED 2 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 7 = 9; INPUT_RECORDS = 9 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 5992877
+[info]       FILE_BYTES_WRITTEN = 9233272
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 0
+[info]       COMBINE_OUTPUT_RECORDS = 0
+[info]       COMMITTED_HEAP_BYTES = 1479540736
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 5
+[info]       MAP_INPUT_RECORDS = 9
+[info]       MAP_OUTPUT_BYTES = 12567
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 2898
+[info]       MAP_OUTPUT_RECORDS = 2
+[info]       MERGED_MAP_OUTPUTS = 8
+[info]       REDUCE_INPUT_GROUPS = 2
+[info]       REDUCE_INPUT_RECORDS = 2
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 2898
+[info]       SHUFFLED_MAPS = 8
+[info]       SPILLED_RECORDS = 4
+[info]       SPLIT_RAW_BYTES = 297
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 6031
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       DBLP_FILTERED_BY_RECORD_TYPE = 7
+[info]       DBLP_RECORD_TYPE_article = 1
+[info]       DBLP_RECORD_TYPE_incollection = 5
+[info]       DBLP_RECORD_TYPE_inproceedings = 1
+[info]       DBLP_RECORD_TYPE_proceedings = 1
+[info]       DBLP_RECORD_TYPE_www = 1
+[info]       MALFORMED_IDENTIFIER_DROPPED = 1
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 2
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 0
+[info]       OUT_OF_SCOPE = 7
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       author-mentions = 6
+[info]       identifier-observations = 8
+[info]       venue-observations = 2
+[info]       works = 2
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 2
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 0
+[info]       EMITTED_PAIRS = 0
+[info]       INPUT_RECORDS = 9
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info] --- 2. j02-source-normalize ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/openalex/works.jsonl
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/openalex/authors.jsonl
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/crossref/works.jsonl
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/orcid/0000-0001-5022-4000.xml
+[info]     file:/Users/zaidhaidry/ScholarChain/datasets/samples/orcid/0000-0001-5045-1000.xml
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/author-mentions  (70)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/identifier-observations  (162)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/institution-observations  (26)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/topic-observations  (12)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/venue-observations  (6)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/work-topic-links  (12)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works  (8)
+[info]   outcomes: ACCEPTED 12 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 12; INPUT_RECORDS = 12 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 19326080
+[info]       FILE_BYTES_WRITTEN = 28078372
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 0
+[info]       COMBINE_OUTPUT_RECORDS = 0
+[info]       COMMITTED_HEAP_BYTES = 2645557248
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 5
+[info]       MAP_INPUT_RECORDS = 12
+[info]       MAP_OUTPUT_BYTES = 177752
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 24679
+[info]       MAP_OUTPUT_RECORDS = 12
+[info]       MERGED_MAP_OUTPUTS = 20
+[info]       REDUCE_INPUT_GROUPS = 12
+[info]       REDUCE_INPUT_RECORDS = 12
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 24679
+[info]       SHUFFLED_MAPS = 20
+[info]       SPILLED_RECORDS = 24
+[info]       SPLIT_RAW_BYTES = 1461
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 0
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       ORCID_INGESTION_DROPPED_ELEMENTS = 8
+[info]       ORGANIZATION_ID_SOURCE_UNSUPPORTED = 1
+[info]       ORGANIZATION_WITHOUT_SUPPORTED_ID = 1
+[info]       WORK_TOPIC_LINKS_EMITTED = 12
+[info]       WORK_WITHOUT_AUTHORS = 1
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 12
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 0
+[info]       OUT_OF_SCOPE = 0
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       author-mentions = 70
+[info]       identifier-observations = 162
+[info]       institution-observations = 26
+[info]       topic-observations = 12
+[info]       venue-observations = 6
+[info]       work-topic-links = 12
+[info]       works = 8
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 12
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 0
+[info]       EMITTED_PAIRS = 0
+[info]       INPUT_RECORDS = 12
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info] --- 3. j03-identifier-extract ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/identifier-observations
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/identifier-observations
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-join-keys  (123)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-links  (150)
+[info]   outcomes: ACCEPTED 150 + DUPLICATE 20 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 170; INPUT_RECORDS = 170 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 32184728
+[info]       FILE_BYTES_WRITTEN = 47489539
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 0
+[info]       COMBINE_OUTPUT_RECORDS = 0
+[info]       COMMITTED_HEAP_BYTES = 3655335936
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 6
+[info]       MAP_INPUT_RECORDS = 170
+[info]       MAP_OUTPUT_BYTES = 312407
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 31173
+[info]       MAP_OUTPUT_RECORDS = 510
+[info]       MERGED_MAP_OUTPUTS = 24
+[info]       REDUCE_INPUT_GROUPS = 404
+[info]       REDUCE_INPUT_RECORDS = 510
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 31173
+[info]       SHUFFLED_MAPS = 24
+[info]       SPILLED_RECORDS = 1020
+[info]       SPLIT_RAW_BYTES = 1934
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 9607
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       JOIN_KEYS = 123
+[info]       JOIN_KEYS_SHARED_BY_SUBJECTS = 18
+[info]       SAME_RECORD_DUPLICATES_COLLAPSED = 20
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 150
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 20
+[info]       OUT_OF_SCOPE = 0
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       identifier-join-keys = 123
+[info]       identifier-links = 150
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 150
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 20
+[info]       EMITTED_PAIRS = 0
+[info]       INPUT_RECORDS = 170
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info] --- 4. j04-blocking ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking/candidate-blocks  (345)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking/stats  (16)
+[info]   outcomes: ACCEPTED 10 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 10; INPUT_RECORDS = 10 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 56605836
+[info]       FILE_BYTES_WRITTEN = 84463768
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 1622
+[info]       COMBINE_OUTPUT_RECORDS = 1589
+[info]       COMMITTED_HEAP_BYTES = 5166333952
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 6
+[info]       MAP_INPUT_RECORDS = 10
+[info]       MAP_OUTPUT_BYTES = 1212903
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 115602
+[info]       MAP_OUTPUT_RECORDS = 1622
+[info]       MERGED_MAP_OUTPUTS = 40
+[info]       REDUCE_INPUT_GROUPS = 446
+[info]       REDUCE_INPUT_RECORDS = 1589
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 115602
+[info]       SHUFFLED_MAPS = 40
+[info]       SPILLED_RECORDS = 3178
+[info]       SPLIT_RAW_BYTES = 1517
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 10776
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       BLOCKS_AUTHOR_MENTION = 422
+[info]       BLOCKS_WORK = 24
+[info]       BLOCK_KEY_EMISSIONS_AUTHOR_MENTION = 775
+[info]       BLOCK_KEY_EMISSIONS_WORK = 36
+[info]       BLOCK_MEMBERSHIPS = 811
+[info]       COMPARED_PAIRS = 394
+[info]       SINGLETON_BLOCKS = 101
+[info]       UNCOMPARED_PAIRS_ACROSS_SUB_BLOCKS = 0
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 10
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 0
+[info]       OUT_OF_SCOPE = 0
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       candidate-blocks = 345
+[info]       stats = 16
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 345
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 0
+[info]       EMITTED_PAIRS = 0
+[info]       INPUT_RECORDS = 10
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info]   maxima (largest over 16 task-local values):
+[info]     MAX_BLOCK_AFTER_SPLIT = 4 (AUTHOR_MENTION rbk-v2:coa:langou|j|bindel|d)
+[info]     MAX_BLOCK_BEFORE_SPLIT = 4 (AUTHOR_MENTION rbk-v2:coa:langou|j|bindel|d)
+[info] --- 5. j05-candidate-features ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking/candidate-blocks
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j05-candidate-features
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j05-candidate-features/match-candidates  (41)
+[info]   outcomes: ACCEPTED 333 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 12 = 345; INPUT_RECORDS = 345 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 90219714
+[info]       FILE_BYTES_WRITTEN = 131372493
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 0
+[info]       COMBINE_OUTPUT_RECORDS = 0
+[info]       COMMITTED_HEAP_BYTES = 8002732032
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 8
+[info]       MAP_INPUT_RECORDS = 345
+[info]       MAP_OUTPUT_BYTES = 446471
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 53108
+[info]       MAP_OUTPUT_RECORDS = 382
+[info]       MERGED_MAP_OUTPUTS = 64
+[info]       REDUCE_INPUT_GROUPS = 41
+[info]       REDUCE_INPUT_RECORDS = 382
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 53108
+[info]       SHUFFLED_MAPS = 64
+[info]       SPILLED_RECORDS = 764
+[info]       SPLIT_RAW_BYTES = 2464
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 71275
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       MATCH_CANDIDATES_AUTHOR_MENTION = 41
+[info]       PAIR_OBSERVATIONS = 382
+[info]       SAME_ENTITY_ID_PAIRS_SKIPPED = 12
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 333
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 0
+[info]       OUT_OF_SCOPE = 12
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       match-candidates = 41
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 41
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 341
+[info]       EMITTED_PAIRS = 0
+[info]       INPUT_RECORDS = 345
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info] --- 6. j06-team-expansion ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/author-papers  (76)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-pair-candidates  (520)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-teams  (10)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/stats  (10)
+[info]   outcomes: ACCEPTED 10 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 10; INPUT_RECORDS = 10 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 88799091
+[info]       FILE_BYTES_WRITTEN = 127905674
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 0
+[info]       COMBINE_OUTPUT_RECORDS = 0
+[info]       COMMITTED_HEAP_BYTES = 6502219776
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 6
+[info]       MAP_INPUT_RECORDS = 10
+[info]       MAP_OUTPUT_BYTES = 371780
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 35640
+[info]       MAP_OUTPUT_RECORDS = 606
+[info]       MERGED_MAP_OUTPUTS = 40
+[info]       REDUCE_INPUT_GROUPS = 606
+[info]       REDUCE_INPUT_RECORDS = 606
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 35640
+[info]       SHUFFLED_MAPS = 40
+[info]       SPILLED_RECORDS = 1212
+[info]       SPLIT_RAW_BYTES = 1517
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 10776
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       EXPECTED_PAIRS = 520
+[info]       TEAMS = 10
+[info]       TEAMS_WITHOUT_PAIRS = 3
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 10
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 0
+[info]       OUT_OF_SCOPE = 0
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       author-papers = 76
+[info]       mention-pair-candidates = 520
+[info]       mention-teams = 10
+[info]       stats = 10
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 606
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 0
+[info]       EMITTED_PAIRS = 520
+[info]       INPUT_RECORDS = 10
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info]   maxima (largest over 10 task-local values):
+[info]     MAX_PAIR_EXPANSION = 136 (doi:10.1201/9781420011296.ch29 CROSSREF 10.1201/9781420011296.ch29)
+[info]     MAX_TEAM_SIZE = 17 (doi:10.1201/9781420011296.ch29 CROSSREF 10.1201/9781420011296.ch29)
+[info] --- 7. j07-export ---
+[info]   inputs:
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/author-mentions
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/venue-observations
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/author-mentions
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/venue-observations
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/institution-observations
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/topic-observations
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/work-topic-links
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-links
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j05-candidate-features/match-candidates
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-teams
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/author-papers
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-pair-candidates
+[info]   output: file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export
+[info]   output directories (records written):
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-mentions/source=CROSSREF  (34)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-mentions/source=DBLP  (6)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-mentions/source=OPENALEX  (36)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-papers/source=CROSSREF  (34)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-papers/source=DBLP  (6)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-papers/source=OPENALEX  (36)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=CROSSREF  (13)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=DBLP  (8)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=OPENALEX  (120)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=ORCID  (9)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/institutions/source=OPENALEX  (20)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/institutions/source=ORCID  (5)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/match-candidates/entity_type=AUTHOR_MENTION  (41)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-pair-candidates/source=CROSSREF  (256)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-pair-candidates/source=DBLP  (7)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-pair-candidates/source=OPENALEX  (257)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-teams/source=CROSSREF  (4)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-teams/source=DBLP  (2)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-teams/source=OPENALEX  (4)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/topics/source=OPENALEX  (12)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/venues/source=CROSSREF  (2)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/venues/source=DBLP  (2)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/venues/source=OPENALEX  (4)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/work-topic-links/source=OPENALEX  (12)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/works/source=CROSSREF  (4)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/works/source=DBLP  (2)
+[info]     file:/Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-5ac532a0065fe7e6214f1f5590b6ea1d/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/works/source=OPENALEX  (4)
+[info]   outcomes: ACCEPTED 940 + DUPLICATE 1 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 941; INPUT_RECORDS = 941 (holds)
+[info]   counters:
+[info]     [Shuffle Errors]
+[info]       BAD_ID = 0
+[info]       CONNECTION = 0
+[info]       IO_ERROR = 0
+[info]       WRONG_LENGTH = 0
+[info]       WRONG_MAP = 0
+[info]       WRONG_REDUCE = 0
+[info]     [org.apache.hadoop.mapreduce.FileSystemCounter]
+[info]       FILE_BYTES_READ = 476368082
+[info]       FILE_BYTES_WRITTEN = 681614590
+[info]       FILE_LARGE_READ_OPS = 0
+[info]       FILE_READ_OPS = 0
+[info]       FILE_WRITE_OPS = 0
+[info]     [org.apache.hadoop.mapreduce.TaskCounter]
+[info]       COMBINE_INPUT_RECORDS = 0
+[info]       COMBINE_OUTPUT_RECORDS = 0
+[info]       COMMITTED_HEAP_BYTES = 38332792832
+[info]       FAILED_SHUFFLE = 0
+[info]       GC_TIME_MILLIS = 32
+[info]       MAP_INPUT_RECORDS = 941
+[info]       MAP_OUTPUT_BYTES = 698597
+[info]       MAP_OUTPUT_MATERIALIZED_BYTES = 110089
+[info]       MAP_OUTPUT_RECORDS = 941
+[info]       MERGED_MAP_OUTPUTS = 220
+[info]       REDUCE_INPUT_GROUPS = 940
+[info]       REDUCE_INPUT_RECORDS = 941
+[info]       REDUCE_OUTPUT_RECORDS = 0
+[info]       REDUCE_SHUFFLE_BYTES = 110089
+[info]       SHUFFLED_MAPS = 220
+[info]       SPILLED_RECORDS = 1882
+[info]       SPLIT_RAW_BYTES = 17336
+[info]     [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+[info]       BYTES_READ = 74518
+[info]     [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+[info]       BYTES_WRITTEN = 0
+[info]     [scholarchain.detail]
+[info]       ENTITY_OBSERVATIONS_MERGED_institutions = 1
+[info]       ENTITY_OBSERVATIONS_MERGED_topics = 0
+[info]       ENTITY_OBSERVATIONS_MERGED_venues = 0
+[info]     [scholarchain.outcomes]
+[info]       ACCEPTED = 940
+[info]       CONFLICT = 0
+[info]       DUPLICATE = 1
+[info]       OUT_OF_SCOPE = 0
+[info]       REJECTED = 0
+[info]     [scholarchain.outputs]
+[info]       author-mentions/source=CROSSREF = 34
+[info]       author-mentions/source=DBLP = 6
+[info]       author-mentions/source=OPENALEX = 36
+[info]       author-papers/source=CROSSREF = 34
+[info]       author-papers/source=DBLP = 6
+[info]       author-papers/source=OPENALEX = 36
+[info]       identifier-links/source=CROSSREF = 13
+[info]       identifier-links/source=DBLP = 8
+[info]       identifier-links/source=OPENALEX = 120
+[info]       identifier-links/source=ORCID = 9
+[info]       institutions/source=OPENALEX = 20
+[info]       institutions/source=ORCID = 5
+[info]       match-candidates/entity_type=AUTHOR_MENTION = 41
+[info]       mention-pair-candidates/source=CROSSREF = 256
+[info]       mention-pair-candidates/source=DBLP = 7
+[info]       mention-pair-candidates/source=OPENALEX = 257
+[info]       mention-teams/source=CROSSREF = 4
+[info]       mention-teams/source=DBLP = 2
+[info]       mention-teams/source=OPENALEX = 4
+[info]       topics/source=OPENALEX = 12
+[info]       venues/source=CROSSREF = 2
+[info]       venues/source=DBLP = 2
+[info]       venues/source=OPENALEX = 4
+[info]       work-topic-links/source=OPENALEX = 12
+[info]       works/source=CROSSREF = 4
+[info]       works/source=DBLP = 2
+[info]       works/source=OPENALEX = 4
+[info]     [scholarchain.pipeline]
+[info]       ACCEPTED_RECORDS = 940
+[info]       CONFLICT_RECORDS = 0
+[info]       DUPLICATE_RECORDS = 1
+[info]       EMITTED_PAIRS = 0
+[info]       INPUT_RECORDS = 941
+[info]       MISSING_KEY = 0
+[info]       OVERSIZE_BLOCKS = 0
+[info]       OVERSIZE_TEAMS = 0
+[info]       REJECTED_RECORDS = 0
+[info]       SCHEMA_FAILURES = 0
+[info] Rejects by stage and reason code:
+[info]   none
+[info] Maximum observed team size: 17 (doi:10.1201/9781420011296.ch29 CROSSREF 10.1201/9781420011296.ch29)
+[info] Largest pair expansion (n(n-1)/2): 136 (doi:10.1201/9781420011296.ch29 CROSSREF 10.1201/9781420011296.ch29)
+[info] Largest blocking group before splitting: 4 (AUTHOR_MENTION rbk-v2:coa:langou|j|bindel|d)
+[info] Largest blocking group after splitting: 4 (AUTHOR_MENTION rbk-v2:coa:langou|j|bindel|d)
+[info] Oversize team threshold (reporting only): 100
+[info] Max block size / oversize policy: 1000 / SPLIT
+[success] Total time: 38 s, completed Nov 15, 2026, 10:44:25 PM

@@ -37,6 +37,8 @@ enum RecordKind(val current: String, val supported: Set[String]):
   case MatchCandidate extends RecordKind("match-candidate-v1", Set("match-candidate-v1"))
   case IdentifierLink extends RecordKind("identifier-link-v1", Set("identifier-link-v1"))
   case Reject         extends RecordKind("reject-v1", Set("reject-v1"))
+  // Phase 4 repair (rulings-10 item 1): the work-to-topic link.
+  case WorkTopicLink extends RecordKind("work-topic-link-v1", Set("work-topic-link-v1"))
 
   def isSupported(version: String): Boolean = supported.contains(version)
 

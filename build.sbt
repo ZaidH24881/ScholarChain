@@ -14,6 +14,9 @@
 //   JAVA_HOME, SBT_OPTS, JAVA_OPTS  - sbt launcher JVM selection and options.
 //   DOCKER_HOST, DOCKER_CONFIG,      - read by the docker CLI that `dockerLocal`
 //   DOCKER_CONTEXT                     invokes; the build passes none of them.
+//   GIT_DIR, GIT_WORK_TREE,          - read by the git CLI that `gitBuildIdentity`
+//   GIT_INDEX_FILE                     invokes (see "Build identity" below); the
+//                                      build sets none of them.
 //
 // No secrets, cloud endpoints, account IDs, Regions, registry URLs, or
 // deployment steps belong in this file. `dockerLocal` builds a local image
@@ -50,8 +53,14 @@ lazy val markTestRun =
   taskKey[Unit]("Run every aggregated test task; on success only, update .claude/.last-test-run")
 lazy val verifyLedger =
   taskKey[Unit]("Fail if a dependency version is dynamic or a ledger mirror has drifted")
+lazy val verifyBundledScalaLibrary =
+  taskKey[Unit](
+    "Fail unless the job jar bundles exactly one scala-library within the ledger ceiling"
+  )
 lazy val dockerLocalBuild =
   taskKey[Unit]("Build the services image locally (no push, no registry)")
+lazy val gitBuildIdentity =
+  taskKey[(String, Boolean)]("Git commit (40 hex, or unknown) and dirty flag at build time")
 
 // MUnit tag excluded from every build-driven test run.
 val AwsLiveTag = "AwsLive"
@@ -140,21 +149,121 @@ lazy val assemblyCommon = Seq(
   }
 )
 
-// EMR job jars. No shading or renaming of any class.
-//   - Hadoop and Spark are Provided, so they are not in the jar.
-//   - scala-library (the Scala 2.13 standard library) is excluded by jar file
-//     name: the EMR release ships it (Versions.scalaLibraryCeiling).
-//   - scala3-library_3 is bundled unshaded. Scala 3 code needs it at runtime
-//     (scala.runtime.LazyVals, scala.deriving, scala.util.boundary, ...) and
-//     the cluster does not ship it. It contains no class that scala-library
-//     also contains, and it was compiled against the same 2.13.16 library.
+// EMR job jars. No shading or renaming of any class, in either jar.
+//   - Hadoop and Spark are Provided, so they are not in either jar.
+//   - scala3-library_3 is bundled unshaded in both jars. Scala 3 code needs it
+//     at runtime (scala.runtime.LazyVals, scala.deriving, scala.util.boundary,
+//     ...) and the cluster does not ship it. It contains no class that
+//     scala-library also contains, and it was compiled against 2.13.16.
+//   - scala-library (the Scala 2.13 standard library) differs per job type:
+//       Spark jar:  excluded by jar file name. Spark's own classpath on the
+//                   EMR release ships it (Versions.scalaLibraryCeiling).
+//       Hadoop jar: bundled unshaded. MapReduce tasks run on Hadoop's YARN
+//                   classpath, which the EMR release guide does not say
+//                   provides scala-library (phase-04 prereq-01 evidence).
+//                   `assembly` fails unless exactly one scala-library jar,
+//                   no newer than Versions.scalaLibraryCeiling, is bundled.
 //   assemblyPackageScala / assembleArtifact is not used: it would drop
 //   scala3-library_3 together with scala-library.
-lazy val emrJobAssembly = assemblyCommon ++ Seq(
+lazy val emrJobAssemblyCommon = assemblyCommon ++ Seq(
+  assembly / assemblyJarName := s"${name.value}-assembly-${version.value}.jar"
+)
+
+lazy val sparkJobAssembly = emrJobAssemblyCommon ++ Seq(
   assembly / assemblyExcludedJars := {
     (assembly / fullClasspath).value.filter(_.data.getName.startsWith("scala-library-"))
+  }
+)
+
+lazy val hadoopJobAssembly = emrJobAssemblyCommon ++ Seq(
+  verifyBundledScalaLibrary := {
+    val jars = (assembly / fullClasspath).value
+      .filter(_.data.getName.startsWith("scala-library-"))
+      .map(_.data.getName)
+    val revisions                    = jars.map(_.stripPrefix("scala-library-").stripSuffix(".jar"))
+    def numeric(v: String): Seq[Int] =
+      v.split("[.-]").toSeq.take(3).map(s => scala.util.Try(s.toInt).getOrElse(0))
+    def newer(a: String, b: String): Boolean =
+      numeric(a).zip(numeric(b)).find { case (p, q) => p != q }.exists { case (p, q) => p > q }
+    if (revisions.size != 1)
+      sys.error(
+        s"hadoop assembly: expected exactly one scala-library jar, found ${jars.mkString(", ")}"
+      )
+    if (newer(revisions.head, Versions.scalaLibraryCeiling))
+      sys.error(
+        s"hadoop assembly: scala-library ${revisions.head} is newer than ceiling ${Versions.scalaLibraryCeiling}"
+      )
+    streams.value.log.info(s"hadoop assembly: bundling scala-library ${revisions.head} unshaded")
   },
-  assembly / assemblyJarName := s"${name.value}-assembly-${version.value}.jar"
+  assembly := assembly.dependsOn(verifyBundledScalaLibrary).value
+)
+
+// ---------------------------------------------------------------------------
+// Build identity (git commit and dirty flag)
+// ---------------------------------------------------------------------------
+// The EMR job jars and the hadoop module's runtime classpath carry the git
+// commit the build was made from, so jobs can fold it into their run IDs.
+// The names below are a contract; job code reads exactly these:
+//
+//   Jar manifest attributes (hadoop and sparkAnalytics assemblies):
+//     ScholarChain-Git-Commit: <40 lowercase hex> | unknown
+//     ScholarChain-Git-Dirty:  true | false
+//
+//   Managed resource on the hadoop module's Compile classpath (therefore also
+//   on its Test classpath, `hadoop/Test/runMain`, LocalJobRunner tests, and
+//   inside the hadoop assembly), at the classpath root:
+//     scholarchain-build.properties
+//       git.commit=<40 lowercase hex> | unknown
+//       git.dirty=true | false
+//
+// Determinism: the values depend only on the repository state at build time
+// (HEAD commit; any tracked change or untracked, non-ignored file makes the
+// tree dirty). No timestamps, host names, or user names are recorded, and the
+// properties file is written without the java.util.Properties date comment.
+// Fallback: outside a git repository, when git is not installed, when HEAD
+// does not resolve, or when HEAD is not a 40-hex SHA-1 object name, the build
+// does not fail; it records git.commit=unknown and git.dirty=true and logs a
+// warning, so an unidentified build can never pass as a clean one.
+
+ThisBuild / gitBuildIdentity := {
+  val log  = streams.value.log
+  val base = (ThisBuild / baseDirectory).value
+  // Runs git in the repository root; None on a non-zero exit or when git cannot
+  // be started. --no-optional-locks keeps `git status` from rewriting the index.
+  def git(args: String*): Option[String] = {
+    val out  = new StringBuilder
+    val plog = scala.sys.process.ProcessLogger(l => out.append(l).append('\n'), _ => ())
+    val cmd  = Seq("git", "--no-optional-locks", "-C", base.getAbsolutePath) ++ args
+    val exit = scala.util.Try(scala.sys.process.Process(cmd, base).!(plog)).getOrElse(-1)
+    if (exit == 0) Some(out.toString) else None
+  }
+  val head   = git("rev-parse", "--verify", "HEAD^{commit}").map(_.trim)
+  val commit = head.filter(_.matches("[0-9a-f]{40}"))
+  val status = git("status", "--porcelain", "--untracked-files=normal")
+  if (commit.isDefined && status.isDefined) (commit.get, status.get.trim.nonEmpty)
+  else {
+    log.warn("gitBuildIdentity: git commit unavailable; recording commit=unknown dirty=true")
+    ("unknown", true)
+  }
+}
+
+lazy val buildIdentityManifest = Seq(
+  assembly / packageOptions += {
+    val identity = (ThisBuild / gitBuildIdentity).value
+    val commit   = ("ScholarChain-Git-Commit", identity._1)
+    val dirty    = ("ScholarChain-Git-Dirty", identity._2.toString)
+    Package.ManifestAttributes(commit, dirty)
+  }
+)
+
+lazy val buildIdentityResource = Seq(
+  Compile / resourceGenerators += Def.task {
+    val identity = (ThisBuild / gitBuildIdentity).value
+    val file     = (Compile / resourceManaged).value / "scholarchain-build.properties"
+    val content  = s"git.commit=${identity._1}\ngit.dirty=${identity._2}\n"
+    if (!file.exists || IO.read(file) != content) IO.write(file, content)
+    Seq(file)
+  }.taskValue
 )
 
 // ---------------------------------------------------------------------------
@@ -177,7 +286,13 @@ lazy val entityResolution = (project in file("modules/entity-resolution"))
 
 lazy val hadoop = (project in file("modules/hadoop"))
   .dependsOn(core, entityResolution)
-  .settings(commonSettings, forkedTestSettings, emrJobAssembly)
+  .settings(
+    commonSettings,
+    forkedTestSettings,
+    hadoopJobAssembly,
+    buildIdentityManifest,
+    buildIdentityResource
+  )
   .settings(
     name := "scholarchain-hadoop",
     libraryDependencies ++= hadoopProvided
@@ -185,7 +300,7 @@ lazy val hadoop = (project in file("modules/hadoop"))
 
 lazy val sparkAnalytics = (project in file("modules/spark"))
   .dependsOn(core)
-  .settings(commonSettings, forkedTestSettings, emrJobAssembly)
+  .settings(commonSettings, forkedTestSettings, sparkJobAssembly, buildIdentityManifest)
   .settings(
     name := "scholarchain-spark",
     libraryDependencies ++= sparkProvided

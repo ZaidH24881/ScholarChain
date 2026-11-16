@@ -1,0 +1,4 @@
+I read the JUnit report myself. GiantTeamAdversarialSuite.scala:101 expects policyVersion “hadoop-v1” (the config default), but the pipeline now emits the effective composite version “hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2”, which is the intended major 2 fix. The pipeline is correct; the test is stale.
+Use the test-engineer agent to update the expectation: derive the expected policy version from the same production function the pipeline uses, never a hard-coded string, and check every other adversarial suite for the same stale assumption. Use Read, Grep, and Glob for reading and searching; Bash only for sbt, in the foreground with the maximum timeout; stop on any refusal.
+This reading rule also applies to you as orchestrator: read files and reports with the Read tool, never shell grep.
+Then run sbt check and the local bounded pipeline yourself, then the scoped code-reviewer re-review. Do not commit.

@@ -871,6 +871,53 @@ object Validator:
            )
          ))
 
+  given Validator[WorkTopicLink] = (l, p) =>
+    val scoreErrs = l.score.fold(ok)(s =>
+      check(
+        !s.isNaN && !s.isInfinite && s >= 0.0 && s <= 1.0,
+        at(p, "score"),
+        ValidationCode.OutOfRange,
+        s"score must be finite and in [0, 1], was $s"
+      )
+    )
+    val policyErrs = l.provenance.policyVersion.filter(v => v != null && v.trim.nonEmpty) match
+      case Some(v) =>
+        PolicyVersion
+          .validate(v)
+          .fold(
+            msg =>
+              Vector(
+                ValidationError(
+                  at(p, "provenance.policyVersion"),
+                  ValidationCode.MalformedValue,
+                  msg
+                )
+              ),
+            _ => ok
+          )
+      case None => ok // reported as MissingProvenanceField by provenance
+    schema(p, RecordKind.WorkTopicLink, l.schemaVersion) ++
+      provenance(p, l.provenance, l.schemaVersion, requirePolicy = true) ++ policyErrs ++
+      id(at(p, "workId"), l.workId, WorkId.validate) ++
+      id(at(p, "topicId"), l.topicId, NamespacedId.validate) ++
+      scoreErrs ++
+      id(at(p, "linkId"), l.linkId, WorkTopicLinkId.validate) ++
+      // A null input is reported above (MalformedId, MissingProvenanceField); hashing it would throw.
+      (if Seq(l.workId, l.topicId, l.provenance.sourceRecordId).contains(null) then ok
+       else
+         derivedId(
+           at(p, "linkId"),
+           l.linkId,
+           Right(
+             WorkTopicLinkId.derive(
+               l.workId,
+               l.topicId,
+               l.provenance.sourceDataset,
+               l.provenance.sourceRecordId
+             )
+           )
+         ))
+
   private val ReasonCode = "^[A-Z][A-Z0-9_]*$".r
 
   /**

@@ -89,6 +89,7 @@ class WireContractSuite extends munit.FunSuite:
   frozen("match-candidate", MatchCandidateRec)
   frozen("identifier-link", IdentifierLinkRec)
   frozen("reject", RejectRec)
+  frozen("work-topic-link", WorkTopicLinkRec)
 
   test("a nested record with an unsupported schema version is rejected") {
     val nested = golden("work-record").replace("\"author-mention-v1\"", "\"author-mention-v9\"")
@@ -123,7 +124,8 @@ class WireContractSuite extends munit.FunSuite:
       "mention-pair-candidate",
       "match-candidate",
       "identifier-link",
-      "reject"
+      "reject",
+      "work-topic-link"
     )
     assertEquals(expected.size, RecordKind.values.length)
     expected.foreach(n => assert(golden(n).nonEmpty, n))

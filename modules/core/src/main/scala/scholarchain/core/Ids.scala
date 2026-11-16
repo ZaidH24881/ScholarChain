@@ -769,3 +769,97 @@ object RejectId:
     Prefix + StableHash.idHash(Domain, parts*)
 
   val validate: String => Either[String, String] = IdSupport.hashedValidator(Prefix, "reject ID")
+
+/**
+ * Work-topic link ID: `wt:` + idHash("scholarchain/work-topic-link/v1", workId, topicId,
+ * sourceDataset, sourceRecordId), where `sourceDataset` (wire string) and `sourceRecordId` are the
+ * link's `provenance.sourceDataset` and `provenance.sourceRecordId`.
+ *
+ * Every distinct observation gets its own ID: the same work and topic seen on two source records,
+ * or in two datasets, gives two links, so a merge never overwrites one observation with another.
+ * `score` is deliberately not hashed: it is an attribute of the observation, not part of its
+ * identity. Two assignments of one topic on one source record share one link ID; the producing job
+ * counts such duplicates and keeps one deterministically (its choice of score is part of its policy
+ * version). The snapshot is not hashed either, as for [[IdentifierLinkId]].
+ */
+object WorkTopicLinkId:
+  val Prefix: String = "wt:"
+  val Domain: String = "scholarchain/work-topic-link/v1"
+
+  def derive(
+      workId: String,
+      topicId: String,
+      sourceDataset: SourceType,
+      sourceRecordId: String
+  ): String =
+    Prefix + StableHash.idHash(Domain, workId, topicId, sourceDataset.wire, sourceRecordId)
+
+  val validate: String => Either[String, String] =
+    IdSupport.hashedValidator(Prefix, "work-topic link ID")
+
+/**
+ * Policy-version contract for Hadoop pipeline records (rulings-10 item 2).
+ *
+ * A '''token''' is `<family>-v<n>`: the family is lower-case `[a-z][a-z0-9]*(-[a-z0-9]+)*` and `n`
+ * is a positive decimal integer with no leading zero. Examples: `hadoop-v1`, `rbk-v2`, `rft-v2`.
+ *
+ * A '''record policy version''' is `<base>` or `<base>+<component>+...+<component>`:
+ *   - `base` is the Hadoop pipeline policy token, the value of the configuration key
+ *     `hadoop.policy-version` (`SCHOLARCHAIN_HADOOP_POLICY_VERSION`). It names the pipeline's own
+ *     logic and is bumped when that logic changes;
+ *   - each `component` is the version token of a code-owned function set the record depends on, for
+ *     example an entity-resolution blocking-key set or feature set. Components come from the code
+ *     that owns them, never from a literal in the producing job;
+ *   - components are distinct by family (at most one version per family, and none with the base's
+ *     family) and stored in ordinal (`String.compareTo`) order, so equal inputs always give one
+ *     string.
+ *
+ * Example: `compose("hadoop-v2", Seq("wbk-v2", "rbk-v2", "rft-v2"))` gives
+ * `hadoop-v2+rbk-v2+rft-v2+wbk-v2`. A bare token such as `hadoop-v1` is a valid record policy
+ * version with no components. Core keeps the packaged default `hadoop.policy-version =
+ * "hadoop-v1"`; making records reflect the real versions is the producing job's use of [[compose]].
+ */
+object PolicyVersion:
+  val Separator: String = "+"
+
+  private val Token = "^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)-v([1-9][0-9]*)$".r
+
+  /** The family of a token (`rbk` for `rbk-v2`), or an error for a malformed token. */
+  def family(token: String): Either[String, String] =
+    val error = s"malformed policy version token '$token': expected <family>-v<n>"
+    if token == null then Left(error)
+    else
+      token match
+        case Token(fam, _) => Right(fam)
+        case _             => Left(error)
+
+  def validateToken(token: String): Either[String, String] = family(token).map(_ => token)
+
+  /** Build the record policy version from the pipeline base token and the component tokens. */
+  def compose(base: String, components: Seq[String]): Either[String, String] =
+    val families = (base +: components).map(family)
+    families.collectFirst { case Left(msg) => msg } match
+      case Some(msg) => Left(msg)
+      case None      =>
+        uniqueFamilies(families.collect { case Right(f) => f }.toVector)
+          .map(_ => (base +: components.sorted).mkString(Separator))
+
+  /** The base token and the component tokens of a valid record policy version. */
+  def parse(s: String): Either[String, (String, Vector[String])] =
+    if s == null then Left("null policy version")
+    else
+      val parts = s.split(java.util.regex.Pattern.quote(Separator), -1).toVector
+      for
+        composed <- compose(parts.head, parts.tail)
+        _        <-
+          if composed == s then Right(())
+          else Left(s"policy version '$s' is not in canonical order; expected '$composed'")
+      yield (parts.head, parts.tail)
+
+  /** A well-formed record policy version in canonical order. */
+  def validate(s: String): Either[String, String] = parse(s).map(_ => s)
+
+  private def uniqueFamilies(families: Vector[String]): Either[String, Unit] =
+    val repeated = families.diff(families.distinct).distinct
+    if repeated.isEmpty then Right(())
+    else Left(s"policy version names family ${repeated.mkString(", ")} more than once")

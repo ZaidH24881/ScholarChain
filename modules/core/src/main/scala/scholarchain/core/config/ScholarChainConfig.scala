@@ -118,7 +118,9 @@ final case class OperationsConfig(
  * Hadoop MapReduce stage settings (HOCON section `hadoop`).
  *
  * @param policyVersion
- *   pipeline policy version written to `provenance.policyVersion` of pipeline records
+ *   the Hadoop pipeline's own policy token (`<family>-v<n>`). It is the base of the record policy
+ *   version `PolicyVersion.compose(policyVersion, componentVersions)` written to
+ *   `provenance.policyVersion` of pipeline records (see `scholarchain.core.PolicyVersion`)
  * @param dblpRecordTypes
  *   DBLP record elements to extract; a subset of [[HadoopConfig.KnownDblpRecordTypes]]
  * @param blocking

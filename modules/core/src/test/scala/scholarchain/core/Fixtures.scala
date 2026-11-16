@@ -434,6 +434,19 @@ object Fixtures:
     )
   )
 
+  // Phase 4 repair (rulings-10 item 1): a work-topic link observed on OpenAlex work W123. The ID is
+  // a known answer computed with WorkTopicLinkId.derive through sbt; WorkTopicLinkSuite asserts it.
+  val WorkTopicLinkIdV = "wt:91b8010570ca529fd60d29422ec844ac"
+
+  val WorkTopicLinkRec: WorkTopicLink = WorkTopicLink(
+    schemaVersion = "work-topic-link-v1",
+    linkId = WorkTopicLinkIdV,
+    workId = WorkIdValue,
+    topicId = "openalex:T123",
+    score = Some(0.9871),
+    provenance = prov("work-topic-link-v1", SourceType.OpenAlex, "W123", policy = Some("hadoop-v1"))
+  )
+
   val Response: AnswerResponse = AnswerResponse(
     schemaVersion = "answer-response-v1",
     queryId = QueryId,

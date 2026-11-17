@@ -7,6 +7,7 @@ Schema note version: 1.1.0. Upstream schema: dblp DTD release 2023-06-28
 
 Samples: `datasets/samples/dblp/dblp-2026-11-01-excerpt.xml` (real, CC0),
 `datasets/samples/dblp/dblp-synthetic-types.xml` (synthetic), and the DTD itself.
+Bounded local slices (outside the repository) are described in `datasets/schemas/dblp-slice.md`.
 
 ## File structure
 

@@ -1,0 +1,1050 @@
+[info] welcome to sbt 1.13.1 (Homebrew Java 27.0.1.0.3)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] compiling 1 Scala source to /Users/zaidhaidry/ScholarChain/project/project/target/scala-2.12/sbt-1.0/classes ...
+[info] Non-compiled module 'compiler-bridge_2.12' for Scala 2.12.21. Compiling...
+[info]   Compilation completed in 3.516s.
+[info] done compiling
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] compiling 1 Scala source to /Users/zaidhaidry/ScholarChain/project/target/scala-2.12/sbt-1.0/classes ...
+[info] done compiling
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10615 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[success] Total time: 1 s, completed Nov 16, 2026, 12:41:08 AM
+[info] scalafmt: Checking 1 Scala sources (/Users/zaidhaidry/ScholarChain)...
+[info] scalafmt: Checking 3 Scala sources (/Users/zaidhaidry/ScholarChain)...
+[success] Total time: 1 s, completed Nov 16, 2026, 12:41:09 AM
+[info] verifyLedger: 44 dependency declarations pinned; ledger mirrors consistent
+[info] verifyLedger: resolved scala-library 2.13.16 (ceiling 2.13.16)
+[success] Total time: 0 s, completed Nov 16, 2026, 12:41:09 AM
+[info] compiling 9 Scala sources to /Users/zaidhaidry/ScholarChain/modules/core/target/scala-3.3.7/classes ...
+[info] done compiling
+[info] compiling 10 Scala sources to /Users/zaidhaidry/ScholarChain/modules/core/target/scala-3.3.7/test-classes ...
+[info] compiling 9 Scala sources to /Users/zaidhaidry/ScholarChain/modules/entity-resolution/target/scala-3.3.7/classes ...
+[info] done compiling
+[info] compiling 9 Scala sources to /Users/zaidhaidry/ScholarChain/modules/entity-resolution/target/scala-3.3.7/test-classes ...
+[info] compiling 23 Scala sources to /Users/zaidhaidry/ScholarChain/modules/hadoop/target/scala-3.3.7/classes ...
+[info] done compiling
+[info] done compiling
+[info] done compiling
+[info] compiling 2 Scala sources to /Users/zaidhaidry/ScholarChain/tests/contracts/target/scala-3.3.7/test-classes ...
+[info] compiling 9 Scala sources to /Users/zaidhaidry/ScholarChain/tests/adversarial/target/scala-3.3.7/test-classes ...
+[info] compiling 13 Scala sources to /Users/zaidhaidry/ScholarChain/modules/hadoop/target/scala-3.3.7/test-classes ...
+[info] done compiling
+[info] done compiling
+[info] done compiling
+[success] Total time: 16 s, completed Nov 16, 2026, 12:41:26 AM
+Test run [36mscholarchain.core.StableIdSuite[0m started
+[32mscholarchain.core.StableIdSuite[0m: finished [90m0.086s[0m
+Test run [36mscholarchain.core.StableIdSuite[0m finished: 0 failed, 0 ignored, 21 total [90m0.109s[0m
+Test run [36mscholarchain.core.WorkTopicLinkSuite[0m started
+[32mscholarchain.core.WorkTopicLinkSuite[0m: finished [90m0.153s[0m
+Test run [36mscholarchain.core.WorkTopicLinkSuite[0m finished: 0 failed, 0 ignored, 21 total [90m0.166s[0m
+Test run [36mscholarchain.core.StrictDecodingSuite[0m started
+[32mscholarchain.core.StrictDecodingSuite[0m: finished [90m0.158s[0m
+Test run [36mscholarchain.core.StrictDecodingSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.172s[0m
+Test run [36mscholarchain.core.SerializationSuite[0m started
+[32mscholarchain.core.SerializationSuite[0m: finished [90m0.046s[0m
+Test run [36mscholarchain.core.SerializationSuite[0m finished: 0 failed, 0 ignored, 39 total [90m0.046s[0m
+Test run [36mscholarchain.core.ValidationSuite[0m started
+[32mscholarchain.core.ValidationSuite[0m: finished [90m0.233s[0m
+Test run [36mscholarchain.core.ValidationSuite[0m finished: 0 failed, 0 ignored, 22 total [90m0.247s[0m
+Test run [36mscholarchain.entityresolution.SimilaritySuite[0m started
+[32mscholarchain.entityresolution.SimilaritySuite[0m: finished [90m0.038s[0m
+Test run [36mscholarchain.entityresolution.SimilaritySuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.042s[0m
+Test run [36mscholarchain.entityresolution.WorkBlockingSuite[0m started
+[32mscholarchain.entityresolution.WorkBlockingSuite[0m: finished [90m0.046s[0m
+Test run [36mscholarchain.entityresolution.WorkBlockingSuite[0m finished: 0 failed, 0 ignored, 12 total [90m0.046s[0m
+Test run [36mscholarchain.core.WireContractSuite[0m started
+[32mscholarchain.core.WireContractSuite[0m: finished [90m0.186s[0m
+Test run [36mscholarchain.core.WireContractSuite[0m finished: 0 failed, 0 ignored, 138 total [90m0.187s[0m
+Test run [36mscholarchain.entityresolution.NameNormalizerSuite[0m started
+[32mscholarchain.entityresolution.NameNormalizerSuite[0m: finished [90m0.033s[0m
+Test run [36mscholarchain.entityresolution.NameNormalizerSuite[0m finished: 0 failed, 0 ignored, 18 total [90m0.033s[0m
+Test run [36mscholarchain.entityresolution.ResearcherFeaturesSuite[0m started
+[32mscholarchain.entityresolution.ResearcherFeaturesSuite[0m: finished [90m0.148s[0m
+Test run [36mscholarchain.entityresolution.ResearcherFeaturesSuite[0m finished: 0 failed, 0 ignored, 13 total [90m0.152s[0m
+Test run [36mscholarchain.core.config.ConfigLoaderSuite[0m started
+[32mscholarchain.core.config.ConfigLoaderSuite[0m: finished [90m0.389s[0m
+Test run [36mscholarchain.core.config.ConfigLoaderSuite[0m finished: 0 failed, 0 ignored, 30 total [90m0.402s[0m
+Test run [36mscholarchain.entityresolution.ResearcherBlockingSuite[0m started
+[32mscholarchain.entityresolution.ResearcherBlockingSuite[0m: finished [90m0.152s[0m
+Test run [36mscholarchain.entityresolution.ResearcherBlockingSuite[0m finished: 0 failed, 0 ignored, 16 total [90m0.155s[0m
+Test run [36mscholarchain.core.config.EntityResolutionConfigSuite[0m started
+[91m==> X [0m[91mscholarchain.core.config.EntityResolutionConfigSuite[0m.[91mllm-max-calls: non-integer values are rejected, not truncated[0m [90m0.07s[0m munit.FailException: modules/core/src/test/scala/scholarchain/core/config/EntityResolutionConfigSuite.scala:48 expected configuration errors
+47:      .toOption
+[7m48:      .getOrElse(fail("expected configuration errors"))[0m
+49:
+[90m    at [0m[90mmunit.Assertions.fail[0m[90m([0m[90mAssertions.scala[0m:[90m297[0m[90m)[0m
+[90m    at [0m[90mmunit.Assertions.fail$[0m[90m([0m[90mAssertions.scala[0m:[90m20[0m[90m)[0m
+[90m    at [0m[90mmunit.FunSuite.fail[0m[90m([0m[90mFunSuite.scala[0m:[90m12[0m[90m)[0m
+[1m    at [0m[1mscholarchain.core.config.EntityResolutionConfigSuite.sectionErrors$$anonfun$1[0m[1m([0m[1mEntityResolutionConfigSuite.scala[0m:[1m48[0m[1m)[0m
+[90m    at [0m[90mscala.Option.getOrElse[0m[90m([0m[90mOption.scala[0m:[90m201[0m[90m)[0m
+[1m    at [0m[1mscholarchain.core.config.EntityResolutionConfigSuite.sectionErrors[0m[1m([0m[1mEntityResolutionConfigSuite.scala[0m:[1m48[0m[1m)[0m
+[1m    at [0m[1mscholarchain.core.config.EntityResolutionConfigSuite.bothReject[0m[1m([0m[1mEntityResolutionConfigSuite.scala[0m:[1m58[0m[1m)[0m
+[1m    at [0m[1mscholarchain.core.config.EntityResolutionConfigSuite.$init$$$anonfun$4$$anonfun$2[0m[1m([0m[1mEntityResolutionConfigSuite.scala[0m:[1m102[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.foreach[0m[90m([0m[90mList.scala[0m:[90m334[0m[90m)[0m
+[1m    at [0m[1mscholarchain.core.config.EntityResolutionConfigSuite.$init$$$anonfun$4[0m[1m([0m[1mEntityResolutionConfigSuite.scala[0m:[1m99[0m[1m)[0m
+[32mscholarchain.core.config.EntityResolutionConfigSuite[0m: finished [90m0.412s[0m
+Test run [36mscholarchain.core.config.EntityResolutionConfigSuite[0m finished: [91m1 failed[0m, 0 ignored, 22 total [90m0.427s[0m
+Test run [36mscholarchain.entityresolution.OversizeBlocksSuite[0m started
+[32mscholarchain.entityresolution.OversizeBlocksSuite[0m: finished [90m0.128s[0m
+Test run [36mscholarchain.entityresolution.OversizeBlocksSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.129s[0m
+Test run [36mscholarchain.entityresolution.TextFoldSuite[0m started
+[32mscholarchain.entityresolution.TextFoldSuite[0m: finished [90m0.151s[0m
+Test run [36mscholarchain.entityresolution.TextFoldSuite[0m finished: 0 failed, 0 ignored, 19 total [90m0.151s[0m
+WARNING: package sun.security.action not in java.base
+Test run [36mscholarchain.entityresolution.WorkFeaturesSuite[0m started
+[32mscholarchain.entityresolution.WorkFeaturesSuite[0m: finished [90m0.284s[0m
+Test run [36mscholarchain.entityresolution.WorkFeaturesSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.285s[0m
+[info] Passed: Total 101, Failed 0, Errors 0, Passed 101
+Test run [36mscholarchain.core.HadoopContractSuite[0m started
+[32mscholarchain.core.HadoopContractSuite[0m: finished [90m0.6s[0m
+Test run [36mscholarchain.core.HadoopContractSuite[0m finished: 0 failed, 0 ignored, 71 total [90m0.613s[0m
+[error] Failed: Total 370, Failed 1, Errors 0, Passed 369
+[error] Failed tests:
+[error] 	scholarchain.core.config.EntityResolutionConfigSuite
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by scala.runtime.LazyVals$ (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/scala-lang/scala3-library_3/3.3.7/scala3-library_3-3.3.7.jar)
+WARNING: Please consider reporting this to the maintainers of class scala.runtime.LazyVals$
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+Test run [36mscholarchain.hadoop.PairGenerationSuite[0m started
+[32mscholarchain.hadoop.PairGenerationSuite[0m: finished [90m0.485s[0m
+Test run [36mscholarchain.hadoop.PairGenerationSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.494s[0m
+Test run [36mscholarchain.hadoop.SourceNormalizerSuite[0m started
+[32mscholarchain.hadoop.SourceNormalizerSuite[0m: finished [90m0.224s[0m
+Test run [36mscholarchain.hadoop.SourceNormalizerSuite[0m finished: 0 failed, 0 ignored, 17 total [90m0.225s[0m
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.apache.hadoop.util.NativeCodeLoader in an unnamed module (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/apache/hadoop/hadoop-client-api/3.4.2/hadoop-client-api-3.4.2.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Test run [36mscholarchain.hadoop.DblpParserSuite[0m started
+[91m==> X [0m[91mscholarchain.hadoop.DblpParserSuite[0m.[91minput format: Hadoop splits of a tiny max split size read every record exactly once[0m [90m0.116s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.task.JobContextImpl.<init>[0m[90m([0m[90mJobContextImpl.java[0m:[90m74[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.Job.<init>[0m[90m([0m[90mJob.java[0m:[90m151[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.Job.getInstance[0m[90m([0m[90mJob.java[0m:[90m194[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpParserSuite.$init$$$anonfun$7[0m[1m([0m[1mDblpParserSuite.scala[0m:[1m118[0m[1m)[0m
+[32mscholarchain.hadoop.DblpParserSuite[0m: finished [90m0.237s[0m
+Test run [36mscholarchain.hadoop.DblpParserSuite[0m finished: [91m1 failed[0m, 0 ignored, 17 total [90m0.238s[0m
+Test run [36mscholarchain.hadoop.BlockingAndFeaturesSuite[0m started
+[32mscholarchain.hadoop.BlockingAndFeaturesSuite[0m: finished [90m0.182s[0m
+Test run [36mscholarchain.hadoop.BlockingAndFeaturesSuite[0m finished: 0 failed, 0 ignored, 13 total [90m0.182s[0m
+Test run [36mscholarchain.hadoop.RejectsSuite[0m started
+[32mscholarchain.hadoop.RejectsSuite[0m: finished [90m0.02s[0m
+Test run [36mscholarchain.hadoop.RejectsSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.02s[0m
+Test run [36mscholarchain.hadoop.StreamingBlockHeapSuite[0m started
+[91m==> X [0m[91mscholarchain.hadoop.StreamingBlockHeapSuite[0m.[91mJ04 streams a common-name block whose encoded members exceed the task heap (-Xmx64m)[0m [90m2.955s[0m munit.ComparisonFailException: modules/hadoop/src/test/scala/scholarchain/hadoop/StreamingBlockHeapSuite.scala:128
+127:    assert(finished, "probe did not finish in 10 minutes")
+[7m128:    assertEquals(p.exitValue, 0, s"probe failed under -Xmx$Heap:\n${text.takeRight(6000)}")[0m
+129:    val line = text.linesIterator.find(_.startsWith("HEAP-PROBE-OK ")).getOrElse(fail(text))
+probe failed under -Xmx64m:
+WARNING: package sun.security.action not in java.base
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by scala.runtime.LazyVals$ (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/scala-lang/scala3-library_3/3.3.7/scala3-library_3-3.3.7.jar)
+WARNING: Please consider reporting this to the maintainers of class scala.runtime.LazyVals$
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.apache.hadoop.util.NativeCodeLoader in an unnamed module (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/apache/hadoop/hadoop-client-api/3.4.2/hadoop-client-api-3.4.2.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Exception in thread "main" java.lang.UnsupportedOperationException: getSubject is not supported
+	at java.base/javax.security.auth.Subject.getSubject(Subject.java:277)
+	at org.apache.hadoop.security.UserGroupInformation.getCurrentUser(UserGroupInformation.java:588)
+	at org.apache.hadoop.fs.FileSystem$Cache$Key.<init>(FileSystem.java:3888)
+	at org.apache.hadoop.fs.FileSystem$Cache$Key.<init>(FileSystem.java:3878)
+	at org.apache.hadoop.fs.FileSystem$Cache.get(FileSystem.java:3666)
+	at org.apache.hadoop.fs.FileSystem.get(FileSystem.java:557)
+	at org.apache.hadoop.fs.Path.getFileSystem(Path.java:366)
+	at scholarchain.hadoop.PipelineSteps.<init>(HadoopPipeline.scala:324)
+	at scholarchain.hadoop.BlockHeapProbe$.main(StreamingBlockHeapSuite.scala:37)
+	at scholarchain.hadoop.BlockHeapProbe.main(StreamingBlockHeapSuite.scala)
+
+[1m=> Obtained[0m
+1
+[1m=> Diff[0m ([91m- expected[0m, [92m+ obtained[0m)
+[91m-0[0m
+[92m+1[0m
+[90m    at [0m[90mmunit.FunSuite.assertEquals[0m[90m([0m[90mFunSuite.scala[0m:[90m12[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.StreamingBlockHeapSuite.$init$$$anonfun$1[0m[1m([0m[1mStreamingBlockHeapSuite.scala[0m:[1m128[0m[1m)[0m
+[32mscholarchain.hadoop.StreamingBlockHeapSuite[0m: finished [90m2.956s[0m
+Test run [36mscholarchain.hadoop.StreamingBlockHeapSuite[0m finished: [91m1 failed[0m, 0 ignored, 1 total [90m2.956s[0m
+Test run [36mscholarchain.hadoop.OutcomeAccountingSuite[0m started
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ01: accepted, duplicate, conflict, rejected, and out-of-scope records sum to the input[0m [90m0.014s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$1[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m78[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ01: a selected www person record is out of scope[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$2[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m120[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ02: Crossref {A, B, B} plus a malformed line: every input record gets one outcome[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$3[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m132[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ03: each identifier observation is accepted or collapsed as a duplicate[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$4[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m183[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ04: a work with no blocking key is out of scope; every other work is accepted[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$5[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m239[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ05: a block whose pairs all join one entity ID is out of scope; other blocks are accepted[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$6[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m251[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ06: each work's team is accepted, a duplicate, or a conflict[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$7[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m272[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.OutcomeAccountingSuite[0m.[91mJ07: each exported line is accepted, a duplicate, or a conflict (entities by name)[0m [90m0.007s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.newRun[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m36[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.OutcomeAccountingSuite.$init$$$anonfun$8[0m[1m([0m[1mOutcomeAccountingSuite.scala[0m:[1m289[0m[1m)[0m
+[32mscholarchain.hadoop.OutcomeAccountingSuite[0m: finished [90m0.057s[0m
+Test run [36mscholarchain.hadoop.OutcomeAccountingSuite[0m finished: [91m8 failed[0m, 0 ignored, 8 total [90m0.058s[0m
+Test run [36mscholarchain.hadoop.PipelineIntegrationSuite[0m started
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ01: only the configured record types become works; the rest are counted[0m [90m0.013s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m82[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mevery job J01 to J07: the exclusive outcomes sum to INPUT_RECORDS[0m [90m0.004s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$2[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m96[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ01: the record-type filter comes from hadoop.dblp.record-types[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$3[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m119[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ02: one normalizer per dataset; duplicates, conflicts, and malformed records are counted and rejected[0m [90m0.004s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$4[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m138[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ03: same-record identifier duplicates collapse to one link per il: ID; shared identifiers are join keys[0m [90m0.003s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$5[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m172[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ03: collapse is independent of arrival order (duplicates in both orders)[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runOrder$1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m219[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$6[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m222[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ04 and J05: bounded candidate blocks and match candidates built with entity-resolution features[0m [90m0.004s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$7[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m235[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ06: every team is expanded into n(n-1)/2 pairs that keep work, year, positions, and provenance[0m [90m0.003s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$8[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m261[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ07: partitioned export of valid core-contract records[0m [90m0.004s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$9[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m283[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mdeterminism: the same input and run ID give identical records in every output directory[0m [90m0.004s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$10[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m324[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91moutput paths hold the run ID and dataset snapshot, and a run never overwrites output[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$11[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m345[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mrun manifest, given run ID: written once with the source, commit, versions, and every hadoop value[0m [90m0.003s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$12[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m369[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mrun manifest is never overwritten: a run root that already holds one is refused[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$13[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m422[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mlabel run through HadoopPipelineMain: RUN_ID on stdout, index entry, derived manifest, and summary commit[0m [90m0.017s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipelineMain$PipelineTool.run[0m[1m([0m[1mHadoopPipelineMain.scala[0m:[1m111[0m[1m)[0m
+[90m    at [0m[90morg.apache.hadoop.util.ToolRunner.run[0m[90m([0m[90mToolRunner.java[0m:[90m82[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$anonfun$22[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m492[0m[1m)[0m
+[90m    at [0m[90mscala.util.DynamicVariable.withValue[0m[90m([0m[90mDynamicVariable.scala[0m:[90m59[0m[90m)[0m
+[90m    at [0m[90mscala.Console$.withOut[0m[90m([0m[90mConsole.scala[0m:[90m164[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$16[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m494[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91moversize teams are reported and still fully expanded; oversize blocks are split and counted[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$17[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m550[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.PipelineIntegrationSuite[0m.[91mJ02 and J07: OpenAlex work-topic links are emitted, counted, and exported per source[0m [90m0.004s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.runAll[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m67[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first$lzyINIT1[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.first[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m72[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.report[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m75[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineIntegrationSuite.$init$$$anonfun$22[0m[1m([0m[1mPipelineIntegrationSuite.scala[0m:[1m678[0m[1m)[0m
+[32mscholarchain.hadoop.PipelineIntegrationSuite[0m: finished [90m0.11s[0m
+Test run [36mscholarchain.hadoop.PipelineIntegrationSuite[0m finished: [91m16 failed[0m, 0 ignored, 23 total [90m0.11s[0m
+Test run [36mscholarchain.hadoop.IdentifierConsolidationSuite[0m started
+[32mscholarchain.hadoop.IdentifierConsolidationSuite[0m: finished [90m0.007s[0m
+Test run [36mscholarchain.hadoop.IdentifierConsolidationSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.007s[0m
+Test run [36mscholarchain.hadoop.DblpCommentSuite[0m started
+[91m==> X [0m[91mscholarchain.hadoop.DblpCommentSuite[0m.[91mJ01: split boundaries inside comments never emit a commented-out record[0m [90m0.007s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpCommentSuite.prepareJ01[0m[1m([0m[1mDblpCommentSuite.scala[0m:[1m179[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpCommentSuite.runJ01[0m[1m([0m[1mDblpCommentSuite.scala[0m:[1m183[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpCommentSuite.$init$$$anonfun$7$$anonfun$1[0m[1m([0m[1mDblpCommentSuite.scala[0m:[1m198[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.foreach[0m[90m([0m[90mList.scala[0m:[90m334[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpCommentSuite.$init$$$anonfun$7[0m[1m([0m[1mDblpCommentSuite.scala[0m:[1m197[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.hadoop.DblpCommentSuite[0m.[91mJ01: a comment longer than the window fails the job, so no record is written[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpCommentSuite.prepareJ01[0m[1m([0m[1mDblpCommentSuite.scala[0m:[1m179[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.DblpCommentSuite.$init$$$anonfun$8[0m[1m([0m[1mDblpCommentSuite.scala[0m:[1m210[0m[1m)[0m
+[32mscholarchain.hadoop.DblpCommentSuite[0m: finished [90m0.172s[0m
+Test run [36mscholarchain.hadoop.DblpCommentSuite[0m finished: [91m2 failed[0m, 0 ignored, 8 total [90m0.172s[0m
+WARNING: package sun.security.action not in java.base
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by scala.runtime.LazyVals$ (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/scala-lang/scala3-library_3/3.3.7/scala3-library_3-3.3.7.jar)
+WARNING: Please consider reporting this to the maintainers of class scala.runtime.LazyVals$
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+Test run [36mscholarchain.tests.contracts.JsonLibraryContractSuite[0m started
+[32mscholarchain.tests.contracts.JsonLibraryContractSuite[0m: finished [90m0.057s[0m
+Test run [36mscholarchain.tests.contracts.JsonLibraryContractSuite[0m finished: 0 failed, 0 ignored, 3 total [90m0.067s[0m
+Test run [36mscholarchain.tests.contracts.AwsLiveExclusionTripwireSuite[0m started
+[32mscholarchain.tests.contracts.AwsLiveExclusionTripwireSuite[0m: finished [90m0.001s[0m
+Test run [36mscholarchain.tests.contracts.AwsLiveExclusionTripwireSuite[0m finished: 0 failed, 0 ignored, 1 total [90m0.001s[0m
+WARNING: package sun.security.action not in java.base
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by scala.runtime.LazyVals$ (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/scala-lang/scala3-library_3/3.3.7/scala3-library_3-3.3.7.jar)
+WARNING: Please consider reporting this to the maintainers of class scala.runtime.LazyVals$
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+SLF4J(W): Class path contains multiple SLF4J providers.
+SLF4J(W): Found provider [ch.qos.logback.classic.spi.LogbackServiceProvider@1172ecff]
+SLF4J(W): Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@5ed8217c]
+SLF4J(W): See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J(I): Actual provider is of type [ch.qos.logback.classic.spi.LogbackServiceProvider@1172ecff]
+00:41:33.224 [pool-1-thread-1] DEBUG org.apache.hadoop.util.Shell -- Failed to detect a valid hadoop home directory
+java.io.FileNotFoundException: HADOOP_HOME and hadoop.home.dir are unset.
+	at org.apache.hadoop.util.Shell.checkHadoopHomeInner(Shell.java:521)
+	at org.apache.hadoop.util.Shell.checkHadoopHome(Shell.java:492)
+	at org.apache.hadoop.util.Shell.<clinit>(Shell.java:569)
+	at org.apache.hadoop.util.StringUtils.<clinit>(StringUtils.java:80)
+	at org.apache.hadoop.fs.FileSystem$Cache$Key.<init>(FileSystem.java:3883)
+	at org.apache.hadoop.fs.FileSystem$Cache$Key.<init>(FileSystem.java:3878)
+	at org.apache.hadoop.fs.FileSystem$Cache.get(FileSystem.java:3666)
+	at org.apache.hadoop.fs.FileSystem.get(FileSystem.java:557)
+	at org.apache.hadoop.fs.Path.getFileSystem(Path.java:366)
+	at scholarchain.hadoop.PipelineSteps.<init>(HadoopPipeline.scala:324)
+	at scholarchain.tests.adversarial.Adv$.steps(AdversarialSupport.scala:112)
+	at scholarchain.tests.adversarial.MissingFieldsAdversarialSuite.$init$$$anonfun$1(MissingFieldsAdversarialSuite.scala:51)
+	at munit.internal.console.StackTraces$.dropOutside(StackTraces.scala:12)
+	at munit.ValueTransforms.$anonfun$2(ValueTransforms.scala:31)
+	at scala.util.Try$.apply(Try.scala:217)
+	at munit.ValueTransforms.munitValueTransform(ValueTransforms.scala:31)
+	at munit.ValueTransforms.munitValueTransform$(ValueTransforms.scala:8)
+	at munit.FunSuite.munitValueTransform(FunSuite.scala:12)
+	at munit.BaseFunSuite.test$$anonfun$1$$anonfun$1(FunSuite.scala:34)
+	at munit.internal.PlatformCompat$.waitAtMost$$anonfun$1(PlatformCompat.scala:61)
+	at munit.Suite$$anon$1.execute(Suite.scala:28)
+	at munit.internal.PlatformCompat$.waitAtMost(PlatformCompat.scala:60)
+	at munit.BaseFunSuite.waitForCompletion(FunSuite.scala:43)
+	at munit.BaseFunSuite.test$$anonfun$1(FunSuite.scala:34)
+	at munit.MUnitRunner.runTestBody$$anonfun$1$$anonfun$1(MUnitRunner.scala:306)
+	at munit.internal.console.StackTraces$.dropOutside(StackTraces.scala:12)
+	at munit.MUnitRunner.runTestBody$$anonfun$1(MUnitRunner.scala:306)
+	at scala.concurrent.impl.Promise$Transformation.run(Promise.scala:470)
+	at munit.Suite$$anon$1.execute(Suite.scala:28)
+	at scala.concurrent.impl.Promise$Transformation.submitWithValue(Promise.scala:429)
+	at scala.concurrent.impl.Promise$DefaultPromise.submitWithValue(Promise.scala:338)
+	at scala.concurrent.impl.Promise$DefaultPromise.dispatchOrAddCallbacks(Promise.scala:312)
+	at scala.concurrent.impl.Promise$DefaultPromise.flatMap(Promise.scala:176)
+	at munit.MUnitRunner.runTestBody(MUnitRunner.scala:336)
+	at munit.MUnitRunner.runTest(MUnitRunner.scala:276)
+	at munit.MUnitRunner.runAsync$$anonfun$1$$anonfun$1(MUnitRunner.scala:112)
+	at scala.collection.Iterator$$anon$9.next(Iterator.scala:584)
+	at munit.MUnitRunner.loop$1(MUnitRunner.scala:135)
+	at munit.MUnitRunner.sequenceFutures(MUnitRunner.scala:147)
+	at munit.MUnitRunner.runAsync$$anonfun$1(MUnitRunner.scala:112)
+	at scala.concurrent.impl.Promise$Transformation.run(Promise.scala:477)
+	at munit.Suite$$anon$1.execute(Suite.scala:28)
+	at scala.concurrent.impl.Promise$Transformation.submitWithValue(Promise.scala:429)
+	at scala.concurrent.impl.Promise$DefaultPromise.submitWithValue(Promise.scala:338)
+	at scala.concurrent.impl.Promise$DefaultPromise.dispatchOrAddCallbacks(Promise.scala:312)
+	at scala.concurrent.impl.Promise$DefaultPromise.transformWith(Promise.scala:131)
+	at munit.MUnitRunner.runAsync(MUnitRunner.scala:117)
+	at munit.MUnitRunner.run(MUnitRunner.scala:100)
+	at munit.internal.junitinterface.JUnitRunnerWrapper.run(JUnitRunnerWrapper.java:24)
+	at org.junit.runners.Suite.runChild(Suite.java:128)
+	at org.junit.runners.Suite.runChild(Suite.java:27)
+	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+	at munit.internal.junitinterface.JUnitTask.execute(JUnitTask.java:87)
+	at sbt.ForkMain$Run.lambda$runTest$1(ForkMain.java:414)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:330)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
+	at java.base/java.lang.Thread.run(Thread.java:1527)
+00:41:33.230 [pool-1-thread-1] DEBUG org.apache.hadoop.util.Shell -- setsid is not available on this machine. So not using it.
+00:41:33.230 [pool-1-thread-1] DEBUG org.apache.hadoop.util.Shell -- setsid exited with exit code 0
+00:41:33.245 [pool-1-thread-1] DEBUG org.apache.hadoop.metrics2.lib.MutableMetricsFactory -- field org.apache.hadoop.metrics2.lib.MutableRate org.apache.hadoop.security.UserGroupInformation$UgiMetrics.getGroups with annotation @org.apache.hadoop.metrics2.annotation.Metric(sampleName="Ops", always=false, valueName="Time", about="", interval=10, type=DEFAULT, value={"GetGroups"})
+00:41:33.247 [pool-1-thread-1] DEBUG org.apache.hadoop.metrics2.lib.MutableMetricsFactory -- field org.apache.hadoop.metrics2.lib.MutableRate org.apache.hadoop.security.UserGroupInformation$UgiMetrics.loginFailure with annotation @org.apache.hadoop.metrics2.annotation.Metric(sampleName="Ops", always=false, valueName="Time", about="", interval=10, type=DEFAULT, value={"Rate of failed kerberos logins and latency (milliseconds)"})
+00:41:33.247 [pool-1-thread-1] DEBUG org.apache.hadoop.metrics2.lib.MutableMetricsFactory -- field org.apache.hadoop.metrics2.lib.MutableRate org.apache.hadoop.security.UserGroupInformation$UgiMetrics.loginSuccess with annotation @org.apache.hadoop.metrics2.annotation.Metric(sampleName="Ops", always=false, valueName="Time", about="", interval=10, type=DEFAULT, value={"Rate of successful kerberos logins and latency (milliseconds)"})
+00:41:33.247 [pool-1-thread-1] DEBUG org.apache.hadoop.metrics2.lib.MutableMetricsFactory -- field private org.apache.hadoop.metrics2.lib.MutableGaugeInt org.apache.hadoop.security.UserGroupInformation$UgiMetrics.renewalFailures with annotation @org.apache.hadoop.metrics2.annotation.Metric(sampleName="Ops", always=false, valueName="Time", about="", interval=10, type=DEFAULT, value={"Renewal failures since last successful login"})
+00:41:33.248 [pool-1-thread-1] DEBUG org.apache.hadoop.metrics2.lib.MutableMetricsFactory -- field private org.apache.hadoop.metrics2.lib.MutableGaugeLong org.apache.hadoop.security.UserGroupInformation$UgiMetrics.renewalFailuresTotal with annotation @org.apache.hadoop.metrics2.annotation.Metric(sampleName="Ops", always=false, valueName="Time", about="", interval=10, type=DEFAULT, value={"Renewal failures since startup"})
+00:41:33.249 [pool-1-thread-1] DEBUG org.apache.hadoop.metrics2.impl.MetricsSystemImpl -- UgiMetrics, User and group related metrics
+00:41:33.253 [pool-1-thread-1] DEBUG org.apache.hadoop.security.SecurityUtil -- Setting hadoop.security.token.service.use_ip to true
+00:41:33.270 [pool-1-thread-1] DEBUG org.apache.hadoop.security.Groups --  Creating new Groups object
+00:41:33.270 [pool-1-thread-1] DEBUG org.apache.hadoop.util.NativeCodeLoader -- Trying to load the custom-built native-hadoop library...
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.apache.hadoop.util.NativeCodeLoader in an unnamed module (file:/Users/zaidhaidry/Library/Caches/Coursier/v1/https/repo1.maven.org/maven2/org/apache/hadoop/hadoop-client-api/3.4.2/hadoop-client-api-3.4.2.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+00:41:33.271 [pool-1-thread-1] DEBUG org.apache.hadoop.util.NativeCodeLoader -- Failed to load native-hadoop with error: java.lang.UnsatisfiedLinkError: no hadoop in java.library.path: /Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:.
+00:41:33.271 [pool-1-thread-1] DEBUG org.apache.hadoop.util.NativeCodeLoader -- java.library.path=/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:.
+00:41:33.271 [pool-1-thread-1] WARN org.apache.hadoop.util.NativeCodeLoader -- Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+00:41:33.271 [pool-1-thread-1] DEBUG org.apache.hadoop.util.PerformanceAdvisory -- Falling back to shell based
+00:41:33.272 [pool-1-thread-1] DEBUG org.apache.hadoop.security.JniBasedUnixGroupsMappingWithFallback -- Group mapping impl=org.apache.hadoop.security.ShellBasedUnixGroupsMapping
+00:41:33.278 [pool-1-thread-1] DEBUG org.apache.hadoop.security.Groups -- Group mapping impl=org.apache.hadoop.security.JniBasedUnixGroupsMappingWithFallback; cacheTimeout=300000; warningDeltaMs=5000
+Test run [36mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m.[91mJ01: missing or unusable key, title, year, and author give exactly one reject each; optional gaps are accepted[0m [90m0.218s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite.$init$$$anonfun$1[0m[1m([0m[1mMissingFieldsAdversarialSuite.scala[0m:[1m51[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m.[91mJ02 Crossref: missing, blank, or malformed DOI, missing title, nameless author, and non-object lines[0m [90m0.014s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite.$init$$$anonfun$2[0m[1m([0m[1mMissingFieldsAdversarialSuite.scala[0m:[1m127[0m[1m)[0m
+[32mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m: finished [90m0.284s[0m
+Test run [36mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m finished: [91m2 failed[0m, 0 ignored, 3 total [90m0.29s[0m
+Test run [36mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m.[91mJ01 to J04: NFC and NFD authors share a DBLP person join key and a blocking block; bad code points are rejected[0m [90m0.01s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.UnicodeAdversarialSuite.$init$$$anonfun$10[0m[1m([0m[1mUnicodeAdversarialSuite.scala[0m:[1m190[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m.[91mJ01: an ISO-8859-1 file decodes raw bytes and entities to the same name[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.UnicodeAdversarialSuite.$init$$$anonfun$11[0m[1m([0m[1mUnicodeAdversarialSuite.scala[0m:[1m241[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m.[91mJ02: a Crossref record with unpaired surrogates is rejected or emitted as a valid work, never corrupted[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.UnicodeAdversarialSuite.$init$$$anonfun$12[0m[1m([0m[1mUnicodeAdversarialSuite.scala[0m:[1m260[0m[1m)[0m
+[32mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m: finished [90m0.095s[0m
+Test run [36mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m finished: [91m3 failed[0m, 0 ignored, 12 total [90m0.096s[0m
+Test run [36mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m.[91mJ01: identical and conflicting duplicates across files and splits; one work per key, the ordinally smallest kept[0m [90m0.008s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$anonfun$1$$anonfun$1[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m66[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.map[0m[90m([0m[90mList.scala[0m:[90m247[0m[90m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.map[0m[90m([0m[90mList.scala[0m:[90m79[0m[90m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$anonfun$1[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m61[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.flatMap[0m[90m([0m[90mList.scala[0m:[90m294[0m[90m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.flatMap[0m[90m([0m[90mList.scala[0m:[90m79[0m[90m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$init$$$anonfun$1[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m60[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m.[91mJ02 Crossref: a differing copy that is itself duplicated is counted once per input record[0m [90m0.007s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$init$$$anonfun$2[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m133[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m.[91mJ02 Crossref: DOIs that differ only in resolver prefix or case are one record ID[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$init$$$anonfun$3[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m174[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m.[91mJ01 + J03: two ee spellings of one DOI on one record collapse to one link with the smallest rawValue, in both orders[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$anonfun$7[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m206[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.map[0m[90m([0m[90mList.scala[0m:[90m247[0m[90m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.map[0m[90m([0m[90mList.scala[0m:[90m79[0m[90m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$init$$$anonfun$4[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m199[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m.[91mJ03: link observations split over files and splits, in every arrival order, give one link and an exact duplicate count[0m [90m0.039s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$anonfun$11[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m259[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.map[0m[90m([0m[90mList.scala[0m:[90m247[0m[90m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.map[0m[90m([0m[90mList.scala[0m:[90m79[0m[90m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite.$init$$$anonfun$5[0m[1m([0m[1mDuplicateIdsAdversarialSuite.scala[0m:[1m254[0m[1m)[0m
+[32mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m: finished [90m0.066s[0m
+Test run [36mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m finished: [91m5 failed[0m, 0 ignored, 5 total [90m0.067s[0m
+Test run [36mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91munclosed, truncated, mismatched, nested, and stray tags: bad records rejected once, good ones intact[0m [90m0.008s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$1[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m79[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91ma comment inside a record that holds a record-like element neither splits the record nor creates a phantom work[0m [90m0.007s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$2[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m130[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91mdeclared DTD entities, character references, and predefined entities resolve; an undeclared entity is a reject[0m [90m0.008s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$3[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m151[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91mexternal entities and DOCTYPEs (file and URL, DTD, document, and inline) are never resolved[0m [90m0.023s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$4[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m214[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91mbillion-laughs entity expansion is bounded: the record is rejected and the job finishes[0m [90m0.008s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$5[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m246[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91mrecords straddling split boundaries are read exactly once and never cut, under many small split sizes[0m [90m0.016s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$6[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m326[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91ma commented-out record is not extracted when a split boundary falls inside the comment[0m [90m0.01s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$7$$anonfun$1[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m358[0m[1m)[0m
+[90m    at [0m[90mscala.collection.immutable.List.foreach[0m[90m([0m[90mList.scala[0m:[90m334[0m[90m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$7[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m357[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m.[91mempty, header-only, and partial-start-tag files yield no records and no failures[0m [90m0.01s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.runJ01[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m32[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DblpXmlAdversarialSuite.$init$$$anonfun$8[0m[1m([0m[1mDblpXmlAdversarialSuite.scala[0m:[1m375[0m[1m)[0m
+[32mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m: finished [90m0.091s[0m
+Test run [36mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m finished: [91m8 failed[0m, 0 ignored, 8 total [90m0.091s[0m
+Test run [36mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m.[91mthe adversarial input exercises rejects, duplicates, conflicts, oversize blocks, and oversize teams[0m [90m0.015s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.runOnce[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m79[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.first$lzyINIT1[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m82[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.first[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m82[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.$init$$$anonfun$1[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m91[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m.[91mtwo runs over the same adversarial input give identical records in every output directory and identical counters[0m [90m0.007s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.runOnce[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m79[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.first$lzyINIT1[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m82[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.first[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m82[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.$init$$$anonfun$2[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m107[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m.[91mreversed file order and small DBLP splits give the same logical output and counters[0m [90m0.007s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.hadoop.HadoopPipeline$.run[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m264[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.runOnce[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m79[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.first$lzyINIT1[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m82[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.first[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m82[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.DeterminismAdversarialSuite.$init$$$anonfun$3[0m[1m([0m[1mDeterminismAdversarialSuite.scala[0m:[1m122[0m[1m)[0m
+[32mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m: finished [90m0.03s[0m
+Test run [36mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m finished: [91m3 failed[0m, 0 ignored, 3 total [90m0.03s[0m
+Test run [36mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m.[91mEMITTED_PAIRS is exactly the sum of n(n-1)/2, and OVERSIZE_TEAMS counts the giant team once[0m [90m0.066s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.run[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m49[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.default$lzyINIT1[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m52[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.default[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m52[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.$init$$$anonfun$2[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m64[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m.[91mevery pair of the giant team is written once and keeps work ID, year, positions, team size, and provenance[0m [90m0.165s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.run[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m49[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.default$lzyINIT1[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m52[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.default[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m52[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.$init$$$anonfun$3[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m79[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m.[91mthe giant team is reported as oversize and still fully expanded[0m [90m0.049s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.run[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m49[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.default$lzyINIT1[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m52[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.default[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m52[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.$init$$$anonfun$4[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m115[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m.[91mthe oversize threshold only changes reporting: at threshold 520 nothing is oversize and the pairs are identical[0m [90m0.042s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.run[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m49[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.GiantTeamAdversarialSuite.$init$$$anonfun$5[0m[1m([0m[1mGiantTeamAdversarialSuite.scala[0m:[1m140[0m[1m)[0m
+[32mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m: finished [90m0.416s[0m
+Test run [36mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m finished: [91m4 failed[0m, 0 ignored, 5 total [90m0.416s[0m
+Test run [36mscholarchain.tests.adversarial.TestSourceHygieneSuite[0m started
+[32mscholarchain.tests.adversarial.TestSourceHygieneSuite[0m: finished [90m0.089s[0m
+Test run [36mscholarchain.tests.adversarial.TestSourceHygieneSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.089s[0m
+Test run [36mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m started
+[91m==> X [0m[91mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m.[91mevery sub-block of an oversize common-name block holds at most max-block-size members[0m [90m0.013s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.runBlocking[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m41[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.forward$lzyINIT1[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m44[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.forward[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m44[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.$init$$$anonfun$1[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m59[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m.[91mOVERSIZE_BLOCKS and the uncompared pairs across sub-blocks are counted exactly[0m [90m0.006s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.runBlocking[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m41[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.forward$lzyINIT1[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m44[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.forward[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m44[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.$init$$$anonfun$2[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m83[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m.[91msub-block membership and counters do not depend on input order or file layout[0m [90m0.005s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3888[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache$Key.<init>[0m[90m([0m[90mFileSystem.java[0m:[90m3878[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem$Cache.get[0m[90m([0m[90mFileSystem.java[0m:[90m3666[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.FileSystem.get[0m[90m([0m[90mFileSystem.java[0m:[90m557[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.fs.Path.getFileSystem[0m[90m([0m[90mPath.java[0m:[90m366[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.PipelineSteps.<init>[0m[1m([0m[1mHadoopPipeline.scala[0m:[1m324[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.Adv$.steps[0m[1m([0m[1mAdversarialSupport.scala[0m:[1m112[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.runBlocking[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m41[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.forward$lzyINIT1[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m44[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.forward[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m44[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.$init$$$anonfun$3[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m98[0m[1m)[0m
+[91m==> X [0m[91mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m.[91mTRUNCATE is refused: PipelineSteps fails fast and the real J04 job fails without output[0m [90m0.016s[0m java.lang.UnsupportedOperationException: getSubject is not supported
+[90m    at [0m[90mjavax.security.auth.Subject.getSubject[0m[90m([0m[90mSubject.java[0m:[90m277[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.security.UserGroupInformation.getCurrentUser[0m[90m([0m[90mUserGroupInformation.java[0m:[90m588[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.task.JobContextImpl.<init>[0m[90m([0m[90mJobContextImpl.java[0m:[90m74[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.Job.<init>[0m[90m([0m[90mJob.java[0m:[90m151[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.Job.getInstance[0m[90m([0m[90mJob.java[0m:[90m194[0m[90m)[0m
+[90m    at [0m[90morg.apache.hadoop.mapreduce.Job.getInstance[0m[90m([0m[90mJob.java[0m:[90m213[0m[90m)[0m
+[1m    at [0m[1mscholarchain.hadoop.jobs.JobSupport$.newJob[0m[1m([0m[1mJobSupport.scala[0m:[1m84[0m[1m)[0m
+[1m    at [0m[1mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite.$init$$$anonfun$4[0m[1m([0m[1mCommonNameBlockingAdversarialSuite.scala[0m:[1m118[0m[1m)[0m
+[32mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m: finished [90m0.041s[0m
+Test run [36mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m finished: [91m4 failed[0m, 0 ignored, 4 total [90m0.041s[0m
+[error] Failed: Total 106, Failed 28, Errors 0, Passed 78
+[info] Passed: Total 4, Failed 0, Errors 0, Passed 4
+[error] Failed: Total 45, Failed 29, Errors 0, Passed 16
+[error] Failed tests:
+[error] Failed tests:
+[error] 	scholarchain.hadoop.DblpParserSuite
+[error] 	scholarchain.tests.adversarial.MissingFieldsAdversarialSuite
+[error] 	scholarchain.hadoop.StreamingBlockHeapSuite
+[error] 	scholarchain.hadoop.OutcomeAccountingSuite
+[error] 	scholarchain.tests.adversarial.UnicodeAdversarialSuite
+[error] 	scholarchain.hadoop.PipelineIntegrationSuite
+[error] 	scholarchain.hadoop.DblpCommentSuite
+[error] 	scholarchain.tests.adversarial.DuplicateIdsAdversarialSuite
+[error] 	scholarchain.tests.adversarial.DblpXmlAdversarialSuite
+[error] 	scholarchain.tests.adversarial.DeterminismAdversarialSuite
+[error] 	scholarchain.tests.adversarial.GiantTeamAdversarialSuite
+[error] 	scholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite
+[error] (adversarialTests / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] (core / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] (hadoop / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 8 s, completed Nov 16, 2026, 12:41:34 AM

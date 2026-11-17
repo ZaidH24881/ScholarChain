@@ -4,6 +4,7 @@ import java.nio.charset.{Charset, StandardCharsets}
 import java.nio.file.{Files, Path as JPath}
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
+import org.apache.hadoop.mapreduce.Job
 import scholarchain.core.*
 import scholarchain.core.config.{ConfigLoader, HadoopConfig}
 import scholarchain.hadoop.*
@@ -47,10 +48,20 @@ object Adv:
     Files.write(f, text.getBytes(cs))
     f
 
+  /**
+   * Client-side completion poll interval for local test jobs, in milliseconds.
+   * `Job.waitForCompletion` sleeps this long between status checks, and Hadoop's default of 5000 ms
+   * made every local job wait about 5 s after it had already finished (work order 04, bottleneck
+   * A). Hadoop ignores values below 1, so this is a small positive value. Test-only: it changes no
+   * job output or production configuration.
+   */
+  val CompletionPollIntervalMs: Int = 50
+
   /** A LocalJobRunner configuration (`mapreduce.framework.name=local`) with its own scratch. */
   def localConf(extra: Map[String, String] = Map.empty): Configuration =
     val scratch = tempDir("scratch")
     val c       = new Configuration()
+    c.setInt(Job.COMPLETION_POLL_INTERVAL_KEY, CompletionPollIntervalMs)
     c.set("mapreduce.framework.name", "local")
     c.set("fs.defaultFS", "file:///")
     c.set("hadoop.tmp.dir", scratch.resolve("hadoop-tmp").toAbsolutePath.toString)

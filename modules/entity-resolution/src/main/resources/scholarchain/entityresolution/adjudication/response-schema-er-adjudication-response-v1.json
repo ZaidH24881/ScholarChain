@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain:entity-resolution:er-adjudication-response-v1",
+  "title": "ScholarChain entity-resolution LLM adjudication response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateId", "outcome", "citedIds"],
+  "properties": {
+    "schemaVersion": { "const": "er-adjudication-response-v1" },
+    "candidateId": { "type": "string", "pattern": "^mc:[0-9a-f]{32}$" },
+    "outcome": { "enum": ["accept", "reject", "abstain"] },
+    "citedIds": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+    }
+  }
+}

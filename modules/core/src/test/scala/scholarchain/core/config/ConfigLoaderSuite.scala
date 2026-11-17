@@ -100,6 +100,56 @@ class ConfigLoaderSuite extends munit.FunSuite:
     assert(active.contains("config-version = 1"))
   }
 
+  /**
+   * Every active (uncommented, non-null) key whose last path element ends in `model-id`, at any
+   * depth. It walks the parsed HOCON tree, so keys inside blocks such as `models { ... }` or
+   * `entity-resolution { ... }` are found; comments are not keys.
+   */
+  private def activeModelIdKeys(c: com.typesafe.config.Config): Vector[String] =
+    import scala.jdk.CollectionConverters.*
+    c.entrySet()
+      .asScala
+      .map(_.getKey)
+      .filter(k => com.typesafe.config.ConfigUtil.splitPath(k).asScala.last.endsWith("model-id"))
+      .toVector
+      .sorted
+
+  test("packaged defaults set no key ending in model-id at any depth (parsed, not text-matched)") {
+    val ref = com.typesafe.config.ConfigFactory.parseResources(
+      getClass.getClassLoader,
+      ConfigLoader.DefaultsResource,
+      com.typesafe.config.ConfigParseOptions.defaults().setAllowMissing(false)
+    )
+    assert(ref.hasPath("config-version"), "packaged defaults not found")
+    assertEquals(activeModelIdKeys(ref), Vector.empty)
+  }
+
+  test("the model-id guard catches nested keys that a line-prefix check misses") {
+    val text =
+      """# models { embedding-model-id = "commented-out" }
+        |model-id = "top"
+        |models { embedding-model-id = "e" }
+        |entity-resolution {
+        |  adjudication-model-id = "a"
+        |}
+        |a.b.c.verification-model-id = "v"
+        |models.synthesis-model-id = null
+        |""".stripMargin
+    val keys = activeModelIdKeys(com.typesafe.config.ConfigFactory.parseString(text))
+    assertEquals(
+      keys,
+      Vector(
+        "a.b.c.verification-model-id",
+        "entity-resolution.adjudication-model-id",
+        "model-id",
+        "models.embedding-model-id"
+      )
+    )
+    // The previous line-prefix check sees only the top-level key.
+    val lines = text.linesIterator.map(_.trim).filterNot(l => l.startsWith("#") || l.isEmpty)
+    assertEquals(lines.count(_.startsWith("model-id")), 1)
+  }
+
   test("out-of-range thresholds are rejected") {
     val errs = errorsOf(required + ("SCHOLARCHAIN_ER_ACCEPT_THRESHOLD" -> "1.5"))
     assert(errs.exists(_.path == "entity-resolution.accept-threshold"), errs)
@@ -113,7 +163,7 @@ class ConfigLoaderSuite extends munit.FunSuite:
     )
     assert(errs.exists(_.message.contains("must be below accept-threshold")), errs)
     val band = errorsOf(required + ("SCHOLARCHAIN_ER_LLM_BAND_MIN" -> "0.2"))
-    assert(band.exists(_.message.contains("reject-threshold <= llm-band-min")), band)
+    assert(band.exists(_.message.contains("reject-threshold < llm-band-min")), band)
   }
 
   test("an inverted graph window is rejected") {

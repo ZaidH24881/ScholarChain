@@ -10,7 +10,8 @@ import scholarchain.core.{QueryBounds, YearWindow}
  * The Hadoop stage settings are deliberately not part of this record: services and rag load it
  * without a `hadoop` section (`docs/agent-runs/phase-04/rulings-04.md` item 3). A Hadoop job loads
  * its settings with `ConfigLoader.loadHadoop`, the only entry point that reads the `hadoop`
- * section.
+ * section. Entity-resolution tools that need only their own section use
+ * `ConfigLoader.loadEntityResolution`, which needs no cloud key.
  */
 final case class ScholarChainConfig(
     configVersion: Int,
@@ -70,17 +71,72 @@ final case class ModelsConfig(
 final case class SecretsConfig(externalApiKeySecretArn: Option[String])
 
 /**
- * Match-score bands: `score >= acceptThreshold` accepts, `score < rejectThreshold` rejects, and
- * `[llmBandMin, llmBandMax]` may go to bounded LLM adjudication. Ordering is validated:
- * `0 <= reject <= llmBandMin <= llmBandMax <= accept <= 1` and `reject < accept`.
+ * Entity-resolution settings (HOCON section `entity-resolution`). Loaded with every other section
+ * by `ConfigLoader.load`, or alone, without any cloud key, by `ConfigLoader.loadEntityResolution`.
+ *
+ * Score bands (`docs/agent-runs/phase-05/rulings-01.md` item 1), implemented by [[scoreBand]]:
+ *
+ *   - `score >= acceptThreshold` is [[ScoreBand.Accept]]. A score of exactly `acceptThreshold` is
+ *     accepted and never sent to the LLM.
+ *   - `score < rejectThreshold` is [[ScoreBand.Reject]]. A score of exactly `rejectThreshold` is
+ *     not rejected; it is [[ScoreBand.Unresolved]].
+ *   - the effective LLM band is the half-open interval `[llmBandMin, min(llmBandMax,
+ *     acceptThreshold))`; a score in it is [[ScoreBand.LlmAdjudication]]. A score of exactly
+ *     `llmBandMax` is outside the band.
+ *   - every other score in `[0, 1]` is [[ScoreBand.Unresolved]].
+ *
+ * Enforced ordering (`ConfigValidation.entityResolutionErrors`):
+ * `0 <= rejectThreshold < llmBandMin <= llmBandMax <= acceptThreshold <= 1`. The strict
+ * `rejectThreshold < llmBandMin` keeps a score of exactly `rejectThreshold` out of the LLM band, so
+ * it stays unresolved. `llmBandMin == llmBandMax` or `llmBandMin == acceptThreshold` is allowed and
+ * makes the effective band empty (no score is adjudicated).
+ *
+ * @param llmMaxCalls
+ *   upper bound on LLM adjudication calls in one run, in `[0, MaxLlmCallsLimit]`. `0` (the packaged
+ *   default) disables LLM calls: scores in the LLM band are not adjudicated. Enforcing the bound
+ *   and deciding what happens to band pairs beyond it belong to the entity-resolution module.
+ * @param adjudicationModelId
+ *   model ID used for LLM adjudication. It is a model identifier, never a secret, and has no
+ *   packaged default. It is required when `llmMaxCalls > 0` and optional otherwise, so local queue
+ *   generation and evaluation need no model value. The adjudication prompt and its schema are
+ *   resources of the entity-resolution module, versioned with the scoring policy (rulings-01 item
+ *   2), so their version is not a configuration key.
  */
 final case class EntityResolutionConfig(
     policyVersion: String,
     acceptThreshold: Double,
     rejectThreshold: Double,
     llmBandMin: Double,
-    llmBandMax: Double
-)
+    llmBandMax: Double,
+    llmMaxCalls: Int,
+    adjudicationModelId: Option[String]
+):
+  /** Upper end (exclusive) of the effective LLM band: `min(llmBandMax, acceptThreshold)`. */
+  def effectiveLlmBandMax: Double = math.min(llmBandMax, acceptThreshold)
+
+  /**
+   * The band of a match score under these thresholds. This classifies an already computed score; it
+   * does not compute one. A NaN score or one outside `[0, 1]` is a `Left`.
+   */
+  def scoreBand(score: Double): Either[String, ScoreBand] =
+    if score.isNaN || score < 0.0 || score > 1.0 then
+      Left(s"match score must be in [0, 1], was $score")
+    else if score >= acceptThreshold then Right(ScoreBand.Accept)
+    else if score < rejectThreshold then Right(ScoreBand.Reject)
+    else if score >= llmBandMin && score < effectiveLlmBandMax then Right(ScoreBand.LlmAdjudication)
+    else Right(ScoreBand.Unresolved)
+
+object EntityResolutionConfig:
+  /**
+   * Contract sanity limit (inclusive) on `entity-resolution.llm-max-calls`, so a typo such as an
+   * extra digit fails loading instead of allowing an unbounded number of model calls. It is a
+   * validation limit, not an operating value.
+   */
+  val MaxLlmCallsLimit: Int = 10000
+
+/** Threshold band of a match score; see [[EntityResolutionConfig.scoreBand]]. Not a wire type. */
+enum ScoreBand:
+  case Accept, LlmAdjudication, Unresolved, Reject
 
 final case class NamedWindow(name: String, window: YearWindow)
 

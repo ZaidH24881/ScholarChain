@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Build-owned logback configuration for forked test JVMs (owner: build-engineer).
+
+  build.sbt passes this file to every forked test JVM (forkedTestSettings) as
+  -Dlogback.configurationFile=<repository>/project/test-logging/logback-test.xml.
+  Without it, logback-classic (on the cross-module test classpath through
+  services % Test) falls back to its built-in default, the root logger at
+  DEBUG, and the Hadoop local runner floods the test log.
+
+  Root level WARN: warnings and errors still reach the console; DEBUG and INFO
+  do not. This file changes logging only; it selects no SLF4J provider and
+  excludes nothing.
+-->
+<configuration>
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+  <root level="WARN">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>

@@ -1,0 +1,641 @@
+{
+  "queueVersion": "er-review-queue-v4",
+  "queueFile": "review-queue-v4.tsv",
+  "queueSha256": "sha256:e73d670a111bfd05b7d63f948bc773e69e119e89c2e15a1481f0c9b4f36a7813",
+  "labelingFile": "review-queue-v4.labeling.tsv",
+  "labelingSha256": "sha256:fa96ea7ec4508d6fcab463a411455c6e7478c43eeb239d6bae503501972ce53c",
+  "labelingColumns": [
+    "pair_id",
+    "split",
+    "entity_type",
+    "left_source",
+    "right_source",
+    "left_source_record_id",
+    "right_source_record_id",
+    "left_name",
+    "right_name",
+    "left_title",
+    "right_title",
+    "left_year",
+    "right_year",
+    "left_venue",
+    "right_venue",
+    "left_coauthors",
+    "right_coauthors",
+    "left_identifiers",
+    "right_identifiers",
+    "left_affiliations",
+    "right_affiliations",
+    "left_position",
+    "right_position",
+    "label",
+    "notes"
+  ],
+  "labelingOrder": "ascending pair_id; the row order does not reveal the stratum",
+  "rows": 282,
+  "generator": "scholarchain.entityresolution.review.ReviewQueueMain",
+  "decisionRunId": "run-52f9812c757a30d7cb1dc6650f33862a",
+  "provisionalDecidedAt": "2026-11-16T00:00:00Z",
+  "samplingSeed": "er-review-seed-v1-20261116",
+  "splitRuleVersion": "er-split-v1",
+  "supersedes": "er-review-queue-v3",
+  "lineage": [
+    "er-review-queue-v1",
+    "er-review-queue-v2",
+    "er-review-queue-v3"
+  ],
+  "policyVersion": "er-v2",
+  "scoringPolicyVersion": "er-v2",
+  "policyRuleChanges": [
+    {
+      "ruling": "rulings-08 item 3",
+      "disagreement": "IDs of one kind differ on two records: REJECTED, <KIND>_DISAGREEMENT",
+      "conflict": "CONFLICT only when authoritative IDs contradict about one entity"
+    },
+    {
+      "ruling": "rulings-09 item 1",
+      "sameWork": "SAME_WORK_DISTINCT_POSITIONS only for one source dataset with known, different author positions; absent position or dataset is no evidence"
+    },
+    {
+      "ruling": "rulings-09 item 2",
+      "policyVersion": "er-v2 matches core; interim revision er-v1-rules-2 retired"
+    }
+  ],
+  "featureSets": {
+    "AUTHOR_MENTION": "rft-v2",
+    "WORK": "wft-v2",
+    "supplementary": "sfx-v3"
+  },
+  "thresholds": {
+    "source": "ConfigLoader.loadEntityResolution (provisional, not tuned)",
+    "acceptThreshold": 0.93,
+    "rejectThreshold": 0.35,
+    "llmBandMin": 0.65,
+    "llmBandMax": 0.93,
+    "effectiveLlmBandMax": 0.93,
+    "llmMaxCalls": 0
+  },
+  "input": {
+    "runId": "run-725dd1e580431baee4b60d47c123bb71",
+    "manifestRunId": "run-725dd1e580431baee4b60d47c123bb71",
+    "runLabel": "local-p5-dblp-slice-001",
+    "datasetSnapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+    "recordPolicyVersion": "hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2",
+    "runManifestSha256": "sha256:1432e89256a5806e0f312d2fb7695d79d304d9b5c270ffe57ee311b308ad774b"
+  },
+  "candidatesRead": {
+    "AUTHOR_MENTION": 102900,
+    "WORK": 2505
+  },
+  "collisionBlocks": [
+    {
+      "blockKey": "rbk-v2:sfi:wang|y",
+      "candidatePairs": 5356
+    },
+    {
+      "blockKey": "rbk-v2:sfi:chang|y",
+      "candidatePairs": 3741
+    },
+    {
+      "blockKey": "rbk-v2:sfi:li|x",
+      "candidatePairs": 3003
+    },
+    {
+      "blockKey": "rbk-v2:sfi:zhang|y",
+      "candidatePairs": 3003
+    },
+    {
+      "blockKey": "rbk-v2:sfi:chen|y",
+      "candidatePairs": 2701
+    }
+  ],
+  "decisionsByOutcomeAndPath": {
+    "AUTHOR_MENTION/DETERMINISTIC_BIBLIOGRAPHIC/ACCEPTED": 6682,
+    "AUTHOR_MENTION/DETERMINISTIC_BIBLIOGRAPHIC/REJECTED": 6996,
+    "AUTHOR_MENTION/EXACT_ID/ACCEPTED": 5198,
+    "AUTHOR_MENTION/EXACT_ID/REJECTED": 2442,
+    "AUTHOR_MENTION/PROBABILISTIC/ACCEPTED": 6009,
+    "AUTHOR_MENTION/PROBABILISTIC/REJECTED": 54545,
+    "AUTHOR_MENTION/PROBABILISTIC/UNRESOLVED": 21028,
+    "WORK/EXACT_ID/REJECTED": 2333,
+    "WORK/PROBABILISTIC/REJECTED": 171,
+    "WORK/PROBABILISTIC/UNRESOLVED": 1
+  },
+  "queueDesignChanges": [
+    {
+      "ruling": "rulings-10 item 1",
+      "strata": "added R_SAME_WORK_DISTINCT_POSITIONS and R_CROSS_SOURCE_* (supplemental)",
+      "kept": "seed, sample domain, pair IDs, er-split-v1, v3 strata, quotas, backfill",
+      "labeling": "labelling copy without decision or sampling columns, ordered by pair_id"
+    }
+  ],
+  "stratumPrecedence": [
+    "1. outcome CONFLICT: R_CONFLICT or W_CONFLICT",
+    "2. decided by SAME_WORK_DISTINCT_POSITIONS: R_SAME_WORK_DISTINCT_POSITIONS",
+    "3. an OpenAlex or Crossref side: R_CROSS_SOURCE_* by outcome and band",
+    "4. the v3 rules: exact-ID, deterministic, name-collision block, probabilistic"
+  ],
+  "split": "er-split-v1 is a hash of pair_id, not stratified: per-stratum split counts differ",
+  "backfill": {
+    "rule": "When the quota rows of the non-supplemental strata total below minRows, the strata in order give further rows in sample-key order until those strata reach target rows or are exhausted. Supplemental strata are never backfilled.",
+    "minRows": 250,
+    "target": 260,
+    "order": [
+      "R_PROBABILISTIC_LLM_BAND",
+      "R_PROBABILISTIC_UNRESOLVED",
+      "R_NAME_COLLISION_BLOCK",
+      "R_PROBABILISTIC_ACCEPT",
+      "R_PROBABILISTIC_REJECT",
+      "R_EXACT_ID_ACCEPT",
+      "R_EXACT_ID_REJECT",
+      "R_DETERMINISTIC_REJECT"
+    ],
+    "rowsAdded": 22,
+    "byStratum": {
+      "R_PROBABILISTIC_LLM_BAND": 22
+    }
+  },
+  "weights": "sampling weight of a row = available / selected of its stratum; null when none selected",
+  "emptyStrata": [
+    {
+      "stratum": "R_CONFLICT",
+      "reason": "no candidate of the input run is in this stratum: AUTHOR_MENTION, any source, outcome CONFLICT"
+    },
+    {
+      "stratum": "W_CONFLICT",
+      "reason": "no candidate of the input run is in this stratum: WORK, any source, outcome CONFLICT"
+    },
+    {
+      "stratum": "W_EXACT_ID_ACCEPT",
+      "reason": "no candidate of the input run is in this stratum: WORK, any source, EXACT_ID ACCEPTED"
+    },
+    {
+      "stratum": "W_DETERMINISTIC_ACCEPT",
+      "reason": "no candidate of the input run is in this stratum: WORK, any source, DETERMINISTIC_BIBLIOGRAPHIC ACCEPTED"
+    },
+    {
+      "stratum": "W_DETERMINISTIC_REJECT",
+      "reason": "no candidate of the input run is in this stratum: WORK, any source, DETERMINISTIC_BIBLIOGRAPHIC REJECTED"
+    },
+    {
+      "stratum": "W_PROBABILISTIC_ACCEPT",
+      "reason": "no candidate of the input run is in this stratum: WORK, any source, PROBABILISTIC ACCEPTED"
+    },
+    {
+      "stratum": "W_PROBABILISTIC_UNRESOLVED",
+      "reason": "no candidate of the input run is in this stratum: WORK, any source, PROBABILISTIC UNRESOLVED, band not LLM"
+    },
+    {
+      "stratum": "R_CROSS_SOURCE_UNRESOLVED",
+      "reason": "no candidate of the input run is in this stratum: AUTHOR_MENTION, an OpenAlex or Crossref side, UNRESOLVED, band not LLM"
+    }
+  ],
+  "crossSourceDecisions": {
+    "CROSSREF-CROSSREF/DETERMINISTIC_BIBLIOGRAPHIC/REJECTED/Accept": 1,
+    "CROSSREF-DBLP/PROBABILISTIC/REJECTED/Reject": 77,
+    "CROSSREF-OPENALEX/EXACT_ID/ACCEPTED/LlmAdjudication": 1,
+    "CROSSREF-OPENALEX/PROBABILISTIC/ACCEPTED/Accept": 35,
+    "DBLP-OPENALEX/EXACT_ID/REJECTED/Reject": 20,
+    "DBLP-OPENALEX/PROBABILISTIC/REJECTED/Reject": 57,
+    "DBLP-OPENALEX/PROBABILISTIC/UNRESOLVED/LlmAdjudication": 1,
+    "OPENALEX-OPENALEX/EXACT_ID/REJECTED/Accept": 1
+  },
+  "comparedTo": {
+    "previousFile": "review-queue-v3.tsv",
+    "previousSha256": "sha256:24a87efbcb8f7ede17624980b13c07a789ce11a3eb1792d46dc48b48111e7529",
+    "sharedPairIds": 260,
+    "added": [
+      {
+        "pairId": "erp:0bfa730ab81755f88e9b1d39a4ca4976",
+        "stratum": "R_CROSS_SOURCE_REJECT"
+      },
+      {
+        "pairId": "erp:0cea6b210830bbaef1340d1f481ed374",
+        "stratum": "R_CROSS_SOURCE_REJECT"
+      },
+      {
+        "pairId": "erp:1072996ccccf90efb69d644e8e82f3ab",
+        "stratum": "R_CROSS_SOURCE_REJECT"
+      },
+      {
+        "pairId": "erp:14662fd2bceef6ff67b0fc03e449e9ec",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:422f7c95dca579e2b7061e3355c278c1",
+        "stratum": "R_CROSS_SOURCE_ACCEPT"
+      },
+      {
+        "pairId": "erp:4271cfe830821d388c55950deffd474d",
+        "stratum": "R_CROSS_SOURCE_REJECT"
+      },
+      {
+        "pairId": "erp:54f40e7e6dc97b93e803320d88ac2428",
+        "stratum": "R_CROSS_SOURCE_ACCEPT"
+      },
+      {
+        "pairId": "erp:5d15979473533f8d48fc00475c427665",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:6e841eae0efe813b5abfdec3d4bcc6df",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:75cae0cc0c5f269d2bf56871203e6d14",
+        "stratum": "R_CROSS_SOURCE_LLM_BAND"
+      },
+      {
+        "pairId": "erp:8246605a2a69472d41f02db72d2324c7",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:853dad5158371e20b9b141c31fb38bd1",
+        "stratum": "R_CROSS_SOURCE_ACCEPT"
+      },
+      {
+        "pairId": "erp:8e58047dc6377cdece2c1bd86dc103db",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:b03995a5609ce3daf8ffee0ead7308b8",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:b990e8aec5add4155d60cd7f90b1d526",
+        "stratum": "R_CROSS_SOURCE_ACCEPT"
+      },
+      {
+        "pairId": "erp:c99967cbb92526a2f68642b8db4871e3",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:d3b1d6577bdbf5370a121fcc45c2cd94",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:d6e317ef91dbdf4fe24934639729ae35",
+        "stratum": "R_CROSS_SOURCE_REJECT"
+      },
+      {
+        "pairId": "erp:daa067319d4e6f489eb6996e98d3022b",
+        "stratum": "R_CROSS_SOURCE_ACCEPT"
+      },
+      {
+        "pairId": "erp:dec22a52b3dc33961b59aa46f3b38918",
+        "stratum": "R_CROSS_SOURCE_ACCEPT"
+      },
+      {
+        "pairId": "erp:faf3bd8c41873102d565b72d7fe54caa",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      },
+      {
+        "pairId": "erp:fd9956d9c621d8010307f80b0d856a4f",
+        "stratum": "R_SAME_WORK_DISTINCT_POSITIONS"
+      }
+    ],
+    "dropped": [],
+    "moved": []
+  },
+  "strata": [
+    {
+      "stratum": "R_CONFLICT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, any source, outcome CONFLICT",
+      "supplemental": false,
+      "quota": 10,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "R_ID_DISAGREE_HIGH_SCORE",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, EXACT_ID REJECTED, score band ACCEPT or LLM",
+      "supplemental": false,
+      "quota": 15,
+      "available": 37,
+      "selected": 15,
+      "backfill": 0,
+      "weight": 2.466666666666667,
+      "calibration": 9,
+      "test": 6
+    },
+    {
+      "stratum": "R_EXACT_ID_ACCEPT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, EXACT_ID ACCEPTED",
+      "supplemental": false,
+      "quota": 20,
+      "available": 5197,
+      "selected": 20,
+      "backfill": 0,
+      "weight": 259.85,
+      "calibration": 10,
+      "test": 10
+    },
+    {
+      "stratum": "R_EXACT_ID_REJECT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, EXACT_ID REJECTED, score band UNRESOLVED or REJECT",
+      "supplemental": false,
+      "quota": 15,
+      "available": 2384,
+      "selected": 15,
+      "backfill": 0,
+      "weight": 158.93333333333334,
+      "calibration": 9,
+      "test": 6
+    },
+    {
+      "stratum": "R_DETERMINISTIC_ACCEPT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, DETERMINISTIC_BIBLIOGRAPHIC ACCEPTED",
+      "supplemental": false,
+      "quota": 20,
+      "available": 6682,
+      "selected": 20,
+      "backfill": 0,
+      "weight": 334.1,
+      "calibration": 8,
+      "test": 12
+    },
+    {
+      "stratum": "R_DETERMINISTIC_REJECT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, DETERMINISTIC_BIBLIOGRAPHIC REJECTED by another rule",
+      "supplemental": false,
+      "quota": 15,
+      "available": 6934,
+      "selected": 15,
+      "backfill": 0,
+      "weight": 462.26666666666665,
+      "calibration": 9,
+      "test": 6
+    },
+    {
+      "stratum": "R_NAME_COLLISION_BLOCK",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, probabilistic path, in a largest rbk-v2:sfi: name block",
+      "supplemental": false,
+      "quota": 25,
+      "available": 12805,
+      "selected": 25,
+      "backfill": 0,
+      "weight": 512.2,
+      "calibration": 10,
+      "test": 15
+    },
+    {
+      "stratum": "R_PROBABILISTIC_ACCEPT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, PROBABILISTIC ACCEPTED, outside the collision blocks",
+      "supplemental": false,
+      "quota": 25,
+      "available": 5889,
+      "selected": 25,
+      "backfill": 0,
+      "weight": 235.56,
+      "calibration": 11,
+      "test": 14
+    },
+    {
+      "stratum": "R_PROBABILISTIC_LLM_BAND",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, PROBABILISTIC UNRESOLVED, band LLM, outside the collision blocks",
+      "supplemental": false,
+      "quota": 35,
+      "available": 13665,
+      "selected": 57,
+      "backfill": 22,
+      "weight": 239.73684210526315,
+      "calibration": 33,
+      "test": 24
+    },
+    {
+      "stratum": "R_PROBABILISTIC_UNRESOLVED",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, PROBABILISTIC UNRESOLVED, band not LLM, outside the collision blocks",
+      "supplemental": false,
+      "quota": 25,
+      "available": 5610,
+      "selected": 25,
+      "backfill": 0,
+      "weight": 224.4,
+      "calibration": 11,
+      "test": 14
+    },
+    {
+      "stratum": "R_PROBABILISTIC_REJECT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, no OpenAlex or Crossref side, PROBABILISTIC REJECTED, outside the collision blocks",
+      "supplemental": false,
+      "quota": 15,
+      "available": 43443,
+      "selected": 15,
+      "backfill": 0,
+      "weight": 2896.2,
+      "calibration": 6,
+      "test": 9
+    },
+    {
+      "stratum": "W_CONFLICT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, outcome CONFLICT",
+      "supplemental": false,
+      "quota": 5,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "W_ID_DISAGREE_HIGH_SCORE",
+      "entityType": "WORK",
+      "definition": "WORK, any source, EXACT_ID REJECTED, score band ACCEPT or LLM",
+      "supplemental": false,
+      "quota": 10,
+      "available": 2,
+      "selected": 2,
+      "backfill": 0,
+      "weight": 1,
+      "calibration": 1,
+      "test": 1
+    },
+    {
+      "stratum": "W_EXACT_ID_ACCEPT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, EXACT_ID ACCEPTED",
+      "supplemental": false,
+      "quota": 10,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "W_EXACT_ID_REJECT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, EXACT_ID REJECTED, score band UNRESOLVED or REJECT",
+      "supplemental": false,
+      "quota": 15,
+      "available": 2331,
+      "selected": 15,
+      "backfill": 0,
+      "weight": 155.4,
+      "calibration": 7,
+      "test": 8
+    },
+    {
+      "stratum": "W_DETERMINISTIC_ACCEPT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, DETERMINISTIC_BIBLIOGRAPHIC ACCEPTED",
+      "supplemental": false,
+      "quota": 10,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "W_DETERMINISTIC_REJECT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, DETERMINISTIC_BIBLIOGRAPHIC REJECTED",
+      "supplemental": false,
+      "quota": 10,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "W_PROBABILISTIC_ACCEPT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, PROBABILISTIC ACCEPTED",
+      "supplemental": false,
+      "quota": 10,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "W_PROBABILISTIC_LLM_BAND",
+      "entityType": "WORK",
+      "definition": "WORK, any source, PROBABILISTIC UNRESOLVED, band LLM",
+      "supplemental": false,
+      "quota": 10,
+      "available": 1,
+      "selected": 1,
+      "backfill": 0,
+      "weight": 1,
+      "calibration": 1,
+      "test": 0
+    },
+    {
+      "stratum": "W_PROBABILISTIC_UNRESOLVED",
+      "entityType": "WORK",
+      "definition": "WORK, any source, PROBABILISTIC UNRESOLVED, band not LLM",
+      "supplemental": false,
+      "quota": 10,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    },
+    {
+      "stratum": "W_PROBABILISTIC_REJECT",
+      "entityType": "WORK",
+      "definition": "WORK, any source, PROBABILISTIC REJECTED",
+      "supplemental": false,
+      "quota": 10,
+      "available": 171,
+      "selected": 10,
+      "backfill": 0,
+      "weight": 17.1,
+      "calibration": 5,
+      "test": 5
+    },
+    {
+      "stratum": "R_SAME_WORK_DISTINCT_POSITIONS",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, any source, DETERMINISTIC_BIBLIOGRAPHIC REJECTED by SAME_WORK_DISTINCT_POSITIONS",
+      "supplemental": true,
+      "quota": 10,
+      "available": 62,
+      "selected": 10,
+      "backfill": 0,
+      "weight": 6.2,
+      "calibration": 3,
+      "test": 7
+    },
+    {
+      "stratum": "R_CROSS_SOURCE_ACCEPT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, an OpenAlex or Crossref side, ACCEPTED on any path",
+      "supplemental": true,
+      "quota": 6,
+      "available": 36,
+      "selected": 6,
+      "backfill": 0,
+      "weight": 6,
+      "calibration": 4,
+      "test": 2
+    },
+    {
+      "stratum": "R_CROSS_SOURCE_REJECT",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, an OpenAlex or Crossref side, REJECTED on any path",
+      "supplemental": true,
+      "quota": 5,
+      "available": 155,
+      "selected": 5,
+      "backfill": 0,
+      "weight": 31,
+      "calibration": 1,
+      "test": 4
+    },
+    {
+      "stratum": "R_CROSS_SOURCE_LLM_BAND",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, an OpenAlex or Crossref side, UNRESOLVED, band LLM",
+      "supplemental": true,
+      "quota": 5,
+      "available": 1,
+      "selected": 1,
+      "backfill": 0,
+      "weight": 1,
+      "calibration": 1,
+      "test": 0
+    },
+    {
+      "stratum": "R_CROSS_SOURCE_UNRESOLVED",
+      "entityType": "AUTHOR_MENTION",
+      "definition": "AUTHOR_MENTION, an OpenAlex or Crossref side, UNRESOLVED, band not LLM",
+      "supplemental": true,
+      "quota": 4,
+      "available": 0,
+      "selected": 0,
+      "backfill": 0,
+      "weight": null,
+      "calibration": 0,
+      "test": 0
+    }
+  ],
+  "labels": "none: every label and notes cell is empty; labels are written by humans only"
+}

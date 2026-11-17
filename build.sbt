@@ -5,10 +5,19 @@
 // ---------------------------------------------------------------------------
 // Environment input surface
 // ---------------------------------------------------------------------------
-// This build definition reads NO environment variables: there is no sys.env,
-// System.getenv, or sys.props lookup anywhere in build.sbt or project/**.
-// Build behavior is a pure function of the repository contents and the pinned
-// versions in project/Versions.scala.
+// This build definition reads NO environment variables: there is no sys.env or
+// System.getenv lookup anywhere in build.sbt or project/**. Build behavior is
+// a pure function of the repository contents and the pinned versions in
+// project/Versions.scala, plus one JVM check:
+//
+//   JDK guard (project/JdkGuard.scala): `Global / onLoad` reads the JVM system
+//   properties java.specification.version, java.version, and java.home of the
+//   JVM running sbt, and fails the build at load time unless
+//   java.specification.version is exactly "17" (emr-spark-8.0.0 runs Amazon
+//   Corretto 17). Every task, including check, fmt, and packageJobs, is
+//   therefore refused on any other JDK. Forked test JVMs leave `javaHome`
+//   unset, so sbt forks them from the same java.home as sbt itself; the guard
+//   covers them too. `verifyJdkGuard` (part of `sbt check`) tests the predicate.
 //
 // Inputs consumed by tools outside this file (standard, not read by the build):
 //   JAVA_HOME, SBT_OPTS, JAVA_OPTS  - sbt launcher JVM selection and options.
@@ -27,7 +36,7 @@
 // ---------------------------------------------------------------------------
 //   sbt fmt          format all Scala sources and build files
 //   sbt check        definition of done: format check, ledger check,
-//                    compile (main + test, every project), all tests not
+//                    JDK guard predicate check (verifyJdkGuard), compile (main + test, every project), all tests not
 //                    tagged AwsLive (unit, contract, adversarial), then
 //                    markTestRun, which writes .claude/.last-test-run only
 //                    after every test task has succeeded
@@ -45,6 +54,16 @@ ThisBuild / scalaVersion      := Versions.scala
 ThisBuild / versionScheme     := Some("early-semver")
 Global / onChangedBuildSource := ReloadOnSourceChanges
 
+// JDK guard: fail at build load time on any JDK other than 17 (see the header
+// and project/JdkGuard.scala). Runs before any task can start.
+Global / onLoad := {
+  val previous = (Global / onLoad).value
+  (state: State) => {
+    JdkGuard.enforce()
+    previous(state)
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Keys
 // ---------------------------------------------------------------------------
@@ -57,6 +76,8 @@ lazy val verifyBundledScalaLibrary =
   taskKey[Unit](
     "Fail unless the job jar bundles exactly one scala-library within the ledger ceiling"
   )
+lazy val verifyJdkGuard =
+  taskKey[Unit]("Fail unless the JDK guard predicate accepts exactly \"17\"")
 lazy val dockerLocalBuild =
   taskKey[Unit]("Build the services image locally (no push, no registry)")
 lazy val gitBuildIdentity =
@@ -128,9 +149,19 @@ lazy val java17Opens = Seq(
   "java.base/sun.util.calendar"
 ).map(p => s"--add-opens=$p=ALL-UNNAMED")
 
+// Forked test JVMs. `javaHome` is deliberately left unset, so sbt forks them
+// from the java.home of the JVM running sbt, which the JDK guard has checked.
+// Logging: the build-owned project/test-logging/logback-test.xml (root WARN)
+// replaces logback's built-in DEBUG default wherever logback-classic is on the
+// test classpath. It selects no SLF4J provider and excludes nothing.
 lazy val forkedTestSettings = Seq(
   Test / fork := true,
-  Test / javaOptions ++= java17Opens ++ Seq("-Xmx2g", "-Djava.awt.headless=true")
+  Test / javaOptions ++= java17Opens ++ Seq("-Xmx2g", "-Djava.awt.headless=true"),
+  Test / javaOptions += {
+    val config =
+      (ThisBuild / baseDirectory).value / "project" / "test-logging" / "logback-test.xml"
+    s"-Dlogback.configurationFile=${config.getAbsolutePath}"
+  }
 )
 
 // Assembly policy shared by every fat jar.
@@ -462,6 +493,19 @@ lazy val root = (project in file("."))
           s"(ceiling ${Versions.scalaLibraryCeiling})"
       )
     },
+    verifyJdkGuard := {
+      val log      = streams.value.log
+      val failures = JdkGuard.selfTestFailures
+      if (failures.nonEmpty) {
+        failures.foreach(f => log.error(s"verifyJdkGuard: $f"))
+        sys.error(s"verifyJdkGuard failed with ${failures.size} problem(s)")
+      }
+      log.info(
+        s"verifyJdkGuard: accepts ${JdkGuard.accepted.mkString(", ")}; rejects " +
+          JdkGuard.rejected.map(v => s"'$v'").mkString(", ") + ", null; running JDK " +
+          s"${sys.props("java.specification.version")} accepted"
+      )
+    },
     dockerLocalBuild := {
       val log     = streams.value.log
       val base    = (ThisBuild / baseDirectory).value
@@ -497,7 +541,7 @@ lazy val root = (project in file("."))
 addCommandAlias("fmt", ";scalafmtAll ;scalafmtSbt")
 addCommandAlias(
   "check",
-  ";scalafmtCheckAll ;scalafmtSbtCheck ;verifyLedger ;Test/compile ;markTestRun"
+  ";scalafmtCheckAll ;scalafmtSbtCheck ;verifyLedger ;verifyJdkGuard ;Test/compile ;markTestRun"
 )
 addCommandAlias("packageJobs", ";hadoop/assembly ;sparkAnalytics/assembly")
 addCommandAlias("dockerLocal", ";dockerLocalBuild")

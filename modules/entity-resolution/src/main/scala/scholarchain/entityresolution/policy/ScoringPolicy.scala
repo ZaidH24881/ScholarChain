@@ -1,0 +1,175 @@
+package scholarchain.entityresolution.policy
+
+import scholarchain.core.MatchEntityType
+import scholarchain.entityresolution.{ResearcherFeatures as R, WorkFeatures as W}
+import SupplementaryFeatures as S
+
+/** One additive term of a score: `value * weight` (plus `offset`, for centered terms). */
+final case class ScoreTerm(name: String, value: Double, weight: Double, offset: Double):
+  def contribution: Double = value * weight + offset
+
+/**
+ * A match score in `[0, 1]`: the logistic function of `bias + sum(contributions)`. `terms` lists
+ * only the terms that applied, in a fixed order, so the score is explainable and deterministic.
+ */
+final case class Score(value: Double, logit: Double, terms: Vector[ScoreTerm])
+
+/**
+ * The versioned scoring policy, [[Version]]. It is a logistic model over the documented features
+ * ([[FeatureCatalog]]). The weights below are '''provisional''': hand-set starting values that have
+ * not been tuned, to be calibrated on the calibration split of the human gold set only. Decision
+ * thresholds are not here: they come from `EntityResolutionConfig` (configuration).
+ *
+ * Missing values: a term that needs a comparison is applied only when its presence indicator says
+ * the comparison could be made (`name.both_present`, `context.year_both_present`,
+ * `title.both_present`, `year.both_present`), and a supplementary term only when its key is
+ * present. An absent value therefore adds nothing, which is different from a value of 0: a present
+ * citation overlap of 0 subtracts [[CitationOffset]].
+ *
+ * Counts and gaps are capped ([[CoauthorCap]], [[AffiliationCap]], [[ResearcherYearGapCap]],
+ * [[WorkYearGapCap]], [[AuthorCountGapCap]]) so one unbounded feature cannot dominate.
+ */
+object ScoringPolicy:
+  /**
+   * Must equal the configured `entity-resolution.policy-version` (core). `er-v2` changes the match
+   * rules only ([[MatchPolicy]]); every weight below is the `er-v1` value.
+   */
+  val Version: String = "er-v2"
+
+  val ResearcherBias: Double       = -6.5
+  val CoauthorCap: Double          = 3.0
+  val AffiliationCap: Double       = 2.0
+  val ResearcherYearGapCap: Double = 20.0
+
+  val WorkBias: Double          = -6.0
+  val WorkYearGapCap: Double    = 5.0
+  val AuthorCountGapCap: Double = 5.0
+
+  val CitationWeight: Double    = 2.0
+  val CitationOffset: Double    = -0.5
+  val ReliabilityWeight: Double = 2.0
+  val ReliabilityCenter: Double = 0.8
+  val AuthorOrderWeight: Double = 0.3
+
+  /** Weights of the researcher name terms, applied only when `name.both_present` is 1. */
+  val ResearcherNameWeights: Vector[(String, Double)] = Vector(
+    R.SurnameExact        -> 2.5,
+    R.FirstInitialMatch   -> 1.0,
+    R.InitialsCompatible  -> 1.0,
+    R.GivenNameExact      -> 1.5,
+    R.GivenNameConflict   -> -3.0,
+    R.FullNameJaroWinkler -> 2.0,
+    R.HomonymConflict     -> -4.0
+  )
+
+  val SharedCoauthorWeight: Double    = 1.2
+  val CoauthorJaccardWeight: Double   = 1.0
+  val SharedAffiliationWeight: Double = 1.0
+  val ResearcherVenueWeight: Double   = 0.5
+  val ResearcherYearGapWeight: Double = -0.15
+
+  val TitleWeights: Vector[(String, Double)] = Vector(
+    W.TitleLevenshtein  -> 3.0,
+    W.TitleTokenJaccard -> 2.0,
+    W.TitleExact        -> 1.5
+  )
+
+  val AuthorSurnameWeight: Double  = 1.5
+  val FirstAuthorWeight: Double    = 1.0
+  val AuthorCountGapWeight: Double = -0.5
+  val WorkYearGapWeight: Double    = -0.8
+  val WorkVenueWeight: Double      = 0.5
+
+  private def sigmoid(z: Double): Double = 1.0 / (1.0 + math.exp(-z))
+
+  private def get(f: Map[String, Double], name: String): Double = f.getOrElse(name, 0.0)
+
+  private def term(name: String, value: Double, weight: Double): ScoreTerm =
+    ScoreTerm(name, value, weight, 0.0)
+
+  private def supplementaryTerms(s: Map[String, Double]): Vector[ScoreTerm] =
+    Vector(
+      s.get(S.BothFirstAuthor).map(term(S.BothFirstAuthor, _, AuthorOrderWeight)),
+      s.get(S.BothLastAuthor).map(term(S.BothLastAuthor, _, AuthorOrderWeight)),
+      s.get(S.CitationOverlap)
+        .map(v => ScoreTerm(S.CitationOverlap, v, CitationWeight, CitationOffset)),
+      s.get(S.MinSourceReliability)
+        .map(v =>
+          ScoreTerm(
+            S.MinSourceReliability,
+            v,
+            ReliabilityWeight,
+            -ReliabilityWeight * ReliabilityCenter
+          )
+        )
+    ).flatten
+
+  private def finish(bias: Double, terms: Vector[ScoreTerm]): Score =
+    val logit = terms.foldLeft(bias)(_ + _.contribution)
+    Score(sigmoid(logit), logit, terms)
+
+  /**
+   * Score of a researcher (author mention) pair from `rft-v2` and `sfx-v3` features. The `sfx-v3`
+   * internal-contradiction indicators and `order.distinct_positions` are rule evidence and add no
+   * score term.
+   */
+  def researcher(f: Map[String, Double], supplementary: Map[String, Double]): Score =
+    val names =
+      if get(f, R.NamesPresent) > 0.0 then
+        ResearcherNameWeights.map((n, w) => term(n, get(f, n), w))
+      else Vector.empty
+    val context = Vector(
+      term(
+        R.SharedCoauthorCount,
+        math.min(get(f, R.SharedCoauthorCount), CoauthorCap),
+        SharedCoauthorWeight
+      ),
+      term(R.CoauthorJaccard, get(f, R.CoauthorJaccard), CoauthorJaccardWeight),
+      term(
+        R.SharedAffiliationCount,
+        math.min(get(f, R.SharedAffiliationCount), AffiliationCap),
+        SharedAffiliationWeight
+      ),
+      term(R.SameVenue, get(f, R.SameVenue), ResearcherVenueWeight)
+    )
+    val years =
+      if get(f, R.YearPresent) > 0.0 then
+        Vector(
+          term(
+            R.YearGap,
+            math.min(get(f, R.YearGap), ResearcherYearGapCap),
+            ResearcherYearGapWeight
+          )
+        )
+      else Vector.empty
+    finish(ResearcherBias, names ++ context ++ years ++ supplementaryTerms(supplementary))
+
+  /** Score of a work pair from `wft-v2` and `sfx-v3` features. */
+  def work(f: Map[String, Double], supplementary: Map[String, Double]): Score =
+    val titles =
+      if get(f, W.TitlesPresent) > 0.0 then TitleWeights.map((n, w) => term(n, get(f, n), w))
+      else Vector.empty
+    val authors = Vector(
+      term(W.AuthorSurnameJaccard, get(f, W.AuthorSurnameJaccard), AuthorSurnameWeight),
+      term(W.FirstAuthorSurname, get(f, W.FirstAuthorSurname), FirstAuthorWeight),
+      term(
+        W.AuthorCountGap,
+        math.min(get(f, W.AuthorCountGap), AuthorCountGapCap),
+        AuthorCountGapWeight
+      ),
+      term(W.SameVenue, get(f, W.SameVenue), WorkVenueWeight)
+    )
+    val years =
+      if get(f, W.YearPresent) > 0.0 then
+        Vector(term(W.YearGap, math.min(get(f, W.YearGap), WorkYearGapCap), WorkYearGapWeight))
+      else Vector.empty
+    finish(WorkBias, titles ++ authors ++ years ++ supplementaryTerms(supplementary))
+
+  def score(
+      entityType: MatchEntityType,
+      f: Map[String, Double],
+      supplementary: Map[String, Double]
+  ): Score =
+    entityType match
+      case MatchEntityType.AuthorMention => researcher(f, supplementary)
+      case MatchEntityType.Work          => work(f, supplementary)

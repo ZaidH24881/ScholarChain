@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path as JPath}
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
+import org.apache.hadoop.mapreduce.Job
 import scala.jdk.CollectionConverters.*
 import scholarchain.core.SourceType
 
@@ -93,9 +94,22 @@ object LocalRepo:
         .getOrElse(throw new IllegalStateException(s"manifest has no snapshot date for '$k'"))
     }
 
+  /**
+   * Client completion poll interval, in milliseconds, for local test jobs.
+   *
+   * `Job.waitForCompletion` sleeps `mapreduce.client.completion.pollinterval` between status
+   * checks, and Hadoop's default is 5000 ms. A LocalJobRunner job over the committed samples
+   * finishes in well under a second, so with the default every test job waits about 5 s for nothing
+   * (phase 5 work order 04, proposal P1a). Hadoop ignores values below 1. This is a client-side
+   * wait only: it changes no job input, output, counter, or task behavior, and it is set in test
+   * configuration only, never in production or EMR configuration.
+   */
+  val CompletionPollIntervalMs: Int = 50
+
   /** A LocalJobRunner configuration whose scratch space is `scratch`. */
   def localConf(scratch: JPath): Configuration =
     val c = new Configuration()
+    c.setInt(Job.COMPLETION_POLL_INTERVAL_KEY, CompletionPollIntervalMs)
     c.set("mapreduce.framework.name", "local")
     c.set("fs.defaultFS", "file:///")
     c.set("hadoop.tmp.dir", scratch.resolve("hadoop-tmp").toAbsolutePath.toString)

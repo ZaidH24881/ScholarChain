@@ -5,7 +5,9 @@ import com.typesafe.config.{
   ConfigException,
   ConfigFactory,
   ConfigParseOptions,
-  ConfigResolveOptions
+  ConfigRenderOptions,
+  ConfigResolveOptions,
+  ConfigValueType
 }
 import java.io.File
 import scala.jdk.CollectionConverters.*
@@ -22,7 +24,11 @@ import scholarchain.core.YearWindow
  * The environment is injected as a `Map[String, String]`; the loader never reads the process
  * environment or JVM system properties itself (HOCON substitutions resolve with `noSystem`), so
  * tests are hermetic. A blank environment value counts as unset. The literal placeholder
- * `CHANGE_ME` counts as missing for required keys. The loader never reads secret values.
+ * `CHANGE_ME` counts as missing for required keys; on an optional key that is present it is
+ * rejected as an invalid placeholder value. Every integer key is read strictly: a value must be
+ * written as a decimal integer literal (`1.5`, `1.0`, and `1e3` are rejected, never truncated), and
+ * a whole number that does not fit the key's type is a range error. The loader never reads secret
+ * values.
  */
 object ConfigLoader:
 
@@ -67,6 +73,8 @@ object ConfigLoader:
     "SCHOLARCHAIN_ER_REJECT_THRESHOLD"             -> "entity-resolution.reject-threshold",
     "SCHOLARCHAIN_ER_LLM_BAND_MIN"                 -> "entity-resolution.llm-band-min",
     "SCHOLARCHAIN_ER_LLM_BAND_MAX"                 -> "entity-resolution.llm-band-max",
+    "SCHOLARCHAIN_ER_LLM_MAX_CALLS"                -> "entity-resolution.llm-max-calls",
+    "SCHOLARCHAIN_ER_ADJUDICATION_MODEL_ID"        -> "entity-resolution.adjudication-model-id",
     "SCHOLARCHAIN_GRAPH_POLICY_VERSION"            -> "graph.policy-version",
     "SCHOLARCHAIN_GRAPH_DEFAULT_WINDOW"            -> "graph.default-window",
     "SCHOLARCHAIN_BRIDGE_ALGORITHM"                -> "graph.bridge.algorithm",
@@ -142,13 +150,42 @@ object ConfigLoader:
   ): Either[Vector[ConfigError], HadoopConfig] =
     layered(env, defaultsResource).flatMap { c =>
       val r = Reader(c)
-      checkVersion(r, r.int("config-version"))
+      checkVersion(r, r.wholeInt("config-version"))
       val hadoop = readHadoop(r)
       val errs   = r.errors.distinct.toVector
       hadoop match
         case Some(h) if errs.isEmpty =>
           val rangeErrors = ConfigValidation.hadoopErrors(h)
           if rangeErrors.isEmpty then Right(h) else Left(rangeErrors)
+        case _ => Left(errs)
+    }
+
+  /**
+   * Load only `config-version` and the `entity-resolution` section, with the same layering as
+   * [[load]]. It requires none of the keys in [[RequiredKeys]] (no bucket, endpoint, Region,
+   * account, or cloud model value), so local queue generation and evaluation can run. It applies
+   * the same read and validation rules to the keys it reads as [[load]] does
+   * ([[ConfigValidation.entityResolutionErrors]]), so both loaders accept and reject the same
+   * `entity-resolution` values. [[load]] is unchanged and still requires every cloud key.
+   */
+  def loadEntityResolution(
+      env: Map[String, String]
+  ): Either[Vector[ConfigError], EntityResolutionConfig] =
+    loadEntityResolution(env, DefaultsResource)
+
+  def loadEntityResolution(
+      env: Map[String, String],
+      defaultsResource: String
+  ): Either[Vector[ConfigError], EntityResolutionConfig] =
+    layered(env, defaultsResource).flatMap { c =>
+      val r = Reader(c)
+      checkVersion(r, r.wholeInt("config-version"))
+      val er   = readEntityResolution(r)
+      val errs = r.errors.distinct.toVector
+      er match
+        case Some(e) if errs.isEmpty =>
+          val rangeErrors = ConfigValidation.entityResolutionErrors(e)
+          if rangeErrors.isEmpty then Right(e) else Left(rangeErrors)
         case _ => Left(errs)
     }
 
@@ -195,6 +232,9 @@ object ConfigLoader:
       }
     catch case e: ConfigException => Left(Vector(ConfigError("(parse)", e.getMessage)))
 
+  /** An optional minus sign followed by decimal digits only: no point, exponent, or plus sign. */
+  private val IntegerLiteral = "^-?[0-9]+$".r
+
   // Accumulates every problem of one load call. The buffer is local to a single `read` invocation
   // and never shared between threads.
   private final class Reader(c: Config):
@@ -234,26 +274,101 @@ object ConfigLoader:
         else Some(s.trim)
       }
 
+    /**
+     * An optional key. Absent (or `null`) is `Some(None)`. A key that is present but blank or set
+     * to the placeholder `CHANGE_ME` is rejected as an invalid placeholder value, never silently
+     * treated as absent, so a template value left in a file is caught. The message does not call
+     * the key required, because it may be optional in the current configuration (for example
+     * `entity-resolution.adjudication-model-id` while `llm-max-calls = 0`).
+     */
     def optStr(path: String): Option[Option[String]] =
       if !c.hasPath(path) then Some(None)
-      else str(path).map(Some(_))
+      else
+        attempt(path)(c.getString(path)).flatMap { s =>
+          if s.trim.isEmpty || s.trim == Placeholder then
+            fail(
+              path,
+              s"Configuration '$path' is set to a blank value or the placeholder $Placeholder, " +
+                s"which is not a valid value: remove '$path' to leave it unset where it is " +
+                s"optional, or ${hint(path)} with a real value"
+            )
+            None
+          else Some(Some(s.trim))
+        }
 
-    def int(path: String): Option[Int]       = attempt(path)(c.getInt(path))
-    def long(path: String): Option[Long]     = attempt(path)(c.getLong(path))
+    /**
+     * The integer text of a NUMBER or STRING value at `key` of `conf`, reported as `path`. It
+     * rejects every value that is not written as a decimal integer literal (`1.5`, `1.0`, `1e3`,
+     * `+1`, booleans, lists, objects, and non-integer strings) instead of truncating it as
+     * `Config.getInt` and `Config.getLong` do.
+     *
+     * The check is on the value's text, not its unwrapped type: Typesafe Config parses a file
+     * literal whose value is whole, such as `1.0` or `1e3`, into an integer value
+     * (`ConfigNumber.newNumber` collapses a double equal to its long value) and keeps only the
+     * original text, so `unwrapped` (and `render`, which prints `unwrapped`) would show `1.0` as
+     * `1`. `Config.getString` on a number returns that original text, so it is used here.
+     * Environment values arrive as strings and use the same rule.
+     */
+    private def wholeNumber(conf: Config, key: String, path: String): Option[BigInt] =
+      attempt(path)(conf.getValue(key)).flatMap { v =>
+        val text: Option[String] = v.valueType match
+          case ConfigValueType.NUMBER | ConfigValueType.STRING => Some(conf.getString(key).trim)
+          case _                                               => None
+        text.filter(IntegerLiteral.matches) match
+          case Some(digits) => Some(BigInt(digits))
+          case None         =>
+            val shown = text.getOrElse(v.render(ConfigRenderOptions.concise()))
+            fail(
+              path,
+              s"Configuration '$path' must be a whole number (an integer literal without a " +
+                s"decimal point or exponent), was '$shown'"
+            )
+            None
+      }
+
+    /** A whole number that does not fit the target type is a range error, not a format error. */
+    private def fitting(path: String, n: BigInt, min: BigInt, max: BigInt): Option[BigInt] =
+      if n >= min && n <= max then Some(n)
+      else
+        fail(path, s"Configuration '$path' is out of range: must be in [$min, $max], was $n")
+        None
+
+    private def strictInt(conf: Config, key: String, path: String): Option[Int] =
+      wholeNumber(conf, key, path)
+        .flatMap(fitting(path, _, BigInt(Int.MinValue), BigInt(Int.MaxValue)))
+        .map(_.toInt)
+
+    private def strictLong(conf: Config, key: String, path: String): Option[Long] =
+      wholeNumber(conf, key, path)
+        .flatMap(fitting(path, _, BigInt(Long.MinValue), BigInt(Long.MaxValue)))
+        .map(_.toLong)
+
+    /**
+     * Strict Int reader used for every integer key. Key-specific range rules are applied later by
+     * [[ConfigValidation]].
+     */
+    def wholeInt(path: String): Option[Int] = strictInt(c, path, path)
+
+    /** Strict Long counterpart of [[wholeInt]]. */
+    def wholeLong(path: String): Option[Long] = strictLong(c, path, path)
+
     def double(path: String): Option[Double] = attempt(path)(c.getDouble(path))
     def bool(path: String): Option[Boolean]  = attempt(path)(c.getBoolean(path))
 
     def strList(path: String): Option[Vector[String]] =
       attempt(path)(c.getStringList(path).asScala.toVector.map(_.trim))
 
-    /** An object whose values are all integers, for example `hadoop.reducers`. */
+    /**
+     * An object whose values are all integers, for example `hadoop.reducers`. Each value is read
+     * with the same strict rule as [[wholeInt]].
+     */
     def intMap(path: String): Option[Map[String, Int]] =
       attempt(path)(c.getConfig(path)).flatMap { sub =>
         val keys    = sub.root().keySet().asScala.toVector.sorted
         val entries = keys.map { k =>
           // Quote the key so a job name containing '.' stays one path element.
           val quoted = com.typesafe.config.ConfigUtil.joinPath(k)
-          attempt(s"$path.$k")(sub.getInt(quoted)).map(k -> _)
+          strictInt(sub, quoted, s"$path.$k").map(k -> _)
         }
         if entries.forall(_.isDefined) then Some(entries.flatten.toMap) else None
       }
@@ -264,8 +379,8 @@ object ConfigLoader:
           val sub = Reader(w)
           val nw  = for
             name  <- sub.str("name")
-            start <- sub.int("start-year")
-            end   <- sub.int("end-year")
+            start <- sub.wholeInt("start-year")
+            end   <- sub.wholeInt("end-year")
           yield NamedWindow(name, YearWindow(start, end))
           sub.errors.foreach(e => fail(s"$path[$i].${e.path}", e.message))
           nw
@@ -274,7 +389,7 @@ object ConfigLoader:
 
   private def read(c: Config): Either[Vector[ConfigError], ScholarChainConfig] =
     val r       = Reader(c)
-    val version = r.int("config-version")
+    val version = r.wholeInt("config-version")
     checkVersion(r, version)
     // Every section is read before combining, so all missing keys are reported at once.
     val environmentO = r.str("application.environment")
@@ -348,8 +463,8 @@ object ConfigLoader:
 
   private def readNeptune(r: Reader): Option[NeptuneConfig] =
     val endpoint = r.str("neptune.endpoint")
-    val port     = r.int("neptune.port")
-    val timeout  = r.int("neptune.query-timeout-ms")
+    val port     = r.wholeInt("neptune.port")
+    val timeout  = r.wholeInt("neptune.query-timeout-ms")
     for e <- endpoint; p <- port; t <- timeout yield NeptuneConfig(e, p, t)
 
   private def readVectors(r: Reader): Option[S3VectorsConfig] =
@@ -379,44 +494,46 @@ object ConfigLoader:
     val reject  = r.double("entity-resolution.reject-threshold")
     val bandMin = r.double("entity-resolution.llm-band-min")
     val bandMax = r.double("entity-resolution.llm-band-max")
-    for p <- policy; a <- accept; rj <- reject; lo <- bandMin; hi <- bandMax
-    yield EntityResolutionConfig(p, a, rj, lo, hi)
+    val calls   = r.wholeInt("entity-resolution.llm-max-calls")
+    val model   = r.optStr("entity-resolution.adjudication-model-id")
+    for p <- policy; a <- accept; rj <- reject; lo <- bandMin; hi <- bandMax; n <- calls; m <- model
+    yield EntityResolutionConfig(p, a, rj, lo, hi, n, m)
 
   private def readGraph(r: Reader): Option[GraphConfig] =
     val policy     = r.str("graph.policy-version")
     val windows    = r.windows("graph.windows")
     val default    = r.str("graph.default-window")
     val bAlgorithm = r.str("graph.bridge.algorithm")
-    val bSample    = r.int("graph.bridge.sample-size")
-    val bSeed      = r.long("graph.bridge.random-seed")
+    val bSample    = r.wholeInt("graph.bridge.sample-size")
+    val bSeed      = r.wholeLong("graph.bridge.random-seed")
     val cAlgorithm = r.str("graph.community.algorithm")
-    val cMaxIter   = r.int("graph.community.max-iterations")
+    val cMaxIter   = r.wholeInt("graph.community.max-iterations")
     for
       p  <- policy; w      <- windows; d <- default; ba <- bAlgorithm; bs <- bSample; bseed <- bSeed
       ca <- cAlgorithm; ci <- cMaxIter
     yield GraphConfig(p, w, d, BridgeConfig(ba, bs, bseed), CommunityConfig(ca, ci))
 
   private def readRetrieval(r: Reader): Option[RetrievalConfig] =
-    val graphLimit  = r.int("retrieval.graph-limit")
-    val vectorLimit = r.int("retrieval.vector-limit")
-    val depth       = r.int("retrieval.max-path-depth")
-    val tokens      = r.int("retrieval.context-token-budget")
+    val graphLimit  = r.wholeInt("retrieval.graph-limit")
+    val vectorLimit = r.wholeInt("retrieval.vector-limit")
+    val depth       = r.wholeInt("retrieval.max-path-depth")
+    val tokens      = r.wholeInt("retrieval.context-token-budget")
     val fusion      = r.str("retrieval.fusion-policy-version")
     for g <- graphLimit; v <- vectorLimit; d <- depth; t <- tokens; f <- fusion
     yield RetrievalConfig(g, v, d, t, f)
 
   private def readOperations(r: Reader): Option[OperationsConfig] =
-    val deadline    = r.int("operations.synchronous-deadline-ms")
-    val timeout     = r.int("operations.downstream-timeout-ms")
-    val retries     = r.int("operations.max-workflow-retries")
-    val concurrency = r.int("operations.max-concurrent-llm-calls")
+    val deadline    = r.wholeInt("operations.synchronous-deadline-ms")
+    val timeout     = r.wholeInt("operations.downstream-timeout-ms")
+    val retries     = r.wholeInt("operations.max-workflow-retries")
+    val concurrency = r.wholeInt("operations.max-concurrent-llm-calls")
     for d <- deadline; t <- timeout; rt <- retries; c <- concurrency
     yield OperationsConfig(d, t, rt, c)
 
   private def readHadoop(r: Reader): Option[HadoopConfig] =
     val policy       = r.str("hadoop.policy-version")
     val recordTypes  = r.strList("hadoop.dblp.record-types")
-    val maxBlock     = r.int("hadoop.blocking.max-block-size")
+    val maxBlock     = r.wholeInt("hadoop.blocking.max-block-size")
     val blockPolicyS = r.str("hadoop.blocking.oversize-policy")
     val blockPolicy  = blockPolicyS.flatMap { s =>
       OversizeBlockPolicy.fromWire(s) match
@@ -425,7 +542,7 @@ object ConfigLoader:
           r.fail("hadoop.blocking.oversize-policy", s"'hadoop.blocking.oversize-policy' $msg")
           None
     }
-    val oversizeTeam = r.int("hadoop.teams.oversize-team-threshold")
+    val oversizeTeam = r.wholeInt("hadoop.teams.oversize-team-threshold")
     TeamConfig.RemovedKeys.filter(r.has).foreach { k =>
       r.fail(
         k,
@@ -436,7 +553,7 @@ object ConfigLoader:
     }
     val reducers = r.intMap("hadoop.reducers")
     val codec    = r.str("hadoop.intermediate-compression-codec")
-    val excerpt  = r.int("hadoop.rejects.max-excerpt-chars")
+    val excerpt  = r.wholeInt("hadoop.rejects.max-excerpt-chars")
     for
       p  <- policy; rt   <- recordTypes; mb <- maxBlock; bp <- blockPolicy; ot <- oversizeTeam
       rd <- reducers; cd <- codec; ex       <- excerpt
@@ -460,8 +577,6 @@ object ConfigValidation:
       req(re.matches(value), path, s"'$path' must be $what, was '$value'")
     def atLeast(n: Long, min: Long, path: String): Unit =
       req(n >= min, path, s"'$path' must be >= $min, was $n")
-    def unit(d: Double, path: String): Unit =
-      req(!d.isNaN && d >= 0.0 && d <= 1.0, path, s"'$path' must be in [0, 1], was $d")
     def prefix(p: String, path: String): Unit =
       req(
         !p.startsWith("/") && p.endsWith("/") && NoSpace.matches(p),
@@ -528,22 +643,7 @@ object ConfigValidation:
       )
     )
 
-    val er = c.entityResolution
-    unit(er.acceptThreshold, "entity-resolution.accept-threshold")
-    unit(er.rejectThreshold, "entity-resolution.reject-threshold")
-    unit(er.llmBandMin, "entity-resolution.llm-band-min")
-    unit(er.llmBandMax, "entity-resolution.llm-band-max")
-    req(
-      er.rejectThreshold < er.acceptThreshold,
-      "entity-resolution",
-      s"reject-threshold ${er.rejectThreshold} must be below accept-threshold ${er.acceptThreshold}"
-    )
-    req(
-      er.rejectThreshold <= er.llmBandMin && er.llmBandMin <= er.llmBandMax &&
-        er.llmBandMax <= er.acceptThreshold,
-      "entity-resolution",
-      "thresholds must satisfy reject-threshold <= llm-band-min <= llm-band-max <= accept-threshold"
-    )
+    b ++= entityResolutionErrors(c.entityResolution)
 
     val g = c.graph
     req(g.windows.nonEmpty, "graph.windows", "'graph.windows' must define at least one window")
@@ -579,6 +679,76 @@ object ConfigValidation:
     atLeast(o.maxWorkflowRetries, 0, "operations.max-workflow-retries")
     atLeast(o.maxConcurrentLlmCalls, 1, "operations.max-concurrent-llm-calls")
     b.result()
+
+  /**
+   * Range and ordering rules for the `entity-resolution` section, shared by `ConfigLoader.load` and
+   * `ConfigLoader.loadEntityResolution`. Enforced ordering:
+   * `0 <= reject-threshold < llm-band-min <= llm-band-max <= accept-threshold <= 1`. Also
+   * `llm-max-calls` in `[0, EntityResolutionConfig.MaxLlmCallsLimit]`, and `adjudication-model-id`
+   * required when `llm-max-calls > 0`.
+   */
+  def entityResolutionErrors(er: EntityResolutionConfig): Vector[ConfigError] =
+    val b                                                      = Vector.newBuilder[ConfigError]
+    def req(cond: Boolean, path: String, msg: => String): Unit =
+      if !cond then b += ConfigError(path, msg)
+    def unit(d: Double, path: String): Unit = unitInterval(d, path, b)
+
+    unit(er.acceptThreshold, "entity-resolution.accept-threshold")
+    unit(er.rejectThreshold, "entity-resolution.reject-threshold")
+    unit(er.llmBandMin, "entity-resolution.llm-band-min")
+    unit(er.llmBandMax, "entity-resolution.llm-band-max")
+    req(
+      er.rejectThreshold < er.acceptThreshold,
+      "entity-resolution",
+      s"reject-threshold ${er.rejectThreshold} must be below accept-threshold ${er.acceptThreshold}"
+    )
+    req(
+      er.rejectThreshold < er.llmBandMin && er.llmBandMin <= er.llmBandMax &&
+        er.llmBandMax <= er.acceptThreshold,
+      "entity-resolution",
+      "thresholds must satisfy reject-threshold < llm-band-min <= llm-band-max <= accept-threshold"
+    )
+    req(
+      er.llmMaxCalls >= 0 && er.llmMaxCalls <= EntityResolutionConfig.MaxLlmCallsLimit,
+      "entity-resolution.llm-max-calls",
+      s"'entity-resolution.llm-max-calls' must be in [0, ${EntityResolutionConfig.MaxLlmCallsLimit}], " +
+        s"was ${er.llmMaxCalls}"
+    )
+    er.adjudicationModelId.foreach(m =>
+      matches(
+        NoSpace,
+        m,
+        "entity-resolution.adjudication-model-id",
+        "a model ID without spaces",
+        b
+      )
+    )
+    req(
+      er.llmMaxCalls == 0 || er.adjudicationModelId.nonEmpty,
+      "entity-resolution.adjudication-model-id",
+      "Missing required configuration 'entity-resolution.adjudication-model-id' because " +
+        s"entity-resolution.llm-max-calls = ${er.llmMaxCalls} > 0: set environment variable " +
+        "SCHOLARCHAIN_ER_ADJUDICATION_MODEL_ID, or set llm-max-calls = 0 to disable LLM calls"
+    )
+    b.result()
+
+  /** The single [0, 1] rule for threshold values; NaN is rejected. */
+  private def unitInterval(
+      d: Double,
+      path: String,
+      b: scala.collection.mutable.Builder[ConfigError, Vector[ConfigError]]
+  ): Unit =
+    if d.isNaN || d < 0.0 || d > 1.0 then
+      b += ConfigError(path, s"'$path' must be in [0, 1], was $d")
+
+  private def matches(
+      re: scala.util.matching.Regex,
+      value: String,
+      path: String,
+      what: String,
+      b: scala.collection.mutable.Builder[ConfigError, Vector[ConfigError]]
+  ): Unit =
+    if !re.matches(value) then b += ConfigError(path, s"'$path' must be $what, was '$value'")
 
   /**
    * Range and consistency rules for the `hadoop` section. Every numeric key has a lower bound and

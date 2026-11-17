@@ -32,6 +32,18 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
   private val CallsPath = "entity-resolution.llm-max-calls"
   private val ModelPath = "entity-resolution.adjudication-model-id"
 
+  /**
+   * Work order 30: `llm-max-calls > 0` now also needs a provider and every cost-estimate key.
+   * Synthetic values only; never real prices.
+   */
+  private val enabled: Map[String, String] = Map(
+    "SCHOLARCHAIN_ER_ADJUDICATION_PROVIDER"    -> "anthropic",
+    "SCHOLARCHAIN_ER_COST_INPUT_USD_PER_MTOK"  -> "1",
+    "SCHOLARCHAIN_ER_COST_OUTPUT_USD_PER_MTOK" -> "2",
+    "SCHOLARCHAIN_ER_COST_MAX_RUN_USD"         -> "1",
+    "SCHOLARCHAIN_ER_COST_MAX_OUTPUT_TOKENS"   -> "256"
+  )
+
   private def tempConf(body: String): Path =
     val f = Files.createTempFile("scholarchain-er-config-test", ".conf")
     f.toFile.deleteOnExit()
@@ -69,22 +81,28 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
   test("llm-max-calls: environment and file overrides, environment wins") {
     val file =
       tempConf(s"""entity-resolution { llm-max-calls = 40, adjudication-model-id = "m" }""")
-    val withFile = Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString)
+    val withFile = enabled + ("SCHOLARCHAIN_CONFIG_FILE" -> file.toString)
     assertEquals(section(withFile).llmMaxCalls, 40)
     assertEquals(section(withFile + (CallsEnv -> "25")).llmMaxCalls, 25)
     assertEquals(full(required ++ withFile + (CallsEnv -> "25")).entityResolution.llmMaxCalls, 25)
     // A quoted whole number in a file is accepted like an environment string.
     val quoted =
       tempConf("""entity-resolution { llm-max-calls = "7", adjudication-model-id = "m" }""")
-    assertEquals(section(Map("SCHOLARCHAIN_CONFIG_FILE" -> quoted.toString)).llmMaxCalls, 7)
+    assertEquals(
+      section(enabled + ("SCHOLARCHAIN_CONFIG_FILE" -> quoted.toString)).llmMaxCalls,
+      7
+    )
   }
 
   test("llm-max-calls: the upper limit loads; one over it, or a negative value, is rejected") {
     val limit = EntityResolutionConfig.MaxLlmCallsLimit
     assertEquals(limit, 10000)
-    assertEquals(section(Map(CallsEnv -> limit.toString, ModelEnv -> "m")).llmMaxCalls, limit)
+    assertEquals(
+      section(enabled ++ Map(CallsEnv -> limit.toString, ModelEnv -> "m")).llmMaxCalls,
+      limit
+    )
     Seq((limit + 1).toString, "-1").foreach { v =>
-      val errs = bothReject(Map(CallsEnv -> v, ModelEnv -> "m"))
+      val errs = bothReject(enabled ++ Map(CallsEnv -> v, ModelEnv -> "m"))
       assertEquals(errs.map(_.path), Vector(CallsPath), v)
       assert(errs.head.message.contains(s"must be in [0, $limit]"), errs.head.message)
     }
@@ -131,7 +149,7 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
     Seq("0" -> 0, "3" -> 3, "10000" -> 10000).foreach { (text, n) =>
       val file =
         tempConf(s"""entity-resolution { llm-max-calls = $text, adjudication-model-id = "m" }""")
-      val env = Map("SCHOLARCHAIN_CONFIG_FILE" -> file.toString)
+      val env = enabled + ("SCHOLARCHAIN_CONFIG_FILE" -> file.toString)
       assertEquals(section(env).llmMaxCalls, n, text)
       assertEquals(full(required ++ env).entityResolution.llmMaxCalls, n, text)
     }
@@ -170,11 +188,14 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
   }
 
   test("adjudication-model-id: required when llm-max-calls > 0") {
-    val errs = bothReject(Map(CallsEnv -> "1"))
+    val errs = bothReject(enabled + (CallsEnv -> "1"))
     assertEquals(errs.map(_.path), Vector(ModelPath))
     assert(errs.head.message.contains(ModelEnv), errs.head.message)
     assert(errs.head.message.contains("llm-max-calls = 0"), errs.head.message)
-    assertEquals(section(Map(CallsEnv -> "1", ModelEnv -> "m")).adjudicationModelId, Some("m"))
+    assertEquals(
+      section(enabled ++ Map(CallsEnv -> "1", ModelEnv -> "m")).adjudicationModelId,
+      Some("m")
+    )
   }
 
   test("adjudication-model-id: placeholder and malformed values are rejected") {
@@ -236,7 +257,7 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
 
   test("section loader: succeeds with no cloud keys; the full loader still fails without them") {
     val er = section(Map.empty)
-    assertEquals(er.policyVersion, "er-v2")
+    assertEquals(er.policyVersion, "er-v3")
     assertEquals(er.acceptThreshold, 0.93)
     assertEquals(er.rejectThreshold, 0.35)
     assertEquals(er.llmBandMin, 0.65)
@@ -246,12 +267,13 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
   }
 
   test("section loader: returns the same section as the full loader") {
-    val env = Map(
+    val overrides = Map(
       "SCHOLARCHAIN_ER_ACCEPT_THRESHOLD" -> "0.9",
       "SCHOLARCHAIN_ER_LLM_BAND_MAX"     -> "0.85",
       CallsEnv                           -> "12",
       ModelEnv                           -> "example-adjudicator"
     )
+    val env = enabled ++ overrides
     assertEquals(section(env), full(required ++ env).entityResolution)
     assertEquals(section(Map.empty), full(required).entityResolution)
   }

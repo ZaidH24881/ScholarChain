@@ -1,0 +1,338 @@
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10625 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[info] running scholarchain.entityresolution.evaluation.EvaluateGoldMain --gold /Users/zaidhaidry/ScholarChain/target/er-eval-v4-corrected/review-queue-v4.joined.tsv --provenance /Users/zaidhaidry/ScholarChain/modules/entity-resolution/gold/review-queue-v4.provenance.json --predictions redecide --run-root /Users/zaidhaidry/ScholarChain/target/local-pipeline/run_id=run-725dd1e580431baee4b60d47c123bb71/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13 --adjudication /Users/zaidhaidry/ScholarChain/target/er-adjudication-v4-run2/adjudication-decisions.jsonl --adjudication-summary /Users/zaidhaidry/ScholarChain/target/er-adjudication-v4-run2/adjudication-summary.json --adjudication-model claude-haiku-5-5 --adjudication-scope queue:review-queue-v4.tsv --adjudication-prompt-version er-adj-prompt-v2 --adjudication-reuse-policy er-v2
+PREDICTIONS source=redecided-from-run-root policy=er-v3 queue=er-review-queue-v4
+UNLABELED rows=89
+ASSUMPTION missing-labels=missing-at-random-within-stratum-and-split unlabelled and unsure rows are treated as missing at random within each stratum; weights are available / decided-in-split; labelling followed pair_id order, which is random with respect to strata and split
+LABEL_COVERAGE split=calibration stratum=R_CONFLICT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=R_CROSS_SOURCE_ACCEPT selected=4 labelled=2 same=2 different=0 unsure=0 unlabelled=2 decided=2
+LABEL_COVERAGE split=calibration stratum=R_CROSS_SOURCE_LLM_BAND selected=1 labelled=1 same=1 different=0 unsure=0 unlabelled=0 decided=1
+LABEL_COVERAGE split=calibration stratum=R_CROSS_SOURCE_REJECT selected=1 labelled=1 same=0 different=1 unsure=0 unlabelled=0 decided=1
+LABEL_COVERAGE split=calibration stratum=R_CROSS_SOURCE_UNRESOLVED selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=R_DETERMINISTIC_ACCEPT selected=8 labelled=8 same=8 different=0 unsure=0 unlabelled=0 decided=8
+LABEL_COVERAGE split=calibration stratum=R_DETERMINISTIC_REJECT selected=9 labelled=7 same=0 different=7 unsure=0 unlabelled=2 decided=7
+LABEL_COVERAGE split=calibration stratum=R_EXACT_ID_ACCEPT selected=10 labelled=6 same=6 different=0 unsure=0 unlabelled=4 decided=6
+LABEL_COVERAGE split=calibration stratum=R_EXACT_ID_REJECT selected=9 labelled=7 same=0 different=7 unsure=0 unlabelled=2 decided=7
+LABEL_COVERAGE split=calibration stratum=R_ID_DISAGREE_HIGH_SCORE selected=9 labelled=7 same=4 different=3 unsure=0 unlabelled=2 decided=7
+LABEL_COVERAGE split=calibration stratum=R_NAME_COLLISION_BLOCK selected=10 labelled=6 same=2 different=4 unsure=0 unlabelled=4 decided=6
+LABEL_COVERAGE split=calibration stratum=R_PROBABILISTIC_ACCEPT selected=11 labelled=8 same=8 different=0 unsure=0 unlabelled=3 decided=8
+LABEL_COVERAGE split=calibration stratum=R_PROBABILISTIC_LLM_BAND selected=33 labelled=23 same=22 different=1 unsure=0 unlabelled=10 decided=23
+LABEL_COVERAGE split=calibration stratum=R_PROBABILISTIC_REJECT selected=6 labelled=3 same=0 different=3 unsure=0 unlabelled=3 decided=3
+LABEL_COVERAGE split=calibration stratum=R_PROBABILISTIC_UNRESOLVED selected=11 labelled=9 same=6 different=3 unsure=0 unlabelled=2 decided=9
+LABEL_COVERAGE split=calibration stratum=R_SAME_WORK_DISTINCT_POSITIONS selected=3 labelled=1 same=1 different=0 unsure=0 unlabelled=2 decided=1
+LABEL_COVERAGE split=calibration stratum=W_CONFLICT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=W_DETERMINISTIC_ACCEPT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=W_DETERMINISTIC_REJECT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=W_EXACT_ID_ACCEPT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=W_EXACT_ID_REJECT selected=7 labelled=3 same=0 different=0 unsure=3 unlabelled=4 decided=0
+LABEL_COVERAGE split=calibration stratum=W_ID_DISAGREE_HIGH_SCORE selected=1 labelled=0 same=0 different=0 unsure=0 unlabelled=1 decided=0
+LABEL_COVERAGE split=calibration stratum=W_PROBABILISTIC_ACCEPT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=W_PROBABILISTIC_LLM_BAND selected=1 labelled=0 same=0 different=0 unsure=0 unlabelled=1 decided=0
+LABEL_COVERAGE split=calibration stratum=W_PROBABILISTIC_REJECT selected=5 labelled=5 same=0 different=0 unsure=5 unlabelled=0 decided=0
+LABEL_COVERAGE split=calibration stratum=W_PROBABILISTIC_UNRESOLVED selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=R_CONFLICT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=R_CROSS_SOURCE_ACCEPT selected=2 labelled=1 same=1 different=0 unsure=0 unlabelled=1 decided=1
+LABEL_COVERAGE split=test stratum=R_CROSS_SOURCE_LLM_BAND selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=R_CROSS_SOURCE_REJECT selected=4 labelled=3 same=0 different=3 unsure=0 unlabelled=1 decided=3
+LABEL_COVERAGE split=test stratum=R_CROSS_SOURCE_UNRESOLVED selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=R_DETERMINISTIC_ACCEPT selected=12 labelled=7 same=7 different=0 unsure=0 unlabelled=5 decided=7
+LABEL_COVERAGE split=test stratum=R_DETERMINISTIC_REJECT selected=6 labelled=1 same=0 different=1 unsure=0 unlabelled=5 decided=1
+LABEL_COVERAGE split=test stratum=R_EXACT_ID_ACCEPT selected=10 labelled=8 same=8 different=0 unsure=0 unlabelled=2 decided=8
+LABEL_COVERAGE split=test stratum=R_EXACT_ID_REJECT selected=6 labelled=4 same=0 different=4 unsure=0 unlabelled=2 decided=4
+LABEL_COVERAGE split=test stratum=R_ID_DISAGREE_HIGH_SCORE selected=6 labelled=4 same=1 different=3 unsure=0 unlabelled=2 decided=4
+LABEL_COVERAGE split=test stratum=R_NAME_COLLISION_BLOCK selected=15 labelled=9 same=1 different=8 unsure=0 unlabelled=6 decided=9
+LABEL_COVERAGE split=test stratum=R_PROBABILISTIC_ACCEPT selected=14 labelled=11 same=11 different=0 unsure=0 unlabelled=3 decided=11
+LABEL_COVERAGE split=test stratum=R_PROBABILISTIC_LLM_BAND selected=24 labelled=14 same=13 different=1 unsure=0 unlabelled=10 decided=14
+LABEL_COVERAGE split=test stratum=R_PROBABILISTIC_REJECT selected=9 labelled=8 same=1 different=7 unsure=0 unlabelled=1 decided=8
+LABEL_COVERAGE split=test stratum=R_PROBABILISTIC_UNRESOLVED selected=14 labelled=11 same=8 different=3 unsure=0 unlabelled=3 decided=11
+LABEL_COVERAGE split=test stratum=R_SAME_WORK_DISTINCT_POSITIONS selected=7 labelled=4 same=0 different=4 unsure=0 unlabelled=3 decided=4
+LABEL_COVERAGE split=test stratum=W_CONFLICT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=W_DETERMINISTIC_ACCEPT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=W_DETERMINISTIC_REJECT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=W_EXACT_ID_ACCEPT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=W_EXACT_ID_REJECT selected=8 labelled=7 same=0 different=0 unsure=7 unlabelled=1 decided=0
+LABEL_COVERAGE split=test stratum=W_ID_DISAGREE_HIGH_SCORE selected=1 labelled=0 same=0 different=0 unsure=0 unlabelled=1 decided=0
+LABEL_COVERAGE split=test stratum=W_PROBABILISTIC_ACCEPT selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=W_PROBABILISTIC_LLM_BAND selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE split=test stratum=W_PROBABILISTIC_REJECT selected=5 labelled=4 same=0 different=1 unsure=3 unlabelled=1 decided=1
+LABEL_COVERAGE split=test stratum=W_PROBABILISTIC_UNRESOLVED selected=0 labelled=0 same=0 different=0 unsure=0 unlabelled=0 decided=0
+LABEL_COVERAGE_TOTAL split=calibration selected=139 labelled=97 same=60 different=29 unsure=8 unlabelled=42 decided=89
+LABEL_COVERAGE_TOTAL split=test selected=143 labelled=96 same=51 different=35 unsure=10 unlabelled=47 decided=86
+LABEL_COVERAGE_TOTAL split=all selected=282 labelled=193 same=111 different=64 unsure=18 unlabelled=89 decided=175
+ROWS calibration=97 test=96
+STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_EXACT_ID_REJECT available=2331 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_ID_DISAGREE_HIGH_SCORE available=2 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_PROBABILISTIC_LLM_BAND available=1 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_PROBABILISTIC_REJECT available=171 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=test stratum=R_CROSS_SOURCE_LLM_BAND available=1 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=test stratum=W_EXACT_ID_REJECT available=2331 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=test stratum=W_ID_DISAGREE_HIGH_SCORE available=2 estimate=excludes-this-stratum-population reason=no-decided-labels
+STRATUM_ABSENT_IN_SPLIT split=test stratum=W_PROBABILISTIC_LLM_BAND available=1 estimate=excludes-this-stratum-population reason=no-decided-labels
+WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID rows=16 labeled=7618.00 unsure_unweighted=0 tp=5197.00 fp=0.00 tn=2411.75 fn=9.25 precision=1.0000 recall=0.9982 f1=0.9991 coverage=1.0000
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=ACCEPTED gold=same weight=5197.00
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=same weight=9.25
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different weight=2411.75
+WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC rows=4 labeled=62.00 unsure_unweighted=0 tp=0.00 fp=0.00 tn=62.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC predicted=REJECTED gold=different weight=62.00
+WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC rows=65 labeled=95219.00 unsure_unweighted=0 tp=7834.14 fp=0.00 tn=56483.85 fn=5430.38 precision=1.0000 recall=0.2162 f1=0.3556 coverage=0.7325
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same weight=7834.14
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=same weight=5430.38
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different weight=56483.85
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same weight=22964.56
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different weight=2506.07
+WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=WORK path=EXACT_ID rows=7 labeled=0.00 unsure_unweighted=7 tp=0.00 fp=0.00 tn=0.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=n/a
+WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=WORK path=PROBABILISTIC rows=4 labeled=171.00 unsure_unweighted=3 tp=0.00 fp=0.00 tn=171.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=WORK path=PROBABILISTIC predicted=REJECTED gold=different weight=171.00
+UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID labeled=16 unsure=0 tp=8 fp=0 tn=7 fn=1 precision=1.0000 recall=0.8889 f1=0.9412 coverage=1.0000
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=ACCEPTED gold=same count=8
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=same count=1
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different count=7
+UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC labeled=4 unsure=0 tp=0 fp=0 tn=4 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC predicted=REJECTED gold=different count=4
+UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC labeled=65 unsure=0 tp=14 fp=0 tn=19 fn=1 precision=1.0000 recall=0.3333 f1=0.5000 coverage=0.5231
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=14
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=same count=1
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=19
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=27
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different count=4
+UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=WORK path=EXACT_ID labeled=0 unsure=7 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=n/a f1=n/a coverage=n/a
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=WORK path=EXACT_ID predicted=REJECTED gold=unsure count=7
+UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=WORK path=PROBABILISTIC labeled=1 unsure=3 tp=0 fp=0 tn=1 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=WORK path=PROBABILISTIC predicted=REJECTED gold=different count=1
+UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=WORK path=PROBABILISTIC predicted=REJECTED gold=unsure count=3
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=1 unsure=0 tp=1 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=1
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=3 unsure=0 tp=0 fp=0 tn=3 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=3
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=7 unsure=0 tp=2 fp=0 tn=0 fn=0 precision=1.0000 recall=0.2857 f1=0.4444 coverage=0.2857
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=2
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=5
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=1 unsure=0 tp=0 fp=0 tn=1 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=1
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_EXACT_ID_ACCEPT entity=AUTHOR_MENTION path=EXACT_ID labeled=8 unsure=0 tp=8 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_EXACT_ID_ACCEPT entity=AUTHOR_MENTION path=EXACT_ID predicted=ACCEPTED gold=same count=8
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_EXACT_ID_REJECT entity=AUTHOR_MENTION path=EXACT_ID labeled=4 unsure=0 tp=0 fp=0 tn=4 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_EXACT_ID_REJECT entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different count=4
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_ID_DISAGREE_HIGH_SCORE entity=AUTHOR_MENTION path=EXACT_ID labeled=4 unsure=0 tp=0 fp=0 tn=3 fn=1 precision=n/a recall=0.0000 f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_ID_DISAGREE_HIGH_SCORE entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=same count=1
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_ID_DISAGREE_HIGH_SCORE entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different count=3
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=PROBABILISTIC labeled=9 unsure=0 tp=0 fp=0 tn=8 fn=0 precision=n/a recall=0.0000 f1=n/a coverage=0.8889
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=8
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=1
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=11 unsure=0 tp=11 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=11
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=PROBABILISTIC labeled=14 unsure=0 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=0.0000 f1=n/a coverage=0.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=13
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different count=1
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=8 unsure=0 tp=0 fp=0 tn=7 fn=1 precision=n/a recall=0.0000 f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=same count=1
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=7
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_UNRESOLVED entity=AUTHOR_MENTION path=PROBABILISTIC labeled=11 unsure=0 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=0.0000 f1=n/a coverage=0.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_UNRESOLVED entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=8
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_UNRESOLVED entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different count=3
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_SAME_WORK_DISTINCT_POSITIONS entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC labeled=4 unsure=0 tp=0 fp=0 tn=4 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_SAME_WORK_DISTINCT_POSITIONS entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC predicted=REJECTED gold=different count=4
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=W_EXACT_ID_REJECT entity=WORK path=EXACT_ID labeled=0 unsure=7 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=n/a f1=n/a coverage=n/a
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=W_EXACT_ID_REJECT entity=WORK path=EXACT_ID predicted=REJECTED gold=unsure count=7
+STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=W_PROBABILISTIC_REJECT entity=WORK path=PROBABILISTIC labeled=1 unsure=3 tp=0 fp=0 tn=1 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=W_PROBABILISTIC_REJECT entity=WORK path=PROBABILISTIC predicted=REJECTED gold=different count=1
+STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=W_PROBABILISTIC_REJECT entity=WORK path=PROBABILISTIC predicted=REJECTED gold=unsure count=3
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.0500 tp=33687.20 fp=20907.42 fn=0.00 precision=0.6170 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.1000 tp=33687.20 fp=4445.27 fn=0.00 precision=0.8834 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.1500 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.2000 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.2500 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.3000 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.3500 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.4000 tp=33063.87 fp=3454.70 fn=623.33 precision=0.9054 recall=0.9815
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.4500 tp=32440.54 fp=2831.37 fn=1246.67 precision=0.9197 recall=0.9630
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.5000 tp=31193.87 fp=1840.80 fn=2493.33 precision=0.9443 recall=0.9260
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.5500 tp=31193.87 fp=1840.80 fn=2493.33 precision=0.9443 recall=0.9260
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.6000 tp=31193.87 fp=594.13 fn=2493.33 precision=0.9813 recall=0.9260
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.6500 tp=29111.95 fp=594.13 fn=4575.25 precision=0.9800 recall=0.8642
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.7000 tp=29111.95 fp=594.13 fn=4575.25 precision=0.9800 recall=0.8642
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.7500 tp=25305.05 fp=594.13 fn=8382.15 precision=0.9771 recall=0.7512
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.8000 tp=24116.79 fp=594.13 fn=9570.41 precision=0.9760 recall=0.7159
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.8500 tp=17935.60 fp=0.00 fn=15751.60 precision=1.0000 recall=0.5324
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.9000 tp=11623.95 fp=0.00 fn=22063.25 precision=1.0000 recall=0.3451
+WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.9500 tp=8059.17 fp=0.00 fn=25628.04 precision=1.0000 recall=0.2392
+WEIGHTED_TUNED split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION accept=0.6000 reject=0.5500
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.0500 tp=49 fp=9 fn=0 precision=0.8448 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.1000 tp=49 fp=6 fn=0 precision=0.8909 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.1500 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.2000 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.2500 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.3000 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.3500 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.4000 tp=48 fp=5 fn=1 precision=0.9057 recall=0.9796
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.4500 tp=47 fp=4 fn=2 precision=0.9216 recall=0.9592
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.5000 tp=45 fp=3 fn=4 precision=0.9375 recall=0.9184
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.5500 tp=45 fp=3 fn=4 precision=0.9375 recall=0.9184
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.6000 tp=45 fp=1 fn=4 precision=0.9783 recall=0.9184
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.6500 tp=42 fp=1 fn=7 precision=0.9767 recall=0.8571
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.7000 tp=42 fp=1 fn=7 precision=0.9767 recall=0.8571
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.7500 tp=35 fp=1 fn=14 precision=0.9722 recall=0.7143
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.8000 tp=33 fp=1 fn=16 precision=0.9706 recall=0.6735
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.8500 tp=26 fp=0 fn=23 precision=1.0000 recall=0.5306
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.9000 tp=17 fp=0 fn=32 precision=1.0000 recall=0.3469
+UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.9500 tp=11 fp=0 fn=38 precision=1.0000 recall=0.2245
+UNWEIGHTED_TUNED split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION accept=0.6000 reject=0.3500
+ERROR FN entity=AUTHOR_MENTION path=EXACT_ID pair=erp:2002bbc847c5376aa7abf2c27704b749 candidate=mc:bd3d7ae4b52711563a100c50fbad46a7 left=am:121fba7d84dbc153b7738ff1fcc09942 (conf/dac/LaiHW17) right=am:a5747b5ec64848a0b7e0e0e7021d734a (conf/dac/LiuWLLYW23) score=0.8320
+ERROR FN entity=AUTHOR_MENTION path=PROBABILISTIC pair=erp:32c9fd004d176ce67ed9a127df11bd1b candidate=mc:15b682eeec902c6f506a011f318d6428 left=am:5cf701219bbe10e068b0153a44326b04 (conf/dac/WangCHR16) right=am:bd43501d011264d01f3c1b4de541aace (conf/dac/ChenNXWWXH26) score=0.0137
+ADJUDICATION_REUSE scope=queue:review-queue-v4.tsv model=claude-haiku-5-5 prompt=er-adj-prompt-v2 decisions_policy=er-v2 policy=er-v3 reused_across_policy=er-v2->er-v3 match=eligible-under-policy+model+prompt+input-hash input_hash=request-with-policyVersion-er-v2 mapping=accept:ACCEPTED/LLM_ADJUDICATED,reject:REJECTED/LLM_ADJUDICATED,abstain-or-invalid:UNRESOLVED/LLM_ADJUDICATED,no-matching-decision:unchanged,ineligible:ignored
+ADJUDICATION_REUSE_COUNTS rows=all reused=61 accept=31 reject=3 abstain=27 abstain_invalid=0 evidence_mismatch=0 key_mismatch=0 failed=0 no_decision=14 no_matching_decision=14 ineligible_ignored=0
+ADJUDICATION_REUSE_COUNTS rows=labelled reused=40 accept=20 reject=2 abstain=18 abstain_invalid=0 evidence_mismatch=0 key_mismatch=0 failed=0 no_decision=10 no_matching_decision=10 ineligible_ignored=0
+ADJUDICATION_REUSE_COUNTS rows=unlabelled reused=21 accept=11 reject=1 abstain=9 abstain_invalid=0 evidence_mismatch=0 key_mismatch=0 failed=0 no_decision=4 no_matching_decision=4 ineligible_ignored=0
+WITH_ADJUDICATION ROWS calibration=97 test=96
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_EXACT_ID_REJECT available=2331 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_ID_DISAGREE_HIGH_SCORE available=2 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_PROBABILISTIC_LLM_BAND available=1 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=calibration stratum=W_PROBABILISTIC_REJECT available=171 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=test stratum=R_CROSS_SOURCE_LLM_BAND available=1 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=test stratum=W_EXACT_ID_REJECT available=2331 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=test stratum=W_ID_DISAGREE_HIGH_SCORE available=2 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION STRATUM_ABSENT_IN_SPLIT split=test stratum=W_PROBABILISTIC_LLM_BAND available=1 estimate=excludes-this-stratum-population reason=no-decided-labels
+WITH_ADJUDICATION WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID rows=16 labeled=7618.00 unsure_unweighted=0 tp=5197.00 fp=0.00 tn=2411.75 fn=9.25 precision=1.0000 recall=0.9982 f1=0.9991 coverage=1.0000
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=ACCEPTED gold=same weight=5197.00
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=same weight=9.25
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different weight=2411.75
+WITH_ADJUDICATION WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC rows=4 labeled=62.00 unsure_unweighted=0 tp=0.00 fp=0.00 tn=62.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC predicted=REJECTED gold=different weight=62.00
+WITH_ADJUDICATION WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC rows=50 labeled=80131.22 unsure_unweighted=0 tp=7834.14 fp=0.00 tn=56483.85 fn=5430.38 precision=1.0000 recall=0.3542 f1=0.5231 coverage=0.8704
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same weight=7834.14
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=same weight=5430.38
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different weight=56483.85
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same weight=8852.86
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different weight=1530.00
+WITH_ADJUDICATION WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED rows=15 labeled=15087.78 unsure_unweighted=0 tp=7279.21 fp=0.00 tn=0.00 fn=0.00 precision=1.0000 recall=0.5158 f1=0.6806 coverage=0.4825
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=ACCEPTED gold=same weight=7279.21
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=same weight=6832.50
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=different weight=976.07
+WITH_ADJUDICATION WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=WORK path=EXACT_ID rows=7 labeled=0.00 unsure_unweighted=7 tp=0.00 fp=0.00 tn=0.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=n/a
+WITH_ADJUDICATION WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=WORK path=PROBABILISTIC rows=4 labeled=171.00 unsure_unweighted=3 tp=0.00 fp=0.00 tn=171.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=WORK path=PROBABILISTIC predicted=REJECTED gold=different weight=171.00
+WITH_ADJUDICATION UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID labeled=16 unsure=0 tp=8 fp=0 tn=7 fn=1 precision=1.0000 recall=0.8889 f1=0.9412 coverage=1.0000
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=ACCEPTED gold=same count=8
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=same count=1
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different count=7
+WITH_ADJUDICATION UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC labeled=4 unsure=0 tp=0 fp=0 tn=4 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC predicted=REJECTED gold=different count=4
+WITH_ADJUDICATION UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC labeled=50 unsure=0 tp=14 fp=0 tn=19 fn=1 precision=1.0000 recall=0.5000 f1=0.6667 coverage=0.6800
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=14
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=same count=1
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=19
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=13
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different count=3
+WITH_ADJUDICATION UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED labeled=15 unsure=0 tp=7 fp=0 tn=0 fn=0 precision=1.0000 recall=0.5000 f1=0.6667 coverage=0.4667
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=ACCEPTED gold=same count=7
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=same count=7
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=different count=1
+WITH_ADJUDICATION UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=WORK path=EXACT_ID labeled=0 unsure=7 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=n/a f1=n/a coverage=n/a
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=WORK path=EXACT_ID predicted=REJECTED gold=unsure count=7
+WITH_ADJUDICATION UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=WORK path=PROBABILISTIC labeled=1 unsure=3 tp=0 fp=0 tn=1 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=WORK path=PROBABILISTIC predicted=REJECTED gold=different count=1
+WITH_ADJUDICATION UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=WORK path=PROBABILISTIC predicted=REJECTED gold=unsure count=3
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=1 unsure=0 tp=1 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=1
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=3 unsure=0 tp=0 fp=0 tn=3 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_CROSS_SOURCE_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=3
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=7 unsure=0 tp=2 fp=0 tn=0 fn=0 precision=1.0000 recall=0.2857 f1=0.4444 coverage=0.2857
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=2
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=5
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=1 unsure=0 tp=0 fp=0 tn=1 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_DETERMINISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=1
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_EXACT_ID_ACCEPT entity=AUTHOR_MENTION path=EXACT_ID labeled=8 unsure=0 tp=8 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_EXACT_ID_ACCEPT entity=AUTHOR_MENTION path=EXACT_ID predicted=ACCEPTED gold=same count=8
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_EXACT_ID_REJECT entity=AUTHOR_MENTION path=EXACT_ID labeled=4 unsure=0 tp=0 fp=0 tn=4 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_EXACT_ID_REJECT entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different count=4
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_ID_DISAGREE_HIGH_SCORE entity=AUTHOR_MENTION path=EXACT_ID labeled=4 unsure=0 tp=0 fp=0 tn=3 fn=1 precision=n/a recall=0.0000 f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_ID_DISAGREE_HIGH_SCORE entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=same count=1
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_ID_DISAGREE_HIGH_SCORE entity=AUTHOR_MENTION path=EXACT_ID predicted=REJECTED gold=different count=3
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=PROBABILISTIC labeled=8 unsure=0 tp=0 fp=0 tn=8 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=8
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=LLM_ADJUDICATED labeled=1 unsure=0 tp=1 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_NAME_COLLISION_BLOCK entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=ACCEPTED gold=same count=1
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=11 unsure=0 tp=11 fp=0 tn=0 fn=0 precision=1.0000 recall=1.0000 f1=1.0000 coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_ACCEPT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=ACCEPTED gold=same count=11
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=LLM_ADJUDICATED labeled=14 unsure=0 tp=6 fp=0 tn=0 fn=0 precision=1.0000 recall=0.4615 f1=0.6316 coverage=0.4286
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=ACCEPTED gold=same count=6
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=same count=7
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_LLM_BAND entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=different count=1
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC labeled=8 unsure=0 tp=0 fp=0 tn=7 fn=1 precision=n/a recall=0.0000 f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=same count=1
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_REJECT entity=AUTHOR_MENTION path=PROBABILISTIC predicted=REJECTED gold=different count=7
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_UNRESOLVED entity=AUTHOR_MENTION path=PROBABILISTIC labeled=11 unsure=0 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=0.0000 f1=n/a coverage=0.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_UNRESOLVED entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=same count=8
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_PROBABILISTIC_UNRESOLVED entity=AUTHOR_MENTION path=PROBABILISTIC predicted=UNRESOLVED gold=different count=3
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=R_SAME_WORK_DISTINCT_POSITIONS entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC labeled=4 unsure=0 tp=0 fp=0 tn=4 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=R_SAME_WORK_DISTINCT_POSITIONS entity=AUTHOR_MENTION path=DETERMINISTIC_BIBLIOGRAPHIC predicted=REJECTED gold=different count=4
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=W_EXACT_ID_REJECT entity=WORK path=EXACT_ID labeled=0 unsure=7 tp=0 fp=0 tn=0 fn=0 precision=n/a recall=n/a f1=n/a coverage=n/a
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=W_EXACT_ID_REJECT entity=WORK path=EXACT_ID predicted=REJECTED gold=unsure count=7
+WITH_ADJUDICATION STRATUM_METRICS split=test basis=unweighted-not-population-estimates stratum=W_PROBABILISTIC_REJECT entity=WORK path=PROBABILISTIC labeled=1 unsure=3 tp=0 fp=0 tn=1 fn=0 precision=n/a recall=n/a f1=n/a coverage=1.0000
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=W_PROBABILISTIC_REJECT entity=WORK path=PROBABILISTIC predicted=REJECTED gold=different count=1
+WITH_ADJUDICATION STRATUM_METRICS_CONFUSION basis=unweighted-not-population-estimates stratum=W_PROBABILISTIC_REJECT entity=WORK path=PROBABILISTIC predicted=REJECTED gold=unsure count=3
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.0500 tp=33687.20 fp=20907.42 fn=0.00 precision=0.6170 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.1000 tp=33687.20 fp=4445.27 fn=0.00 precision=0.8834 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.1500 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.2000 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.2500 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.3000 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.3500 tp=33687.20 fp=3454.70 fn=0.00 precision=0.9070 recall=1.0000
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.4000 tp=33063.87 fp=3454.70 fn=623.33 precision=0.9054 recall=0.9815
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.4500 tp=32440.54 fp=2831.37 fn=1246.67 precision=0.9197 recall=0.9630
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.5000 tp=31193.87 fp=1840.80 fn=2493.33 precision=0.9443 recall=0.9260
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.5500 tp=31193.87 fp=1840.80 fn=2493.33 precision=0.9443 recall=0.9260
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.6000 tp=31193.87 fp=594.13 fn=2493.33 precision=0.9813 recall=0.9260
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.6500 tp=29111.95 fp=594.13 fn=4575.25 precision=0.9800 recall=0.8642
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.7000 tp=29111.95 fp=594.13 fn=4575.25 precision=0.9800 recall=0.8642
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.7500 tp=25305.05 fp=594.13 fn=8382.15 precision=0.9771 recall=0.7512
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.8000 tp=24116.79 fp=594.13 fn=9570.41 precision=0.9760 recall=0.7159
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.8500 tp=17935.60 fp=0.00 fn=15751.60 precision=1.0000 recall=0.5324
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.9000 tp=11623.95 fp=0.00 fn=22063.25 precision=1.0000 recall=0.3451
+WITH_ADJUDICATION WEIGHTED_SENSITIVITY split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION threshold=0.9500 tp=8059.17 fp=0.00 fn=25628.04 precision=1.0000 recall=0.2392
+WITH_ADJUDICATION WEIGHTED_TUNED split=calibration basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION accept=0.6000 reject=0.5500
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.0500 tp=49 fp=9 fn=0 precision=0.8448 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.1000 tp=49 fp=6 fn=0 precision=0.8909 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.1500 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.2000 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.2500 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.3000 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.3500 tp=49 fp=5 fn=0 precision=0.9074 recall=1.0000
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.4000 tp=48 fp=5 fn=1 precision=0.9057 recall=0.9796
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.4500 tp=47 fp=4 fn=2 precision=0.9216 recall=0.9592
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.5000 tp=45 fp=3 fn=4 precision=0.9375 recall=0.9184
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.5500 tp=45 fp=3 fn=4 precision=0.9375 recall=0.9184
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.6000 tp=45 fp=1 fn=4 precision=0.9783 recall=0.9184
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.6500 tp=42 fp=1 fn=7 precision=0.9767 recall=0.8571
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.7000 tp=42 fp=1 fn=7 precision=0.9767 recall=0.8571
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.7500 tp=35 fp=1 fn=14 precision=0.9722 recall=0.7143
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.8000 tp=33 fp=1 fn=16 precision=0.9706 recall=0.6735
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.8500 tp=26 fp=0 fn=23 precision=1.0000 recall=0.5306
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.9000 tp=17 fp=0 fn=32 precision=1.0000 recall=0.3469
+WITH_ADJUDICATION UNWEIGHTED_SENSITIVITY split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION threshold=0.9500 tp=11 fp=0 fn=38 precision=1.0000 recall=0.2245
+WITH_ADJUDICATION UNWEIGHTED_TUNED split=calibration basis=unweighted-not-population-estimates entity=AUTHOR_MENTION accept=0.6000 reject=0.3500
+WITH_ADJUDICATION ERROR FN entity=AUTHOR_MENTION path=EXACT_ID pair=erp:2002bbc847c5376aa7abf2c27704b749 candidate=mc:bd3d7ae4b52711563a100c50fbad46a7 left=am:121fba7d84dbc153b7738ff1fcc09942 (conf/dac/LaiHW17) right=am:a5747b5ec64848a0b7e0e0e7021d734a (conf/dac/LiuWLLYW23) score=0.8320
+WITH_ADJUDICATION ERROR FN entity=AUTHOR_MENTION path=PROBABILISTIC pair=erp:32c9fd004d176ce67ed9a127df11bd1b candidate=mc:15b682eeec902c6f506a011f318d6428 left=am:5cf701219bbe10e068b0153a44326b04 (conf/dac/WangCHR16) right=am:bd43501d011264d01f3c1b4de541aace (conf/dac/ChenNXWWXH26) score=0.0137
+LLM_ADJUDICATED_PATH WEIGHTED_METRICS split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED rows=15 labeled=15087.78 unsure_unweighted=0 tp=7279.21 fp=0.00 tn=0.00 fn=0.00 precision=1.0000 recall=0.5158 f1=0.6806 coverage=0.4825
+LLM_ADJUDICATED_PATH WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=ACCEPTED gold=same weight=7279.21
+LLM_ADJUDICATED_PATH WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=same weight=6832.50
+LLM_ADJUDICATED_PATH WEIGHTED_CONFUSION basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=different weight=976.07
+LLM_ADJUDICATED_PATH UNWEIGHTED_METRICS split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED labeled=15 unsure=0 tp=7 fp=0 tn=0 fn=0 precision=1.0000 recall=0.5000 f1=0.6667 coverage=0.4667
+LLM_ADJUDICATED_PATH UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=ACCEPTED gold=same count=7
+LLM_ADJUDICATED_PATH UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=same count=7
+LLM_ADJUDICATED_PATH UNWEIGHTED_METRICS_CONFUSION basis=unweighted-not-population-estimates entity=AUTHOR_MENTION path=LLM_ADJUDICATED predicted=UNRESOLVED gold=different count=1
+ENTITY_TOTALS variant=without-adjudication split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION paths=all rows=85 labeled=102899.00 unsure=0 tp=13031.14 fp=0.00 tn=58957.60 fn=5439.63 precision=1.0000 recall=0.3145 f1=0.4785 coverage=0.7525
+ENTITY_TOTALS variant=without-adjudication split=test basis=per-split-sampling-weighted-estimates entity=WORK paths=all rows=11 labeled=171.00 unsure=10 tp=0.00 fp=0.00 tn=171.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+ENTITY_TOTALS variant=without-adjudication split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION paths=all rows=85 labeled=85.00 unsure=0 tp=22.00 fp=0.00 tn=30.00 fn=2.00 precision=1.0000 recall=0.4314 f1=0.6027 coverage=0.6353
+ENTITY_TOTALS variant=without-adjudication split=test basis=unweighted-not-population-estimates entity=WORK paths=all rows=11 labeled=1.00 unsure=10 tp=0.00 fp=0.00 tn=1.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+ENTITY_TOTALS variant=with-adjudication split=test basis=per-split-sampling-weighted-estimates entity=AUTHOR_MENTION paths=all rows=85 labeled=102899.00 unsure=0 tp=20310.35 fp=0.00 tn=58957.60 fn=5439.63 precision=1.0000 recall=0.4902 f1=0.6579 coverage=0.8232
+ENTITY_TOTALS variant=with-adjudication split=test basis=per-split-sampling-weighted-estimates entity=WORK paths=all rows=11 labeled=171.00 unsure=10 tp=0.00 fp=0.00 tn=171.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+ENTITY_TOTALS variant=with-adjudication split=test basis=unweighted-not-population-estimates entity=AUTHOR_MENTION paths=all rows=85 labeled=85.00 unsure=0 tp=29.00 fp=0.00 tn=30.00 fn=2.00 precision=1.0000 recall=0.5686 f1=0.7250 coverage=0.7176
+ENTITY_TOTALS variant=with-adjudication split=test basis=unweighted-not-population-estimates entity=WORK paths=all rows=11 labeled=1.00 unsure=10 tp=0.00 fp=0.00 tn=1.00 fn=0.00 precision=n/a recall=n/a f1=n/a coverage=1.0000
+[success] Total time: 7 s, completed Nov 17, 2026, 1:08:57 PM

@@ -1,0 +1,5 @@
+Rulings on work order 51. This is the final Phase 5 change; no further guard code in this phase.
+H1: accepted. H2: confirmed; control rule 9’s rerun does not apply when the only blocker is your full check.
+H3, H4, H5, and the reviewer’s out-of-scope notes (wrapper forms for script-location rules, zsh alias expansion, git grep -O, the marker text): carry-overs, documented in limitations 10 and 17 as known gaps of the heuristic shell guard. The file-tool fence remains the primary control.
+Work order 52, factory-engineer, TEXT ONLY (no hook code): correct the docs/agents.md “in every spelling” claim to state the wrapper and here-string gaps; fix the wrong time -p example in limitation 1; make limitation 10 cite only archived evidence or remove the uncited claims; fix dependency-updater.md line 3. Run the validator and hook tests; no code review is needed for a text-only change.
+Then update phase-05-status.md with the final state, the carry-overs, and the list of files to commit, and stop for my ratification of work orders 45–52. Do not commit.

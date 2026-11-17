@@ -1,5 +1,7 @@
 package scholarchain.entityresolution.review
 
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
 import scholarchain.core.*
 import scholarchain.core.config.ScoreBand
 import scholarchain.entityresolution.policy.{MatchPath, MatchPolicy, PolicyFixtures}
@@ -18,8 +20,47 @@ class ReviewQueueSuite extends munit.FunSuite:
       SplitRule.pairId(MatchEntityType.Work, a, b)
     )
     assertEquals(SplitRule.Version, "er-split-v1")
-    val id = SplitRule.pairId(MatchEntityType.AuthorMention, a, b)
-    assertEquals(SplitRule.assign(id), SplitRule.assign(id))
+  }
+
+  test("golden values: pair IDs and splits of fixed synthetic inputs are pinned literally") {
+    // Fails if PairDomain, PairPrefix, the entity-type wire form, the ID encoding, SplitDomain, or
+    // the split rule changes: every frozen queue's pair IDs and splits depend on them.
+    val AM     = MatchEntityType.AuthorMention
+    val WK     = MatchEntityType.Work
+    val inputs = Vector(
+      (AM, "mention-a", "mention-b"),
+      (AM, "mention-b", "mention-a"),
+      (WK, "mention-a", "mention-b"),
+      (WK, "conf/a/W1", "conf/a/W2"),
+      (WK, "doi:10.1234/w1", "doi:10.1234/w2"),
+      (AM, "m:0001", "m:0002")
+    )
+    val actual = inputs.map { (t, a, b) =>
+      val id = SplitRule.pairId(t, a, b)
+      (id, SplitRule.assign(id).wire)
+    }
+    assertEquals(
+      actual,
+      Vector(
+        ("erp:90ec1762f6accbff2be23da18269ab01", "test"),
+        ("erp:90ec1762f6accbff2be23da18269ab01", "test"),
+        ("erp:2d8ee37d577a8a23e29ef25627aea0b9", "calibration"),
+        ("erp:046b37d61eab9e303185aae4f486ae13", "test"),
+        ("erp:0e7347f15c42dfafe92d4370ceb47d95", "test"),
+        ("erp:0b87eab838ffea04d61456ba048168b2", "calibration")
+      )
+    )
+    // The split of literal pair IDs, independent of the pair-ID derivation.
+    val literal = Vector("erp:fixture0", "erp:fixture1", "erp:fixture2", "erp:fixture3")
+    assertEquals(
+      literal.map(SplitRule.assign(_).wire),
+      Vector("calibration", "test", "calibration", "test")
+    )
+    // The constants themselves, so a change that happens to keep these few parities still fails.
+    assertEquals(SplitRule.PairDomain, "scholarchain/er/pair/v1")
+    assertEquals(SplitRule.SplitDomain, "scholarchain/er/split/v1")
+    assertEquals(SplitRule.PairPrefix, "erp:")
+    assertEquals((AM.wire, WK.wire), ("AUTHOR_MENTION", "WORK"))
   }
 
   test("the split is a pure function of the pair ID and close to 50/50 over many IDs") {
@@ -240,9 +281,13 @@ class ReviewQueueSuite extends munit.FunSuite:
         )
       }
       val strata = rows.map(r => r(col("stratum"))).toSet
-      // The shared ORCID pair, the DBLP homonym pairs, and the work pairs are all present.
+      // The shared ORCID pair and the work pairs are present. Under er-v3 the DBLP homonym pairs
+      // are no longer a deterministic reject (that stratum came only from DBLP_HOMONYM_DISTINCT).
       assert(strata.contains(Stratum.RExactAccept.code), strata.toString)
-      assert(strata.contains(Stratum.RDetReject.code), strata.toString)
+      assert(!strata.contains(Stratum.RDetReject.code), strata.toString)
+      val codes = rows.map(r => r(col("reason_codes"))).mkString(" ")
+      assert(!codes.contains("DBLP_HOMONYM_DISTINCT"), codes)
+      assert(!codes.contains("DBLP_PERSON_KEY_EQUAL"), codes)
       assert(rows.exists(r => r(col("entity_type")) == "WORK"))
 
       // The labelling copy: same rows, by pair ID, evidence equal, no decision column.
@@ -257,7 +302,7 @@ class ReviewQueueSuite extends munit.FunSuite:
           assertEquals(c(i), byId(c.head)(col(name)), name)
         }
       }
-      assert(LabelJoin.join(g1.tsv, g1.labelingTsv).isRight)
+      assert(LabelJoin.join(g1.tsv, g1.labelingTsv, g1.provenance).isRight)
 
       val prov = ujson.read(g1.provenance)
       assertEquals(prov("input")("runId").str, RunRootFixture.RunIdV)
@@ -266,8 +311,8 @@ class ReviewQueueSuite extends munit.FunSuite:
       assertEquals(prov("labelingFile").str, "review-queue-v4.labeling.tsv")
       assertEquals(prov("splitRuleVersion").str, SplitRule.Version)
       assertEquals(prov("rows").num.toInt, rows.size)
-      assertEquals(prov("policyVersion").str, "er-v2")
-      assertEquals(prov("scoringPolicyVersion").str, "er-v2")
+      assertEquals(prov("policyVersion").str, "er-v3")
+      assertEquals(prov("scoringPolicyVersion").str, "er-v3")
       assertEquals(prov("supersedes").str, "er-review-queue-v3")
       assertEquals(
         prov("lineage").arr.map(_.str).toVector,
@@ -317,6 +362,89 @@ class ReviewQueueSuite extends munit.FunSuite:
       assertEquals(d.moved, Vector((rows(1)(pi), "R_OLD_STRATUM", rows(1)(si))))
       assertEquals(again.tsv, g.tsv)
     finally RunRootFixture.deleteTree(root)
+  }
+
+  // ---- refusal to regenerate an existing or frozen version, in temporary directories only
+
+  private def bytes(dir: Path): Vector[(String, Vector[Byte])] =
+    val files = ReviewQueueMain.outputFiles(dir).filter(Files.exists(_))
+    files.map(p => p.getFileName.toString -> Files.readAllBytes(p).toVector)
+
+  private def put(p: Path, text: String): Unit =
+    Files.write(p, text.getBytes(StandardCharsets.UTF_8))
+
+  private def textOf(p: Path): String = Files.readString(p, StandardCharsets.UTF_8)
+
+  private def generated(root: Path): ReviewQueueMain.Generated =
+    ReviewQueueMain.generate(root, PolicyFixtures.Cfg).fold(e => fail(e), identity)
+
+  test("existing output files are not overwritten without --allow-overwrite-unlabelled") {
+    val root = RunRootFixture.create()
+    val out  = Files.createTempDirectory("er-queue-out-")
+    val one  = Files.createTempDirectory("er-queue-one-")
+    try
+      val g = generated(root)
+
+      def write(flag: Boolean) = ReviewQueueMain.writeOutputs(out, g, flag)
+
+      assertEquals(write(false), Right(()))
+      assertEquals(bytes(out).map(_._1).size, 3)
+      // Make the existing copy differ, so an overwrite would be visible.
+      val labeling = out.resolve(ReviewQueueMain.LabelingFile)
+      put(labeling, g.labelingTsv + "\n")
+      val before = bytes(out)
+      val res    = write(false)
+      assert(res.left.exists(_.contains(ReviewQueueMain.AllowOverwriteFlag)), res.toString)
+      assertEquals(bytes(out), before)
+      // Any one existing output file is enough to refuse.
+      put(one.resolve(ReviewQueueMain.ProvenanceFile), "")
+      assert(ReviewQueueMain.checkWritable(one, allowOverwriteUnlabelled = false).isLeft)
+      assert(ReviewQueueMain.checkWritable(one, allowOverwriteUnlabelled = true).isRight)
+      // With the flag, unlabelled files of an unfrozen version are replaced.
+      assertEquals(write(true), Right(()))
+      assertEquals(textOf(labeling), g.labelingTsv)
+      // The flag never allows overwriting human labels.
+      val fl     = ReviewQueue.Columns.indexOf(ReviewQueue.LabelColumn)
+      val queue  = out.resolve(ReviewQueueMain.QueueFile)
+      val rows   = g.tsv.split("\n").toVector.tail.map(_.split("\t", -1).toVector)
+      val marked = ReviewQueue.render(rows.updated(0, rows(0).updated(fl, "same")))
+      put(queue, marked)
+      assert(write(true).isLeft)
+      assertEquals(textOf(queue), marked)
+      // The flag is parsed from the command line.
+      val base = Vector("--run-root", "r", "--out-dir", "o")
+      val flag = base :+ ReviewQueueMain.AllowOverwriteFlag
+      assertEquals(ReviewQueueMain.parseArgs(base).map(_.allowOverwriteUnlabelled), Right(false))
+      assertEquals(ReviewQueueMain.parseArgs(flag).map(_.allowOverwriteUnlabelled), Right(true))
+    finally
+      RunRootFixture.deleteTree(one)
+      RunRootFixture.deleteTree(out)
+      RunRootFixture.deleteTree(root)
+  }
+
+  test("a frozen version is never written, even with --allow-overwrite-unlabelled") {
+    val root  = RunRootFixture.create()
+    val out   = Files.createTempDirectory("er-queue-frozen-")
+    val empty = Files.createTempDirectory("er-queue-marker-")
+    try
+      val g = generated(root)
+      assertEquals(ReviewQueueMain.writeOutputs(out, g, false), Right(()))
+      assertEquals(ReviewQueueMain.FrozenFile, "review-queue-v4.frozen")
+      put(out.resolve(ReviewQueueMain.FrozenFile), "frozen\n")
+      val before = bytes(out)
+      Vector(false, true).foreach { flag =>
+        val res = ReviewQueueMain.writeOutputs(out, g, flag)
+        assert(res.left.exists(_.contains("frozen")), s"$flag: $res")
+      }
+      assertEquals(bytes(out), before)
+      // The marker alone refuses, even with no queue file present.
+      put(empty.resolve(ReviewQueueMain.FrozenFile), "")
+      assert(ReviewQueueMain.writeOutputs(empty, g, true).isLeft)
+      assertEquals(bytes(empty), Vector.empty)
+    finally
+      RunRootFixture.deleteTree(empty)
+      RunRootFixture.deleteTree(out)
+      RunRootFixture.deleteTree(root)
   }
 
   test("generation refuses a configuration for another policy version") {

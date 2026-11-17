@@ -1,14 +1,42 @@
 package scholarchain.entityresolution.policy
 
 import scholarchain.core.*
-import scholarchain.core.config.EntityResolutionConfig
+import scholarchain.core.config.{
+  AdjudicationBudget,
+  AdjudicationConfig,
+  AdjudicationProvider,
+  EntityResolutionConfig
+}
 import scholarchain.entityresolution.{ErFixtures, ResearcherFeatures, WorkFeatures}
 
 /** Candidate builders for policy tests. No gold labels are involved. */
 object PolicyFixtures:
-  /** The packaged provisional values, written out so a test can vary one of them. */
+  /**
+   * The packaged provisional values, written out so a test can vary one of them. Adjudication is
+   * the packaged default: provider `none`, no budget.
+   */
   val Cfg: EntityResolutionConfig =
-    EntityResolutionConfig("er-v2", 0.93, 0.35, 0.65, 0.93, 0, None)
+    EntityResolutionConfig("er-v3", 0.93, 0.35, 0.65, 0.93, 0, None, AdjudicationConfig.Disabled)
+
+  /** Name of the API-key variable in test configurations; tests never set it in the real env. */
+  val TestKeyEnv: String = "SCHOLARCHAIN_TEST_ONLY_ADJ_KEY"
+
+  /** A test budget: 3 and 15 USD per million input and output tokens, 256 output tokens. */
+  def budget(maxRunUsd: BigDecimal = BigDecimal(5)): AdjudicationBudget =
+    AdjudicationBudget(BigDecimal(3), BigDecimal(15), maxRunUsd, 256)
+
+  /** `Cfg` with a provider, a model, a call limit, and a budget. */
+  def adjudicationCfg(
+      provider: AdjudicationProvider,
+      model: String,
+      maxCalls: Int,
+      b: Option[AdjudicationBudget] = Some(budget())
+  ): EntityResolutionConfig =
+    Cfg.copy(
+      llmMaxCalls = maxCalls,
+      adjudicationModelId = Some(model),
+      adjudication = AdjudicationConfig(provider, b)
+    )
 
   val Ctx: DecisionContext = DecisionContext(ErFixtures.RunIdV, "2026-11-16T00:00:00Z")
 

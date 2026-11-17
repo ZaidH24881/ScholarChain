@@ -1,0 +1,6 @@
+Rulings on work order 49:
+H1 and H7: one follow-up factory-engineer work order, deny-only (no rule may become more permissive): refuse command words beginning with =; refuse zsh glob qualifiers in unquoted words (for example *(e:...:) and *(+...)); refuse glob or wildcard characters in command words; refuse rg --pre and any grep-replacement option that runs a program. Add block probes for each, plus allow probes showing that ordinary commands are unaffected. Confirm that no existing block probe weakens.
+H6 and the text fixes, same work order: role files say agents run narrow sbt tasks and the orchestrator runs the full sbt check; correct control rule 6 (sbt markTestRun alone also writes the marker); correct or remove the unsupported limitation 10 claim.
+H2, H3, H5, H8: accepted. H4: limitation 16 accepted; the lock race is a carry-over. Also carried over: crash-vs-deny distinguishability in tests, and the missing crash trap in the stop hook.
+H9: yes, regenerate the work order 47 outputs (no API calls) and archive them under docs/agent-runs/phase-05/.
+Then the validator and hook tests, plus a narrow code-reviewer pass scoped only to confirming the follow-up is deny-only and the text is accurate. Then update phase-05-status.md and stop for my ratification of work orders 45–49 and the follow-up together. Do not commit.

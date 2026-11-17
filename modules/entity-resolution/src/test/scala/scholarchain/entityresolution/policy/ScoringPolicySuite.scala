@@ -11,7 +11,22 @@ class ScoringPolicySuite extends munit.FunSuite:
   )
 
   test("policy version is pinned") {
-    assertEquals(ScoringPolicy.Version, "er-v2")
+    assertEquals(ScoringPolicy.Version, "er-v3")
+    assertEquals(ScoringPolicy.ErV2Version, "er-v2")
+  }
+
+  test("er-v3 has no homonym weight; the er-v2 weights add it last, at -4.0") {
+    val homonym = Set(R.HomonymPresent, R.HomonymConflict)
+    assert(!ScoringPolicy.ResearcherNameWeights.exists((n, _) => homonym.contains(n)))
+    assertEquals(
+      ScoringPolicy.ErV2ResearcherNameWeights,
+      ScoringPolicy.ResearcherNameWeights :+ (R.HomonymConflict -> -4.0)
+    )
+    // A conflicting homonym number changes nothing in the er-v3 score.
+    val conflict = sameFullName ++ Map(R.HomonymPresent -> 1.0, R.HomonymConflict -> 1.0)
+    val v3       = ScoringPolicy.researcher(conflict, dblpPair)
+    assertEquals(v3, ScoringPolicy.researcher(sameFullName, dblpPair))
+    assert(!v3.terms.exists(t => homonym.contains(t.name)), v3.terms.toString)
   }
 
   test("known researcher scores: a same-name pair lies between a conflict and a coauthor match") {

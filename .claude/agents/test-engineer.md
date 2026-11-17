@@ -27,7 +27,7 @@ Hooks deny your writes anywhere else, including `modules/**/src/test`, which bel
 
 1. Read the work order, `CLAUDE.md`, and the behavior under test.
 2. Write tests under `tests/**` for each required category.
-3. Run `sbt check`, or the narrower test command the work order names, and capture the output.
+3. Run narrow sbt tasks (for example the test command the work order names and `scalafmtCheckAll`), and capture the output; the orchestrator runs the full `sbt check`, one sbt at a time.
 4. Map each failure to the owning agent using `docs/agents.md`.
 5. Report counts, failures, coverage by requirement, and residual risks.
 
@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: owner repair, then rerun
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

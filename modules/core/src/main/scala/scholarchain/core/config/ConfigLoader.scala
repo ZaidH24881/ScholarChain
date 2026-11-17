@@ -27,8 +27,10 @@ import scholarchain.core.YearWindow
  * `CHANGE_ME` counts as missing for required keys; on an optional key that is present it is
  * rejected as an invalid placeholder value. Every integer key is read strictly: a value must be
  * written as a decimal integer literal (`1.5`, `1.0`, and `1e3` are rejected, never truncated), and
- * a whole number that does not fit the key's type is a range error. The loader never reads secret
- * values.
+ * a whole number that does not fit the key's type is a range error. Decimal cost keys are read as
+ * strictly: a plain decimal literal (`3`, `0.25`), never an exponent, sign prefix `+`, `NaN`, or
+ * infinity. The loader never reads secret values: `entity-resolution.anthropic.api-key-env` holds
+ * the name of an environment variable, and the loader never looks that variable up.
  */
 object ConfigLoader:
 
@@ -75,6 +77,13 @@ object ConfigLoader:
     "SCHOLARCHAIN_ER_LLM_BAND_MAX"                 -> "entity-resolution.llm-band-max",
     "SCHOLARCHAIN_ER_LLM_MAX_CALLS"                -> "entity-resolution.llm-max-calls",
     "SCHOLARCHAIN_ER_ADJUDICATION_MODEL_ID"        -> "entity-resolution.adjudication-model-id",
+    "SCHOLARCHAIN_ER_ADJUDICATION_PROVIDER"        -> "entity-resolution.adjudication-provider",
+    "SCHOLARCHAIN_ER_ANTHROPIC_API_KEY_ENV"        -> "entity-resolution.anthropic.api-key-env",
+    "SCHOLARCHAIN_ER_BEDROCK_REGION"               -> "entity-resolution.bedrock.region",
+    "SCHOLARCHAIN_ER_COST_INPUT_USD_PER_MTOK"      -> "entity-resolution.cost.input-usd-per-mtok",
+    "SCHOLARCHAIN_ER_COST_OUTPUT_USD_PER_MTOK"     -> "entity-resolution.cost.output-usd-per-mtok",
+    "SCHOLARCHAIN_ER_COST_MAX_RUN_USD"             -> "entity-resolution.cost.max-run-usd",
+    "SCHOLARCHAIN_ER_COST_MAX_OUTPUT_TOKENS"       -> "entity-resolution.cost.max-output-tokens",
     "SCHOLARCHAIN_GRAPH_POLICY_VERSION"            -> "graph.policy-version",
     "SCHOLARCHAIN_GRAPH_DEFAULT_WINDOW"            -> "graph.default-window",
     "SCHOLARCHAIN_BRIDGE_ALGORITHM"                -> "graph.bridge.algorithm",
@@ -235,6 +244,9 @@ object ConfigLoader:
   /** An optional minus sign followed by decimal digits only: no point, exponent, or plus sign. */
   private val IntegerLiteral = "^-?[0-9]+$".r
 
+  /** An optional minus sign, digits, and an optional fraction: no exponent or plus sign. */
+  private val DecimalLiteral = "^-?[0-9]+(\\.[0-9]+)?$".r
+
   // Accumulates every problem of one load call. The buffer is local to a single `read` invocation
   // and never shared between threads.
   private final class Reader(c: Config):
@@ -286,15 +298,69 @@ object ConfigLoader:
       else
         attempt(path)(c.getString(path)).flatMap { s =>
           if s.trim.isEmpty || s.trim == Placeholder then
-            fail(
-              path,
-              s"Configuration '$path' is set to a blank value or the placeholder $Placeholder, " +
-                s"which is not a valid value: remove '$path' to leave it unset where it is " +
-                s"optional, or ${hint(path)} with a real value"
-            )
+            failPlaceholder(path)
             None
           else Some(Some(s.trim))
         }
+
+    private def failPlaceholder(path: String): Unit =
+      fail(
+        path,
+        s"Configuration '$path' is set to a blank value or the placeholder $Placeholder, " +
+          s"which is not a valid value: remove '$path' to leave it unset where it is " +
+          s"optional, or ${hint(path)} with a real value"
+      )
+
+    /** Report a key that is missing although `reason` makes it required. */
+    def failRequired(path: String, reason: String): Unit =
+      fail(path, s"Missing required configuration '$path' because $reason: ${hint(path)}")
+
+    /**
+     * An optional key read with `read` when present. Absent (or `null`) is `Some(None)`. A present
+     * string value that is blank or the placeholder `CHANGE_ME` is rejected as in [[optStr]].
+     */
+    private def optional[A](path: String)(read: => Option[A]): Option[Option[A]] =
+      if !c.hasPath(path) then Some(None)
+      else if placeholderString(path) then
+        failPlaceholder(path)
+        None
+      else read.map(Some(_))
+
+    private def placeholderString(path: String): Boolean =
+      if c.getValue(path).valueType != ConfigValueType.STRING then false
+      else
+        val s = c.getString(path).trim
+        s.isEmpty || s == Placeholder
+
+    /** Optional counterpart of [[wholeInt]]. */
+    def optWholeInt(path: String): Option[Option[Int]] = optional(path)(wholeInt(path))
+
+    /**
+     * Strict decimal reader. A NUMBER or STRING value must be written as a plain decimal literal
+     * (an optional minus sign, digits, and an optional fraction): exponents, a leading `+`, `NaN`,
+     * infinities, booleans, lists, and objects are rejected. The original text is used for the same
+     * reason as in [[wholeNumber]], so no precision is lost. Ranges are checked by
+     * [[ConfigValidation]].
+     */
+    def decimal(path: String): Option[BigDecimal] =
+      attempt(path)(c.getValue(path)).flatMap { v =>
+        val text: Option[String] = v.valueType match
+          case ConfigValueType.NUMBER | ConfigValueType.STRING => Some(c.getString(path).trim)
+          case _                                               => None
+        text.filter(DecimalLiteral.matches) match
+          case Some(digits) => Some(BigDecimal(digits))
+          case None         =>
+            val shown = text.getOrElse(v.render(ConfigRenderOptions.concise()))
+            fail(
+              path,
+              s"Configuration '$path' must be a decimal number such as 3 or 0.25 (no exponent), " +
+                s"was '$shown'"
+            )
+            None
+      }
+
+    /** Optional counterpart of [[decimal]]. */
+    def optDecimal(path: String): Option[Option[BigDecimal]] = optional(path)(decimal(path))
 
     /**
      * The integer text of a NUMBER or STRING value at `key` of `conf`, reported as `path`. It
@@ -489,15 +555,102 @@ object ConfigLoader:
     for e <- embedding; s <- synthesis; v <- verification yield ModelsConfig(e, s, v)
 
   private def readEntityResolution(r: Reader): Option[EntityResolutionConfig] =
-    val policy  = r.str("entity-resolution.policy-version")
-    val accept  = r.double("entity-resolution.accept-threshold")
-    val reject  = r.double("entity-resolution.reject-threshold")
-    val bandMin = r.double("entity-resolution.llm-band-min")
-    val bandMax = r.double("entity-resolution.llm-band-max")
-    val calls   = r.wholeInt("entity-resolution.llm-max-calls")
-    val model   = r.optStr("entity-resolution.adjudication-model-id")
-    for p <- policy; a <- accept; rj <- reject; lo <- bandMin; hi <- bandMax; n <- calls; m <- model
-    yield EntityResolutionConfig(p, a, rj, lo, hi, n, m)
+    val policy   = r.str("entity-resolution.policy-version")
+    val accept   = r.double("entity-resolution.accept-threshold")
+    val reject   = r.double("entity-resolution.reject-threshold")
+    val bandMin  = r.double("entity-resolution.llm-band-min")
+    val bandMax  = r.double("entity-resolution.llm-band-max")
+    val calls    = r.wholeInt("entity-resolution.llm-max-calls")
+    val model    = r.optStr("entity-resolution.adjudication-model-id")
+    val provider = readAdjudicationProvider(r)
+    val budget   = readAdjudicationBudget(r)
+    for
+      p  <- policy
+      a  <- accept
+      rj <- reject
+      lo <- bandMin
+      hi <- bandMax
+      n  <- calls
+      m  <- model
+      pr <- provider
+      bu <- budget
+    yield EntityResolutionConfig(p, a, rj, lo, hi, n, m, AdjudicationConfig(pr, bu))
+
+  private val ProviderPath  = "entity-resolution.adjudication-provider"
+  private val RegionPath    = "entity-resolution.bedrock.region"
+  private val ApiKeyEnvPath = "entity-resolution.anthropic.api-key-env"
+
+  private val InputPricePath     = "entity-resolution.cost.input-usd-per-mtok"
+  private val OutputPricePath    = "entity-resolution.cost.output-usd-per-mtok"
+  private val MaxRunUsdPath      = "entity-resolution.cost.max-run-usd"
+  private val MaxOutputTokenPath = "entity-resolution.cost.max-output-tokens"
+
+  /** Cost-estimate keys, set together; see [[AdjudicationBudget]]. */
+  val AdjudicationBudgetKeys: Vector[String] =
+    Vector(InputPricePath, OutputPricePath, MaxRunUsdPath, MaxOutputTokenPath)
+
+  private val PartialBudgetReason =
+    "the cost-estimate keys are set together and another of them is set"
+
+  /**
+   * The provider and only its own keys. `bedrock` requires `bedrock.region`; `anthropic` requires
+   * `anthropic.api-key-env` (packaged default `ANTHROPIC_API_KEY`). The api-key-env value is a
+   * variable name; it is never looked up here.
+   */
+  private def readAdjudicationProvider(r: Reader): Option[AdjudicationProvider] =
+    r.str(ProviderPath).flatMap {
+      case AdjudicationProvider.NoneWire    => Some(AdjudicationProvider.Disabled)
+      case AdjudicationProvider.BedrockWire =>
+        r.optStr(RegionPath).flatMap {
+          case Some(region) => Some(AdjudicationProvider.Bedrock(region))
+          case None         =>
+            r.failRequired(RegionPath, s"$ProviderPath = ${AdjudicationProvider.BedrockWire}")
+            None
+        }
+      case AdjudicationProvider.AnthropicWire =>
+        r.str(ApiKeyEnvPath).map(AdjudicationProvider.Anthropic(_))
+      case other =>
+        r.fail(
+          ProviderPath,
+          s"'$ProviderPath' must be one of ${AdjudicationProvider.WireValues.mkString(", ")}, " +
+            s"was '$other'"
+        )
+        None
+    }
+
+  /**
+   * The four cost-estimate keys. Whether a budget is required at all is checked by
+   * [[ConfigValidation.entityResolutionErrors]].
+   */
+  private def readAdjudicationBudget(r: Reader): Option[Option[AdjudicationBudget]] =
+    val in  = r.optDecimal(InputPricePath)
+    val out = r.optDecimal(OutputPricePath)
+    val max = r.optDecimal(MaxRunUsdPath)
+    val tok = r.optWholeInt(MaxOutputTokenPath)
+    for
+      i <- in
+      o <- out
+      m <- max
+      t <- tok
+      b <- completeBudget(r, i, o, m, t)
+    yield b
+
+  /** None set is `Some(None)`, all set is a budget, a partial set fails per missing key. */
+  private def completeBudget(
+      r: Reader,
+      in: Option[BigDecimal],
+      out: Option[BigDecimal],
+      max: Option[BigDecimal],
+      tok: Option[Int]
+  ): Option[Option[AdjudicationBudget]] =
+    (in, out, max, tok) match
+      case (Some(i), Some(o), Some(m), Some(t)) => Some(Some(AdjudicationBudget(i, o, m, t)))
+      case (None, None, None, None)             => Some(None)
+      case _                                    =>
+        val present = Vector(in, out, max, tok).map(_.isDefined)
+        val missing = AdjudicationBudgetKeys.zip(present).filterNot(_._2).map(_._1)
+        missing.foreach(k => r.failRequired(k, PartialBudgetReason))
+        None
 
   private def readGraph(r: Reader): Option[GraphConfig] =
     val policy     = r.str("graph.policy-version")
@@ -568,6 +721,7 @@ object ConfigValidation:
   private val IndexName   = "^[a-z0-9][a-z0-9-]*$".r
   private val NoSpace     = "^\\S+$".r
   private val SecretArn   = "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:\\S+$".r
+  private val EnvVarName  = "^[A-Z_][A-Z0-9_]*$".r
 
   def errors(c: ScholarChainConfig): Vector[ConfigError] =
     val b                                                      = Vector.newBuilder[ConfigError]
@@ -685,7 +839,8 @@ object ConfigValidation:
    * `ConfigLoader.loadEntityResolution`. Enforced ordering:
    * `0 <= reject-threshold < llm-band-min <= llm-band-max <= accept-threshold <= 1`. Also
    * `llm-max-calls` in `[0, EntityResolutionConfig.MaxLlmCallsLimit]`, and `adjudication-model-id`
-   * required when `llm-max-calls > 0`.
+   * required when `llm-max-calls > 0`. The adjudication provider and budget rules are listed at
+   * `adjudicationErrors`.
    */
   def entityResolutionErrors(er: EntityResolutionConfig): Vector[ConfigError] =
     val b                                                      = Vector.newBuilder[ConfigError]
@@ -729,6 +884,120 @@ object ConfigValidation:
       "Missing required configuration 'entity-resolution.adjudication-model-id' because " +
         s"entity-resolution.llm-max-calls = ${er.llmMaxCalls} > 0: set environment variable " +
         "SCHOLARCHAIN_ER_ADJUDICATION_MODEL_ID, or set llm-max-calls = 0 to disable LLM calls"
+    )
+    adjudicationErrors(er, b)
+    b.result()
+
+  /**
+   * Adjudication provider and budget rules:
+   *
+   *   - `llm-max-calls > 0` requires a provider other than `none` (equivalently, `none` requires
+   *     `llm-max-calls = 0`). A provider with `llm-max-calls = 0` is allowed and makes no call.
+   *   - `bedrock.region` must look like an AWS Region code.
+   *   - `anthropic.api-key-env` must look like an environment-variable name (`[A-Z_][A-Z0-9_]*`).
+   *     The rejected value is never echoed, in case a key value was pasted in place of a name.
+   *   - `llm-max-calls > 0` requires every cost-estimate key.
+   *   - prices in `[0, MaxUsdPerMtokLimit]`, `max-run-usd` in `(0, MaxRunUsdLimit]`,
+   *     `cost.max-output-tokens` in `[1, MaxOutputTokensLimit]`.
+   *   - `llm-max-calls > 0` also requires both prices to be strictly greater than 0.
+   *   - With `llm-max-calls = 0`, a complete set with a price of 0 is still accepted.
+   */
+  private def adjudicationErrors(
+      er: EntityResolutionConfig,
+      b: scala.collection.mutable.Builder[ConfigError, Vector[ConfigError]]
+  ): Unit =
+    def req(cond: Boolean, path: String, msg: => String): Unit =
+      if !cond then b += ConfigError(path, msg)
+    val providerPath = "entity-resolution.adjudication-provider"
+    val callsText    = s"entity-resolution.llm-max-calls = ${er.llmMaxCalls} > 0"
+    val adj          = er.adjudication
+    req(
+      er.llmMaxCalls <= 0 || adj.provider != AdjudicationProvider.Disabled,
+      providerPath,
+      s"'$providerPath' must be bedrock or anthropic because $callsText: " +
+        "set environment variable SCHOLARCHAIN_ER_ADJUDICATION_PROVIDER, " +
+        "or set llm-max-calls = 0 to disable LLM calls"
+    )
+    adj.provider match
+      case AdjudicationProvider.Bedrock(region) =>
+        matches(
+          Region,
+          region,
+          "entity-resolution.bedrock.region",
+          "an AWS Region code such as xx-region-1",
+          b
+        )
+      case AdjudicationProvider.Anthropic(name) =>
+        req(
+          EnvVarName.matches(name),
+          "entity-resolution.anthropic.api-key-env",
+          "'entity-resolution.anthropic.api-key-env' must be the name of an " +
+            "environment variable (upper-case letters, digits, and '_', not starting " +
+            "with a digit), not a key value; the value is not shown"
+        )
+      case AdjudicationProvider.Disabled => ()
+    adj.budget match
+      case None =>
+        if er.llmMaxCalls > 0 then
+          ConfigLoader.AdjudicationBudgetKeys.foreach(k => b += missingBudgetKey(k, callsText))
+      case Some(bu) =>
+        b ++= budgetErrors(bu)
+        if er.llmMaxCalls > 0 then b ++= zeroPriceErrors(bu, callsText)
+
+  /**
+   * With `llm-max-calls > 0`, a price of exactly 0 makes every worst-case cost 0, so the budget
+   * would never limit a call. Negative and over-limit prices are reported by [[budgetErrors]]
+   * instead, so a key gets one error. A price is not secret; the message names only the key.
+   */
+  private def zeroPriceErrors(bu: AdjudicationBudget, callsText: String): Vector[ConfigError] =
+    Vector(
+      "entity-resolution.cost.input-usd-per-mtok"  -> bu.inputUsdPerMtok,
+      "entity-resolution.cost.output-usd-per-mtok" -> bu.outputUsdPerMtok
+    ).collect {
+      case (path, v) if v == 0 =>
+        val env = ConfigLoader.EnvBindings.collectFirst { case (e, p) if p == path => e }
+        ConfigError(
+          path,
+          s"'$path' must be greater than 0 because $callsText: a price of 0 makes the " +
+            "worst-case cost 0, so the run budget would not limit any call. Enter the price " +
+            "from the provider's published price list (environment variable " +
+            s"${env.getOrElse("none")}), or set llm-max-calls = 0 to disable LLM calls"
+        )
+    }
+
+  private def missingBudgetKey(path: String, callsText: String): ConfigError =
+    val env = ConfigLoader.EnvBindings.collectFirst { case (e, p) if p == path => e }
+    ConfigError(
+      path,
+      s"Missing required configuration '$path' because $callsText: every cost-estimate " +
+        s"key (${ConfigLoader.AdjudicationBudgetKeys.mkString(", ")}) is needed for a " +
+        "worst-case cost estimate before any call. Enter prices from the provider's " +
+        s"published price list (environment variable ${env.getOrElse("none")}), " +
+        "or set llm-max-calls = 0 to disable LLM calls"
+    )
+
+  private def budgetErrors(bu: AdjudicationBudget): Vector[ConfigError] =
+    val b                                                      = Vector.newBuilder[ConfigError]
+    def req(cond: Boolean, path: String, msg: => String): Unit =
+      if !cond then b += ConfigError(path, msg)
+    def price(v: BigDecimal, path: String): Unit =
+      val max = AdjudicationBudget.MaxUsdPerMtokLimit
+      req(v >= 0 && v <= max, path, s"'$path' must be in [0, $max], was $v")
+    price(bu.inputUsdPerMtok, "entity-resolution.cost.input-usd-per-mtok")
+    price(bu.outputUsdPerMtok, "entity-resolution.cost.output-usd-per-mtok")
+    val maxRun    = AdjudicationBudget.MaxRunUsdLimit
+    val maxTokens = AdjudicationBudget.MaxOutputTokensLimit
+    req(
+      bu.maxRunUsd > 0 && bu.maxRunUsd <= maxRun,
+      "entity-resolution.cost.max-run-usd",
+      s"'entity-resolution.cost.max-run-usd' must be > 0 and at most $maxRun " +
+        s"(the project cost cap), was ${bu.maxRunUsd}"
+    )
+    req(
+      bu.maxOutputTokens >= 1 && bu.maxOutputTokens <= maxTokens,
+      "entity-resolution.cost.max-output-tokens",
+      s"'entity-resolution.cost.max-output-tokens' must be in [1, $maxTokens], " +
+        s"was ${bu.maxOutputTokens}"
     )
     b.result()
 

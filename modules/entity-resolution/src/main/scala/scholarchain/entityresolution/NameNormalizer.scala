@@ -95,15 +95,32 @@ object NameNormalizer:
   private val Homonym = "^(.*\\S)[\\s\\p{Z}]+([0-9]{4})[\\s\\p{Z}]*$".r
   private val Control = "\\p{Cc}".r
 
+  /**
+   * Rule 1 of [[parse]]: the raw name with format characters removed and control characters turned
+   * into spaces, separated from its trailing DBLP homonym number, when it has one.
+   */
+  private def homonymParts(raw: String): (String, Option[String]) =
+    Control.replaceAllIn(TextFold.removeFormat(raw), " ") match
+      case Homonym(b, n) => (b, Some(n))
+      case other         => (other, None)
+
+  /**
+   * The raw name without its trailing DBLP homonym number (`Wei Zhang 0001` gives `Wei Zhang`),
+   * found by the same rule as [[parse]]. A name without one is returned unchanged; `null` stays
+   * `null`. Only the one trailing number that [[parse]] recognises is removed.
+   */
+  def withoutHomonym(raw: String): String =
+    if raw == null then raw
+    else
+      val (body, homonym) = homonymParts(raw)
+      if homonym.isDefined then body else raw
+
   def parse(raw: String): ParsedName =
     if raw == null then ParsedName.Empty
     else
-      val cleaned         = Control.replaceAllIn(TextFold.removeFormat(raw), " ")
-      val (body, homonym) = cleaned match
-        case Homonym(b, n) => (b, Some(n))
-        case other         => (other, None)
-      val segments = body.split(',').toVector.map(clean).filter(_.nonEmpty)
-      val parsed   =
+      val (body, homonym) = homonymParts(raw)
+      val segments        = body.split(',').toVector.map(clean).filter(_.nonEmpty)
+      val parsed          =
         if body.contains(',') && segments.size >= 2 then inverted(segments(0), segments(1))
         else written(segments.flatten)
       if parsed.isEmpty then ParsedName.Empty else parsed.copy(homonym = homonym)

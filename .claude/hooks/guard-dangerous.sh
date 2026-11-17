@@ -37,6 +37,18 @@
 # Exit 0 = allow, exit 2 = block with an actionable message on stderr.
 set -u
 
+# Fail closed. Claude Code treats any exit code other than 2 as a non-blocking error and
+# runs the command, so an internal error (for example an unbound variable under set -u,
+# which exits 1) would allow it. Every exit other than 0 (allow) or 2 (deny) becomes a deny.
+guard_exit() {
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+    echo "ScholarChain policy BLOCKED this action: guard-dangerous.sh stopped with an internal error (exit $rc), so it fails closed. Report the command shape to factory-engineer." >&2
+    exit 2
+  fi
+}
+trap guard_exit EXIT
+
 . "$(dirname "$0")/lib-policy.sh"
 sc_require_json_tool
 set -f   # never glob-expand tokens taken from the command
@@ -91,7 +103,10 @@ normalize() {
 NORM="$(normalize "$(printf '%s' "$CMD" | sed "${SED_SP[@]}")" ' ; ')"
 NORM_JOIN="$(normalize "$(printf '%s' "$CMD" | sed "${SED_JOIN[@]}")" '')"
 # Interpreter -c strings are inspected as their own commands: "bash -c x" -> "bash -c ; x".
-NORM="$(printf '%s' "$NORM" | sed -E 's/(^|[ ;&|(\/])(bash|sh|zsh|dash|ksh|fish)( +-[-a-z]+)* +-[a-z]*c[a-z]* /& ; /g')"
+split_shell_c() {
+  printf '%s' "$1" | sed -E 's/(^|[ ;&|(\/])(bash|sh|zsh|dash|ksh|fish)( +-[-a-z]+)* +-[a-z]*c[a-z]* /& ; /g'
+}
+NORM="$(split_shell_c "$NORM")"
 SHORT="$(printf '%s' "$CMD" | tr '\n' ' ' | cut -c1-240)"
 
 block() {
@@ -105,6 +120,407 @@ ROUTE_GIT="The human commits and pushes accepted phases. Agents never rewrite hi
 
 # grep_n <ere>: match against both normalized variants (one per line).
 grep_n() { printf ' %s \n %s \n' "$NORM" "$NORM_JOIN" | grep -Eq -- "$1"; }
+
+# --- zsh expansions that hide the program (raw-text scan) ----------------------------
+# Phase 5 work order 50. The checks further down split the normalized text, which has
+# lost its quoting, so they cannot see zsh forms that turn a word into another program or
+# run code while globbing. This scan reads the raw command with shell quoting (single and
+# double quotes, $'...', backslashes, here-documents, comments, command and process
+# substitution, and backquotes) and refuses:
+#   - a command word that begins with '=' (EQUALS expansion: '=git' becomes /usr/bin/git);
+#   - an unquoted '(' directly after word or glob text, which zsh reads as a glob
+#     qualifier list (*(e:'cmd':), *(+fn), foo(.)), unless the group holds an unquoted
+#     '|' or '(' (zsh never reads such a group as qualifiers); and '(#' (glob flags and
+#     (#q...)) everywhere. This also refuses function definitions 'f() {', array
+#     assignments 'a=(x y)', and zsh process substitution '=(cmd)';
+#   - glob or wildcard characters (* ? [ ] { } ^ <n-m>, and ~ or # after the first
+#     character) in a command word, including the word after a wrapper (env, command,
+#     exec, nice, time, timeout, xargs, nohup, noglob, find -exec), except the test
+#     commands '[' and '[['. A command word with glob grouping but no wildcard can match
+#     only an existing path of the same literal name, so it is refused when that path
+#     exists in the working or project directory, or when the command changes directory;
+#   - ${(flags)...}, ${~...}, $~..., setopt, unsetopt, emulate, and any word that names
+#     the GLOB_SUBST option, which turn variable values into glob patterns or code.
+# It recurses into command substitutions, backquotes, process substitutions, every word
+# after a shell or eval in the same simple command (so -c strings are scanned as
+# commands), the joined arguments of eval, and here-document bodies read by a shell.
+# Bodies of other here-documents are scanned for substitutions when the delimiter is
+# unquoted and skipped when it is quoted (they are data). The scan only ever refuses;
+# any failure of the scan is a refusal.
+read -r -d '' ZSCAN_AWK <<'AWK'
+BEGIN {
+  UNTERM = "The command has an unterminated quote or backquote, so its words cannot be inspected."
+  UNBAL = "The command has an unbalanced parenthesis or brace, so its words cannot be inspected."
+  PFLAG = "zsh parameter flags ${(...)} and the forms ${~...} and $~... can evaluate or glob a variable value, which policy cannot inspect."
+  PH = "\001"
+  m = split("bash sh zsh dash ksh fish csh tcsh eval", a, " "); for (k = 1; k <= m; k++) SHELLS[a[k]] = 1
+  m = split("then do else elif if while until ! { } time nohup command builtin exec noglob nocorrect - coproc", a, " "); for (k = 1; k <= m; k++) PRE[a[k]] = 1
+  m = split("env nice timeout xargs stdbuf sudo doas", a, " "); for (k = 1; k <= m; k++) WRAP[a[k]] = 1
+  m = split("-u -C -S -P -n -s -k -I -L -E -d -a --unset --chdir --signal --kill-after --adjustment", a, " "); for (k = 1; k <= m; k++) VALFLAG[a[k]] = 1
+  m = split("setopt unsetopt emulate", a, " "); for (k = 1; k <= m; k++) ZOPT[a[k]] = 1
+}
+{ S = (NR == 1) ? $0 : S "\n" $0 }
+END {
+  if (scan(S, 1)) { gsub(/[\n\t]/, " ", REASON); print "DENY " REASON }
+  exit 0
+}
+function deny(r) { REASON = r; return 1 }
+function sq_end(s, i,    j) { j = index(substr(s, i + 1), "'"); return j ? i + j : 0 }
+function ansi_end(s, i, n,    j, c) {
+  j = i + 1
+  while (j <= n) { c = substr(s, j, 1); if (c == "\\") { j += 2; continue }; if (c == "'") return j; j++ }
+  return 0
+}
+function bt_end(s, i, n,    j, c) {
+  j = i + 1
+  while (j <= n) { c = substr(s, j, 1); if (c == "\\") { j += 2; continue }; if (c == "`") return j; j++ }
+  return 0
+}
+function dq_end(s, i, n,    j, c, k) {
+  j = i + 1
+  while (j <= n) {
+    c = substr(s, j, 1)
+    if (c == "\\") { j += 2; continue }
+    if (c == "\"") return j
+    if (c == "`") { k = bt_end(s, j, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "$" && substr(s, j + 1, 1) == "(") { k = paren_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "$" && substr(s, j + 1, 1) == "{") { k = brace_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
+    j++
+  }
+  return 0
+}
+function paren_end(s, i, n,    j, c, k, dep) {
+  dep = 1; j = i + 1
+  while (j <= n) {
+    c = substr(s, j, 1)
+    if (c == "\\") { j += 2; continue }
+    if (c == "$" && substr(s, j + 1, 1) == "'") { k = ansi_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "'") { k = sq_end(s, j); if (!k) return 0; j = k + 1; continue }
+    if (c == "\"") { k = dq_end(s, j, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "`") { k = bt_end(s, j, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "(") dep++
+    else if (c == ")") { dep--; if (dep == 0) return j }
+    j++
+  }
+  return 0
+}
+function brace_end(s, i, n,    j, c, k, dep) {
+  dep = 1; j = i + 1
+  while (j <= n) {
+    c = substr(s, j, 1)
+    if (c == "\\") { j += 2; continue }
+    if (c == "$" && substr(s, j + 1, 1) == "'") { k = ansi_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "'") { k = sq_end(s, j); if (!k) return 0; j = k + 1; continue }
+    if (c == "\"") { k = dq_end(s, j, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "`") { k = bt_end(s, j, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "$" && substr(s, j + 1, 1) == "(") { k = paren_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
+    if (c == "{") dep++
+    else if (c == "}") { dep--; if (dep == 0) return j }
+    j++
+  }
+  return 0
+}
+function dq_unescape(t,    n, j, c, nx, o) {
+  n = length(t); o = ""
+  for (j = 1; j <= n; j++) {
+    c = substr(t, j, 1)
+    if (c == "\\" && j < n) {
+      nx = substr(t, j + 1, 1)
+      if (nx == "$" || nx == "`" || nx == "\"" || nx == "\\") { o = o nx; j++; continue }
+      if (nx == "\n") { j++; continue }
+    }
+    o = o c
+  }
+  return o
+}
+function bt_unescape(t,    n, j, c, nx, o) {
+  n = length(t); o = ""
+  for (j = 1; j <= n; j++) {
+    c = substr(t, j, 1)
+    if (c == "\\" && j < n) {
+      nx = substr(t, j + 1, 1)
+      if (nx == "$" || nx == "`" || nx == "\\") { o = o nx; j++; continue }
+    }
+    o = o c
+  }
+  return o
+}
+# grp_safe <group text>: 1 when the group holds an unquoted '|' or a bare '(' at its top
+# level, so zsh never reads it as a glob qualifier list.
+function grp_safe(t,    n, j, c, k, dep, pc) {
+  n = length(t); j = 1; dep = 0; pc = ""
+  while (j <= n) {
+    c = substr(t, j, 1)
+    if (c == "\\") { j += 2; pc = "x"; continue }
+    if (c == "'") { k = sq_end(t, j); if (!k) return 0; j = k + 1; pc = "x"; continue }
+    if (c == "\"") { k = dq_end(t, j, n); if (!k) return 0; j = k + 1; pc = "x"; continue }
+    if (c == "`") { k = bt_end(t, j, n); if (!k) return 0; j = k + 1; pc = "x"; continue }
+    if (c == "(") { if (dep == 0 && pc != "$" && pc != "<" && pc != ">" && pc != "=") return 1; dep++ }
+    else if (c == ")") dep--
+    else if (c == "|" && dep == 0) return 1
+    pc = c; j++
+  }
+  return 0
+}
+# grp_wild <group text>: 1 when the group holds an unquoted wildcard or alternation.
+function grp_wild(t,    n, j, c, k) {
+  n = length(t); j = 1
+  while (j <= n) {
+    c = substr(t, j, 1)
+    if (c == "\\") { j += 2; continue }
+    if (c == "'") { k = sq_end(t, j); if (!k) return 1; j = k + 1; continue }
+    if (c == "\"") { k = dq_end(t, j, n); if (!k) return 1; j = k + 1; continue }
+    if (index("*?[]{}^|~#<", c)) return 1
+    j++
+  }
+  return 0
+}
+# scan_text <text> <depth>: double-quoted text, unquoted here-document bodies, and glob
+# groups. Only substitutions run code there, so each one is scanned as a command.
+function scan_text(t, d,    n, j, c, k, u) {
+  n = length(t); j = 1
+  while (j <= n) {
+    c = substr(t, j, 1)
+    if (c == "\\") { j += 2; continue }
+    if (c == "`") {
+      k = bt_end(t, j, n); if (!k) return deny(UNTERM)
+      if (scan(bt_unescape(substr(t, j + 1, k - j - 1)), d + 1)) return 1
+      j = k + 1; continue
+    }
+    if (c == "$" && substr(t, j + 1, 1) == "(") {
+      k = paren_end(t, j + 1, n); if (!k) return deny(UNBAL)
+      if (scan(substr(t, j + 2, k - j - 2), d + 1)) return 1
+      j = k + 1; continue
+    }
+    if (c == "$" && substr(t, j + 1, 1) == "{") {
+      k = brace_end(t, j + 1, n); if (!k) return deny(UNBAL)
+      u = substr(t, j + 2, k - j - 2)
+      if (u ~ /^[(~]/) return deny(PFLAG)
+      if (scan_text(u, d)) return 1
+      j = k + 1; continue
+    }
+    j++
+  }
+  return 0
+}
+function endcmd(d) {
+  if (EV[d] && EVT[d] != "" && scan(EVT[d], d + 1)) return 1
+  EXP[d] = 1; LF[d] = 0; SH[d] = 0; REDIR[d] = 0; EV[d] = 0; EVT[d] = ""; SER[d]++
+  return 0
+}
+# endword <depth>: judge the word just completed. EXP is 1 while the next word is the
+# command word, 2 while it follows a wrapper (flags, numbers, and option values are
+# skipped), and 0 for arguments.
+function endword(d,    t, g, gr, b, h, lw, lit) {
+  if (!INW[d]) return 0
+  t = WT[d]; g = WG[d]; gr = WGRP[d]
+  if (WB[d] && t != "{" && t != "}" && t != "{}") g = 1
+  INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0
+  lw = tolower(t); gsub(/_/, "", lw)
+  if (index(lw, "globsubst")) return deny("The word '" t "' names the zsh GLOB_SUBST option, which turns variable values into glob patterns that can run code.")
+  if (REDIR[d]) { REDIR[d] = 0; return 0 }
+  if (SH[d] && scan(t, d + 1)) return 1
+  if (EV[d]) EVT[d] = EVT[d] " " t
+  b = t; sub(/.*\//, "", b); b = tolower(b)
+  if (b in SHELLS) {
+    SH[d] = 1
+    for (h = 1; h <= NH[d]; h++) if (HSER[d, h] == SER[d]) HSH[d, h] = 1
+  }
+  if (EXP[d] == 0) {
+    if (t == "-exec" || t == "-execdir" || t == "-ok" || t == "-okdir") EXP[d] = 1
+    return 0
+  }
+  if (t ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) { LF[d] = 0; return 0 }
+  if (t == "[" || t == "[[") { EXP[d] = 0; return 0 }
+  if (substr(t, 1, 1) == "=" && t ~ /[^=]/) return deny("The command word '" t "' begins with '=', which zsh replaces with the path of a program (EQUALS expansion), so the program cannot be checked.")
+  if (g) return deny("The command word '" t "' contains glob or wildcard characters, so the program it runs cannot be checked.")
+  if (EXP[d] == 2) {
+    if (substr(t, 1, 1) == "-") { LF[d] = (t in VALFLAG); return 0 }
+    if (t ~ /^[0-9][0-9.]*[smhd]?$/) { LF[d] = 0; return 0 }
+    if (LF[d]) { LF[d] = 0; return 0 }
+  } else {
+    if (b in PRE) return 0
+    if (b in WRAP) { EXP[d] = 2; LF[d] = 0; return 0 }
+    if (substr(t, 1, 1) == "-") { EXP[d] = 2; LF[d] = (t in VALFLAG); return 0 }
+  }
+  if (b in ZOPT) return deny("'" t "' changes zsh options (for example GLOB_SUBST), which can make later words run code.")
+  EXP[d] = 0
+  if (b == "eval") EV[d] = 1
+  if (gr) {
+    lit = t; gsub(/[()"'\\]/, "", lit)
+    if (lit == "" || index(lit, "\n")) return deny("The command word '" t "' uses zsh glob grouping, so the program it runs cannot be checked.")
+    print "GROUP " lit
+  }
+  return 0
+}
+# scan <text> <depth>: one shell command list. Returns 1 (with REASON) to refuse.
+function scan(s, d,    n, i, c, k, t, h, e, line, cc, body, delim, hq, hs, nx) {
+  if (d > 12) return deny("The command nests shells, substitutions, or here-documents too deeply to inspect.")
+  n = length(s); i = 1
+  INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0; NH[d] = 0; SER[d] = 0; PB[d] = 1
+  EXP[d] = 1; LF[d] = 0; SH[d] = 0; REDIR[d] = 0; EV[d] = 0; EVT[d] = ""
+  while (i <= n) {
+    c = substr(s, i, 1)
+    if (c == "\\") {
+      nx = substr(s, i + 1, 1)
+      if (nx != "\n") { WT[d] = WT[d] nx; INW[d] = 1; PB[d] = 0 }
+      i += 2; continue
+    }
+    if (c == " " || c == "\t") { if (endword(d)) return 1; PB[d] = 1; i++; continue }
+    if (c == "\n") {
+      if (endword(d) || endcmd(d)) return 1
+      i++
+      for (h = 1; h <= NH[d]; h++) {
+        body = ""
+        while (i <= n) {
+          e = index(substr(s, i), "\n")
+          line = e ? substr(s, i, e - 1) : substr(s, i)
+          i = e ? i + e : n + 1
+          cc = line; if (HS[d, h]) sub(/^\t+/, "", cc)
+          if (cc == HD[d, h]) break
+          body = body line "\n"
+        }
+        if (HSH[d, h]) { if (scan(body, d + 1)) return 1 }
+        else if (!HQ[d, h]) { if (scan_text(body, d)) return 1 }
+      }
+      NH[d] = 0; PB[d] = 1
+      continue
+    }
+    if (c == "#" && !INW[d] && PB[d]) { e = index(substr(s, i), "\n"); i = e ? i + e - 1 : n + 1; continue }
+    if (c == ";" || c == "|") { if (endword(d) || endcmd(d)) return 1; PB[d] = 1; i++; continue }
+    if (c == "&") {
+      if (substr(s, i + 1, 1) == ">") {
+        if (endword(d)) return 1
+        i += 2; if (substr(s, i, 1) == ">") i++
+        REDIR[d] = 1; PB[d] = 1; continue
+      }
+      if (endword(d) || endcmd(d)) return 1
+      PB[d] = 1; i++; continue
+    }
+    if (c == "<" && match(substr(s, i), /^<[0-9]*-[0-9]*>/)) {
+      WT[d] = WT[d] substr(s, i, RLENGTH); WG[d] = 1; INW[d] = 1; PB[d] = 0; i += RLENGTH; continue
+    }
+    if ((c == "<" || c == ">") && substr(s, i + 1, 1) == "(") {
+      if (endword(d)) return 1
+      k = paren_end(s, i + 1, n); if (!k) return deny(UNBAL)
+      if (scan(substr(s, i + 2, k - i - 2), d + 1)) return 1
+      WT[d] = PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
+    }
+    if (c == "<" || c == ">") {
+      if (INW[d] && WT[d] ~ /^[0-9]+$/ && !WG[d]) { INW[d] = 0; WT[d] = "" }
+      else if (endword(d)) return 1
+      if (substr(s, i, 3) == "<<<") { REDIR[d] = 1; i += 3; PB[d] = 1; continue }
+      if (substr(s, i, 2) == "<<") {
+        i += 2; hs = 0
+        if (substr(s, i, 1) == "-") { hs = 1; i++ }
+        while (substr(s, i, 1) == " " || substr(s, i, 1) == "\t") i++
+        delim = ""; hq = 0
+        while (i <= n) {
+          cc = substr(s, i, 1)
+          if (index(" \t\n;&|<>()", cc)) break
+          if (cc == "'") { k = sq_end(s, i); if (!k) return deny(UNTERM); delim = delim substr(s, i + 1, k - i - 1); hq = 1; i = k + 1; continue }
+          if (cc == "\"") { k = dq_end(s, i, n); if (!k) return deny(UNTERM); delim = delim substr(s, i + 1, k - i - 1); hq = 1; i = k + 1; continue }
+          if (cc == "\\") { delim = delim substr(s, i + 1, 1); hq = 1; i += 2; continue }
+          delim = delim cc; i++
+        }
+        if (delim == "") return deny("A here-document has no delimiter, so its body cannot be located.")
+        h = ++NH[d]; HD[d, h] = delim; HQ[d, h] = hq; HS[d, h] = hs; HSH[d, h] = SH[d]; HSER[d, h] = SER[d]
+        PB[d] = 1; continue
+      }
+      i++
+      while (i <= n && index("<>&|", substr(s, i, 1))) i++
+      REDIR[d] = 1; PB[d] = 1; continue
+    }
+    if (c == "'") {
+      k = sq_end(s, i); if (!k) return deny(UNTERM)
+      WT[d] = WT[d] substr(s, i + 1, k - i - 1); INW[d] = 1; PB[d] = 0; i = k + 1; continue
+    }
+    if (c == "\"") {
+      k = dq_end(s, i, n); if (!k) return deny(UNTERM)
+      t = substr(s, i + 1, k - i - 1)
+      if (scan_text(t, d)) return 1
+      WT[d] = WT[d] dq_unescape(t); INW[d] = 1; PB[d] = 0; i = k + 1; continue
+    }
+    if (c == "`") {
+      k = bt_end(s, i, n); if (!k) return deny(UNTERM)
+      if (scan(bt_unescape(substr(s, i + 1, k - i - 1)), d + 1)) return 1
+      WT[d] = WT[d] PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
+    }
+    if (c == "$") {
+      nx = substr(s, i + 1, 1)
+      if (nx == "(") {
+        k = paren_end(s, i + 1, n); if (!k) return deny(UNBAL)
+        if (scan(substr(s, i + 2, k - i - 2), d + 1)) return 1
+        WT[d] = WT[d] PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
+      }
+      if (nx == "{") {
+        k = brace_end(s, i + 1, n); if (!k) return deny(UNBAL)
+        t = substr(s, i + 2, k - i - 2)
+        if (t ~ /^[(~]/) return deny(PFLAG)
+        if (scan_text(t, d)) return 1
+        WT[d] = WT[d] PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
+      }
+      if (nx == "'") {
+        k = ansi_end(s, i + 1, n); if (!k) return deny(UNTERM)
+        WT[d] = WT[d] substr(s, i + 2, k - i - 2); INW[d] = 1; PB[d] = 0; i = k + 1; continue
+      }
+      if (nx == "~") return deny(PFLAG)
+      WT[d] = WT[d] "$"; INW[d] = 1; PB[d] = 0; i++; continue
+    }
+    if (c == "(") {
+      if (substr(s, i + 1, 1) == "#") return deny("'(#' starts zsh glob flags or a (#q...) qualifier list, which can run code.")
+      k = paren_end(s, i, n); if (!k) return deny(UNBAL)
+      t = substr(s, i + 1, k - i - 1)
+      if (!INW[d] && PB[d] && EXP[d] >= 1 && !REDIR[d]) {
+        if (scan(t, d + 1)) return 1
+        PB[d] = 0; EXP[d] = 0; i = k + 1; continue
+      }
+      if (index(t, "(#")) return deny("'(#' starts zsh glob flags or a (#q...) qualifier list, which can run code.")
+      if (!grp_safe(t)) return deny("'(" t ")' directly after word or glob text is a zsh glob qualifier list (for example *(e:'cmd':) or *(+fn)), which can run code. A function definition 'f() {' and an array assignment 'a=(...)' have the same shape and are refused too.")
+      if (scan_text(t, d)) return 1
+      if (grp_wild(t)) WG[d] = 1
+      WT[d] = WT[d] "(" t ")"; WGRP[d] = 1; INW[d] = 1; PB[d] = 0; i = k + 1; continue
+    }
+    if (c == ")") {
+      INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0
+      EXP[d] = 1; LF[d] = 0; REDIR[d] = 0; PB[d] = 1; i++; continue
+    }
+    WT[d] = WT[d] c
+    if (c == "*" || c == "?" || c == "[" || c == "]" || c == "^") WG[d] = 1
+    else if (c == "{" || c == "}") WB[d] = 1
+    else if ((c == "~" || c == "#") && INW[d]) WG[d] = 1
+    INW[d] = 1; PB[d] = 0; i++
+  }
+  if (endword(d) || endcmd(d)) return 1
+  return 0
+}
+AWK
+ROUTE_ZSH="Write every command word literally (no glob or wildcard characters and no leading '='), keep parentheses that are data inside quotes, and do not use zsh glob qualifiers, glob flags, parameter flags, or option changes. Known limitation 10 in docs/agents.md lists what this check covers."
+ZSCAN_OUT="$(printf '%s' "$CMD" | awk "$ZSCAN_AWK")" \
+  || block "The zsh expansion scan of the command failed, so the command cannot be inspected." "$ROUTE_ZSH"
+while IFS= read -r ZL; do
+  [ -n "$ZL" ] || continue
+  case "$ZL" in
+    'DENY '*) block "${ZL#DENY }" "$ROUTE_ZSH" ;;
+    'GROUP '*)
+      ZW="${ZL#GROUP }"
+      case "$ZW" in *'$'*|*"$SEP"*)
+        block "The command word '$ZW' combines zsh glob grouping with an expansion, so the program it runs cannot be checked." "$ROUTE_ZSH" ;;
+      esac
+      if grep_n '(^|[ ;&|(])(cd|pushd|popd)( |$)'; then
+        block "The command word '$ZW' uses zsh glob grouping in a command that changes directory, so the program it runs cannot be checked." "$ROUTE_ZSH"
+      fi
+      for ZB in "$CWD" "$SC_PROJECT_DIR"; do
+        case "$ZW" in /*) ZP="$ZW" ;; *) ZP="${ZB%/}/$ZW" ;; esac
+        if [ -e "$ZP" ] || [ -L "$ZP" ]; then
+          block "The command word '$ZW' uses zsh glob grouping that matches the existing path '$ZP', so the program it runs cannot be checked." "$ROUTE_ZSH"
+        fi
+      done ;;
+    *) block "The zsh expansion scan returned unexpected output, so the command cannot be inspected." "$ROUTE_ZSH" ;;
+  esac
+done <<EOF
+$ZSCAN_OUT
+EOF
 
 # --- Reviewer fence --------------------------------------------------------------
 if [ "$WRITER" = "code-reviewer" ]; then
@@ -170,13 +586,90 @@ split_segs() {
   # word that starts with a command substitution, for example $(dirname x)/run.
   printf '%s' "$1" | sed -E "s/\)([^ ;&|()])/)$CONTM\1/g" | tr ';|&()' '\n\n\n\n\n'
 }
-SEGS="$(split_segs "$NORM")"
-if [ "$NORM_JOIN" != "$NORM" ]; then
+# plain_search_parens <command> : the Phase 5 '(' false positive. split_segs treats every
+# '(' and ')' as a command boundary, even inside quotes, so the word after a quoted '('
+# in a search pattern was judged as a program path. When the raw command is one plain
+# rg or grep command, print it with every '(' and ')' inside quotes replaced by a space
+# and return 0; only command splitting then uses that text. Plain means all of:
+#   - at most 4096 bytes of printable ASCII (no newline, tab, control character,
+#     Unicode quote-like, Unicode space, or zero-width character);
+#   - it starts with the literal word 'rg ' or 'grep ' (no assignment, wrapper, or path);
+#   - unquoted text uses only letters, digits, space, and - _ . / : , = + @ %;
+#   - single-quoted text may hold any printable character except ' ` $ and backslash;
+#   - double-quoted text may hold any printable character except " ` $ ! and backslash;
+#   - every quote is closed, and at least one '(' or ')' is inside quotes.
+# bash and zsh parse such text as one simple command with literal arguments: no
+# separator, pipe, redirect, subshell, substitution, expansion, glob, brace, tilde,
+# comment, here-document, here-string, history expansion, or escape. Anything else
+# returns 1 and the command is split exactly as before. Every other check still runs on
+# NORM and NORM_JOIN unchanged, so this changes only where commands are split.
+plain_search_parens() {
+  local s="$1" n i=0 ch q="" out="" hit=0
+  n=${#s}
+  [ "$n" -le 4096 ] || return 1
+  case "$s" in *[!\ -~]*) return 1 ;; esac
+  case "$s" in 'rg '*|'grep '*) ;; *) return 1 ;; esac
+  case "$s" in *'('*|*')'*) ;; *) return 1 ;; esac
+  while [ "$i" -lt "$n" ]; do
+    ch="${s:$i:1}"
+    case "$q" in
+      "'")
+        case "$ch" in
+          "'") q="" ;;
+          '`'|'$'|'\') return 1 ;;
+          '('|')') ch=' '; hit=1 ;;
+        esac ;;
+      '"')
+        case "$ch" in
+          '"') q="" ;;
+          '`'|'$'|'!'|'\') return 1 ;;
+          '('|')') ch=' '; hit=1 ;;
+        esac ;;
+      *)
+        case "$ch" in
+          "'"|'"') q="$ch" ;;
+          [a-zA-Z0-9]|' '|'-'|'_'|'.'|'/'|':'|','|'='|'+'|'@'|'%') ;;
+          *) return 1 ;;
+        esac ;;
+    esac
+    out="$out$ch"
+    i=$((i+1))
+  done
+  [ -z "$q" ] && [ "$hit" = 1 ] || return 1
+  printf '%s' "$out"
+}
+SEG_SRC="$CMD"; SEG_NORM="$NORM"; SEG_JOIN="$NORM_JOIN"
+if PS_CMD="$(plain_search_parens "$CMD")"; then
+  SEG_SRC="$PS_CMD"
+  SEG_NORM="$(split_shell_c "$(normalize "$PS_CMD" ' ; ')")"
+  SEG_JOIN="$SEG_NORM"   # printable ASCII without backticks: both variants are equal
+fi
+SEGS="$(split_segs "$SEG_NORM")"
+if [ "$SEG_JOIN" != "$SEG_NORM" ]; then
   # Inspect the JOIN variant too. The marker line resets the tracked working directory.
   SEGS="$SEGS
 $SEP
-$(split_segs "$NORM_JOIN")"
+$(split_segs "$SEG_JOIN")"
 fi
+# bash and zsh end a command at an unquoted newline, but normalize joins lines with a
+# space. For a multi-line command, the lines are also inspected as separate commands
+# (newline -> ';'). These segments are added to the ones above, never substituted, so a
+# newline inside quotes, a line continuation, or a here-document body can only add
+# checks (and false positives), never remove one.
+NL='
+'
+case "$SEG_SRC" in
+  *"$NL"*)
+    NLV="$(printf '%s' "$SEG_SRC" | sed "${SED_SP[@]}")"
+    NLV="$(split_shell_c "$(normalize "${NLV//$NL/ ; }" ' ; ')")"
+    NLJ="$(printf '%s' "$SEG_SRC" | sed "${SED_JOIN[@]}")"
+    NLJ="$(normalize "${NLJ//$NL/ ; }" '')"
+    SEGS="$SEGS
+$SEP
+$(split_segs "$NLV")
+$SEP
+$(split_segs "$NLJ")" ;;
+esac
 EFF_CWD="$CWD"
 
 is_flag() { case "$1" in -*) return 0 ;; esac; return 1; }
@@ -225,7 +718,7 @@ assign_check() {
   val="${t#*=}"
   case "$name" in
     path) case "$t" in path+=*) val="\$path$val" ;; esac; path_check "$val" ;;
-    bash_env|zdotdir|pythonpath|pythonstartup|pythonhome|pythonuserbase|rubylib|rubyopt|perl5lib|perllib|perl5opt|node_path|node_options|ld_preload|ld_library_path|dyld_insert_libraries|dyld_library_path|dyld_framework_path)
+    bash_env|zdotdir|pythonpath|pythonstartup|pythonhome|pythonuserbase|rubylib|rubyopt|perl5lib|perllib|perl5opt|node_path|node_options|ld_preload|ld_library_path|dyld_insert_libraries|dyld_library_path|dyld_framework_path|ripgrep_config_path)
       block "Setting ${name} makes a shell or interpreter load code from '$val', which policy cannot inspect." "$ROUTE_EXEC" ;;
   esac
   return 0
@@ -496,6 +989,15 @@ while read -r SEG; do
   N=${#TOK[@]}
   [ "$N" -gt 0 ] || continue
 
+  # zsh EQUALS expansion: a word that begins with '=' becomes the path of a program
+  # ('=git' -> /usr/bin/git). Refused in every position and every segment, including -c
+  # strings, newline segments, and words after wrappers (Phase 5 work order 50).
+  for T in "${TOK[@]}"; do
+    case "$T" in =*[!=]*)
+      block "The word '$T' begins with '=', which zsh replaces with the path of a program (EQUALS expansion), so the program cannot be checked." "Write the command name without a leading '='. To create text that contains such a word, use the Write tool." ;;
+    esac
+  done
+
   # Secret paths anywhere in the segment.
   FIRST="${TOK[0]}"
   READER=0; case "$READERS" in *" $FIRST "*) READER=1 ;; esac
@@ -680,6 +1182,53 @@ while read -r SEG; do
       block "$C modifies files outside the ownership fence." "Use the Write and Edit tools so ownership is checked." ;;
   esac
 
+  # Search-tool options that run a program (ripgrep: a preprocessor per file, or a
+  # hostname helper). The program could be any file, so they are refused like an
+  # interpreter given a file.
+  case "${C##*/}" in
+    rg)
+      for A in ${ARGS[@]+"${ARGS[@]}"}; do case "$A" in --pre|--pre=*|--hostname-bin|--hostname-bin=*)
+        block "rg $A runs a program that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;;
+      esac; done ;;
+  esac
+  # Phase 5 work order 50: every form of those options (attached values, --pre-glob, and
+  # any --pre... spelling other than --pretty), rg decompression (-z, --search-zip runs
+  # decompressors found on PATH), and the grep family. In the agent shell grep runs
+  # ugrep (limitation 15), whose --filter runs filter programs, --pager and --view run a
+  # pager or editor, -Q (--query) opens a TUI that runs the --view command, --config and
+  # --- load a configuration file that can set those options, and --save-config writes
+  # one. Long options are refused in every spelling that could abbreviate or extend
+  # those names. ug loads ./.ugrep by default, ug+ and ugrep+ run filters by default, and
+  # ugrep-indexer writes index files, so those commands are refused outright.
+  case "${C##*/}" in
+    rg)
+      for A in ${ARGS[@]+"${ARGS[@]}"}; do case "$A" in
+        --pretty) ;;
+        --pre*|--hostname-bin*|--search-zip|--search-zip=*)
+          block "rg $A runs a program that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;;
+        --*) ;;
+        -*z*) block "rg $A includes -z (--search-zip), which runs decompression programs found on PATH." "Search without -z. $ROUTE_EXEC" ;;
+      esac; done ;;
+    ug|ug+|ugrep+|ugrep-indexer)
+      block "${C##*/} loads a .ugrep configuration file (ug), runs filter programs (ug+, ugrep+), or writes index files (ugrep-indexer), which policy cannot inspect." "Search with rg -F -n or grep and literal options. $ROUTE_EXEC" ;;
+    grep|egrep|fgrep|ugrep|ggrep|zgrep|bsdgrep)
+      for A in ${ARGS[@]+"${ARGS[@]}"}; do
+        case "$A" in
+          ---*) block "${C##*/} $A loads a ugrep configuration file, which can make it run filter, pager, or view programs." "Search without $A. $ROUTE_EXEC" ;;
+          --?*)
+            UA="${A#--}"; UA="${UA%%=*}"
+            for UO in filter filter-magic-label pager view config save-config query; do
+              case "$UO" in "$UA"*) block "${C##*/} $A is (or abbreviates) the ugrep option --$UO, which runs or loads a program or configuration that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;; esac
+              case "$UA" in "$UO"*) block "${C##*/} $A is the ugrep option --$UO, which runs or loads a program or configuration that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;; esac
+            done ;;
+        esac
+      done
+      # -Q (query mode) is upper case, so it is matched in the raw command text.
+      if printf '%s\n' "$CMD" | grep -Eq -- '(^|[[:space:];&|(])-[^-[:space:]]*Q'; then
+        block "${C##*/} -Q (ugrep query mode) opens a TUI that runs the --view command, which policy cannot inspect." "Search without -Q. $ROUTE_EXEC"
+      fi ;;
+  esac
+
   # Write operands of file-mutating commands must be in the caller's territory.
   case "$C" in
     rm|rmdir|unlink|touch|mkdir|mv|tee)
@@ -712,7 +1261,12 @@ while read -r SEG; do
     /*/..|/*/../*|/..|/../*)
       block "Command path '$C' contains a '..' segment, so it cannot use the system-binary allowlist." "$ROUTE_EXEC" ;;
     /bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/libexec/*|/usr/local/bin/*|/opt/homebrew/bin/*|\
-    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*) ;;
+    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*)
+      # The allowlist trusts the literal name. A glob, brace, or expansion (/bin/ba[s]h,
+      # /bin/z?h, /bin/$x) hides which program runs, so its file argument would go unchecked.
+      case "$C" in *[!a-z0-9._+/-]*)
+        block "Command path '$C' is not a literal system binary name, so the program it runs cannot be checked." "$ROUTE_EXEC" ;;
+      esac ;;
     /*|./*|../*|'~'*|'$'*|scripts/*) DIRECT=1 ;;
     */*.sh|*/*.bash|*/*.zsh|*/*.ksh|*/*.command|*/*.py|*/*.rb|*/*.pl|*/*.js|*/*.mjs|*/*.cjs|*/*.php|*/*.lua|*/*.ps1|*/*.sc) DIRECT=1 ;;
     */*)

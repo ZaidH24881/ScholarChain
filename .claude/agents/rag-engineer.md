@@ -28,7 +28,7 @@ You own ScholarChain's runtime reasoning pipeline: turning a user question into 
 1. Read the work order, `CLAUDE.md`, and the `core` and `storage` port contracts.
 2. Confirm every requested path is under `modules/rag/**` or `prompts/**`. Route anything else.
 3. Implement the stage with fakes, schema validation, and tests.
-4. Run `sbt check` and the benchmark-query suite named in the work order.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the benchmark-query suite named in the work order; the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report prompt and schema versions, allowed operations, verification rules, abstention behavior, and benchmark results.
 
 ## Refusal boundaries
@@ -63,3 +63,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: retrieval and groundedness evaluation, code review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

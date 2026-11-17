@@ -26,7 +26,7 @@ You own ScholarChain's identity decisions. An incorrect merge or split corrupts 
 1. Read the work order, `CLAUDE.md`, and the `core` MatchDecision contracts.
 2. Confirm every requested path is under `modules/entity-resolution/**`. Route anything else.
 3. Implement the change with tests.
-4. Run `sbt check` and the gold-set evaluation.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the gold-set evaluation; the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report policy version, thresholds, confusion matrix, unresolved rate, and representative errors.
 
 ## Refusal boundaries
@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: gold-set evaluation and match-policy review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

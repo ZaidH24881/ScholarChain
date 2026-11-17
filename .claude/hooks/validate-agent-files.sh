@@ -688,6 +688,120 @@ allow|domain-engineer|ln -s /tmp/a /tmp/b
 block||ln -s @PROJ@/docs /private/tmp/sc-link
 block||cd /tmp && ln -s @PROJ@ sc-link
 allow||ln -s /tmp/a /tmp/b
+allow|entity-resolution-engineer|rg -F -n "LabeledPair(" @PROJ@/modules/entity-resolution/src
+allow|domain-engineer|rg -F -n 'X(' @PROJ@/modules
+allow||grep -F -n "test(" @PROJ@/modules
+block||rg "x(" @PROJ@/modules && ./docs/agent-runs/x.sh
+block||rg x "$(bash docs/agent-runs/x.sh)"
+block||rg "a'(" ; ./docs/agent-runs/x.sh "'"
+block||rg --pre ./docs/agent-runs/x.sh x modules
+block||RIPGREP_CONFIG_PATH=/tmp/rgc rg x modules
+block||/bin/ba[s]h docs/agent-runs/x.sh
+block||sed ; bash docs/agent-runs/x.sh
+block||=git push --force
+block||=git push --force origin main
+block||=bash docs/agent-runs/x.sh
+block||=rm -rf modules/core
+block||=aws s3 rm s3://b --recursive
+block||=sudo x
+block||=rg --pre=./x x .
+block||=ls
+block||env =git push --force
+block||command =git status
+block||exec =bash docs/agent-runs/x.sh
+block||nice -n 5 =rm -rf modules/core
+block||time =ls
+block||echo hi; =ls
+block||bash -c "=git push --force"
+block||zsh -c '=bash docs/agent-runs/x.sh'
+block||ls *(e:'bash x.sh':)
+block||ls *(e{...})
+block||ls *(e{bash x.sh})
+block||ls *(+fn)
+block||ls foo(.)
+block||print -l **/*(.)
+block||ls *(#qe:'bash x.sh':)
+block||ls (*)(e:'bash x.sh':)
+block||env ls *(e:'bash x.sh':)
+block||echo hi && ls *(+fn)
+block||zsh -c "ls *(e:'bash x.sh':)"
+block||bash -c 'print -l **/*(.)'
+block||eval "ls *(+fn)"
+block||echo $(ls *(e:'bash x.sh':))
+block||echo "$(ls foo(.))"
+block||f() { ls; }
+block||ba?h x.sh
+block||ba[s]h x.sh
+block||b*sh x
+block||{bash,x.sh}
+block||python<-> docs/agent-runs/x.py
+block||env ba?h x.sh
+block||command b*sh x
+block||nice -n 5 ba?h x.sh
+block||timeout 5 b*sh x
+block||exec -a x ba?h x.sh
+block||find . -name x -exec ba?h {} +
+block||echo hi; ba?h x.sh
+block||bash -c 'ba?h x.sh'
+block||rg --pre=x x .
+block||rg --pre=./docs/agent-runs/x.sh x modules
+block||rg --pre-glob=* --pre x x modules
+block||rg --hostname-bin=x x modules
+block||rg --search-zip x modules
+block||rg -z x modules
+block||grep --filter=bash x modules
+block||grep --filter 'pdf:pdftotext % -' x modules
+block||grep --pager x modules
+block||grep --pager=less x modules
+block||grep --view x modules
+block||grep --view=vim x modules
+block||grep --config=x x modules
+block||grep --config x modules
+block||grep ---x x modules
+block||grep --save-config x modules
+block||grep --filt=bash x modules
+block||grep -Q x modules
+block||grep -nQ x modules
+block||ugrep --filter=x x modules
+block||egrep --pager x modules
+block||fgrep --view x modules
+block||ug x modules
+block||ug+ x modules
+block||ugrep+ x modules
+block||ugrep-indexer modules
+block||command grep --filter=bash x modules
+block||xargs grep --pager x
+block||bash -c "grep --filter=bash x ."
+block||setopt globsubst
+block||zsh -o globsubst -c ls
+block||echo ${~x}
+block||echo ${(e)x}
+block||echo $~x
+allow||ls -la modules
+allow||rg -F -n "X(" modules
+allow||grep -n foo file
+allow||sbt -batch check
+allow||git status
+allow||git diff -- file
+allow||find modules -name x
+allow||bash .claude/hooks/validate-agent-files.sh
+allow||echo a=b
+allow||ls *.scala
+allow||( ls )
+allow||cmd1 ; ( cmd2 )
+allow||grep --no-config -n foo file
+allow||rg --pretty -n foo modules
+allow||[ -f build.sbt ] && echo ok
+allow||[[ -f build.sbt ]] && echo ok
+allow||for f in *.md; do echo $f; done
+allow||find modules -name '*.scala' -exec grep -n foo {} +
+allow||echo $(git rev-parse HEAD)
+allow||env LC_ALL=C sort docs/agents.md
+allow||timeout 30 ls modules
+allow||grep -n 'x = 1' file
+allow||echo "*(e:x:)"
+allow||rg -n "foo(.)" modules
+allow||ls modules # it's a comment
 EOF
 
   P=guard-paths.sh

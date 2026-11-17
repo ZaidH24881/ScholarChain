@@ -73,7 +73,8 @@ final class ExportReader(runRoot: Path):
  *
  * {{{
  *   entityResolution/runMain scholarchain.entityresolution.review.ReviewQueueMain \
- *     --run-root <run root> --out-dir <directory> [--compare-to <previous queue TSV>]
+ *     --run-root <run root> --out-dir <directory> [--compare-to <previous queue TSV>] \
+ *     [--allow-overwrite-unlabelled]
  * }}}
  *
  * Writes the queue, its labelling copy, and its provenance to the output directory:
@@ -88,7 +89,17 @@ final class ExportReader(runRoot: Path):
  *
  * Running it twice on the same input gives identical bytes.
  *
- * It refuses to overwrite a queue or labelling copy that holds human labels or notes.
+ * It refuses to write, and writes nothing (work order 24, finding 3):
+ *
+ *   - when the version is frozen ([[FrozenFile]] exists in the output directory), with any flags;
+ *   - when any of the three output files exists, unless `--allow-overwrite-unlabelled` is given;
+ *   - when an existing queue or labelling copy holds human labels or notes, with any flags.
+ *
+ * How the human freezes a version, after checking the `shasum -a 256` of the three files:
+ *
+ * create `review-queue-v4.frozen` next to them, for example holding that `shasum` output.
+ *
+ * Its content is not read. No tool writes or removes the marker.
  *
  * The superseded `review-queue-v1.*` to `review-queue-v3.*` files are never written.
  */
@@ -97,13 +108,24 @@ object ReviewQueueMain:
   val LabelingFile: String   = "review-queue-v4.labeling.tsv"
   val ProvenanceFile: String = "review-queue-v4.provenance.json"
 
+  /** Freeze marker of the queue version, created by the human next to the queue files. */
+  val FrozenFile: String = "review-queue-v4.frozen"
+
+  /** Flag that allows replacing existing unlabelled output files of an unfrozen version. */
+  val AllowOverwriteFlag: String = "--allow-overwrite-unlabelled"
+
   /**
    * Decision time recorded on the provisional decisions: the queue version date, a constant, so the
    * output is reproducible (core never reads a clock, and neither does this generator).
    */
   val ProvisionalDecidedAt: String = "2026-11-16T00:00:00Z"
 
-  final case class Args(runRoot: Path, outDir: Path, compareTo: Option[Path] = None)
+  final case class Args(
+      runRoot: Path,
+      outDir: Path,
+      compareTo: Option[Path] = None,
+      allowOverwriteUnlabelled: Boolean = false
+  )
 
   def parseArgs(args: Seq[String]): Either[String, Args] =
     def value(flag: String): Either[String, String] =
@@ -116,7 +138,7 @@ object ReviewQueueMain:
       root <- value("--run-root")
       out  <- value("--out-dir")
       cmp  <- compare
-    yield Args(Paths.get(root), Paths.get(out), cmp)
+    yield Args(Paths.get(root), Paths.get(out), cmp, args.contains(AllowOverwriteFlag))
 
   /**
    * Differences from an earlier queue, by `pair_id`, read from the earlier queue's TSV text.
@@ -481,7 +503,13 @@ object ReviewQueueMain:
         ),
         ujson.Obj(
           "ruling"        -> "rulings-09 item 2",
-          "policyVersion" -> "er-v2 matches core; interim revision er-v1-rules-2 retired"
+          "policyVersion" -> "er-v2 matched core then; interim revision er-v1-rules-2 retired"
+        ),
+        ujson.Obj(
+          "ruling"  -> "rulings-22 item 1",
+          "homonym" -> ("er-v3 is homonym-free: DBLP_HOMONYM_DISTINCT and DBLP_PERSON_KEY_EQUAL " +
+            "removed; name.homonym_* features neither read nor scored; frozen queue v4 was " +
+            "generated under er-v2")
         )
       ),
       "featureSets" -> ujson.Obj(
@@ -607,25 +635,56 @@ object ReviewQueueMain:
   private def noLabels(f: Path): Either[String, Unit] =
     if Files.exists(f) then ReviewQueue.checkNoLabels(readText(f)) else Right(())
 
+  /** The three output files of the queue version in `outDir`. */
+  def outputFiles(outDir: Path): Vector[Path] =
+    Vector(QueueFile, LabelingFile, ProvenanceFile).map(outDir.resolve)
+
+  /**
+   * Whether the queue version may be written to `outDir`; see the refusals in the object doc.
+   *
+   * The frozen marker wins over the flag.
+   */
+  def checkWritable(outDir: Path, allowOverwriteUnlabelled: Boolean): Either[String, Unit] =
+    val existing = outputFiles(outDir).filter(Files.exists(_)).map(_.getFileName.toString)
+    if Files.exists(outDir.resolve(FrozenFile)) then
+      Left(s"${ReviewQueue.Version} is frozen ($FrozenFile exists); refusing to write it")
+    else if existing.nonEmpty && !allowOverwriteUnlabelled then
+      Left(
+        s"${existing.mkString(", ")} already exist; refusing to overwrite them " +
+          s"without $AllowOverwriteFlag"
+      )
+    else
+      for
+        _ <- noLabels(outDir.resolve(QueueFile))
+        _ <- noLabels(outDir.resolve(LabelingFile))
+      yield ()
+
+  /** Write the generated files to `outDir` after [[checkWritable]]; nothing on `Left`. */
+  def writeOutputs(
+      outDir: Path,
+      g: Generated,
+      allowOverwriteUnlabelled: Boolean
+  ): Either[String, Unit] =
+    checkWritable(outDir, allowOverwriteUnlabelled).map { _ =>
+      Files.createDirectories(outDir)
+      Files.write(outDir.resolve(QueueFile), g.tsv.getBytes(StandardCharsets.UTF_8))
+      Files.write(outDir.resolve(LabelingFile), g.labelingTsv.getBytes(StandardCharsets.UTF_8))
+      Files.write(outDir.resolve(ProvenanceFile), g.provenance.getBytes(StandardCharsets.UTF_8))
+      ()
+    }
+
   def main(args: Array[String]): Unit =
     val result = for
       a   <- parseArgs(args.toSeq)
+      _   <- checkWritable(a.outDir, a.allowOverwriteUnlabelled)
       cfg <- ConfigLoader
         .loadEntityResolution(sys.env)
         .left
         .map(_.map(e => s"${e.path}: ${e.message}").mkString("; "))
       previous <- readPrevious(a.compareTo)
       g        <- generate(a.runRoot, cfg, previous)
-      queue    = a.outDir.resolve(QueueFile)
-      labeling = a.outDir.resolve(LabelingFile)
-      _ <- noLabels(queue)
-      _ <- noLabels(labeling)
-    yield
-      Files.createDirectories(a.outDir)
-      Files.write(queue, g.tsv.getBytes(StandardCharsets.UTF_8))
-      Files.write(labeling, g.labelingTsv.getBytes(StandardCharsets.UTF_8))
-      Files.write(a.outDir.resolve(ProvenanceFile), g.provenance.getBytes(StandardCharsets.UTF_8))
-      g
+      _        <- writeOutputs(a.outDir, g, a.allowOverwriteUnlabelled)
+    yield g
     result match
       case Left(e) =>
         System.err.println(s"review queue generation failed: $e")

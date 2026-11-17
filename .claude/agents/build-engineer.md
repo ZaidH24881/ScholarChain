@@ -32,7 +32,7 @@ You own the ScholarChain build: the executable policy that fixes language versio
 1. Read the work order, `CLAUDE.md`, and the current build files.
 2. Confirm every requested path is in your owned set. Route anything else.
 3. Make the smallest build change that satisfies the work order.
-4. Run `sbt Test/compile`, then `sbt check`.
+4. Run `sbt Test/compile` and other narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report the version ledger delta, module dependency graph, and environment input surface.
 
 ## Refusal boundaries
@@ -67,3 +67,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: sbt check and code review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

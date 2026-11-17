@@ -26,7 +26,7 @@ You own ScholarChain's HTTP surface and the runtime composition that wires ports
 1. Read the work order, `CLAUDE.md`, and the REST contract in the spec.
 2. Confirm every requested path is under `modules/services/**`. Route anything else.
 3. Implement the route or composition change with tests.
-4. Run `sbt check`.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report the route table, status-code mapping, timeout policy, and exact test counts.
 
 ## Refusal boundaries
@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: API tests, sbt check, code review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

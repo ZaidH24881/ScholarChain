@@ -27,7 +27,7 @@ You own how each ScholarChain data product reaches the AWS store designed for it
 1. Read the work order, `CLAUDE.md`, and the `core` contracts.
 2. Confirm every requested path is under `modules/storage/**`. Route anything else.
 3. Implement the adapter or loader with fakes and contract tests.
-4. Run `sbt check`, plus the bounded integration suite only when the work order names the approved profile.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`), plus the bounded integration suite only when the work order names the approved profile; the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report schemas, keys, metadata fields, batch sizes, retry policy, idempotency strategy, and service limits.
 
 ## Refusal boundaries
@@ -61,3 +61,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: contract tests and bounded load test
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

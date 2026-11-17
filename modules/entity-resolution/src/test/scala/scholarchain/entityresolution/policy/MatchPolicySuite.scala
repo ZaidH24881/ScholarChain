@@ -83,21 +83,22 @@ class MatchPolicySuite extends munit.FunSuite:
     assertEquals(d.decision.rulesFired, Vector(MatchPolicy.Rules.SameWork))
   }
 
-  test("DBLP homonym numbers decide DBLP pairs deterministically, and only DBLP pairs") {
-    val distinct =
-      decide(researcher(sameFullName ++ Map(R.HomonymPresent -> 1.0, R.HomonymConflict -> 1.0)))
-    assertEquals(distinct.outcome, MatchOutcome.Rejected)
-    assertEquals(distinct.path, MatchPath.DeterministicBibliographic)
-
-    val same = decide(researcher(sameFullName + (R.HomonymPresent -> 1.0)))
-    assertEquals(same.outcome, MatchOutcome.Accepted)
-    assertEquals(same.path, MatchPath.DeterministicBibliographic)
-    assertEquals(same.decision.rulesFired, Vector(MatchPolicy.Rules.DblpPersonKeyEqual))
-
-    val crossSource = decide(
-      researcher(sameFullName + (R.HomonymPresent -> 1.0), rightSource = SourceType.OpenAlex)
+  test("er-v3: DBLP homonym numbers never decide a pair; the score does, as without them") {
+    val rules        = MatchPolicy.Rules
+    val homonymRules = Set(rules.DblpHomonymDistinct, rules.DblpPersonKeyEqual)
+    val plain        = decide(researcher(sameFullName))
+    val withNumbers  = Vector(
+      sameFullName ++ Map(R.HomonymPresent -> 1.0, R.HomonymConflict -> 1.0),
+      sameFullName + (R.HomonymPresent -> 1.0)
     )
-    assertEquals(crossSource.path, MatchPath.Probabilistic)
+    withNumbers.foreach { f =>
+      val d = decide(researcher(f))
+      assertEquals(d.path, MatchPath.Probabilistic)
+      assertEquals((d.outcome, d.band, d.score), (plain.outcome, plain.band, plain.score))
+      assert(!d.decision.rulesFired.exists(homonymRules.contains), d.toString)
+      assert(!d.decision.reasonCodes.exists(homonymRules.contains), d.toString)
+      assertEquals(MatchPolicy.deterministic(researcher(f), Map.empty), None)
+    }
   }
 
   test("carry-over 1: an absent profile name is neither a match nor a mismatch") {
@@ -223,7 +224,7 @@ class MatchPolicySuite extends munit.FunSuite:
     cases.foreach { c =>
       val d = decide(c)
       assertEquals(Validation.validate(d.decision), Right(d.decision))
-      assertEquals(d.decision.provenance.policyVersion, Some("er-v2"))
+      assertEquals(d.decision.provenance.policyVersion, Some("er-v3"))
       assertEquals(d.decision.provenance.sourceRecordId, c.candidateId)
       assertEquals(d.decision.provenance.runId, Ctx.runId)
       assertEquals(d.decision.sourceId, c.leftId)

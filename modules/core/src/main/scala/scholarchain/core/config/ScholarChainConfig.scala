@@ -5,7 +5,9 @@ import scholarchain.core.{QueryBounds, YearWindow}
 /**
  * Typed ScholarChain configuration. Values come only from `ConfigLoader` (environment variables, an
  * optional external HOCON file, and the packaged `scholarchain-reference.conf`). No field has a
- * Scala default. No field holds a secret value: `SecretsConfig` carries Secrets Manager ARNs only.
+ * Scala default, with one documented exception: `EntityResolutionConfig.adjudication` defaults to
+ * `AdjudicationConfig.Disabled` (`docs/agent-runs/phase-05/rulings-13.md` item 3). No field holds a
+ * secret value: `SecretsConfig` carries Secrets Manager ARNs only.
  *
  * The Hadoop stage settings are deliberately not part of this record: services and rag load it
  * without a `hadoop` section (`docs/agent-runs/phase-04/rulings-04.md` item 3). A Hadoop job loads
@@ -101,6 +103,11 @@ final case class SecretsConfig(externalApiKeySecretArn: Option[String])
  *   generation and evaluation need no model value. The adjudication prompt and its schema are
  *   resources of the entity-resolution module, versioned with the scoring policy (rulings-01 item
  *   2), so their version is not a configuration key.
+ * @param adjudication
+ *   LLM adjudication provider and run budget. Documented exception to the no-Scala-defaults rule
+ *   (`docs/agent-runs/phase-05/rulings-13.md` item 3): defaults to [[AdjudicationConfig.Disabled]]
+ *   so existing positional callers stay source-compatible. The packaged default configuration loads
+ *   exactly this value.
  */
 final case class EntityResolutionConfig(
     policyVersion: String,
@@ -109,7 +116,8 @@ final case class EntityResolutionConfig(
     llmBandMin: Double,
     llmBandMax: Double,
     llmMaxCalls: Int,
-    adjudicationModelId: Option[String]
+    adjudicationModelId: Option[String],
+    adjudication: AdjudicationConfig = AdjudicationConfig.Disabled
 ):
   /** Upper end (exclusive) of the effective LLM band: `min(llmBandMax, acceptThreshold)`. */
   def effectiveLlmBandMax: Double = math.min(llmBandMax, acceptThreshold)
@@ -133,6 +141,121 @@ object EntityResolutionConfig:
    * validation limit, not an operating value.
    */
   val MaxLlmCallsLimit: Int = 10000
+
+/**
+ * LLM adjudication provider. The provider-specific settings exist only for the selected provider;
+ * keys of an unselected provider are not read. No case carries a secret value or a credential.
+ */
+enum AdjudicationProvider:
+  /** Provider `none`: no model call is possible. Requires `llm-max-calls = 0`. */
+  case Disabled
+
+  /**
+   * Amazon Bedrock. Credentials come from the standard AWS credential chain at call time; no
+   * credential is configured.
+   *
+   * @param region
+   *   the Bedrock Region (`entity-resolution.bedrock.region`); no packaged default
+   */
+  case Bedrock(region: String)
+
+  /**
+   * Anthropic API.
+   *
+   * @param apiKeyEnv
+   *   the **name** of the environment variable that holds the API key
+   *   (`entity-resolution.anthropic.api-key-env`). The contract stores only the name. Neither the
+   *   loader nor this record reads, validates, logs, or echoes the variable's value; only the
+   *   adjudication client reads it, at call time.
+   */
+  case Anthropic(apiKeyEnv: String)
+
+  /** The configuration value of this provider: `none`, `bedrock`, or `anthropic`. */
+  def wire: String = this match
+    case Disabled     => AdjudicationProvider.NoneWire
+    case Bedrock(_)   => AdjudicationProvider.BedrockWire
+    case Anthropic(_) => AdjudicationProvider.AnthropicWire
+
+object AdjudicationProvider:
+  val NoneWire: String      = "none"
+  val BedrockWire: String   = "bedrock"
+  val AnthropicWire: String = "anthropic"
+
+  /** Accepted values of `entity-resolution.adjudication-provider`, in documentation order. */
+  val WireValues: Vector[String] = Vector(NoneWire, BedrockWire, AnthropicWire)
+
+/**
+ * Inputs for a worst-case cost estimate of one adjudication run. All four keys are required when
+ * `llm-max-calls > 0`, have no packaged default, and are set together: the human enters the prices
+ * from the provider's published price list.
+ *
+ * When `llm-max-calls > 0`, both prices must be greater than 0, so the budget limits calls.
+ *
+ * @param inputUsdPerMtok
+ *   price in US dollars per million input tokens (`entity-resolution.cost.input-usd-per-mtok`)
+ * @param outputUsdPerMtok
+ *   price in US dollars per million output tokens (`entity-resolution.cost.output-usd-per-mtok`)
+ * @param maxRunUsd
+ *   hard per-run budget in US dollars (`entity-resolution.cost.max-run-usd`), in `(0,
+ *   AdjudicationBudget.MaxRunUsdLimit]`
+ * @param maxOutputTokens
+ *   output-token cap per call (`entity-resolution.cost.max-output-tokens`), in `[1,
+ *   AdjudicationBudget.MaxOutputTokensLimit]`
+ */
+final case class AdjudicationBudget(
+    inputUsdPerMtok: BigDecimal,
+    outputUsdPerMtok: BigDecimal,
+    maxRunUsd: BigDecimal,
+    maxOutputTokens: Int
+):
+  /**
+   * Cost in US dollars of one call with the given token counts, at these prices. Pure arithmetic; a
+   * client computes its worst case with `maxOutputTokens` as the output count. Negative token
+   * counts are a `Left`.
+   */
+  def callCostUsd(inputTokens: Long, outputTokens: Long): Either[String, BigDecimal] =
+    if inputTokens < 0 || outputTokens < 0 then
+      Left(s"token counts must be >= 0, were input $inputTokens and output $outputTokens")
+    else
+      val inputUsd  = BigDecimal(inputTokens) * inputUsdPerMtok
+      val outputUsd = BigDecimal(outputTokens) * outputUsdPerMtok
+      Right((inputUsd + outputUsd) / AdjudicationBudget.TokensPerMtok)
+
+object AdjudicationBudget:
+  val TokensPerMtok: BigDecimal = BigDecimal(1000000)
+
+  /**
+   * Contract limits (inclusive), so a typo fails loading instead of allowing an unbounded spend.
+   * They are validation limits, not operating values; no price or budget has a packaged default.
+   *
+   *   - `cost.max-run-usd`: at most 25, the project's total cost cap, so one run can never be
+   *     budgeted above it.
+   *   - `cost.input-usd-per-mtok` and `cost.output-usd-per-mtok`: at most 1000.
+   *   - both prices: above 0 when `llm-max-calls > 0`, so the budget always limits calls.
+   *   - `cost.max-output-tokens`: at most 4096.
+   */
+  val MaxRunUsdLimit: BigDecimal     = BigDecimal(25)
+  val MaxUsdPerMtokLimit: BigDecimal = BigDecimal(1000)
+  val MaxOutputTokensLimit: Int      = 4096
+
+/**
+ * Adjudication provider and run budget (keys `entity-resolution.adjudication-provider`,
+ * `entity-resolution.anthropic.*`, `entity-resolution.bedrock.*`, and `entity-resolution.cost.*`).
+ * Additive keys in `config-version = 1`.
+ *
+ * @param provider
+ *   the selected provider
+ * @param budget
+ *   cost-estimate inputs; `None` when no cost key is set. Required when `llm-max-calls > 0`.
+ */
+final case class AdjudicationConfig(
+    provider: AdjudicationProvider,
+    budget: Option[AdjudicationBudget]
+)
+
+object AdjudicationConfig:
+  /** Provider `none`, no budget: no model call and no provider or cost key needed. */
+  val Disabled: AdjudicationConfig = AdjudicationConfig(AdjudicationProvider.Disabled, None)
 
 /** Threshold band of a match score; see [[EntityResolutionConfig.scoreBand]]. Not a wire type. */
 enum ScoreBand:

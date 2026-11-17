@@ -85,6 +85,16 @@ object Versions {
    */
   val typesafeConfig = "1.4.9"
 
+  /**
+   * Anthropic Java SDK (com.anthropic:anthropic-java) and its Bedrock backend
+   * (com.anthropic:anthropic-java-bedrock), compile scope in `entityResolution` only, for the
+   * adjudication client. Both artifacts are released together; keep them on one value. 3.4.0
+   * (2026-11-02, Maven Central directory listing) is the newest release at least two weeks old;
+   * 3.5.0 was published 2026-11-04. Source: phase-05 work order 28, "Versions". Excluded from the
+   * hadoop project (and so from its job jar) in build.sbt.
+   */
+  val anthropicJava = "3.4.0"
+
   /** Logging API (compile scope where modules log). */
   val slf4j = "2.0.20"
 

@@ -50,7 +50,7 @@ class PredictionsSuite extends munit.FunSuite:
 
       val re = ok(Predictions.redecide(gold, root, Cfg, Ctx))
       assertEquals(re.source, PredictionSource.RedecidedFromRunRoot)
-      assertEquals(re.policyVersion, "er-v2")
+      assertEquals(re.policyVersion, "er-v3")
       val original = rows(g.tsv).map(r => r(col("pair_id")) -> r).toMap
       re.gold.rows.foreach { r =>
         val o = original(r.pairId)

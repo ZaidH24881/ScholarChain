@@ -71,9 +71,15 @@ final case class TunedThresholds(
 /**
  * Sampling-weighted metrics of one (entity type, match path) group; see [[GroupMetrics]].
  *
- * Every count is a sum of row weights (available / selected of the row's stratum).
+ * Every count is a sum of per-split row weights ([[SamplingDesign.decidedWeights]]).
  *
- * The counts estimate the input run's candidate population; the ratios are population estimates.
+ * A decided row of split `s` in stratum `h` weighs `available_h / decided_{h,s}`.
+ *
+ * `unsure` rows carry no weight and are not in the confusion; `unsure` is their unweighted count.
+ *
+ * The counts estimate the population of the strata with at least one decided row in the split.
+ *
+ * Any other stratum is excluded and listed in [[EvaluationReport.absentStrata]].
  *
  * `rows` is the unweighted number of rows (unsure included).
  */
@@ -82,7 +88,7 @@ final case class WeightedGroupMetrics(
     matchPath: MatchPath,
     rows: Int,
     labeled: Double,
-    unsure: Double,
+    unsure: Int,
     tp: Double,
     fp: Double,
     tn: Double,
@@ -113,9 +119,13 @@ final case class StratumMetrics(stratum: String, metrics: Vector[GroupMetrics])
  * @param testMetrics
  *   unweighted, per (entity type, match path): not population estimates
  * @param weightedTestMetrics
- *   sampling-weighted, per (entity type, match path): population estimates
+ *   test-split weighted, per (entity type, match path); see [[WeightedGroupMetrics]]
  * @param stratumTestMetrics
  *   unweighted, per stratum and (entity type, match path)
+ * @param weightedCalibrationSensitivity
+ *   calibration-split weighted
+ * @param absentStrata
+ *   strata with candidates but no row in a split; that split's estimates exclude them
  */
 final case class EvaluationReport(
     testMetrics: Vector[GroupMetrics],
@@ -128,7 +138,8 @@ final case class EvaluationReport(
     weightedTestMetrics: Vector[WeightedGroupMetrics] = Vector.empty,
     stratumTestMetrics: Vector[StratumMetrics] = Vector.empty,
     weightedCalibrationSensitivity: Vector[WeightedThresholdPoint] = Vector.empty,
-    weightedTuned: Vector[TunedThresholds] = Vector.empty
+    weightedTuned: Vector[TunedThresholds] = Vector.empty,
+    absentStrata: Vector[AbsentStratum] = Vector.empty
 )
 
 /**
@@ -142,7 +153,11 @@ final case class EvaluationReport(
  *
  * Unweighted figures describe the queue mix only: they are not population estimates.
  *
- * Weighted figures weight each row by available / selected of its stratum ([[SamplingDesign]]).
+ * Weighted figures weight a decided row by available / decided-in-split of its stratum.
+ *
+ * Unlabelled and `unsure` rows are treated as missing at random within the stratum and split.
+ *
+ * Test metrics use the test-split weights; calibration tuning the calibration-split weights.
  *
  * Weighted sensitivity and weighted tuning ([[tuneWeighted]]) use calibration rows only.
  */
@@ -292,7 +307,8 @@ object Evaluation:
       rows: Seq[LabeledPair],
       weights: Map[String, Double]
   ): Either[String, Vector[WeightedGroupMetrics]] =
-    rowWeights(rows, weights).map { w =>
+    // Only decided labels carry a weight; `unsure` rows are counted, never weighted.
+    rowWeights(rows.filter(_.label != GoldLabel.Unsure), weights).map { w =>
       val groups = rows.groupBy(r => (r.entityType, r.matchPath)).toVector
       val sorted = groups.sortBy((k, _) => (k._1.ordinal, k._2.ordinal))
       sorted.map((k, g) => weightedGroup(k._1, k._2, g, w))
@@ -322,14 +338,14 @@ object Evaluation:
     val made      = sum(r => decided(r.predicted))
     val precision = weightedRatio(tp, tp + fp)
     val recall    = weightedRatio(tp, same)
-    val cells     = group.groupBy(r => (r.predicted, r.label))
+    val cells     = sure.groupBy(r => (r.predicted, r.label))
     val confusion = cells.view.mapValues(_.map(w).sum).toMap
     WeightedGroupMetrics(
       t,
       p,
       group.size,
       labeled,
-      group.map(w).sum - labeled,
+      group.size - sure.size,
       tp,
       fp,
       tn,
@@ -418,22 +434,27 @@ object Evaluation:
   /**
    * Tune on calibration, report on test, unweighted and sampling-weighted.
    *
-   * `weights` maps each stratum to available / selected; `Left` when a row's stratum has none.
+   * Test rows are weighted by `weights.test`, calibration rows by `weights.calibration`.
+   *
+   * `Left` when a row's stratum has no weight in its split.
+   *
+   * The strata absent from a split are carried into the report.
    */
   def run(
       gold: GoldSet,
-      weights: Map[String, Double],
+      weights: SplitWeights,
       grid: Seq[Double],
       minPrecision: Double,
       minNegativeAgreement: Double
   ): Either[String, EvaluationReport] =
     val calibration = gold.rows.filter(_.split == Split.Calibration)
     val test        = gold.rows.filter(_.split == Split.Test)
+    val cw          = weights.calibration
     for
       tuned  <- tune(calibration, grid, minPrecision, minNegativeAgreement)
-      wTest  <- weightedMetrics(test, weights)
-      wSens  <- weightedSensitivity(calibration, weights, grid)
-      wTuned <- tuneWeighted(calibration, weights, grid, minPrecision, minNegativeAgreement)
+      wTest  <- weightedMetrics(test, weights.test)
+      wSens  <- weightedSensitivity(calibration, cw, grid)
+      wTuned <- tuneWeighted(calibration, cw, grid, minPrecision, minNegativeAgreement)
     yield EvaluationReport(
       metrics(test),
       sensitivity(calibration, grid),
@@ -445,5 +466,6 @@ object Evaluation:
       wTest,
       stratumMetrics(test),
       wSens,
-      wTuned
+      wTuned,
+      weights.absent
     )

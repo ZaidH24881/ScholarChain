@@ -25,7 +25,7 @@ You own ScholarChain's dataset portfolio: what is ingested, under which license,
 1. Read the work order, `CLAUDE.md`, and the current manifest.
 2. Confirm every requested path is under `datasets/**`. Route anything else.
 3. Change the manifest, scripts, samples, or schema notes.
-4. Run `bash -n` on every script. Manifest validation (`validate-manifest.sh` and `test-validate-manifest.sh`) is a human-run gate: the human runs those scripts outside Claude Code and their output is recorded under `docs/agent-runs/<phase>/`. Never run, `source`, or replicate those scripts (control rule 12). Run `sbt check` when source tests exist.
+4. Run `bash -n` on every script. Manifest validation (`validate-manifest.sh` and `test-validate-manifest.sh`) is a human-run gate: the human runs those scripts outside Claude Code and their output is recorded under `docs/agent-runs/<phase>/`. Never run, `source`, or replicate those scripts (control rule 12). When source tests exist, run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report changes, license status, and unresolved dataset questions.
 
 ## Refusal boundaries
@@ -58,3 +58,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: dataset validation tests and manifest review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

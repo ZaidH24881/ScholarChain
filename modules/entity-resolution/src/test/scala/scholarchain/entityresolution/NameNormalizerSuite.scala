@@ -50,6 +50,28 @@ class NameNormalizerSuite extends munit.FunSuite:
     assertEquals(parse("Wei Wang 0001").copy(homonym = None), parse("Wei Wang"))
   }
 
+  test("withoutHomonym removes exactly the homonym number that parse recognises") {
+    import NameNormalizer.withoutHomonym
+    assertEquals(withoutHomonym("Wei Zhang 0001"), "Wei Zhang")
+    assertEquals(withoutHomonym("Zhang, Wei 0002"), "Zhang, Wei")
+    val nbsp = Character.toString(0x00a0)
+    val lrm  = Character.toString(0x200e)
+    val zwsp = Character.toString(0x200b)
+    assertEquals(withoutHomonym(s"Wei Zhang 0001$nbsp"), "Wei Zhang")
+    assertEquals(withoutHomonym(s"Wei Zhang$lrm 0001"), "Wei Zhang")
+    // Anything parse does not treat as a homonym number is returned unchanged, byte for byte.
+    val kept = Vector("Wei Zhang", "Wei Zhang 001", "Wei Zhang 00001", "0001", "Wei 0001 Zhang")
+    kept.foreach(n => assertEquals(withoutHomonym(n), n))
+    assertEquals(withoutHomonym(""), "")
+    assertEquals(withoutHomonym(s"Wei$lrm Zhang"), s"Wei$lrm Zhang")
+    assertEquals(withoutHomonym(null), null)
+    // Consistent with parse: the stripped name parses to the same name without the number.
+    Vector("Wei Zhang 0001", "Zhang, Wei 0002", s"Jian Li$zwsp 0042").foreach { n =>
+      assertEquals(parse(withoutHomonym(n)), parse(n).copy(homonym = None), n)
+      assertEquals(parse(withoutHomonym(n)).homonym, None, n)
+    }
+  }
+
   test("generational suffixes are dropped") {
     assertEquals(parse("Martin Luther King Jr.").surname, "king")
     assertEquals(parse("King, Martin Luther, Jr.").surname, "king")

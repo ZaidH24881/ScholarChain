@@ -96,6 +96,21 @@ lazy val typesafeConfig = "com.typesafe"   % "config"          % Versions.typesa
 lazy val slf4j          = "org.slf4j"      % "slf4j-api"       % Versions.slf4j
 lazy val logback        = "ch.qos.logback" % "logback-classic" % Versions.logback % Runtime
 
+// Anthropic Java SDK plus its Bedrock backend (com.anthropic.bedrock.backends).
+// Java artifacts, no Scala binary suffix. Compile scope in entityResolution only,
+// for the adjudication client. The SDK uses Jackson internally; application JSON
+// stays on uPickle.
+lazy val anthropicSdk = Seq(
+  "com.anthropic" % "anthropic-java"         % Versions.anthropicJava,
+  "com.anthropic" % "anthropic-java-bedrock" % Versions.anthropicJava
+)
+
+// hadoop depends on entityResolution for pure blocking-key and feature functions
+// only. Excluding the SDK organization prunes the SDK and every transitive
+// dependency reached only through it from all hadoop classpaths, and so from the
+// hadoop job jar.
+lazy val anthropicSdkExclusions = Seq(ExclusionRule(organization = "com.anthropic"))
+
 // Hadoop: Java-only artifacts, no Scala binary suffix. Supplied by EMR.
 lazy val hadoopProvided = Seq(
   "org.apache.hadoop" % "hadoop-client-api"     % Versions.hadoop % Provided,
@@ -313,7 +328,10 @@ lazy val entityResolution = (project in file("modules/entity-resolution"))
   .disablePlugins(AssemblyPlugin)
   .dependsOn(core)
   .settings(commonSettings)
-  .settings(name := "scholarchain-entity-resolution")
+  .settings(
+    name := "scholarchain-entity-resolution",
+    libraryDependencies ++= anthropicSdk
+  )
 
 lazy val hadoop = (project in file("modules/hadoop"))
   .dependsOn(core, entityResolution)
@@ -326,7 +344,8 @@ lazy val hadoop = (project in file("modules/hadoop"))
   )
   .settings(
     name := "scholarchain-hadoop",
-    libraryDependencies ++= hadoopProvided
+    libraryDependencies ++= hadoopProvided,
+    excludeDependencies ++= anthropicSdkExclusions
   )
 
 lazy val sparkAnalytics = (project in file("modules/spark"))

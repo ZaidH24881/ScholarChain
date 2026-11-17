@@ -79,6 +79,10 @@ cp "$REPO/docs/agents.md" "$P/docs/agents.md"
 printf 'object A\n' > "$P/modules/core/src/main/scala/A.scala"
 touch -t 202601010000 "$P/modules/core/src/main/scala/A.scala"
 printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"; chmod +x "$WORK/bin/sbt"   # failing tests
+# A stub ps prints a controlled process list ($WORK/ps.txt; exit 1 while $WORK/ps.fail
+# exists), so verify-tests-ran.sh never sees a real sbt running on this machine.
+printf '#!/bin/sh\n[ -f "%s/ps.fail" ] && exit 1\ncat "%s/ps.txt"\n' "$WORK" "$WORK" > "$WORK/bin/ps"; chmod +x "$WORK/bin/ps"
+printf '  11 /usr/bin/vim build.sbt\n  12 rg -n sbt docs\n  13 /bin/zsh -l\n' > "$WORK/ps.txt"
 export PATH="$WORK/bin:$PATH"
 export TMPDIR="$WORK/tmp"   # verify-tests-ran.sh keeps its per-session state here
 
@@ -193,6 +197,80 @@ touch -t 203201010000 "$P/.claude/.last-test-run"
 payload '{"session_id":"t4","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
 check "verify-tests-ran: main Stop, orchestrator's own edit covered by marker -> allow" 0 $?
 
+# --- verify-tests-ran.sh: never start sbt while another sbt is running ----------------
+# Session t5: subagent s5 changed E.scala after the marker. The stub sbt records each start.
+SBTLOG="$WORK/sbt-started"
+LOCK="$WORK/tmp/scholarchain-hooks/sbt-check.lock"
+stub_sbt() { printf '#!/bin/sh\necho started >> "%s"\nexit %s\n' "$SBTLOG" "$1" > "$WORK/bin/sbt"; chmod +x "$WORK/bin/sbt"; rm -f "$SBTLOG"; }
+not_started() {
+  if [ -e "$SBTLOG" ]; then FAILS=$((FAILS+1)); echo "FAIL  hooktest: $1 (the hook started sbt)"; else PASSES=$((PASSES+1)); echo "PASS  hooktest: $1"; fi
+}
+was_started() {
+  if [ -e "$SBTLOG" ]; then PASSES=$((PASSES+1)); echo "PASS  hooktest: $1"; else FAILS=$((FAILS+1)); echo "FAIL  hooktest: $1 (the hook did not start sbt)"; fi
+}
+printf 'object E\n' > "$P/modules/core/src/main/scala/E.scala"
+payload '{"session_id":"t5","agent_id":"s5","cwd":"@P@","tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/E.scala"}}' \
+  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
+touch -t 203301010000 "$P/modules/core/src/main/scala/E.scala"
+STOP5='{"session_id":"t5","agent_id":"s5","agent_type":"domain-engineer","last_assistant_message":"STATUS: COMPLETE"}'
+STOP5B='{"session_id":"t5","agent_id":"s5","agent_type":"domain-engineer","last_assistant_message":"STATUS: BLOCKED-ON\nBLOCKED-ON OWNER: orchestrator"}'
+STOP5F='{"session_id":"t5","agent_id":"s5","agent_type":"domain-engineer","last_assistant_message":"STATUS: FAILED"}'
+
+stub_sbt 0
+printf '  101 /usr/bin/java -Xmx2g -jar /opt/homebrew/Cellar/sbt/1.10.7/libexec/bin/sbt-launch.jar -batch check\n' > "$WORK/ps.txt"
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: sbt launcher JVM already running -> refuse the stop" 2 $?
+check_grep "verify-tests-ran: refusal says an sbt run is in progress" 'sbt run is already in progress' "$ERR"
+check_grep "verify-tests-ran: refusal names BLOCKED-ON and FAILED as the way out" 'STATUS: BLOCKED-ON or STATUS: FAILED' "$ERR"
+not_started "verify-tests-ran: no second sbt started while a launcher JVM runs"
+
+printf '  202 /bin/bash /opt/homebrew/bin/sbt -batch Test/compile\n' > "$WORK/ps.txt"
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: sbt script already running -> refuse the stop" 2 $?
+not_started "verify-tests-ran: no second sbt started while an sbt script runs"
+
+payload "$STOP5B" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: sbt running but agent reports BLOCKED-ON -> allow (escape unchanged)" 0 $?
+not_started "verify-tests-ran: BLOCKED-ON escape starts no sbt"
+payload "$STOP5F" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: sbt running but agent reports FAILED -> allow (escape unchanged)" 0 $?
+not_started "verify-tests-ran: FAILED escape starts no sbt"
+
+payload '{"session_id":"t5","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: main Stop, subagent edit stale and sbt running -> refuse" 2 $?
+not_started "verify-tests-ran: main Stop starts no sbt while one runs"
+
+printf '  11 /usr/bin/vim build.sbt\n  12 rg -n sbt docs\n  13 /bin/zsh -l\n' > "$WORK/ps.txt"
+mkdir -p "$LOCK"; printf '%s\n' "$$" > "$LOCK/pid"
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: another hook holds the sbt lock (live PID) -> refuse" 2 $?
+not_started "verify-tests-ran: no sbt started while another hook holds the lock"
+rm -rf "$LOCK"
+
+sh -c 'exit 0' & DEADPID=$!; wait "$DEADPID"
+mkdir -p "$LOCK"; printf '%s\n' "$DEADPID" > "$LOCK/pid"
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: stale sbt lock (dead PID) is replaced and sbt check passes -> allow" 0 $?
+was_started "verify-tests-ran: sbt started after replacing a stale lock"
+if [ -e "$LOCK" ]; then FAILS=$((FAILS+1)); echo "FAIL  hooktest: verify-tests-ran: lock released after the run"; else PASSES=$((PASSES+1)); echo "PASS  hooktest: verify-tests-ran: lock released after the run"; fi
+
+stub_sbt 1
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: no sbt running, sbt check fails -> block (unchanged)" 2 $?
+check_grep "verify-tests-ran: no sbt running reports the failed sbt check" "'sbt check' FAILED" "$ERR"
+was_started "verify-tests-ran: no sbt running -> the hook runs sbt check"
+stub_sbt 0
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: no sbt running, sbt check passes -> allow (unchanged)" 0 $?
+was_started "verify-tests-ran: no sbt running -> sbt check ran and passed"
+
+touch "$WORK/ps.fail"; stub_sbt 0; touch -t 203401010000 "$P/modules/core/src/main/scala/E.scala"
+payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+check "verify-tests-ran: process list unreadable -> refuse (fail closed)" 2 $?
+not_started "verify-tests-ran: no sbt started when the process list is unreadable"
+rm -f "$WORK/ps.fail"
+printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
+
 # --- guard-dangerous.sh build-scratch exception ------------------------------------
 # A symbolic link named target must not carry the scratch exception into owned territory.
 mkdir -p "$P/docs/agent-runs" "$P/.bloop"
@@ -261,6 +339,204 @@ run_gd general-purpose "echo x > $BASE/$NEWNAME" "$BASE"
 check "guard-dangerous: echo x > <real TMPDIR>/<new file> is allowed" 0 $?
 run_gd general-purpose "echo x > /tmp/$NEWNAME" "$BASE"
 check "guard-dangerous: echo x > /tmp/<new file> is allowed" 0 $?
+
+# --- guard-dangerous.sh: '(' and ')' inside quoted arguments of a plain rg or grep -----
+# A '(' or ')' inside a quoted argument of a single plain rg or grep command must not
+# start a new command word (Phase 5 false positive). Every real subshell, command or
+# process substitution, here-string, separator, and the Phase 4 review-01 bypass shapes
+# must still be refused. @P@ expands to the fixture project root.
+gd_case() {
+  # gd_case <expected-rc> <agent> <command>
+  local c="${3//@P@/$P}" label
+  run_gd "$2" "$c"
+  local rc=$?
+  label="$(printf '%s' "$3" | tr '\n\t' '~~')"
+  check "guard-dangerous parens: ${2:-orchestrator}: $label" "$1" "$rc"
+}
+mkdir -p "$P/modules/entity-resolution/src" "$P/docs/agent-runs"
+printf 'x\n' > "$P/modules/x.sh"
+# Must now pass: read-only searches whose quoted pattern contains '(' or ')'.
+gd_case 0 "" 'rg -F -n "X(" @P@/modules'
+gd_case 0 "" "rg -F -n 'X(' @P@/modules"
+gd_case 0 entity-resolution-engineer 'rg -n -F "LabeledPair(" @P@/modules/entity-resolution/src'
+gd_case 0 domain-engineer 'rg -F -n "r.int(" @P@/modules'
+gd_case 0 "" 'rg -F -n -A 3 "Provenance(" @P@/modules --max-count 3'
+gd_case 0 "" 'grep -F -n "X(" @P@/modules/x.sh'
+gd_case 0 "" 'rg -F -n "foo)" @P@/modules/x.sh'
+gd_case 0 "" "rg -n \"it's (\" @P@/modules"
+gd_case 0 "" "rg -n 'say \"(\" now' @P@/modules"
+gd_case 0 "" "rg -n '(a|b)' @P@/modules"
+# Must still be refused: real subshells, substitutions, separators, and redirects.
+gd_case 2 "" 'rg x "$(./script)"'
+gd_case 2 "" 'rg x "a" ; (./script)'
+gd_case 2 "" 'rg "x(" @P@/modules && ./script'
+gd_case 2 "" "bash -c \"rg 'x(' p; ./s\""
+gd_case 2 "" 'rg x "$(bash docs/agent-runs/x.sh)"'
+gd_case 2 "" 'rg x `bash docs/agent-runs/x.sh`'
+gd_case 2 "" 'rg "x(" `./s`'
+gd_case 2 "" "rg 'x(' '\$(./s)' ; ./s"
+gd_case 2 "" 'rg "x(" @P@/modules ; (bash docs/agent-runs/x.sh)'
+gd_case 2 "" '(bash docs/agent-runs/x.sh)'
+gd_case 2 "" 'rg x <(bash docs/agent-runs/x.sh)'
+gd_case 2 "" 'rg "x(" <(./docs/agent-runs/x.sh)'
+gd_case 2 "" 'rg "x(" <<< "$(bash docs/agent-runs/x.sh)"'
+gd_case 2 "" "rg \"a'(\" ; ./docs/agent-runs/x.sh \"'\""
+gd_case 2 "" "rg 'a\"(' ; ./docs/agent-runs/x.sh '\"'"
+gd_case 2 "" 'rg "x\"(" ; ./docs/agent-runs/x.sh "\""'
+gd_case 2 "" "rg 'x\\'(' ; ./docs/agent-runs/x.sh"
+gd_case 2 "" 'rg “x(” ; ./docs/agent-runs/x.sh'
+gd_case 2 "" 'rg ‘x(’ ./docs/agent-runs/x.sh'
+gd_case 2 "" 'rg "x(" @P@/modules > @P@/CLAUDE.md'
+gd_case 2 "" 'rg "x(" @P@/modules | bash'
+gd_case 2 "" 'rg "x(" @P@/modules|bash'
+gd_case 2 "" 'rg "x(" @P@/modules &./docs/agent-runs/x.sh'
+gd_case 2 "" 'grep "x(" @P@/modules || ./docs/agent-runs/x.sh'
+gd_case 2 "" "$(printf 'rg "x(" @P@/modules\n./docs/agent-runs/x.sh')"
+gd_case 2 "" "$(printf 'rg "x(" @P@/modules\t; ./docs/agent-runs/x.sh')"
+gd_case 2 "" 'rg "x(" @P@/modules ;./docs/agent-runs/x.sh'
+gd_case 2 "" ' rg "x(" @P@/modules ; ./docs/agent-runs/x.sh'
+gd_case 2 "" 'rg "(" "x" ")" ; ./docs/agent-runs/x.sh'
+gd_case 2 "" 'rg "x(" @P@/modules#; ./docs/agent-runs/x.sh'
+gd_case 2 "" 'rg "x(" {@P@/modules,;./docs/agent-runs/x.sh}'
+gd_case 2 "" 'rg "x(" @P@/modules\;./docs/agent-runs/x.sh'
+gd_case 2 "" "rg 'x(' p; /bin/ba[s]h docs/agent-runs/x.sh"
+# Argument-less command words (empty ARGS) once crashed the guard under set -u (exit 1,
+# which Claude Code treats as allow). The guard now fails closed on any internal error.
+gd_case 2 "" 'sed ; bash docs/agent-runs/x.sh'
+gd_case 2 "" 'rm ; ./docs/agent-runs/x.sh'
+gd_case 2 "" 'export ; bash docs/agent-runs/x.sh'
+gd_case 2 "" 'grep -E "a|rg" @P@/modules ; ./docs/agent-runs/x.sh'
+gd_case 2 "" 'LC_ALL=C rg "x(" @P@/modules/x.sh'
+# Secret reads and limitation-1 mentions are still refused inside a plain search.
+gd_case 2 "" 'rg "x(" .env'
+gd_case 2 "" 'rg "x(" "/Users/someone/.aws/credentials"'
+gd_case 2 "" 'rg "terraform apply (" @P@/modules'
+gd_case 2 "" "rg 'git push --force (' @P@/modules"
+# Program execution through search-tool options and configuration.
+gd_case 2 "" 'rg "x(" @P@/modules --pre=./docs/agent-runs/x.sh'
+gd_case 2 "" 'rg --pre ./docs/agent-runs/x.sh x @P@/modules'
+gd_case 2 "" 'rg --pre=bash x @P@/modules'
+gd_case 2 "" 'rg --hostname-bin=./docs/agent-runs/x.sh x @P@/modules'
+gd_case 2 "" 'RIPGREP_CONFIG_PATH=/tmp/rgc rg x @P@/modules'
+gd_case 2 "" 'export RIPGREP_CONFIG_PATH=/tmp/rgc'
+# Phase 4 review-01 bypass shapes.
+gd_case 2 "" "$(printf "cat <<<'EOF'\necho x > @P@/CLAUDE.md\nEOF")"
+gd_case 2 "" "$(printf "rg <<<'EOF'\n./docs/agent-runs/x.sh\nEOF")"
+gd_case 2 "" "/bin/z?h -c 'echo x > @P@/CLAUDE.md'"
+gd_case 2 "" "/bin/ba[s]h -c 'echo x > @P@/CLAUDE.md'"
+gd_case 2 domain-engineer "awk 'BEGIN{print \"a;b\" > \"@P@/CLAUDE.md\"}'"
+gd_case 2 "" "perl -e 'open(F,\"|bash docs/agent-runs/x.sh\")'"
+gd_case 2 "" "php -r 'passthru(\"bash docs/agent-runs/x.sh\");'"
+# A newline separates commands exactly like ';'. The second line is its own command word.
+gd_case 2 "" "$(printf 'echo hi\nbash docs/agent-runs/x.sh')"
+gd_case 2 "" "$(printf 'echo hi\n./docs/agent-runs/x.sh')"
+gd_case 2 "" "$(printf 'true\nrm -rf /')"
+gd_case 2 domain-engineer "$(printf 'true\ncp a.txt @P@/modules/rag/x.txt')"
+gd_case 2 "" "$(printf 'rg x @P@/modules\n/bin/bash docs/agent-runs/x.sh')"
+gd_case 2 "" "$(printf 'terraform \\\napply')"
+gd_case 0 "" "$(printf 'ls @P@/modules\nls @P@/docs')"
+# A system-directory command word must be literal: globs and expansions hide the program.
+gd_case 2 "" '/bin/ba[s]h docs/agent-runs/x.sh'
+gd_case 2 "" '/bin/z?h docs/agent-runs/x.sh'
+gd_case 2 "" '/bin/${SHELL##*/} docs/agent-runs/x.sh'
+gd_case 2 "" '/usr/bin/e?v bash docs/agent-runs/x.sh'
+gd_case 0 "" '/usr/bin/git status'
+
+# --- guard-dangerous.sh: zsh expansions that hide the program (Phase 5 work order 50) ---
+# Each refusal is checked in plain commands, after wrappers, in -c strings, in newline
+# segments, and in substitutions. gd_msg also checks the refusal text, so these cases
+# show a policy deny rather than a crash of the guard (a crash also exits 2).
+gd_msg() {
+  # gd_msg <agent> <command> <ere> : must be refused with a message matching <ere>.
+  gd_case 2 "$1" "$2"
+  check_grep "guard-dangerous zsh message: $(printf '%s' "$2" | tr '\n\t' '~~')" "$3" "$ERR"
+}
+EQ="begins with '='"
+QUAL="glob qualifier|\\(#"
+GLOBW="glob or wildcard characters in|contains glob or wildcard"
+gd_msg "" '=git push --force' "$EQ"
+gd_msg "" '=bash docs/agent-runs/x.sh' "$EQ"
+gd_msg "" '=rm -rf modules/core' "$EQ"
+gd_msg "" '=aws s3 rm s3://b --recursive' "$EQ"
+gd_msg "" '=sudo x' "$EQ"
+gd_msg "" '=rg --pre=./x x .' "$EQ"
+gd_msg "" '=ls' "$EQ"
+gd_msg "" 'env =git push --force' "$EQ"
+gd_msg "" 'command =git status' "$EQ"
+gd_msg "" 'nice -n 5 =ls' "$EQ"
+gd_msg "" 'bash -c "=git push --force"' "$EQ"
+gd_msg "" "$(printf 'echo hi\n=git push --force')" "$EQ"
+gd_msg "" "ls *(e:'bash x.sh':)" "$QUAL"
+gd_msg "" 'ls *(e{...})' "$QUAL"
+gd_msg "" 'ls *(+fn)' "$QUAL"
+gd_msg "" 'ls foo(.)' "$QUAL"
+gd_msg "" 'print -l **/*(.)' "$QUAL"
+gd_msg "" "ls *(#qe:'bash x.sh':)" "$QUAL"
+gd_msg "" "env ls *(e:'bash x.sh':)" "$QUAL"
+gd_msg "" "zsh -c \"ls *(e:'bash x.sh':)\"" "$QUAL"
+gd_msg "" 'eval "ls *(+fn)"' "$QUAL"
+gd_msg "" "echo \$(ls *(e:'bash x.sh':))" "$QUAL"
+gd_msg "" 'echo "$(ls foo(.))"' "$QUAL"
+gd_msg "" "$(printf 'echo hi\nls *(+fn)')" "$QUAL"
+gd_msg "" "$(printf "zsh <<'EOF'\nls *(+fn)\nEOF")" "$QUAL"
+gd_msg "" "$(printf 'cat <<EOF\n$(ls *(+fn))\nEOF')" "$QUAL"
+gd_msg "" 'f() { ls; }' "$QUAL"
+gd_msg "" 'ba?h x.sh' "$GLOBW"
+gd_msg "" 'ba[s]h x.sh' "$GLOBW"
+gd_msg "" 'b*sh x' "$GLOBW"
+gd_msg "" '{bash,x.sh}' "$GLOBW"
+gd_msg "" 'python<-> docs/agent-runs/x.py' "$GLOBW"
+gd_msg "" 'env ba?h x.sh' "$GLOBW"
+gd_msg "" 'command b*sh x' "$GLOBW"
+gd_msg "" 'nice -n 5 ba?h x.sh' "$GLOBW"
+gd_msg "" 'exec -a x ba?h x.sh' "$GLOBW"
+gd_msg "" 'find . -name x -exec ba?h {} +' "$GLOBW"
+gd_msg "" "bash -c 'ba?h x.sh'" "$GLOBW"
+gd_msg "" "$(printf 'echo hi\nba?h x.sh')" "$GLOBW"
+gd_msg "" 'rg --pre=x x .' 'runs a program'
+gd_msg "" 'rg --pre-glob=* x .' 'runs a program'
+gd_msg "" 'rg -z x .' 'decompression'
+gd_msg "" 'grep --filter=bash x .' 'ugrep option --filter'
+gd_msg "" 'grep --filt=bash x .' 'ugrep option --filter'
+gd_msg "" 'grep --pager x .' 'ugrep option --pager'
+gd_msg "" 'grep --view=vim x .' 'ugrep option --view'
+gd_msg "" 'grep --config=x x .' 'ugrep option --config'
+gd_msg "" 'grep ---x x .' 'configuration file'
+gd_msg "" 'grep -Q x .' 'query mode'
+gd_msg "" 'egrep --pager x .' 'ugrep option --pager'
+gd_msg "" 'fgrep --view x .' 'ugrep option --view'
+gd_msg "" 'ugrep --filter=x x .' 'ugrep option --filter'
+gd_msg "" 'ug x .' 'ugrep'
+gd_msg "" 'command grep --filter=bash x .' 'ugrep option --filter'
+gd_msg "" 'bash -c "grep --filter=bash x ."' 'ugrep option --filter'
+gd_msg "" 'setopt globsubst' 'GLOB_SUBST'
+gd_msg "" 'echo ${~x}' 'parameter flags'
+gd_msg "" 'echo ${(e)x}' 'parameter flags'
+# Glob grouping without a wildcard matches only an existing path of the same name.
+printf 'x\n' > "$WORK/bash"
+gd_msg "" 'b(a(s)h) -n x' 'matches the existing path'
+rm -f "$WORK/bash"
+# Ordinary commands stay allowed.
+gd_case 0 "" 'ls -la modules'
+gd_case 0 "" 'rg -F -n "X(" modules'
+gd_case 0 "" 'grep -n foo file'
+gd_case 0 "" 'sbt -batch check'
+gd_case 0 "" 'git status'
+gd_case 0 "" 'git diff -- file'
+gd_case 0 "" 'find modules -name x'
+gd_case 0 "" 'bash @P@/.claude/hooks/validate-agent-files.sh'
+gd_case 0 "" 'echo a=b'
+gd_case 0 "" 'ls *.scala'
+gd_case 0 "" '( ls )'
+gd_case 0 "" 'cmd1 ; ( cmd2 )'
+gd_case 0 "" '[ -f build.sbt ] && echo ok'
+gd_case 0 "" 'for f in *.md; do echo $f; done'
+gd_case 0 "" "find modules -name '*.scala' -exec grep -n foo {} +"
+gd_case 0 "" 'echo "*(e:x:)"'
+gd_case 0 "" "ls modules # it's a comment"
+gd_case 0 "" "$(printf "python3 - <<'EOF'\nprint(sorted([1]))\nEOF")"
+gd_case 0 "" 'grep --no-config -n foo file'
+gd_case 0 "" 'rg --pretty -n foo modules'
 
 # --- validate-agent-files.sh --hook --------------------------------------------------
 payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \

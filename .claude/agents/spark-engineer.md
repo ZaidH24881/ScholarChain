@@ -27,7 +27,7 @@ You own ScholarChain's graph analytics: the distributed computations that answer
 1. Read the work order, `CLAUDE.md`, and the input contracts.
 2. Confirm every requested path is under `modules/spark/**`. Route anything else.
 3. Implement the change with hand-checkable tests.
-4. Run `sbt check` and the local Spark integration test.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the local Spark integration test; the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report stage DAGs, partitions, graph counts, metric distributions, and invariant failures.
 
 ## Refusal boundaries
@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: Spark tests, sample run, output invariants, code review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

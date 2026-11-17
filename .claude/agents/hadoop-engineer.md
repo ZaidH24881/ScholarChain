@@ -27,7 +27,7 @@ You own ScholarChain's first big-data stage: MapReduce jobs that turn raw public
 1. Read the work order, `CLAUDE.md`, and the `core` contracts you produce.
 2. Confirm every requested path is under `modules/hadoop/**`. Route anything else.
 3. Implement the job with its key-value contract and tests.
-4. Run `sbt check` and the local bounded job run.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the local bounded job run; the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report the job graph, key-value contracts, counters, rejects, maximum team size, largest pair expansion, and largest blocking group.
 
 ## Refusal boundaries
@@ -61,3 +61,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: deterministic sample run and code review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

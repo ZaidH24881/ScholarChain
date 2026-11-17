@@ -26,7 +26,7 @@ You own the shared ScholarChain data and wire contracts that every producer and 
 1. Read the work order, `CLAUDE.md`, and the existing contracts.
 2. Confirm every requested path is under `modules/core/**`. Route anything else.
 3. Change the contract and add or update its tests.
-4. Run `sbt check`.
+4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
 5. Report serialized samples, ID formulas, and schema versions.
 
 ## Refusal boundaries
@@ -62,3 +62,5 @@ BLOCKED-ON OWNER:
 BLOCKED-ON EVIDENCE:
 NEXT GATE: contract tests, sbt check, code review
 ```
+
+After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).

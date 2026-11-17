@@ -61,11 +61,18 @@ class OrcidDisagreementSuite extends munit.FunSuite:
     )
     assertEquals(MatchPolicy.Rules.OrcidDisagreement, MatchPolicy.Rules.disagreement("ORCID"))
     assertEquals(d.decision.confidence, 1.0)
-    // Ahead of a deterministic accept: the same DBLP person key with different ORCIDs.
-    val det = scored(
-      researcher(sameFullName ++ Map(R.HomonymPresent -> 1.0, R.OrcidConflict -> 1.0)),
-      0.99
-    )
+    // Ahead of a deterministic accept: the same DBLP person key with different ORCIDs. Only the
+    // er-v2 reproduction has a researcher deterministic accept (er-v3 removed it).
+    val det = MatchPolicy
+      .decideScored(
+        researcher(sameFullName ++ Map(R.HomonymPresent -> 1.0, R.OrcidConflict -> 1.0)),
+        Map.empty,
+        Score(0.99, 0.0, Vector.empty),
+        Cfg,
+        Ctx,
+        PolicyVariant.ErV2
+      )
+      .fold(e => fail(e), identity)
     assertEquals(det.outcome, MatchOutcome.Rejected)
     assertEquals(det.path, MatchPath.ExactId)
     assert(det.decision.reasonCodes.contains("ORCID_DISAGREEMENT"))

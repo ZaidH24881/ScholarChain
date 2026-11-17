@@ -1,0 +1,3 @@
+Approve the plan, including work order 31 (weights = available ÷ decided-in-split; unlabeled and unsure rows excluded and reported per stratum; absent strata flagged).
+I created docs/spec/instructor-approvals.md. It records the instructor’s public Teams-channel guidance, which per his course communication policy applies class-wide, including a 170-pair minimum for the gold set. No individual request was sent. Report the gold set as 175 decided pairs against a spec of 200, citing that file accurately as public channel guidance.
+I have not created review-queue-v4.frozen. Tell me its exact expected name, location, and contents (for example, my freeze-time checksums from human-queue-v4-sha256.txt), and I will create it myself before the join. Do not commit.

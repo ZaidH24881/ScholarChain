@@ -1,6 +1,7 @@
 package scholarchain.entityresolution.adjudication
 
 import scholarchain.core.{MatchEntityType, StableHash}
+import scholarchain.entityresolution.NameNormalizer
 
 /**
  * The evidence of one side of a candidate pair, as shown to the adjudicator. Every text field is
@@ -80,7 +81,38 @@ final case class AdjudicationRequest(
   /** `sha256:<hex>` of [[canonicalJson]]: the input hash of the adjudication cache key. */
   def inputHash: String = StableHash.contentHash(canonicalJson)
 
+  /**
+   * This request without DBLP homonym evidence (Phase 5 rulings-20 item 1):
+   *   - the trailing DBLP homonym number is removed from both names and from every coauthor name,
+   *     with [[NameNormalizer.withoutHomonym]];
+   *   - every feature whose key starts with [[AdjudicationRequest.HomonymFeaturePrefix]] is left
+   *     out.
+   *
+   * IDs, source record IDs, identifiers, titles, years, venues, the score, and every other feature
+   * are unchanged, so [[allowedIds]] is unchanged. Only the evidence shown to the model changes;
+   * the source records and the features used by scoring are never touched.
+   */
+  def withoutHomonyms: AdjudicationRequest =
+    def side(s: EvidenceSide): EvidenceSide =
+      s.copy(
+        name = NameNormalizer.withoutHomonym(s.name),
+        coauthors = s.coauthors.map(NameNormalizer.withoutHomonym)
+      )
+    copy(
+      left = side(left),
+      right = side(right),
+      features = features.filterNot((k, _) => AdjudicationRequest.isHomonymFeature(k))
+    )
+
 object AdjudicationRequest:
+  /**
+   * Prefix of the homonym-derived features (`name.homonym_both_present`, `name.homonym_conflict`)
+   * that prompt versions hiding homonym evidence leave out.
+   */
+  val HomonymFeaturePrefix: String = "name.homonym_"
+
+  def isHomonymFeature(key: String): Boolean = key.startsWith(HomonymFeaturePrefix)
+
   /** Bounds on adjudication input, part of prompt version `er-adj-prompt-v1`. */
   val MaxTextCodePoints: Int = 512
   val MaxListEntries: Int    = 20

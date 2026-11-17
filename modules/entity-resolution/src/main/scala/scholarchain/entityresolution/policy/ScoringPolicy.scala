@@ -31,10 +31,15 @@ final case class Score(value: Double, logit: Double, terms: Vector[ScoreTerm])
  */
 object ScoringPolicy:
   /**
-   * Must equal the configured `entity-resolution.policy-version` (core). `er-v2` changes the match
-   * rules only ([[MatchPolicy]]); every weight below is the `er-v1` value.
+   * Must equal the configured `entity-resolution.policy-version` (core). `er-v2` changed the match
+   * rules only ([[MatchPolicy]]). `er-v3` (Phase 5 rulings-22) is homonym-free: the
+   * `name.homonym_conflict` term leaves the score, and nothing else changes. Every other weight
+   * below is the `er-v1` value.
    */
-  val Version: String = "er-v2"
+  val Version: String = "er-v3"
+
+  /** The policy before `er-v3`; reproducible only through the `ErV2` [[PolicyVariant]]. */
+  val ErV2Version: String = "er-v2"
 
   val ResearcherBias: Double       = -6.5
   val CoauthorCap: Double          = 3.0
@@ -51,16 +56,28 @@ object ScoringPolicy:
   val ReliabilityCenter: Double = 0.8
   val AuthorOrderWeight: Double = 0.3
 
-  /** Weights of the researcher name terms, applied only when `name.both_present` is 1. */
+  /**
+   * Weights of the researcher name terms, applied only when `name.both_present` is 1. No DBLP
+   * homonym feature has a weight (`er-v3`).
+   */
   val ResearcherNameWeights: Vector[(String, Double)] = Vector(
     R.SurnameExact        -> 2.5,
     R.FirstInitialMatch   -> 1.0,
     R.InitialsCompatible  -> 1.0,
     R.GivenNameExact      -> 1.5,
     R.GivenNameConflict   -> -3.0,
-    R.FullNameJaroWinkler -> 2.0,
-    R.HomonymConflict     -> -4.0
+    R.FullNameJaroWinkler -> 2.0
   )
+
+  /**
+   * The `er-v2` weight of `name.homonym_conflict`. It is read only by the `er-v2` reproduction
+   * ([[scoreErV2]]), never by the `er-v3` score.
+   */
+  val ErV2HomonymConflictWeight: Double = -4.0
+
+  /** The `er-v2` name weights: [[ResearcherNameWeights]] then the homonym term, in that order. */
+  val ErV2ResearcherNameWeights: Vector[(String, Double)] =
+    ResearcherNameWeights :+ (R.HomonymConflict -> ErV2HomonymConflictWeight)
 
   val SharedCoauthorWeight: Double    = 1.2
   val CoauthorJaccardWeight: Double   = 1.0
@@ -114,9 +131,15 @@ object ScoringPolicy:
    * score term.
    */
   def researcher(f: Map[String, Double], supplementary: Map[String, Double]): Score =
+    researcherWith(ResearcherNameWeights, f, supplementary)
+
+  private def researcherWith(
+      nameWeights: Vector[(String, Double)],
+      f: Map[String, Double],
+      supplementary: Map[String, Double]
+  ): Score =
     val names =
-      if get(f, R.NamesPresent) > 0.0 then
-        ResearcherNameWeights.map((n, w) => term(n, get(f, n), w))
+      if get(f, R.NamesPresent) > 0.0 then nameWeights.map((n, w) => term(n, get(f, n), w))
       else Vector.empty
     val context = Vector(
       term(
@@ -173,3 +196,18 @@ object ScoringPolicy:
     entityType match
       case MatchEntityType.AuthorMention => researcher(f, supplementary)
       case MatchEntityType.Work          => work(f, supplementary)
+
+  /**
+   * The `er-v2` score, kept so `er-v2` decisions stay reproducible: [[score]] plus the
+   * `name.homonym_conflict` term (weight [[ErV2HomonymConflictWeight]]) after the other name terms.
+   * Work scores are unchanged. Only the `ErV2` [[PolicyVariant]] reads it.
+   */
+  private[policy] def scoreErV2(
+      entityType: MatchEntityType,
+      f: Map[String, Double],
+      supplementary: Map[String, Double]
+  ): Score =
+    entityType match
+      case MatchEntityType.AuthorMention =>
+        researcherWith(ErV2ResearcherNameWeights, f, supplementary)
+      case MatchEntityType.Work => work(f, supplementary)

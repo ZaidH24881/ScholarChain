@@ -3,7 +3,8 @@ package scholarchain.entityresolution.evaluation
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import scholarchain.core.{MatchEntityType, MatchOutcome}
-import scholarchain.entityresolution.policy.MatchPath
+import scholarchain.core.config.ScoreBand
+import scholarchain.entityresolution.policy.{MatchPath, MatchPolicy}
 import scholarchain.entityresolution.review.{ReviewQueue, Split, SplitRule}
 
 /** A human gold label. */
@@ -38,19 +39,44 @@ final case class LabeledPair(
     rightId: String,
     leftSourceRecordId: String,
     rightSourceRecordId: String,
-    stratum: String = ""
+    stratum: String = "",
+    llmEligible: Boolean = false
+)
+
+/**
+ * One queue row, labelled or not: what the adjudication overlay needs to place a decision.
+ *
+ * `llmEligible` follows [[GoldSet.llmEligible]] over the row's frozen columns.
+ */
+final case class QueueRow(
+    pairId: String,
+    candidateId: String,
+    leftId: String,
+    rightId: String,
+    labelled: Boolean,
+    llmEligible: Boolean
 )
 
 /**
  * The labeled rows of a gold file and the number of rows still unlabeled.
  *
- * `strataRows` counts every row of the file (labeled or not) per stratum.
+ * `strataRows` counts every row of the file (labeled or not) per stratum, and `strataSplitRows` per
+ * stratum and split.
+ *
+ * `queue` holds every row of the file, labelled or not, in file order.
  */
 final case class GoldSet(
     rows: Vector[LabeledPair],
     unlabeled: Int,
-    strataRows: Map[String, Int] = Map.empty
-)
+    strataRows: Map[String, Int] = Map.empty,
+    strataSplitRows: Map[(String, Split), Int] = Map.empty,
+    queue: Vector[QueueRow] = Vector.empty
+):
+  /** Candidate IDs of every queue row. */
+  def allCandidates: Set[String] = queue.map(_.candidateId).toSet
+
+  /** Candidate IDs of the LLM-eligible queue rows. */
+  def eligibleCandidates: Set[String] = queue.filter(_.llmEligible).map(_.candidateId).toSet
 
 /**
  * Reads human gold labels from a labeled review-queue TSV (the queue format of `ReviewQueue`, with
@@ -79,6 +105,22 @@ object GoldSet:
     "right_source_record_id",
     ReviewQueue.LabelColumn
   )
+
+  /** Columns read when present; an absent one reads as empty, so no row is LLM-eligible. */
+  val Optional: Vector[String] = Vector("score_band", "reason_codes")
+
+  /**
+   * Whether a queue row was eligible for LLM adjudication when the queue was frozen: path
+   * `PROBABILISTIC`, outcome `UNRESOLVED`, band `LlmAdjudication`, and reason `LLM_BAND_PENDING`.
+   *
+   * This is the frozen-column form of the adjudication step's eligibility rule.
+   */
+  def llmEligible(get: String => String): Boolean =
+    val codes   = get("reason_codes").split('|').toVector.map(_.trim)
+    val path    = get("match_path") == MatchPath.Probabilistic.wire
+    val outcome = get("provisional_outcome") == MatchOutcome.Unresolved.wire
+    val band    = get("score_band") == ScoreBand.LlmAdjudication.toString
+    path && outcome && band && codes.contains(MatchPolicy.Rules.LlmBandPending)
 
   def read(path: Path): Either[String, GoldSet] =
     if !Files.isRegularFile(path) then Left(s"gold file $path does not exist")
@@ -113,7 +155,8 @@ object GoldSet:
       get("right_id"),
       get("left_source_record_id"),
       get("right_source_record_id"),
-      get("stratum")
+      get("stratum"),
+      llmEligible(get)
     )
 
   private def parseRow(get: String => String, i: Int): Either[String, Option[LabeledPair]] =
@@ -130,7 +173,7 @@ object GoldSet:
       val missing = Required.filterNot(cols.contains)
       if missing.nonEmpty then Left(s"gold file lacks columns: ${missing.mkString(", ")}")
       else
-        val ix    = Required.map(c => c -> cols.indexOf(c)).toMap
+        val ix    = (Required ++ Optional).map(c => c -> cols.indexOf(c)).toMap
         val cells = lines.drop(1).map(_.split("\t", -1).toVector)
         val gets  = cells.map(r => (c: String) => r.lift(ix(c)).getOrElse("").trim)
         val ids   = gets.map(_("pair_id"))
@@ -144,5 +187,22 @@ object GoldSet:
             case Some(e) => Left(e)
             case None    =>
               val rows = results.collect { case Right(Some(r)) => r }
-              Right(GoldSet(rows, results.count(_ == Right(None)), strata))
+              // Every split cell was checked against er-split-v1 above.
+              val bySplit = gets
+                .groupBy(g => (g("stratum"), SplitRule.assign(g("pair_id"))))
+                .view
+                .mapValues(_.size)
+                .toMap
+              val queue = gets.map { g =>
+                val labelled = g(ReviewQueue.LabelColumn).nonEmpty
+                QueueRow(
+                  g("pair_id"),
+                  g("candidate_id"),
+                  g("left_id"),
+                  g("right_id"),
+                  labelled,
+                  llmEligible(g)
+                )
+              }
+              Right(GoldSet(rows, results.count(_ == Right(None)), strata, bySplit, queue))
     }

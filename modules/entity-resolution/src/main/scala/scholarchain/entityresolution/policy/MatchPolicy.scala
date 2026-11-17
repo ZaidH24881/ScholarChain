@@ -94,7 +94,11 @@ final case class PolicyDecision(
  * accept or LLM band a CONFLICT. `er-v2` (rulings-08 item 3 and rulings-09 items 1 and 2) makes it
  * a REJECT with `<KIND>_DISAGREEMENT`, adds rule 1, and limits `SAME_WORK_DISTINCT_POSITIONS` to
  * one source dataset with known, different positions. Weights and thresholds are unchanged. The
- * interim `er-v1-rules-2` revision label is retired: decisions report `er-v2`.
+ * interim `er-v1-rules-2` revision label is retired. `er-v3` (Phase 5 rulings-22 item 1) is
+ * homonym-free: the DBLP homonym rules `DBLP_HOMONYM_DISTINCT` and `DBLP_PERSON_KEY_EQUAL` never
+ * fire, and the homonym features are neither read nor scored nor kept in the decision (see
+ * [[PolicyVariant]]). Every other rule, weight, and threshold is unchanged; decisions report
+ * `er-v3`. `er-v2` stays reproducible only through the `ErV2` variant, for gold-set measurement.
  */
 object MatchPolicy:
 
@@ -169,20 +173,25 @@ object MatchPolicy:
       c.leftSource == c.rightSource &&
       supplementary.get(SupplementaryFeatures.DistinctPositions).exists(_ > 0.0)
 
+  // A rule the `variant` disables never fires and the features it treats as absent are not read.
+  // The default `Standard` (`er-v3`) disables both DBLP homonym rules; only `ErV2` enables them.
   /** Deterministic bibliographic rules over the candidate's features, sources, and `sfx-v3`. */
   def deterministic(
       c: MatchCandidate,
-      supplementary: Map[String, Double]
+      supplementary: Map[String, Double],
+      variant: PolicyVariant = PolicyVariant.Standard
   ): Option[DeterministicFinding] =
-    val f        = c.features
+    val f        = variant.present(c.features)
     val bothDblp = c.leftSource == SourceType.Dblp && c.rightSource == SourceType.Dblp
+    val distinct = variant.allows(Rules.DblpHomonymDistinct) && on(f, R.HomonymConflict)
+    val personEq = variant.allows(Rules.DblpPersonKeyEqual) && on(f, R.HomonymPresent)
     c.entityType match
       case MatchEntityType.AuthorMention =>
         if sameWorkDistinctPositions(c, supplementary) then
           Some(DeterministicFinding(false, Rules.SameWork))
-        else if bothDblp && on(f, R.HomonymConflict) then
+        else if bothDblp && distinct then
           Some(DeterministicFinding(false, Rules.DblpHomonymDistinct))
-        else if bothDblp && on(f, R.HomonymPresent) && on(f, R.SurnameExact) &&
+        else if bothDblp && personEq && on(f, R.SurnameExact) &&
           f.getOrElse(R.NameTokenJaccard, 0.0) == 1.0
         then Some(DeterministicFinding(true, Rules.DblpPersonKeyEqual))
         else None
@@ -314,6 +323,19 @@ object MatchPolicy:
       cfg: EntityResolutionConfig,
       ctx: DecisionContext
   ): Either[String, PolicyDecision] =
+    decideAs(candidate, supplementary, cfg, ctx, PolicyVariant.Standard)
+
+  // `PolicyVariant.Standard` (`er-v3`) is `decide` itself. The candidate is validated in full and
+  // never changed; a variant only changes which rules may fire, which features are read and
+  // scored, and the decision's `policyVersion`. Only the gold-set redecide path selects `ErV2`.
+  /** [[decide]] under a named [[PolicyVariant]]. */
+  private[entityresolution] def decideAs(
+      candidate: MatchCandidate,
+      supplementary: Map[String, Double],
+      cfg: EntityResolutionConfig,
+      ctx: DecisionContext,
+      variant: PolicyVariant
+  ): Either[String, PolicyDecision] =
     for
       _ <- checkConfig(cfg)
       _ <- Option(candidate).toRight("null candidate").map(_ => ())
@@ -333,8 +355,8 @@ object MatchPolicy:
         .validate(FeatureCatalog.Supplementary, supp, allowSubset = true)
         .left
         .map(e => s"candidate ${candidate.candidateId}: $e")
-      score = ScoringPolicy.score(candidate.entityType, candidate.features, supp)
-      decision <- decideScored(candidate, supp, score, cfg, ctx)
+      score = variant.score(candidate.entityType, candidate.features, supp)
+      decision <- decideScored(candidate, supp, score, cfg, ctx, variant)
     yield decision
 
   /** Exact-ID evidence of a candidate: its features plus the supplementary indicators. */
@@ -347,17 +369,18 @@ object MatchPolicy:
       supplementary: Map[String, Double],
       score: Score,
       cfg: EntityResolutionConfig,
-      ctx: DecisionContext
+      ctx: DecisionContext,
+      variant: PolicyVariant = PolicyVariant.Standard
   ): Either[String, PolicyDecision] =
     for
       _    <- checkConfig(cfg)
       band <- cfg.scoreBand(score.value)
     yield
       val exact    = exactEvidence(candidate, supplementary)
-      val det      = deterministic(candidate, supplementary)
+      val det      = deterministic(candidate, supplementary, variant)
       val c        = classify(exact, det, band, evidenceUsable(candidate))
       val features =
-        candidate.features ++ supplementary ++
+        variant.present(candidate.features) ++ supplementary ++
           Map(ScoreFeature -> score.value, LogitFeature -> score.logit)
       val decision = MatchDecision(
         schemaVersion = RecordKind.MatchDecision.current,
@@ -376,7 +399,7 @@ object MatchPolicy:
           snapshot = candidate.provenance.snapshot,
           sourceRecordId = candidate.candidateId,
           runId = ctx.runId,
-          policyVersion = Some(cfg.policyVersion),
+          policyVersion = Some(variant.recorded(cfg.policyVersion)),
           contentHash = None,
           schemaVersion = RecordKind.MatchDecision.current
         )

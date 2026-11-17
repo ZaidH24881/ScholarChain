@@ -45,7 +45,19 @@ Invariants:
 
 ## Definition of done
 
-`sbt check` is the repository definition of done. It runs format checking, compilation, tests, and contract tests that need no AWS access, then updates the test marker `.claude/.last-test-run` only after tests pass. An agent that changed source may not report `STATUS: COMPLETE` until `sbt check` has passed after its last source change. The Stop hook enforces this. An agent must never report a command as successful unless it saw the successful output.
+`sbt check` is the repository definition of done. It is the alias `;scalafmtCheckAll ;scalafmtSbtCheck ;verifyLedger ;verifyJdkGuard ;Test/compile ;markTestRun` in `build.sbt`, and runs, in order:
+
+1. `scalafmtCheckAll` and `scalafmtSbtCheck`: format checks of all sources and build files.
+2. `verifyLedger`: no dynamic or unpinned dependency version; the mirrors of `project/Versions.scala` in `project/build.properties`, `.scalafmt.conf`, and `docker/services/Dockerfile` agree with it; the running sbt and Scala versions match it; and no classpath resolves a `scala-library` newer than the ledger ceiling.
+3. `verifyJdkGuard`: a self-test of the JDK guard predicate, which accepts only Java specification version 17 (the EMR runtime). Separately, the guard refuses to load the build at all on any other JDK, so every sbt task needs JDK 17.
+4. `Test/compile`: compiles main and test sources of every project.
+5. `markTestRun`: runs every aggregated test task (unit, contract, and adversarial tests; tests tagged `AwsLive` are excluded, so no AWS access is needed), then writes the test marker `.claude/.last-test-run` only after all of them pass.
+
+`sbt markTestRun` run on its own also writes the marker after all aggregated tests pass, without the format checks, `verifyLedger`, and `verifyJdkGuard` (the load-time JDK 17 guard still applies). A fresh marker therefore shows that the tests passed, not that every `sbt check` step passed (evidence: `markTestRun` in `build.sbt`; `docs/agent-runs/phase-05/work-order-49-report.md`, finding 5).
+
+Standing sbt practice (evidence: `docs/agent-runs/phase-05/rulings-04.md`, items 3 and 6): agents run narrow sbt tasks only, such as one module's tests; the orchestrator runs the full `sbt check` alone; and one sbt process runs at a time. This is a working practice, not a hook rule. The only related hook behavior is that the stop hook never starts `sbt check` while another sbt is running (see `verify-tests-ran.sh` in `docs/agents.md`).
+
+An agent that changed source may not report `STATUS: COMPLETE` until `sbt check` has passed after its last source change. The Stop hook enforces this. Under the standing practice, such an agent runs narrow sbt tasks and reports `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` for the full `sbt check`, as its role file says. An agent must never report a command as successful unless it saw the successful output.
 
 A subagent's report reaches the orchestrator before its SubagentStop hook runs, so a stop-hook refusal can arrive after a false `STATUS: COMPLETE` (evidence: `docs/agent-runs/phase-02/work-order-05-probe-result.md`, `docs/agent-runs/phase-02/work-order-06-probe-result.md`). Before accepting `STATUS: COMPLETE` from any agent that changed source or build files, the orchestrator confirms `.claude/.last-test-run` is newer than every changed file, or runs `sbt check` itself. Otherwise the result is treated as `FAILED` and routed back to the owner. Source or build files are those the stop hook records: `*.scala`, `*.sc`, `*.sbt`, `*.java`, `build.sbt`, `project/**`, `modules/**`, `tests/**`, `prompts/**`, and `.scalafmt.conf`. The main-session Stop hook also refuses once when any agent's recorded source change in the session is not covered by a passing `sbt check` (see `docs/agents.md`).
 

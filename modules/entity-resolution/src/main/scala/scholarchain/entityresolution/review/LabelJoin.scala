@@ -2,6 +2,7 @@ package scholarchain.entityresolution.review
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
+import scholarchain.core.StableHash
 
 /** A parsed TSV: header and rows, every row the header's width. */
 final case class Tsv(header: Vector[String], rows: Vector[Vector[String]]):
@@ -29,7 +30,15 @@ object Tsv:
  *   - a `pair_id` of the copy that is not in the queue (unknown);
  *   - a `pair_id` of the queue that is not in the copy (missing);
  *   - any change to an evidence cell, that is, any copy cell other than `label` and `notes`;
- *   - a label other than empty, `same`, `different`, or `unsure`.
+ *   - a label other than empty, `same`, `different`, or `unsure`;
+ *   - a full queue whose content hash is not the provenance `queueSha256`;
+ *   - a copy that, with its `label` and `notes` cells cleared, does not hash to `labelingSha256`.
+ *
+ * The checksums (work order 24, finding 3) bind the join to the frozen files.
+ *
+ * A queue regenerated or edited after the freeze is refused.
+ *
+ * So is any byte change to the copy other than in its label and notes cells.
  *
  * The result is the full queue, in its own row order, with `label` and `notes` from the copy.
  *
@@ -97,7 +106,73 @@ object LabelJoin:
 
     ReviewQueue.render(rows)
 
-  def join(fullText: String, labelledText: String): Either[String, String] =
+  /** The recorded checksums of a queue version, from its provenance JSON. */
+  final case class Checksums(queueSha256: String, labelingSha256: String)
+
+  def checksums(provenanceText: String): Either[String, Checksums] =
+    def field(js: ujson.Value, k: String): Either[String, String] =
+      js.objOpt
+        .flatMap(_.get(k))
+        .collect { case ujson.Str(v) if StableHash.isContentHash(v) => v }
+        .toRight(s"the provenance has no valid $k")
+    val parsed =
+      try Right(ujson.read(provenanceText))
+      catch case scala.util.control.NonFatal(e) => Left(s"unreadable provenance: ${e.getMessage}")
+    for
+      js <- parsed
+      q  <- field(js, "queueSha256")
+      l  <- field(js, "labelingSha256")
+    yield Checksums(q, l)
+
+  /**
+   * The labelling copy with every `label` and `notes` cell emptied and every other byte kept.
+   *
+   * That is the unlabelled copy as generated, when nothing else was changed.
+   *
+   * The header line is kept; only data lines are cleared.
+   *
+   * Line structure, including blank lines and the final newline, is kept.
+   *
+   * So any other change still alters the hash.
+   */
+  def clearedLabels(labelledText: String): String =
+    val lines = labelledText.split("\n", -1).toVector
+    val head  = lines.headOption.getOrElse("").split("\t", -1).toVector
+    val li    = head.indexOf(ReviewQueue.LabelColumn)
+    val ni    = head.indexOf(ReviewQueue.NotesColumn)
+
+    def clear(line: String): String =
+      if line.isEmpty then line
+      else
+        val cells = line.split("\t", -1).toVector
+        cells.zipWithIndex.map((c, i) => if i == li || i == ni then "" else c).mkString("\t")
+    (lines.take(1) ++ lines.drop(1).map(clear)).mkString("\n")
+
+  /** Verify the full queue and the cleared labelling copy against the recorded checksums. */
+  def verifyChecksums(
+      fullText: String,
+      labelledText: String,
+      provenance: String
+  ): Either[String, Unit] =
+    checksums(provenance).flatMap { c =>
+      val q = StableHash.contentHash(fullText)
+      val l = StableHash.contentHash(clearedLabels(labelledText))
+      if q != c.queueSha256 then
+        Left(s"the full queue hashes to $q, not the provenance queueSha256 ${c.queueSha256}")
+      else if l != c.labelingSha256 then
+        Left(
+          s"the labelling copy without labels and notes hashes to $l, " +
+            s"not the provenance labelingSha256 ${c.labelingSha256}"
+        )
+      else Right(())
+    }
+
+  /**
+   * Verify, then merge.
+   *
+   * `provenance` is the queue version's provenance JSON, with `queueSha256` and `labelingSha256`.
+   */
+  def join(fullText: String, labelledText: String, provenance: String): Either[String, String] =
     for
       full     <- Tsv.parse(fullText, "full queue")
       labelled <- Tsv.parse(labelledText, "labelling copy")
@@ -105,6 +180,7 @@ object LabelJoin:
       _        <- noLabels(fullText)
       _        <- checkIds(full, labelled)
       _        <- checkCells(full, labelled)
+      _        <- verifyChecksums(fullText, labelledText, provenance)
     yield merge(full, labelled)
 
 /**
@@ -112,10 +188,13 @@ object LabelJoin:
  *
  * {{{
  *   entityResolution/runMain scholarchain.entityresolution.review.LabelJoinMain \
- *     --queue <full queue TSV> --labelled <labelled copy TSV> --out <new file>
+ *     --queue <full queue TSV> --labelled <labelled copy TSV> \
+ *     --provenance <queue provenance JSON> --out <new file>
  * }}}
  *
- * The output file must not exist yet; the two inputs are never written.
+ * The provenance gives the checksums the two inputs are verified against before the join.
+ *
+ * The output file must not exist yet; the inputs are never written.
  */
 object LabelJoinMain:
   def main(args: Array[String]): Unit =
@@ -128,11 +207,13 @@ object LabelJoinMain:
     val result = for
       q   <- value("--queue")
       l   <- value("--labelled")
+      p   <- value("--provenance")
       o   <- value("--out")
       _   <- Either.cond(!Files.exists(Paths.get(o)), (), s"$o exists; refusing to overwrite it")
       qt  <- read(Paths.get(q))
       lt  <- read(Paths.get(l))
-      out <- LabelJoin.join(qt, lt)
+      pt  <- read(Paths.get(p))
+      out <- LabelJoin.join(qt, lt, pt)
     yield
       Files.write(Paths.get(o), out.getBytes(StandardCharsets.UTF_8))
       out

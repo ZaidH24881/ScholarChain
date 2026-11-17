@@ -6,6 +6,17 @@
 # Exit 0 = allow, exit 2 = block with an actionable message on stderr.
 set -u
 
+# Fail closed: Claude Code runs the tool call on any exit code other than 2, so an internal
+# error (for example an unbound variable under set -u) must become a deny.
+guard_exit() {
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+    echo "ScholarChain policy BLOCKED this action: guard-paths.sh stopped with an internal error (exit $rc), so it fails closed. Report the call to factory-engineer." >&2
+    exit 2
+  fi
+}
+trap guard_exit EXIT
+
 . "$(dirname "$0")/lib-policy.sh"
 sc_require_json_tool
 

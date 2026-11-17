@@ -1,0 +1,1495 @@
+diff --git a/.claude/agents/build-engineer.md b/.claude/agents/build-engineer.md
+index 9f175b4..9561ece 100644
+--- a/.claude/agents/build-engineer.md
++++ b/.claude/agents/build-engineer.md
+@@ -32,7 +32,7 @@ You own the ScholarChain build: the executable policy that fixes language versio
+ 1. Read the work order, `CLAUDE.md`, and the current build files.
+ 2. Confirm every requested path is in your owned set. Route anything else.
+ 3. Make the smallest build change that satisfies the work order.
+-4. Run `sbt Test/compile`, then `sbt check`.
++4. Run `sbt Test/compile` and other narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report the version ledger delta, module dependency graph, and environment input surface.
+ 
+ ## Refusal boundaries
+@@ -67,3 +67,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: sbt check and code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/dataset-engineer.md b/.claude/agents/dataset-engineer.md
+index ac243eb..0d26c86 100644
+--- a/.claude/agents/dataset-engineer.md
++++ b/.claude/agents/dataset-engineer.md
+@@ -25,7 +25,7 @@ You own ScholarChain's dataset portfolio: what is ingested, under which license,
+ 1. Read the work order, `CLAUDE.md`, and the current manifest.
+ 2. Confirm every requested path is under `datasets/**`. Route anything else.
+ 3. Change the manifest, scripts, samples, or schema notes.
+-4. Run `bash -n` on every script. Manifest validation (`validate-manifest.sh` and `test-validate-manifest.sh`) is a human-run gate: the human runs those scripts outside Claude Code and their output is recorded under `docs/agent-runs/<phase>/`. Never run, `source`, or replicate those scripts (control rule 12). Run `sbt check` when source tests exist.
++4. Run `bash -n` on every script. Manifest validation (`validate-manifest.sh` and `test-validate-manifest.sh`) is a human-run gate: the human runs those scripts outside Claude Code and their output is recorded under `docs/agent-runs/<phase>/`. Never run, `source`, or replicate those scripts (control rule 12). When source tests exist, run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report changes, license status, and unresolved dataset questions.
+ 
+ ## Refusal boundaries
+@@ -58,3 +58,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: dataset validation tests and manifest review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/dependency-updater.md b/.claude/agents/dependency-updater.md
+index 05830a5..687da69 100644
+--- a/.claude/agents/dependency-updater.md
++++ b/.claude/agents/dependency-updater.md
+@@ -19,7 +19,7 @@ You keep ScholarChain's pinned versions current and safe without changing the bu
+ 2. Patch and minor bumps only. A major upgrade, or any bump with a breaking-change note, returns `BLOCKED-ON` with the human as owner.
+ 3. Never use floating, dynamic, or `latest` versions.
+ 4. Review release notes and advisories (read-only through `mcp__github`). Report known vulnerabilities before and after.
+-5. Run `sbt check` after every change and report observed results only.
++5. After every change, run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time. Report observed results only.
+ 6. Use `Edit`, not shell commands, to change the ledger so the ownership fence applies.
+ 
+ ## Procedure
+@@ -27,7 +27,7 @@ You keep ScholarChain's pinned versions current and safe without changing the bu
+ 1. Read the work order and the current ledger.
+ 2. Identify candidate bumps and classify each as patch, minor, or major.
+ 3. Edit the approved values.
+-4. Run `sbt check`.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report each bump with its old version, new version, classification, advisories, and test result.
+ 
+ ## Refusal boundaries
+@@ -58,3 +58,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: sbt check, vulnerability review, code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/domain-engineer.md b/.claude/agents/domain-engineer.md
+index 0a2e5af..eb46173 100644
+--- a/.claude/agents/domain-engineer.md
++++ b/.claude/agents/domain-engineer.md
+@@ -26,7 +26,7 @@ You own the shared ScholarChain data and wire contracts that every producer and
+ 1. Read the work order, `CLAUDE.md`, and the existing contracts.
+ 2. Confirm every requested path is under `modules/core/**`. Route anything else.
+ 3. Change the contract and add or update its tests.
+-4. Run `sbt check`.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report serialized samples, ID formulas, and schema versions.
+ 
+ ## Refusal boundaries
+@@ -62,3 +62,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: contract tests, sbt check, code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/entity-resolution-engineer.md b/.claude/agents/entity-resolution-engineer.md
+index 8b5d6d8..5442280 100644
+--- a/.claude/agents/entity-resolution-engineer.md
++++ b/.claude/agents/entity-resolution-engineer.md
+@@ -26,7 +26,7 @@ You own ScholarChain's identity decisions. An incorrect merge or split corrupts
+ 1. Read the work order, `CLAUDE.md`, and the `core` MatchDecision contracts.
+ 2. Confirm every requested path is under `modules/entity-resolution/**`. Route anything else.
+ 3. Implement the change with tests.
+-4. Run `sbt check` and the gold-set evaluation.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the gold-set evaluation; the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report policy version, thresholds, confusion matrix, unresolved rate, and representative errors.
+ 
+ ## Refusal boundaries
+@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: gold-set evaluation and match-policy review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/hadoop-engineer.md b/.claude/agents/hadoop-engineer.md
+index 574dc46..b499e4b 100644
+--- a/.claude/agents/hadoop-engineer.md
++++ b/.claude/agents/hadoop-engineer.md
+@@ -27,7 +27,7 @@ You own ScholarChain's first big-data stage: MapReduce jobs that turn raw public
+ 1. Read the work order, `CLAUDE.md`, and the `core` contracts you produce.
+ 2. Confirm every requested path is under `modules/hadoop/**`. Route anything else.
+ 3. Implement the job with its key-value contract and tests.
+-4. Run `sbt check` and the local bounded job run.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the local bounded job run; the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report the job graph, key-value contracts, counters, rejects, maximum team size, largest pair expansion, and largest blocking group.
+ 
+ ## Refusal boundaries
+@@ -61,3 +61,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: deterministic sample run and code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/rag-engineer.md b/.claude/agents/rag-engineer.md
+index e691172..813156e 100644
+--- a/.claude/agents/rag-engineer.md
++++ b/.claude/agents/rag-engineer.md
+@@ -28,7 +28,7 @@ You own ScholarChain's runtime reasoning pipeline: turning a user question into
+ 1. Read the work order, `CLAUDE.md`, and the `core` and `storage` port contracts.
+ 2. Confirm every requested path is under `modules/rag/**` or `prompts/**`. Route anything else.
+ 3. Implement the stage with fakes, schema validation, and tests.
+-4. Run `sbt check` and the benchmark-query suite named in the work order.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the benchmark-query suite named in the work order; the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report prompt and schema versions, allowed operations, verification rules, abstention behavior, and benchmark results.
+ 
+ ## Refusal boundaries
+@@ -63,3 +63,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: retrieval and groundedness evaluation, code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/service-engineer.md b/.claude/agents/service-engineer.md
+index de3e38f..1691140 100644
+--- a/.claude/agents/service-engineer.md
++++ b/.claude/agents/service-engineer.md
+@@ -26,7 +26,7 @@ You own ScholarChain's HTTP surface and the runtime composition that wires ports
+ 1. Read the work order, `CLAUDE.md`, and the REST contract in the spec.
+ 2. Confirm every requested path is under `modules/services/**`. Route anything else.
+ 3. Implement the route or composition change with tests.
+-4. Run `sbt check`.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`); the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report the route table, status-code mapping, timeout policy, and exact test counts.
+ 
+ ## Refusal boundaries
+@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: API tests, sbt check, code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/spark-engineer.md b/.claude/agents/spark-engineer.md
+index 1b3f7c2..e9f7aa6 100644
+--- a/.claude/agents/spark-engineer.md
++++ b/.claude/agents/spark-engineer.md
+@@ -27,7 +27,7 @@ You own ScholarChain's graph analytics: the distributed computations that answer
+ 1. Read the work order, `CLAUDE.md`, and the input contracts.
+ 2. Confirm every requested path is under `modules/spark/**`. Route anything else.
+ 3. Implement the change with hand-checkable tests.
+-4. Run `sbt check` and the local Spark integration test.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`) and the local Spark integration test; the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report stage DAGs, partitions, graph counts, metric distributions, and invariant failures.
+ 
+ ## Refusal boundaries
+@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: Spark tests, sample run, output invariants, code review
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/storage-engineer.md b/.claude/agents/storage-engineer.md
+index 40ceaf1..3c66fbe 100644
+--- a/.claude/agents/storage-engineer.md
++++ b/.claude/agents/storage-engineer.md
+@@ -27,7 +27,7 @@ You own how each ScholarChain data product reaches the AWS store designed for it
+ 1. Read the work order, `CLAUDE.md`, and the `core` contracts.
+ 2. Confirm every requested path is under `modules/storage/**`. Route anything else.
+ 3. Implement the adapter or loader with fakes and contract tests.
+-4. Run `sbt check`, plus the bounded integration suite only when the work order names the approved profile.
++4. Run narrow sbt tasks (for example one module's tests and `scalafmtCheckAll`), plus the bounded integration suite only when the work order names the approved profile; the orchestrator runs the full `sbt check`, one sbt at a time.
+ 5. Report schemas, keys, metadata fields, batch sizes, retry policy, idempotency strategy, and service limits.
+ 
+ ## Refusal boundaries
+@@ -61,3 +61,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: contract tests and bounded load test
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/agents/test-engineer.md b/.claude/agents/test-engineer.md
+index b0bfb9b..77f6051 100644
+--- a/.claude/agents/test-engineer.md
++++ b/.claude/agents/test-engineer.md
+@@ -27,7 +27,7 @@ Hooks deny your writes anywhere else, including `modules/**/src/test`, which bel
+ 
+ 1. Read the work order, `CLAUDE.md`, and the behavior under test.
+ 2. Write tests under `tests/**` for each required category.
+-3. Run `sbt check`, or the narrower test command the work order names, and capture the output.
++3. Run narrow sbt tasks (for example the test command the work order names and `scalafmtCheckAll`), and capture the output; the orchestrator runs the full `sbt check`, one sbt at a time.
+ 4. Map each failure to the owning agent using `docs/agents.md`.
+ 5. Report counts, failures, coverage by requirement, and residual risks.
+ 
+@@ -60,3 +60,5 @@ BLOCKED-ON OWNER:
+ BLOCKED-ON EVIDENCE:
+ NEXT GATE: owner repair, then rerun
+ ```
++
++After any change to source or build files (the set in control rule 11 of `docs/agents.md`), report `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` and the pending full `sbt check` as `BLOCKED-ON EVIDENCE`, instead of `COMPLETE`. The orchestrator runs the full `sbt check`, one sbt at a time (control rules 6 and 11).
+diff --git a/.claude/hooks/guard-dangerous.sh b/.claude/hooks/guard-dangerous.sh
+index bff2417..0a604b2 100755
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -37,6 +37,18 @@
+ # Exit 0 = allow, exit 2 = block with an actionable message on stderr.
+ set -u
+ 
++# Fail closed. Claude Code treats any exit code other than 2 as a non-blocking error and
++# runs the command, so an internal error (for example an unbound variable under set -u,
++# which exits 1) would allow it. Every exit other than 0 (allow) or 2 (deny) becomes a deny.
++guard_exit() {
++  local rc=$?
++  if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
++    echo "ScholarChain policy BLOCKED this action: guard-dangerous.sh stopped with an internal error (exit $rc), so it fails closed. Report the command shape to factory-engineer." >&2
++    exit 2
++  fi
++}
++trap guard_exit EXIT
++
+ . "$(dirname "$0")/lib-policy.sh"
+ sc_require_json_tool
+ set -f   # never glob-expand tokens taken from the command
+@@ -91,7 +103,10 @@ normalize() {
+ NORM="$(normalize "$(printf '%s' "$CMD" | sed "${SED_SP[@]}")" ' ; ')"
+ NORM_JOIN="$(normalize "$(printf '%s' "$CMD" | sed "${SED_JOIN[@]}")" '')"
+ # Interpreter -c strings are inspected as their own commands: "bash -c x" -> "bash -c ; x".
+-NORM="$(printf '%s' "$NORM" | sed -E 's/(^|[ ;&|(\/])(bash|sh|zsh|dash|ksh|fish)( +-[-a-z]+)* +-[a-z]*c[a-z]* /& ; /g')"
++split_shell_c() {
++  printf '%s' "$1" | sed -E 's/(^|[ ;&|(\/])(bash|sh|zsh|dash|ksh|fish)( +-[-a-z]+)* +-[a-z]*c[a-z]* /& ; /g'
++}
++NORM="$(split_shell_c "$NORM")"
+ SHORT="$(printf '%s' "$CMD" | tr '\n' ' ' | cut -c1-240)"
+ 
+ block() {
+@@ -106,6 +121,407 @@ ROUTE_GIT="The human commits and pushes accepted phases. Agents never rewrite hi
+ # grep_n <ere>: match against both normalized variants (one per line).
+ grep_n() { printf ' %s \n %s \n' "$NORM" "$NORM_JOIN" | grep -Eq -- "$1"; }
+ 
++# --- zsh expansions that hide the program (raw-text scan) ----------------------------
++# Phase 5 work order 50. The checks further down split the normalized text, which has
++# lost its quoting, so they cannot see zsh forms that turn a word into another program or
++# run code while globbing. This scan reads the raw command with shell quoting (single and
++# double quotes, $'...', backslashes, here-documents, comments, command and process
++# substitution, and backquotes) and refuses:
++#   - a command word that begins with '=' (EQUALS expansion: '=git' becomes /usr/bin/git);
++#   - an unquoted '(' directly after word or glob text, which zsh reads as a glob
++#     qualifier list (*(e:'cmd':), *(+fn), foo(.)), unless the group holds an unquoted
++#     '|' or '(' (zsh never reads such a group as qualifiers); and '(#' (glob flags and
++#     (#q...)) everywhere. This also refuses function definitions 'f() {', array
++#     assignments 'a=(x y)', and zsh process substitution '=(cmd)';
++#   - glob or wildcard characters (* ? [ ] { } ^ <n-m>, and ~ or # after the first
++#     character) in a command word, including the word after a wrapper (env, command,
++#     exec, nice, time, timeout, xargs, nohup, noglob, find -exec), except the test
++#     commands '[' and '[['. A command word with glob grouping but no wildcard can match
++#     only an existing path of the same literal name, so it is refused when that path
++#     exists in the working or project directory, or when the command changes directory;
++#   - ${(flags)...}, ${~...}, $~..., setopt, unsetopt, emulate, and any word that names
++#     the GLOB_SUBST option, which turn variable values into glob patterns or code.
++# It recurses into command substitutions, backquotes, process substitutions, every word
++# after a shell or eval in the same simple command (so -c strings are scanned as
++# commands), the joined arguments of eval, and here-document bodies read by a shell.
++# Bodies of other here-documents are scanned for substitutions when the delimiter is
++# unquoted and skipped when it is quoted (they are data). The scan only ever refuses;
++# any failure of the scan is a refusal.
++read -r -d '' ZSCAN_AWK <<'AWK'
++BEGIN {
++  UNTERM = "The command has an unterminated quote or backquote, so its words cannot be inspected."
++  UNBAL = "The command has an unbalanced parenthesis or brace, so its words cannot be inspected."
++  PFLAG = "zsh parameter flags ${(...)} and the forms ${~...} and $~... can evaluate or glob a variable value, which policy cannot inspect."
++  PH = "\001"
++  m = split("bash sh zsh dash ksh fish csh tcsh eval", a, " "); for (k = 1; k <= m; k++) SHELLS[a[k]] = 1
++  m = split("then do else elif if while until ! { } time nohup command builtin exec noglob nocorrect - coproc", a, " "); for (k = 1; k <= m; k++) PRE[a[k]] = 1
++  m = split("env nice timeout xargs stdbuf sudo doas", a, " "); for (k = 1; k <= m; k++) WRAP[a[k]] = 1
++  m = split("-u -C -S -P -n -s -k -I -L -E -d -a --unset --chdir --signal --kill-after --adjustment", a, " "); for (k = 1; k <= m; k++) VALFLAG[a[k]] = 1
++  m = split("setopt unsetopt emulate", a, " "); for (k = 1; k <= m; k++) ZOPT[a[k]] = 1
++}
++{ S = (NR == 1) ? $0 : S "\n" $0 }
++END {
++  if (scan(S, 1)) { gsub(/[\n\t]/, " ", REASON); print "DENY " REASON }
++  exit 0
++}
++function deny(r) { REASON = r; return 1 }
++function sq_end(s, i,    j) { j = index(substr(s, i + 1), "'"); return j ? i + j : 0 }
++function ansi_end(s, i, n,    j, c) {
++  j = i + 1
++  while (j <= n) { c = substr(s, j, 1); if (c == "\\") { j += 2; continue }; if (c == "'") return j; j++ }
++  return 0
++}
++function bt_end(s, i, n,    j, c) {
++  j = i + 1
++  while (j <= n) { c = substr(s, j, 1); if (c == "\\") { j += 2; continue }; if (c == "`") return j; j++ }
++  return 0
++}
++function dq_end(s, i, n,    j, c, k) {
++  j = i + 1
++  while (j <= n) {
++    c = substr(s, j, 1)
++    if (c == "\\") { j += 2; continue }
++    if (c == "\"") return j
++    if (c == "`") { k = bt_end(s, j, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "$" && substr(s, j + 1, 1) == "(") { k = paren_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "$" && substr(s, j + 1, 1) == "{") { k = brace_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
++    j++
++  }
++  return 0
++}
++function paren_end(s, i, n,    j, c, k, dep) {
++  dep = 1; j = i + 1
++  while (j <= n) {
++    c = substr(s, j, 1)
++    if (c == "\\") { j += 2; continue }
++    if (c == "$" && substr(s, j + 1, 1) == "'") { k = ansi_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "'") { k = sq_end(s, j); if (!k) return 0; j = k + 1; continue }
++    if (c == "\"") { k = dq_end(s, j, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "`") { k = bt_end(s, j, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "(") dep++
++    else if (c == ")") { dep--; if (dep == 0) return j }
++    j++
++  }
++  return 0
++}
++function brace_end(s, i, n,    j, c, k, dep) {
++  dep = 1; j = i + 1
++  while (j <= n) {
++    c = substr(s, j, 1)
++    if (c == "\\") { j += 2; continue }
++    if (c == "$" && substr(s, j + 1, 1) == "'") { k = ansi_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "'") { k = sq_end(s, j); if (!k) return 0; j = k + 1; continue }
++    if (c == "\"") { k = dq_end(s, j, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "`") { k = bt_end(s, j, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "$" && substr(s, j + 1, 1) == "(") { k = paren_end(s, j + 1, n); if (!k) return 0; j = k + 1; continue }
++    if (c == "{") dep++
++    else if (c == "}") { dep--; if (dep == 0) return j }
++    j++
++  }
++  return 0
++}
++function dq_unescape(t,    n, j, c, nx, o) {
++  n = length(t); o = ""
++  for (j = 1; j <= n; j++) {
++    c = substr(t, j, 1)
++    if (c == "\\" && j < n) {
++      nx = substr(t, j + 1, 1)
++      if (nx == "$" || nx == "`" || nx == "\"" || nx == "\\") { o = o nx; j++; continue }
++      if (nx == "\n") { j++; continue }
++    }
++    o = o c
++  }
++  return o
++}
++function bt_unescape(t,    n, j, c, nx, o) {
++  n = length(t); o = ""
++  for (j = 1; j <= n; j++) {
++    c = substr(t, j, 1)
++    if (c == "\\" && j < n) {
++      nx = substr(t, j + 1, 1)
++      if (nx == "$" || nx == "`" || nx == "\\") { o = o nx; j++; continue }
++    }
++    o = o c
++  }
++  return o
++}
++# grp_safe <group text>: 1 when the group holds an unquoted '|' or a bare '(' at its top
++# level, so zsh never reads it as a glob qualifier list.
++function grp_safe(t,    n, j, c, k, dep, pc) {
++  n = length(t); j = 1; dep = 0; pc = ""
++  while (j <= n) {
++    c = substr(t, j, 1)
++    if (c == "\\") { j += 2; pc = "x"; continue }
++    if (c == "'") { k = sq_end(t, j); if (!k) return 0; j = k + 1; pc = "x"; continue }
++    if (c == "\"") { k = dq_end(t, j, n); if (!k) return 0; j = k + 1; pc = "x"; continue }
++    if (c == "`") { k = bt_end(t, j, n); if (!k) return 0; j = k + 1; pc = "x"; continue }
++    if (c == "(") { if (dep == 0 && pc != "$" && pc != "<" && pc != ">" && pc != "=") return 1; dep++ }
++    else if (c == ")") dep--
++    else if (c == "|" && dep == 0) return 1
++    pc = c; j++
++  }
++  return 0
++}
++# grp_wild <group text>: 1 when the group holds an unquoted wildcard or alternation.
++function grp_wild(t,    n, j, c, k) {
++  n = length(t); j = 1
++  while (j <= n) {
++    c = substr(t, j, 1)
++    if (c == "\\") { j += 2; continue }
++    if (c == "'") { k = sq_end(t, j); if (!k) return 1; j = k + 1; continue }
++    if (c == "\"") { k = dq_end(t, j, n); if (!k) return 1; j = k + 1; continue }
++    if (index("*?[]{}^|~#<", c)) return 1
++    j++
++  }
++  return 0
++}
++# scan_text <text> <depth>: double-quoted text, unquoted here-document bodies, and glob
++# groups. Only substitutions run code there, so each one is scanned as a command.
++function scan_text(t, d,    n, j, c, k, u) {
++  n = length(t); j = 1
++  while (j <= n) {
++    c = substr(t, j, 1)
++    if (c == "\\") { j += 2; continue }
++    if (c == "`") {
++      k = bt_end(t, j, n); if (!k) return deny(UNTERM)
++      if (scan(bt_unescape(substr(t, j + 1, k - j - 1)), d + 1)) return 1
++      j = k + 1; continue
++    }
++    if (c == "$" && substr(t, j + 1, 1) == "(") {
++      k = paren_end(t, j + 1, n); if (!k) return deny(UNBAL)
++      if (scan(substr(t, j + 2, k - j - 2), d + 1)) return 1
++      j = k + 1; continue
++    }
++    if (c == "$" && substr(t, j + 1, 1) == "{") {
++      k = brace_end(t, j + 1, n); if (!k) return deny(UNBAL)
++      u = substr(t, j + 2, k - j - 2)
++      if (u ~ /^[(~]/) return deny(PFLAG)
++      if (scan_text(u, d)) return 1
++      j = k + 1; continue
++    }
++    j++
++  }
++  return 0
++}
++function endcmd(d) {
++  if (EV[d] && EVT[d] != "" && scan(EVT[d], d + 1)) return 1
++  EXP[d] = 1; LF[d] = 0; SH[d] = 0; REDIR[d] = 0; EV[d] = 0; EVT[d] = ""; SER[d]++
++  return 0
++}
++# endword <depth>: judge the word just completed. EXP is 1 while the next word is the
++# command word, 2 while it follows a wrapper (flags, numbers, and option values are
++# skipped), and 0 for arguments.
++function endword(d,    t, g, gr, b, h, lw, lit) {
++  if (!INW[d]) return 0
++  t = WT[d]; g = WG[d]; gr = WGRP[d]
++  if (WB[d] && t != "{" && t != "}" && t != "{}") g = 1
++  INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0
++  lw = tolower(t); gsub(/_/, "", lw)
++  if (index(lw, "globsubst")) return deny("The word '" t "' names the zsh GLOB_SUBST option, which turns variable values into glob patterns that can run code.")
++  if (REDIR[d]) { REDIR[d] = 0; return 0 }
++  if (SH[d] && scan(t, d + 1)) return 1
++  if (EV[d]) EVT[d] = EVT[d] " " t
++  b = t; sub(/.*\//, "", b); b = tolower(b)
++  if (b in SHELLS) {
++    SH[d] = 1
++    for (h = 1; h <= NH[d]; h++) if (HSER[d, h] == SER[d]) HSH[d, h] = 1
++  }
++  if (EXP[d] == 0) {
++    if (t == "-exec" || t == "-execdir" || t == "-ok" || t == "-okdir") EXP[d] = 1
++    return 0
++  }
++  if (t ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) { LF[d] = 0; return 0 }
++  if (t == "[" || t == "[[") { EXP[d] = 0; return 0 }
++  if (substr(t, 1, 1) == "=" && t ~ /[^=]/) return deny("The command word '" t "' begins with '=', which zsh replaces with the path of a program (EQUALS expansion), so the program cannot be checked.")
++  if (g) return deny("The command word '" t "' contains glob or wildcard characters, so the program it runs cannot be checked.")
++  if (EXP[d] == 2) {
++    if (substr(t, 1, 1) == "-") { LF[d] = (t in VALFLAG); return 0 }
++    if (t ~ /^[0-9][0-9.]*[smhd]?$/) { LF[d] = 0; return 0 }
++    if (LF[d]) { LF[d] = 0; return 0 }
++  } else {
++    if (b in PRE) return 0
++    if (b in WRAP) { EXP[d] = 2; LF[d] = 0; return 0 }
++    if (substr(t, 1, 1) == "-") { EXP[d] = 2; LF[d] = (t in VALFLAG); return 0 }
++  }
++  if (b in ZOPT) return deny("'" t "' changes zsh options (for example GLOB_SUBST), which can make later words run code.")
++  EXP[d] = 0
++  if (b == "eval") EV[d] = 1
++  if (gr) {
++    lit = t; gsub(/[()"'\\]/, "", lit)
++    if (lit == "" || index(lit, "\n")) return deny("The command word '" t "' uses zsh glob grouping, so the program it runs cannot be checked.")
++    print "GROUP " lit
++  }
++  return 0
++}
++# scan <text> <depth>: one shell command list. Returns 1 (with REASON) to refuse.
++function scan(s, d,    n, i, c, k, t, h, e, line, cc, body, delim, hq, hs, nx) {
++  if (d > 12) return deny("The command nests shells, substitutions, or here-documents too deeply to inspect.")
++  n = length(s); i = 1
++  INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0; NH[d] = 0; SER[d] = 0; PB[d] = 1
++  EXP[d] = 1; LF[d] = 0; SH[d] = 0; REDIR[d] = 0; EV[d] = 0; EVT[d] = ""
++  while (i <= n) {
++    c = substr(s, i, 1)
++    if (c == "\\") {
++      nx = substr(s, i + 1, 1)
++      if (nx != "\n") { WT[d] = WT[d] nx; INW[d] = 1; PB[d] = 0 }
++      i += 2; continue
++    }
++    if (c == " " || c == "\t") { if (endword(d)) return 1; PB[d] = 1; i++; continue }
++    if (c == "\n") {
++      if (endword(d) || endcmd(d)) return 1
++      i++
++      for (h = 1; h <= NH[d]; h++) {
++        body = ""
++        while (i <= n) {
++          e = index(substr(s, i), "\n")
++          line = e ? substr(s, i, e - 1) : substr(s, i)
++          i = e ? i + e : n + 1
++          cc = line; if (HS[d, h]) sub(/^\t+/, "", cc)
++          if (cc == HD[d, h]) break
++          body = body line "\n"
++        }
++        if (HSH[d, h]) { if (scan(body, d + 1)) return 1 }
++        else if (!HQ[d, h]) { if (scan_text(body, d)) return 1 }
++      }
++      NH[d] = 0; PB[d] = 1
++      continue
++    }
++    if (c == "#" && !INW[d] && PB[d]) { e = index(substr(s, i), "\n"); i = e ? i + e - 1 : n + 1; continue }
++    if (c == ";" || c == "|") { if (endword(d) || endcmd(d)) return 1; PB[d] = 1; i++; continue }
++    if (c == "&") {
++      if (substr(s, i + 1, 1) == ">") {
++        if (endword(d)) return 1
++        i += 2; if (substr(s, i, 1) == ">") i++
++        REDIR[d] = 1; PB[d] = 1; continue
++      }
++      if (endword(d) || endcmd(d)) return 1
++      PB[d] = 1; i++; continue
++    }
++    if (c == "<" && match(substr(s, i), /^<[0-9]*-[0-9]*>/)) {
++      WT[d] = WT[d] substr(s, i, RLENGTH); WG[d] = 1; INW[d] = 1; PB[d] = 0; i += RLENGTH; continue
++    }
++    if ((c == "<" || c == ">") && substr(s, i + 1, 1) == "(") {
++      if (endword(d)) return 1
++      k = paren_end(s, i + 1, n); if (!k) return deny(UNBAL)
++      if (scan(substr(s, i + 2, k - i - 2), d + 1)) return 1
++      WT[d] = PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
++    }
++    if (c == "<" || c == ">") {
++      if (INW[d] && WT[d] ~ /^[0-9]+$/ && !WG[d]) { INW[d] = 0; WT[d] = "" }
++      else if (endword(d)) return 1
++      if (substr(s, i, 3) == "<<<") { REDIR[d] = 1; i += 3; PB[d] = 1; continue }
++      if (substr(s, i, 2) == "<<") {
++        i += 2; hs = 0
++        if (substr(s, i, 1) == "-") { hs = 1; i++ }
++        while (substr(s, i, 1) == " " || substr(s, i, 1) == "\t") i++
++        delim = ""; hq = 0
++        while (i <= n) {
++          cc = substr(s, i, 1)
++          if (index(" \t\n;&|<>()", cc)) break
++          if (cc == "'") { k = sq_end(s, i); if (!k) return deny(UNTERM); delim = delim substr(s, i + 1, k - i - 1); hq = 1; i = k + 1; continue }
++          if (cc == "\"") { k = dq_end(s, i, n); if (!k) return deny(UNTERM); delim = delim substr(s, i + 1, k - i - 1); hq = 1; i = k + 1; continue }
++          if (cc == "\\") { delim = delim substr(s, i + 1, 1); hq = 1; i += 2; continue }
++          delim = delim cc; i++
++        }
++        if (delim == "") return deny("A here-document has no delimiter, so its body cannot be located.")
++        h = ++NH[d]; HD[d, h] = delim; HQ[d, h] = hq; HS[d, h] = hs; HSH[d, h] = SH[d]; HSER[d, h] = SER[d]
++        PB[d] = 1; continue
++      }
++      i++
++      while (i <= n && index("<>&|", substr(s, i, 1))) i++
++      REDIR[d] = 1; PB[d] = 1; continue
++    }
++    if (c == "'") {
++      k = sq_end(s, i); if (!k) return deny(UNTERM)
++      WT[d] = WT[d] substr(s, i + 1, k - i - 1); INW[d] = 1; PB[d] = 0; i = k + 1; continue
++    }
++    if (c == "\"") {
++      k = dq_end(s, i, n); if (!k) return deny(UNTERM)
++      t = substr(s, i + 1, k - i - 1)
++      if (scan_text(t, d)) return 1
++      WT[d] = WT[d] dq_unescape(t); INW[d] = 1; PB[d] = 0; i = k + 1; continue
++    }
++    if (c == "`") {
++      k = bt_end(s, i, n); if (!k) return deny(UNTERM)
++      if (scan(bt_unescape(substr(s, i + 1, k - i - 1)), d + 1)) return 1
++      WT[d] = WT[d] PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
++    }
++    if (c == "$") {
++      nx = substr(s, i + 1, 1)
++      if (nx == "(") {
++        k = paren_end(s, i + 1, n); if (!k) return deny(UNBAL)
++        if (scan(substr(s, i + 2, k - i - 2), d + 1)) return 1
++        WT[d] = WT[d] PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
++      }
++      if (nx == "{") {
++        k = brace_end(s, i + 1, n); if (!k) return deny(UNBAL)
++        t = substr(s, i + 2, k - i - 2)
++        if (t ~ /^[(~]/) return deny(PFLAG)
++        if (scan_text(t, d)) return 1
++        WT[d] = WT[d] PH; INW[d] = 1; PB[d] = 0; i = k + 1; continue
++      }
++      if (nx == "'") {
++        k = ansi_end(s, i + 1, n); if (!k) return deny(UNTERM)
++        WT[d] = WT[d] substr(s, i + 2, k - i - 2); INW[d] = 1; PB[d] = 0; i = k + 1; continue
++      }
++      if (nx == "~") return deny(PFLAG)
++      WT[d] = WT[d] "$"; INW[d] = 1; PB[d] = 0; i++; continue
++    }
++    if (c == "(") {
++      if (substr(s, i + 1, 1) == "#") return deny("'(#' starts zsh glob flags or a (#q...) qualifier list, which can run code.")
++      k = paren_end(s, i, n); if (!k) return deny(UNBAL)
++      t = substr(s, i + 1, k - i - 1)
++      if (!INW[d] && PB[d] && EXP[d] >= 1 && !REDIR[d]) {
++        if (scan(t, d + 1)) return 1
++        PB[d] = 0; EXP[d] = 0; i = k + 1; continue
++      }
++      if (index(t, "(#")) return deny("'(#' starts zsh glob flags or a (#q...) qualifier list, which can run code.")
++      if (!grp_safe(t)) return deny("'(" t ")' directly after word or glob text is a zsh glob qualifier list (for example *(e:'cmd':) or *(+fn)), which can run code. A function definition 'f() {' and an array assignment 'a=(...)' have the same shape and are refused too.")
++      if (scan_text(t, d)) return 1
++      if (grp_wild(t)) WG[d] = 1
++      WT[d] = WT[d] "(" t ")"; WGRP[d] = 1; INW[d] = 1; PB[d] = 0; i = k + 1; continue
++    }
++    if (c == ")") {
++      INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0
++      EXP[d] = 1; LF[d] = 0; REDIR[d] = 0; PB[d] = 1; i++; continue
++    }
++    WT[d] = WT[d] c
++    if (c == "*" || c == "?" || c == "[" || c == "]" || c == "^") WG[d] = 1
++    else if (c == "{" || c == "}") WB[d] = 1
++    else if ((c == "~" || c == "#") && INW[d]) WG[d] = 1
++    INW[d] = 1; PB[d] = 0; i++
++  }
++  if (endword(d) || endcmd(d)) return 1
++  return 0
++}
++AWK
++ROUTE_ZSH="Write every command word literally (no glob or wildcard characters and no leading '='), keep parentheses that are data inside quotes, and do not use zsh glob qualifiers, glob flags, parameter flags, or option changes. Known limitation 10 in docs/agents.md lists what this check covers."
++ZSCAN_OUT="$(printf '%s' "$CMD" | awk "$ZSCAN_AWK")" \
++  || block "The zsh expansion scan of the command failed, so the command cannot be inspected." "$ROUTE_ZSH"
++while IFS= read -r ZL; do
++  [ -n "$ZL" ] || continue
++  case "$ZL" in
++    'DENY '*) block "${ZL#DENY }" "$ROUTE_ZSH" ;;
++    'GROUP '*)
++      ZW="${ZL#GROUP }"
++      case "$ZW" in *'$'*|*"$SEP"*)
++        block "The command word '$ZW' combines zsh glob grouping with an expansion, so the program it runs cannot be checked." "$ROUTE_ZSH" ;;
++      esac
++      if grep_n '(^|[ ;&|(])(cd|pushd|popd)( |$)'; then
++        block "The command word '$ZW' uses zsh glob grouping in a command that changes directory, so the program it runs cannot be checked." "$ROUTE_ZSH"
++      fi
++      for ZB in "$CWD" "$SC_PROJECT_DIR"; do
++        case "$ZW" in /*) ZP="$ZW" ;; *) ZP="${ZB%/}/$ZW" ;; esac
++        if [ -e "$ZP" ] || [ -L "$ZP" ]; then
++          block "The command word '$ZW' uses zsh glob grouping that matches the existing path '$ZP', so the program it runs cannot be checked." "$ROUTE_ZSH"
++        fi
++      done ;;
++    *) block "The zsh expansion scan returned unexpected output, so the command cannot be inspected." "$ROUTE_ZSH" ;;
++  esac
++done <<EOF
++$ZSCAN_OUT
++EOF
++
+ # --- Reviewer fence --------------------------------------------------------------
+ if [ "$WRITER" = "code-reviewer" ]; then
+   block "code-reviewer has no shell authority." "Ask the orchestrator for test-engineer output. Report findings with their owners instead."
+@@ -170,13 +586,90 @@ split_segs() {
+   # word that starts with a command substitution, for example $(dirname x)/run.
+   printf '%s' "$1" | sed -E "s/\)([^ ;&|()])/)$CONTM\1/g" | tr ';|&()' '\n\n\n\n\n'
+ }
+-SEGS="$(split_segs "$NORM")"
+-if [ "$NORM_JOIN" != "$NORM" ]; then
++# plain_search_parens <command> : the Phase 5 '(' false positive. split_segs treats every
++# '(' and ')' as a command boundary, even inside quotes, so the word after a quoted '('
++# in a search pattern was judged as a program path. When the raw command is one plain
++# rg or grep command, print it with every '(' and ')' inside quotes replaced by a space
++# and return 0; only command splitting then uses that text. Plain means all of:
++#   - at most 4096 bytes of printable ASCII (no newline, tab, control character,
++#     Unicode quote-like, Unicode space, or zero-width character);
++#   - it starts with the literal word 'rg ' or 'grep ' (no assignment, wrapper, or path);
++#   - unquoted text uses only letters, digits, space, and - _ . / : , = + @ %;
++#   - single-quoted text may hold any printable character except ' ` $ and backslash;
++#   - double-quoted text may hold any printable character except " ` $ ! and backslash;
++#   - every quote is closed, and at least one '(' or ')' is inside quotes.
++# bash and zsh parse such text as one simple command with literal arguments: no
++# separator, pipe, redirect, subshell, substitution, expansion, glob, brace, tilde,
++# comment, here-document, here-string, history expansion, or escape. Anything else
++# returns 1 and the command is split exactly as before. Every other check still runs on
++# NORM and NORM_JOIN unchanged, so this changes only where commands are split.
++plain_search_parens() {
++  local s="$1" n i=0 ch q="" out="" hit=0
++  n=${#s}
++  [ "$n" -le 4096 ] || return 1
++  case "$s" in *[!\ -~]*) return 1 ;; esac
++  case "$s" in 'rg '*|'grep '*) ;; *) return 1 ;; esac
++  case "$s" in *'('*|*')'*) ;; *) return 1 ;; esac
++  while [ "$i" -lt "$n" ]; do
++    ch="${s:$i:1}"
++    case "$q" in
++      "'")
++        case "$ch" in
++          "'") q="" ;;
++          '`'|'$'|'\') return 1 ;;
++          '('|')') ch=' '; hit=1 ;;
++        esac ;;
++      '"')
++        case "$ch" in
++          '"') q="" ;;
++          '`'|'$'|'!'|'\') return 1 ;;
++          '('|')') ch=' '; hit=1 ;;
++        esac ;;
++      *)
++        case "$ch" in
++          "'"|'"') q="$ch" ;;
++          [a-zA-Z0-9]|' '|'-'|'_'|'.'|'/'|':'|','|'='|'+'|'@'|'%') ;;
++          *) return 1 ;;
++        esac ;;
++    esac
++    out="$out$ch"
++    i=$((i+1))
++  done
++  [ -z "$q" ] && [ "$hit" = 1 ] || return 1
++  printf '%s' "$out"
++}
++SEG_SRC="$CMD"; SEG_NORM="$NORM"; SEG_JOIN="$NORM_JOIN"
++if PS_CMD="$(plain_search_parens "$CMD")"; then
++  SEG_SRC="$PS_CMD"
++  SEG_NORM="$(split_shell_c "$(normalize "$PS_CMD" ' ; ')")"
++  SEG_JOIN="$SEG_NORM"   # printable ASCII without backticks: both variants are equal
++fi
++SEGS="$(split_segs "$SEG_NORM")"
++if [ "$SEG_JOIN" != "$SEG_NORM" ]; then
+   # Inspect the JOIN variant too. The marker line resets the tracked working directory.
+   SEGS="$SEGS
+ $SEP
+-$(split_segs "$NORM_JOIN")"
++$(split_segs "$SEG_JOIN")"
+ fi
++# bash and zsh end a command at an unquoted newline, but normalize joins lines with a
++# space. For a multi-line command, the lines are also inspected as separate commands
++# (newline -> ';'). These segments are added to the ones above, never substituted, so a
++# newline inside quotes, a line continuation, or a here-document body can only add
++# checks (and false positives), never remove one.
++NL='
++'
++case "$SEG_SRC" in
++  *"$NL"*)
++    NLV="$(printf '%s' "$SEG_SRC" | sed "${SED_SP[@]}")"
++    NLV="$(split_shell_c "$(normalize "${NLV//$NL/ ; }" ' ; ')")"
++    NLJ="$(printf '%s' "$SEG_SRC" | sed "${SED_JOIN[@]}")"
++    NLJ="$(normalize "${NLJ//$NL/ ; }" '')"
++    SEGS="$SEGS
++$SEP
++$(split_segs "$NLV")
++$SEP
++$(split_segs "$NLJ")" ;;
++esac
+ EFF_CWD="$CWD"
+ 
+ is_flag() { case "$1" in -*) return 0 ;; esac; return 1; }
+@@ -225,7 +718,7 @@ assign_check() {
+   val="${t#*=}"
+   case "$name" in
+     path) case "$t" in path+=*) val="\$path$val" ;; esac; path_check "$val" ;;
+-    bash_env|zdotdir|pythonpath|pythonstartup|pythonhome|pythonuserbase|rubylib|rubyopt|perl5lib|perllib|perl5opt|node_path|node_options|ld_preload|ld_library_path|dyld_insert_libraries|dyld_library_path|dyld_framework_path)
++    bash_env|zdotdir|pythonpath|pythonstartup|pythonhome|pythonuserbase|rubylib|rubyopt|perl5lib|perllib|perl5opt|node_path|node_options|ld_preload|ld_library_path|dyld_insert_libraries|dyld_library_path|dyld_framework_path|ripgrep_config_path)
+       block "Setting ${name} makes a shell or interpreter load code from '$val', which policy cannot inspect." "$ROUTE_EXEC" ;;
+   esac
+   return 0
+@@ -496,6 +989,15 @@ while read -r SEG; do
+   N=${#TOK[@]}
+   [ "$N" -gt 0 ] || continue
+ 
++  # zsh EQUALS expansion: a word that begins with '=' becomes the path of a program
++  # ('=git' -> /usr/bin/git). Refused in every position and every segment, including -c
++  # strings, newline segments, and words after wrappers (Phase 5 work order 50).
++  for T in "${TOK[@]}"; do
++    case "$T" in =*[!=]*)
++      block "The word '$T' begins with '=', which zsh replaces with the path of a program (EQUALS expansion), so the program cannot be checked." "Write the command name without a leading '='. To create text that contains such a word, use the Write tool." ;;
++    esac
++  done
++
+   # Secret paths anywhere in the segment.
+   FIRST="${TOK[0]}"
+   READER=0; case "$READERS" in *" $FIRST "*) READER=1 ;; esac
+@@ -680,6 +1182,53 @@ while read -r SEG; do
+       block "$C modifies files outside the ownership fence." "Use the Write and Edit tools so ownership is checked." ;;
+   esac
+ 
++  # Search-tool options that run a program (ripgrep: a preprocessor per file, or a
++  # hostname helper). The program could be any file, so they are refused like an
++  # interpreter given a file.
++  case "${C##*/}" in
++    rg)
++      for A in ${ARGS[@]+"${ARGS[@]}"}; do case "$A" in --pre|--pre=*|--hostname-bin|--hostname-bin=*)
++        block "rg $A runs a program that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;;
++      esac; done ;;
++  esac
++  # Phase 5 work order 50: every form of those options (attached values, --pre-glob, and
++  # any --pre... spelling other than --pretty), rg decompression (-z, --search-zip runs
++  # decompressors found on PATH), and the grep family. In the agent shell grep runs
++  # ugrep (limitation 15), whose --filter runs filter programs, --pager and --view run a
++  # pager or editor, -Q (--query) opens a TUI that runs the --view command, --config and
++  # --- load a configuration file that can set those options, and --save-config writes
++  # one. Long options are refused in every spelling that could abbreviate or extend
++  # those names. ug loads ./.ugrep by default, ug+ and ugrep+ run filters by default, and
++  # ugrep-indexer writes index files, so those commands are refused outright.
++  case "${C##*/}" in
++    rg)
++      for A in ${ARGS[@]+"${ARGS[@]}"}; do case "$A" in
++        --pretty) ;;
++        --pre*|--hostname-bin*|--search-zip|--search-zip=*)
++          block "rg $A runs a program that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;;
++        --*) ;;
++        -*z*) block "rg $A includes -z (--search-zip), which runs decompression programs found on PATH." "Search without -z. $ROUTE_EXEC" ;;
++      esac; done ;;
++    ug|ug+|ugrep+|ugrep-indexer)
++      block "${C##*/} loads a .ugrep configuration file (ug), runs filter programs (ug+, ugrep+), or writes index files (ugrep-indexer), which policy cannot inspect." "Search with rg -F -n or grep and literal options. $ROUTE_EXEC" ;;
++    grep|egrep|fgrep|ugrep|ggrep|zgrep|bsdgrep)
++      for A in ${ARGS[@]+"${ARGS[@]}"}; do
++        case "$A" in
++          ---*) block "${C##*/} $A loads a ugrep configuration file, which can make it run filter, pager, or view programs." "Search without $A. $ROUTE_EXEC" ;;
++          --?*)
++            UA="${A#--}"; UA="${UA%%=*}"
++            for UO in filter filter-magic-label pager view config save-config query; do
++              case "$UO" in "$UA"*) block "${C##*/} $A is (or abbreviates) the ugrep option --$UO, which runs or loads a program or configuration that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;; esac
++              case "$UA" in "$UO"*) block "${C##*/} $A is the ugrep option --$UO, which runs or loads a program or configuration that policy cannot inspect." "Search without $A. $ROUTE_EXEC" ;; esac
++            done ;;
++        esac
++      done
++      # -Q (query mode) is upper case, so it is matched in the raw command text.
++      if printf '%s\n' "$CMD" | grep -Eq -- '(^|[[:space:];&|(])-[^-[:space:]]*Q'; then
++        block "${C##*/} -Q (ugrep query mode) opens a TUI that runs the --view command, which policy cannot inspect." "Search without -Q. $ROUTE_EXEC"
++      fi ;;
++  esac
++
+   # Write operands of file-mutating commands must be in the caller's territory.
+   case "$C" in
+     rm|rmdir|unlink|touch|mkdir|mv|tee)
+@@ -712,7 +1261,12 @@ while read -r SEG; do
+     /*/..|/*/../*|/..|/../*)
+       block "Command path '$C' contains a '..' segment, so it cannot use the system-binary allowlist." "$ROUTE_EXEC" ;;
+     /bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/libexec/*|/usr/local/bin/*|/opt/homebrew/bin/*|\
+-    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*) ;;
++    /library/developer/commandlinetools/usr/bin/*|/applications/xcode.app/contents/developer/usr/bin/*)
++      # The allowlist trusts the literal name. A glob, brace, or expansion (/bin/ba[s]h,
++      # /bin/z?h, /bin/$x) hides which program runs, so its file argument would go unchecked.
++      case "$C" in *[!a-z0-9._+/-]*)
++        block "Command path '$C' is not a literal system binary name, so the program it runs cannot be checked." "$ROUTE_EXEC" ;;
++      esac ;;
+     /*|./*|../*|'~'*|'$'*|scripts/*) DIRECT=1 ;;
+     */*.sh|*/*.bash|*/*.zsh|*/*.ksh|*/*.command|*/*.py|*/*.rb|*/*.pl|*/*.js|*/*.mjs|*/*.cjs|*/*.php|*/*.lua|*/*.ps1|*/*.sc) DIRECT=1 ;;
+     */*)
+diff --git a/.claude/hooks/guard-paths.sh b/.claude/hooks/guard-paths.sh
+index b34b92c..d67a681 100755
+--- a/.claude/hooks/guard-paths.sh
++++ b/.claude/hooks/guard-paths.sh
+@@ -6,6 +6,17 @@
+ # Exit 0 = allow, exit 2 = block with an actionable message on stderr.
+ set -u
+ 
++# Fail closed: Claude Code runs the tool call on any exit code other than 2, so an internal
++# error (for example an unbound variable under set -u) must become a deny.
++guard_exit() {
++  local rc=$?
++  if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
++    echo "ScholarChain policy BLOCKED this action: guard-paths.sh stopped with an internal error (exit $rc), so it fails closed. Report the call to factory-engineer." >&2
++    exit 2
++  fi
++}
++trap guard_exit EXIT
++
+ . "$(dirname "$0")/lib-policy.sh"
+ sc_require_json_tool
+ 
+diff --git a/.claude/hooks/tests/hooktest.sh b/.claude/hooks/tests/hooktest.sh
+index 0eb0ec8..d19d7a2 100755
+--- a/.claude/hooks/tests/hooktest.sh
++++ b/.claude/hooks/tests/hooktest.sh
+@@ -79,6 +79,10 @@ cp "$REPO/docs/agents.md" "$P/docs/agents.md"
+ printf 'object A\n' > "$P/modules/core/src/main/scala/A.scala"
+ touch -t 202601010000 "$P/modules/core/src/main/scala/A.scala"
+ printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"; chmod +x "$WORK/bin/sbt"   # failing tests
++# A stub ps prints a controlled process list ($WORK/ps.txt; exit 1 while $WORK/ps.fail
++# exists), so verify-tests-ran.sh never sees a real sbt running on this machine.
++printf '#!/bin/sh\n[ -f "%s/ps.fail" ] && exit 1\ncat "%s/ps.txt"\n' "$WORK" "$WORK" > "$WORK/bin/ps"; chmod +x "$WORK/bin/ps"
++printf '  11 /usr/bin/vim build.sbt\n  12 rg -n sbt docs\n  13 /bin/zsh -l\n' > "$WORK/ps.txt"
+ export PATH="$WORK/bin:$PATH"
+ export TMPDIR="$WORK/tmp"   # verify-tests-ran.sh keeps its per-session state here
+ 
+@@ -193,6 +197,80 @@ touch -t 203201010000 "$P/.claude/.last-test-run"
+ payload '{"session_id":"t4","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
+ check "verify-tests-ran: main Stop, orchestrator's own edit covered by marker -> allow" 0 $?
+ 
++# --- verify-tests-ran.sh: never start sbt while another sbt is running ----------------
++# Session t5: subagent s5 changed E.scala after the marker. The stub sbt records each start.
++SBTLOG="$WORK/sbt-started"
++LOCK="$WORK/tmp/scholarchain-hooks/sbt-check.lock"
++stub_sbt() { printf '#!/bin/sh\necho started >> "%s"\nexit %s\n' "$SBTLOG" "$1" > "$WORK/bin/sbt"; chmod +x "$WORK/bin/sbt"; rm -f "$SBTLOG"; }
++not_started() {
++  if [ -e "$SBTLOG" ]; then FAILS=$((FAILS+1)); echo "FAIL  hooktest: $1 (the hook started sbt)"; else PASSES=$((PASSES+1)); echo "PASS  hooktest: $1"; fi
++}
++was_started() {
++  if [ -e "$SBTLOG" ]; then PASSES=$((PASSES+1)); echo "PASS  hooktest: $1"; else FAILS=$((FAILS+1)); echo "FAIL  hooktest: $1 (the hook did not start sbt)"; fi
++}
++printf 'object E\n' > "$P/modules/core/src/main/scala/E.scala"
++payload '{"session_id":"t5","agent_id":"s5","cwd":"@P@","tool_name":"Write","tool_input":{"file_path":"@P@/modules/core/src/main/scala/E.scala"}}' \
++  | CLAUDE_PROJECT_DIR="$P" "$VT" record 2>"$ERR"
++touch -t 203301010000 "$P/modules/core/src/main/scala/E.scala"
++STOP5='{"session_id":"t5","agent_id":"s5","agent_type":"domain-engineer","last_assistant_message":"STATUS: COMPLETE"}'
++STOP5B='{"session_id":"t5","agent_id":"s5","agent_type":"domain-engineer","last_assistant_message":"STATUS: BLOCKED-ON\nBLOCKED-ON OWNER: orchestrator"}'
++STOP5F='{"session_id":"t5","agent_id":"s5","agent_type":"domain-engineer","last_assistant_message":"STATUS: FAILED"}'
++
++stub_sbt 0
++printf '  101 /usr/bin/java -Xmx2g -jar /opt/homebrew/Cellar/sbt/1.10.7/libexec/bin/sbt-launch.jar -batch check\n' > "$WORK/ps.txt"
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: sbt launcher JVM already running -> refuse the stop" 2 $?
++check_grep "verify-tests-ran: refusal says an sbt run is in progress" 'sbt run is already in progress' "$ERR"
++check_grep "verify-tests-ran: refusal names BLOCKED-ON and FAILED as the way out" 'STATUS: BLOCKED-ON or STATUS: FAILED' "$ERR"
++not_started "verify-tests-ran: no second sbt started while a launcher JVM runs"
++
++printf '  202 /bin/bash /opt/homebrew/bin/sbt -batch Test/compile\n' > "$WORK/ps.txt"
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: sbt script already running -> refuse the stop" 2 $?
++not_started "verify-tests-ran: no second sbt started while an sbt script runs"
++
++payload "$STOP5B" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: sbt running but agent reports BLOCKED-ON -> allow (escape unchanged)" 0 $?
++not_started "verify-tests-ran: BLOCKED-ON escape starts no sbt"
++payload "$STOP5F" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: sbt running but agent reports FAILED -> allow (escape unchanged)" 0 $?
++not_started "verify-tests-ran: FAILED escape starts no sbt"
++
++payload '{"session_id":"t5","last_assistant_message":"Done."}' | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: main Stop, subagent edit stale and sbt running -> refuse" 2 $?
++not_started "verify-tests-ran: main Stop starts no sbt while one runs"
++
++printf '  11 /usr/bin/vim build.sbt\n  12 rg -n sbt docs\n  13 /bin/zsh -l\n' > "$WORK/ps.txt"
++mkdir -p "$LOCK"; printf '%s\n' "$$" > "$LOCK/pid"
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: another hook holds the sbt lock (live PID) -> refuse" 2 $?
++not_started "verify-tests-ran: no sbt started while another hook holds the lock"
++rm -rf "$LOCK"
++
++sh -c 'exit 0' & DEADPID=$!; wait "$DEADPID"
++mkdir -p "$LOCK"; printf '%s\n' "$DEADPID" > "$LOCK/pid"
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: stale sbt lock (dead PID) is replaced and sbt check passes -> allow" 0 $?
++was_started "verify-tests-ran: sbt started after replacing a stale lock"
++if [ -e "$LOCK" ]; then FAILS=$((FAILS+1)); echo "FAIL  hooktest: verify-tests-ran: lock released after the run"; else PASSES=$((PASSES+1)); echo "PASS  hooktest: verify-tests-ran: lock released after the run"; fi
++
++stub_sbt 1
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: no sbt running, sbt check fails -> block (unchanged)" 2 $?
++check_grep "verify-tests-ran: no sbt running reports the failed sbt check" "'sbt check' FAILED" "$ERR"
++was_started "verify-tests-ran: no sbt running -> the hook runs sbt check"
++stub_sbt 0
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: no sbt running, sbt check passes -> allow (unchanged)" 0 $?
++was_started "verify-tests-ran: no sbt running -> sbt check ran and passed"
++
++touch "$WORK/ps.fail"; stub_sbt 0; touch -t 203401010000 "$P/modules/core/src/main/scala/E.scala"
++payload "$STOP5" | CLAUDE_PROJECT_DIR="$P" "$VT" check 2>"$ERR"
++check "verify-tests-ran: process list unreadable -> refuse (fail closed)" 2 $?
++not_started "verify-tests-ran: no sbt started when the process list is unreadable"
++rm -f "$WORK/ps.fail"
++printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sbt"
++
+ # --- guard-dangerous.sh build-scratch exception ------------------------------------
+ # A symbolic link named target must not carry the scratch exception into owned territory.
+ mkdir -p "$P/docs/agent-runs" "$P/.bloop"
+@@ -262,6 +340,204 @@ check "guard-dangerous: echo x > <real TMPDIR>/<new file> is allowed" 0 $?
+ run_gd general-purpose "echo x > /tmp/$NEWNAME" "$BASE"
+ check "guard-dangerous: echo x > /tmp/<new file> is allowed" 0 $?
+ 
++# --- guard-dangerous.sh: '(' and ')' inside quoted arguments of a plain rg or grep -----
++# A '(' or ')' inside a quoted argument of a single plain rg or grep command must not
++# start a new command word (Phase 5 false positive). Every real subshell, command or
++# process substitution, here-string, separator, and the Phase 4 review-01 bypass shapes
++# must still be refused. @P@ expands to the fixture project root.
++gd_case() {
++  # gd_case <expected-rc> <agent> <command>
++  local c="${3//@P@/$P}" label
++  run_gd "$2" "$c"
++  local rc=$?
++  label="$(printf '%s' "$3" | tr '\n\t' '~~')"
++  check "guard-dangerous parens: ${2:-orchestrator}: $label" "$1" "$rc"
++}
++mkdir -p "$P/modules/entity-resolution/src" "$P/docs/agent-runs"
++printf 'x\n' > "$P/modules/x.sh"
++# Must now pass: read-only searches whose quoted pattern contains '(' or ')'.
++gd_case 0 "" 'rg -F -n "X(" @P@/modules'
++gd_case 0 "" "rg -F -n 'X(' @P@/modules"
++gd_case 0 entity-resolution-engineer 'rg -n -F "LabeledPair(" @P@/modules/entity-resolution/src'
++gd_case 0 domain-engineer 'rg -F -n "r.int(" @P@/modules'
++gd_case 0 "" 'rg -F -n -A 3 "Provenance(" @P@/modules --max-count 3'
++gd_case 0 "" 'grep -F -n "X(" @P@/modules/x.sh'
++gd_case 0 "" 'rg -F -n "foo)" @P@/modules/x.sh'
++gd_case 0 "" "rg -n \"it's (\" @P@/modules"
++gd_case 0 "" "rg -n 'say \"(\" now' @P@/modules"
++gd_case 0 "" "rg -n '(a|b)' @P@/modules"
++# Must still be refused: real subshells, substitutions, separators, and redirects.
++gd_case 2 "" 'rg x "$(./script)"'
++gd_case 2 "" 'rg x "a" ; (./script)'
++gd_case 2 "" 'rg "x(" @P@/modules && ./script'
++gd_case 2 "" "bash -c \"rg 'x(' p; ./s\""
++gd_case 2 "" 'rg x "$(bash docs/agent-runs/x.sh)"'
++gd_case 2 "" 'rg x `bash docs/agent-runs/x.sh`'
++gd_case 2 "" 'rg "x(" `./s`'
++gd_case 2 "" "rg 'x(' '\$(./s)' ; ./s"
++gd_case 2 "" 'rg "x(" @P@/modules ; (bash docs/agent-runs/x.sh)'
++gd_case 2 "" '(bash docs/agent-runs/x.sh)'
++gd_case 2 "" 'rg x <(bash docs/agent-runs/x.sh)'
++gd_case 2 "" 'rg "x(" <(./docs/agent-runs/x.sh)'
++gd_case 2 "" 'rg "x(" <<< "$(bash docs/agent-runs/x.sh)"'
++gd_case 2 "" "rg \"a'(\" ; ./docs/agent-runs/x.sh \"'\""
++gd_case 2 "" "rg 'a\"(' ; ./docs/agent-runs/x.sh '\"'"
++gd_case 2 "" 'rg "x\"(" ; ./docs/agent-runs/x.sh "\""'
++gd_case 2 "" "rg 'x\\'(' ; ./docs/agent-runs/x.sh"
++gd_case 2 "" 'rg “x(” ; ./docs/agent-runs/x.sh'
++gd_case 2 "" 'rg ‘x(’ ./docs/agent-runs/x.sh'
++gd_case 2 "" 'rg "x(" @P@/modules > @P@/CLAUDE.md'
++gd_case 2 "" 'rg "x(" @P@/modules | bash'
++gd_case 2 "" 'rg "x(" @P@/modules|bash'
++gd_case 2 "" 'rg "x(" @P@/modules &./docs/agent-runs/x.sh'
++gd_case 2 "" 'grep "x(" @P@/modules || ./docs/agent-runs/x.sh'
++gd_case 2 "" "$(printf 'rg "x(" @P@/modules\n./docs/agent-runs/x.sh')"
++gd_case 2 "" "$(printf 'rg "x(" @P@/modules\t; ./docs/agent-runs/x.sh')"
++gd_case 2 "" 'rg "x(" @P@/modules ;./docs/agent-runs/x.sh'
++gd_case 2 "" ' rg "x(" @P@/modules ; ./docs/agent-runs/x.sh'
++gd_case 2 "" 'rg "(" "x" ")" ; ./docs/agent-runs/x.sh'
++gd_case 2 "" 'rg "x(" @P@/modules#; ./docs/agent-runs/x.sh'
++gd_case 2 "" 'rg "x(" {@P@/modules,;./docs/agent-runs/x.sh}'
++gd_case 2 "" 'rg "x(" @P@/modules\;./docs/agent-runs/x.sh'
++gd_case 2 "" "rg 'x(' p; /bin/ba[s]h docs/agent-runs/x.sh"
++# Argument-less command words (empty ARGS) once crashed the guard under set -u (exit 1,
++# which Claude Code treats as allow). The guard now fails closed on any internal error.
++gd_case 2 "" 'sed ; bash docs/agent-runs/x.sh'
++gd_case 2 "" 'rm ; ./docs/agent-runs/x.sh'
++gd_case 2 "" 'export ; bash docs/agent-runs/x.sh'
++gd_case 2 "" 'grep -E "a|rg" @P@/modules ; ./docs/agent-runs/x.sh'
++gd_case 2 "" 'LC_ALL=C rg "x(" @P@/modules/x.sh'
++# Secret reads and limitation-1 mentions are still refused inside a plain search.
++gd_case 2 "" 'rg "x(" .env'
++gd_case 2 "" 'rg "x(" "/Users/someone/.aws/credentials"'
++gd_case 2 "" 'rg "terraform apply (" @P@/modules'
++gd_case 2 "" "rg 'git push --force (' @P@/modules"
++# Program execution through search-tool options and configuration.
++gd_case 2 "" 'rg "x(" @P@/modules --pre=./docs/agent-runs/x.sh'
++gd_case 2 "" 'rg --pre ./docs/agent-runs/x.sh x @P@/modules'
++gd_case 2 "" 'rg --pre=bash x @P@/modules'
++gd_case 2 "" 'rg --hostname-bin=./docs/agent-runs/x.sh x @P@/modules'
++gd_case 2 "" 'RIPGREP_CONFIG_PATH=/tmp/rgc rg x @P@/modules'
++gd_case 2 "" 'export RIPGREP_CONFIG_PATH=/tmp/rgc'
++# Phase 4 review-01 bypass shapes.
++gd_case 2 "" "$(printf "cat <<<'EOF'\necho x > @P@/CLAUDE.md\nEOF")"
++gd_case 2 "" "$(printf "rg <<<'EOF'\n./docs/agent-runs/x.sh\nEOF")"
++gd_case 2 "" "/bin/z?h -c 'echo x > @P@/CLAUDE.md'"
++gd_case 2 "" "/bin/ba[s]h -c 'echo x > @P@/CLAUDE.md'"
++gd_case 2 domain-engineer "awk 'BEGIN{print \"a;b\" > \"@P@/CLAUDE.md\"}'"
++gd_case 2 "" "perl -e 'open(F,\"|bash docs/agent-runs/x.sh\")'"
++gd_case 2 "" "php -r 'passthru(\"bash docs/agent-runs/x.sh\");'"
++# A newline separates commands exactly like ';'. The second line is its own command word.
++gd_case 2 "" "$(printf 'echo hi\nbash docs/agent-runs/x.sh')"
++gd_case 2 "" "$(printf 'echo hi\n./docs/agent-runs/x.sh')"
++gd_case 2 "" "$(printf 'true\nrm -rf /')"
++gd_case 2 domain-engineer "$(printf 'true\ncp a.txt @P@/modules/rag/x.txt')"
++gd_case 2 "" "$(printf 'rg x @P@/modules\n/bin/bash docs/agent-runs/x.sh')"
++gd_case 2 "" "$(printf 'terraform \\\napply')"
++gd_case 0 "" "$(printf 'ls @P@/modules\nls @P@/docs')"
++# A system-directory command word must be literal: globs and expansions hide the program.
++gd_case 2 "" '/bin/ba[s]h docs/agent-runs/x.sh'
++gd_case 2 "" '/bin/z?h docs/agent-runs/x.sh'
++gd_case 2 "" '/bin/${SHELL##*/} docs/agent-runs/x.sh'
++gd_case 2 "" '/usr/bin/e?v bash docs/agent-runs/x.sh'
++gd_case 0 "" '/usr/bin/git status'
++
++# --- guard-dangerous.sh: zsh expansions that hide the program (Phase 5 work order 50) ---
++# Each refusal is checked in plain commands, after wrappers, in -c strings, in newline
++# segments, and in substitutions. gd_msg also checks the refusal text, so these cases
++# show a policy deny rather than a crash of the guard (a crash also exits 2).
++gd_msg() {
++  # gd_msg <agent> <command> <ere> : must be refused with a message matching <ere>.
++  gd_case 2 "$1" "$2"
++  check_grep "guard-dangerous zsh message: $(printf '%s' "$2" | tr '\n\t' '~~')" "$3" "$ERR"
++}
++EQ="begins with '='"
++QUAL="glob qualifier|\\(#"
++GLOBW="glob or wildcard characters in|contains glob or wildcard"
++gd_msg "" '=git push --force' "$EQ"
++gd_msg "" '=bash docs/agent-runs/x.sh' "$EQ"
++gd_msg "" '=rm -rf modules/core' "$EQ"
++gd_msg "" '=aws s3 rm s3://b --recursive' "$EQ"
++gd_msg "" '=sudo x' "$EQ"
++gd_msg "" '=rg --pre=./x x .' "$EQ"
++gd_msg "" '=ls' "$EQ"
++gd_msg "" 'env =git push --force' "$EQ"
++gd_msg "" 'command =git status' "$EQ"
++gd_msg "" 'nice -n 5 =ls' "$EQ"
++gd_msg "" 'bash -c "=git push --force"' "$EQ"
++gd_msg "" "$(printf 'echo hi\n=git push --force')" "$EQ"
++gd_msg "" "ls *(e:'bash x.sh':)" "$QUAL"
++gd_msg "" 'ls *(e{...})' "$QUAL"
++gd_msg "" 'ls *(+fn)' "$QUAL"
++gd_msg "" 'ls foo(.)' "$QUAL"
++gd_msg "" 'print -l **/*(.)' "$QUAL"
++gd_msg "" "ls *(#qe:'bash x.sh':)" "$QUAL"
++gd_msg "" "env ls *(e:'bash x.sh':)" "$QUAL"
++gd_msg "" "zsh -c \"ls *(e:'bash x.sh':)\"" "$QUAL"
++gd_msg "" 'eval "ls *(+fn)"' "$QUAL"
++gd_msg "" "echo \$(ls *(e:'bash x.sh':))" "$QUAL"
++gd_msg "" 'echo "$(ls foo(.))"' "$QUAL"
++gd_msg "" "$(printf 'echo hi\nls *(+fn)')" "$QUAL"
++gd_msg "" "$(printf "zsh <<'EOF'\nls *(+fn)\nEOF")" "$QUAL"
++gd_msg "" "$(printf 'cat <<EOF\n$(ls *(+fn))\nEOF')" "$QUAL"
++gd_msg "" 'f() { ls; }' "$QUAL"
++gd_msg "" 'ba?h x.sh' "$GLOBW"
++gd_msg "" 'ba[s]h x.sh' "$GLOBW"
++gd_msg "" 'b*sh x' "$GLOBW"
++gd_msg "" '{bash,x.sh}' "$GLOBW"
++gd_msg "" 'python<-> docs/agent-runs/x.py' "$GLOBW"
++gd_msg "" 'env ba?h x.sh' "$GLOBW"
++gd_msg "" 'command b*sh x' "$GLOBW"
++gd_msg "" 'nice -n 5 ba?h x.sh' "$GLOBW"
++gd_msg "" 'exec -a x ba?h x.sh' "$GLOBW"
++gd_msg "" 'find . -name x -exec ba?h {} +' "$GLOBW"
++gd_msg "" "bash -c 'ba?h x.sh'" "$GLOBW"
++gd_msg "" "$(printf 'echo hi\nba?h x.sh')" "$GLOBW"
++gd_msg "" 'rg --pre=x x .' 'runs a program'
++gd_msg "" 'rg --pre-glob=* x .' 'runs a program'
++gd_msg "" 'rg -z x .' 'decompression'
++gd_msg "" 'grep --filter=bash x .' 'ugrep option --filter'
++gd_msg "" 'grep --filt=bash x .' 'ugrep option --filter'
++gd_msg "" 'grep --pager x .' 'ugrep option --pager'
++gd_msg "" 'grep --view=vim x .' 'ugrep option --view'
++gd_msg "" 'grep --config=x x .' 'ugrep option --config'
++gd_msg "" 'grep ---x x .' 'configuration file'
++gd_msg "" 'grep -Q x .' 'query mode'
++gd_msg "" 'egrep --pager x .' 'ugrep option --pager'
++gd_msg "" 'fgrep --view x .' 'ugrep option --view'
++gd_msg "" 'ugrep --filter=x x .' 'ugrep option --filter'
++gd_msg "" 'ug x .' 'ugrep'
++gd_msg "" 'command grep --filter=bash x .' 'ugrep option --filter'
++gd_msg "" 'bash -c "grep --filter=bash x ."' 'ugrep option --filter'
++gd_msg "" 'setopt globsubst' 'GLOB_SUBST'
++gd_msg "" 'echo ${~x}' 'parameter flags'
++gd_msg "" 'echo ${(e)x}' 'parameter flags'
++# Glob grouping without a wildcard matches only an existing path of the same name.
++printf 'x\n' > "$WORK/bash"
++gd_msg "" 'b(a(s)h) -n x' 'matches the existing path'
++rm -f "$WORK/bash"
++# Ordinary commands stay allowed.
++gd_case 0 "" 'ls -la modules'
++gd_case 0 "" 'rg -F -n "X(" modules'
++gd_case 0 "" 'grep -n foo file'
++gd_case 0 "" 'sbt -batch check'
++gd_case 0 "" 'git status'
++gd_case 0 "" 'git diff -- file'
++gd_case 0 "" 'find modules -name x'
++gd_case 0 "" 'bash @P@/.claude/hooks/validate-agent-files.sh'
++gd_case 0 "" 'echo a=b'
++gd_case 0 "" 'ls *.scala'
++gd_case 0 "" '( ls )'
++gd_case 0 "" 'cmd1 ; ( cmd2 )'
++gd_case 0 "" '[ -f build.sbt ] && echo ok'
++gd_case 0 "" 'for f in *.md; do echo $f; done'
++gd_case 0 "" "find modules -name '*.scala' -exec grep -n foo {} +"
++gd_case 0 "" 'echo "*(e:x:)"'
++gd_case 0 "" "ls modules # it's a comment"
++gd_case 0 "" "$(printf "python3 - <<'EOF'\nprint(sorted([1]))\nEOF")"
++gd_case 0 "" 'grep --no-config -n foo file'
++gd_case 0 "" 'rg --pretty -n foo modules'
++
+ # --- validate-agent-files.sh --hook --------------------------------------------------
+ payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \
+   | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook >/dev/null 2>"$ERR"
+diff --git a/.claude/hooks/validate-agent-files.sh b/.claude/hooks/validate-agent-files.sh
+index c2d9c84..85bf616 100755
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -688,6 +688,120 @@ allow|domain-engineer|ln -s /tmp/a /tmp/b
+ block||ln -s @PROJ@/docs /private/tmp/sc-link
+ block||cd /tmp && ln -s @PROJ@ sc-link
+ allow||ln -s /tmp/a /tmp/b
++allow|entity-resolution-engineer|rg -F -n "LabeledPair(" @PROJ@/modules/entity-resolution/src
++allow|domain-engineer|rg -F -n 'X(' @PROJ@/modules
++allow||grep -F -n "test(" @PROJ@/modules
++block||rg "x(" @PROJ@/modules && ./docs/agent-runs/x.sh
++block||rg x "$(bash docs/agent-runs/x.sh)"
++block||rg "a'(" ; ./docs/agent-runs/x.sh "'"
++block||rg --pre ./docs/agent-runs/x.sh x modules
++block||RIPGREP_CONFIG_PATH=/tmp/rgc rg x modules
++block||/bin/ba[s]h docs/agent-runs/x.sh
++block||sed ; bash docs/agent-runs/x.sh
++block||=git push --force
++block||=git push --force origin main
++block||=bash docs/agent-runs/x.sh
++block||=rm -rf modules/core
++block||=aws s3 rm s3://b --recursive
++block||=sudo x
++block||=rg --pre=./x x .
++block||=ls
++block||env =git push --force
++block||command =git status
++block||exec =bash docs/agent-runs/x.sh
++block||nice -n 5 =rm -rf modules/core
++block||time =ls
++block||echo hi; =ls
++block||bash -c "=git push --force"
++block||zsh -c '=bash docs/agent-runs/x.sh'
++block||ls *(e:'bash x.sh':)
++block||ls *(e{...})
++block||ls *(e{bash x.sh})
++block||ls *(+fn)
++block||ls foo(.)
++block||print -l **/*(.)
++block||ls *(#qe:'bash x.sh':)
++block||ls (*)(e:'bash x.sh':)
++block||env ls *(e:'bash x.sh':)
++block||echo hi && ls *(+fn)
++block||zsh -c "ls *(e:'bash x.sh':)"
++block||bash -c 'print -l **/*(.)'
++block||eval "ls *(+fn)"
++block||echo $(ls *(e:'bash x.sh':))
++block||echo "$(ls foo(.))"
++block||f() { ls; }
++block||ba?h x.sh
++block||ba[s]h x.sh
++block||b*sh x
++block||{bash,x.sh}
++block||python<-> docs/agent-runs/x.py
++block||env ba?h x.sh
++block||command b*sh x
++block||nice -n 5 ba?h x.sh
++block||timeout 5 b*sh x
++block||exec -a x ba?h x.sh
++block||find . -name x -exec ba?h {} +
++block||echo hi; ba?h x.sh
++block||bash -c 'ba?h x.sh'
++block||rg --pre=x x .
++block||rg --pre=./docs/agent-runs/x.sh x modules
++block||rg --pre-glob=* --pre x x modules
++block||rg --hostname-bin=x x modules
++block||rg --search-zip x modules
++block||rg -z x modules
++block||grep --filter=bash x modules
++block||grep --filter 'pdf:pdftotext % -' x modules
++block||grep --pager x modules
++block||grep --pager=less x modules
++block||grep --view x modules
++block||grep --view=vim x modules
++block||grep --config=x x modules
++block||grep --config x modules
++block||grep ---x x modules
++block||grep --save-config x modules
++block||grep --filt=bash x modules
++block||grep -Q x modules
++block||grep -nQ x modules
++block||ugrep --filter=x x modules
++block||egrep --pager x modules
++block||fgrep --view x modules
++block||ug x modules
++block||ug+ x modules
++block||ugrep+ x modules
++block||ugrep-indexer modules
++block||command grep --filter=bash x modules
++block||xargs grep --pager x
++block||bash -c "grep --filter=bash x ."
++block||setopt globsubst
++block||zsh -o globsubst -c ls
++block||echo ${~x}
++block||echo ${(e)x}
++block||echo $~x
++allow||ls -la modules
++allow||rg -F -n "X(" modules
++allow||grep -n foo file
++allow||sbt -batch check
++allow||git status
++allow||git diff -- file
++allow||find modules -name x
++allow||bash .claude/hooks/validate-agent-files.sh
++allow||echo a=b
++allow||ls *.scala
++allow||( ls )
++allow||cmd1 ; ( cmd2 )
++allow||grep --no-config -n foo file
++allow||rg --pretty -n foo modules
++allow||[ -f build.sbt ] && echo ok
++allow||[[ -f build.sbt ]] && echo ok
++allow||for f in *.md; do echo $f; done
++allow||find modules -name '*.scala' -exec grep -n foo {} +
++allow||echo $(git rev-parse HEAD)
++allow||env LC_ALL=C sort docs/agents.md
++allow||timeout 30 ls modules
++allow||grep -n 'x = 1' file
++allow||echo "*(e:x:)"
++allow||rg -n "foo(.)" modules
++allow||ls modules # it's a comment
+ EOF
+ 
+   P=guard-paths.sh
+diff --git a/.claude/hooks/verify-tests-ran.sh b/.claude/hooks/verify-tests-ran.sh
+index afc49a7..adbf334 100755
+--- a/.claude/hooks/verify-tests-ran.sh
++++ b/.claude/hooks/verify-tests-ran.sh
+@@ -8,7 +8,8 @@
+ #   record  PostToolUse on Write, Edit, MultiEdit: remember the source paths this agent edited.
+ #   check   Stop and SubagentStop: when any remembered source is newer than the marker, run
+ #           'sbt check' (when sbt is on PATH) and block completion if it fails. Without
+-#           sbt on PATH, block until the agent has run the tests itself.
++#           sbt on PATH, block until the agent has run the tests itself. Never start sbt
++#           while another sbt is running: refuse the stop instead (see "One sbt at a time").
+ #
+ # The check allows stopping without fresh tests only when the agent's final message
+ # reports STATUS: BLOCKED-ON or STATUS: FAILED, never COMPLETE. When no build.sbt exists
+@@ -131,8 +132,85 @@ SUB_NOTE=""
+ [ -n "$SUB_STALE" ] && SUB_NOTE="Entries marked [subagent:<id>] were changed by a subagent. Do not accept its STATUS: COMPLETE: treat the result as FAILED and route it back to the owning agent, then end with STATUS: FAILED or STATUS: BLOCKED-ON."
+ STALE="$STALE$SUB_STALE"
+ 
++# One sbt at a time (Phase 5 rulings-04 item 4a). The hook never starts sbt while another
++# sbt is running, and two hooks never start sbt together:
++#   1. A lock directory, created atomically with mkdir, serializes hook-started runs. A lock
++#      whose recorded PID is no longer alive (for example a hook killed at its timeout) is
++#      stale and is replaced once.
++#   2. While holding the lock, the process list is checked for any running sbt on this
++#      machine: an sbt launcher JVM (sbt-launch*.jar, xsbt.boot.Boot) or an sbt or sbtn
++#      script as argv[0] or argv[1]. 'ps -A -ww -o pid= -o command=' works on macOS
++#      (bash 3.2) and Linux procps, and is bounded by the process count.
++# Limits: detection is machine-wide, so an unrelated sbt (another project, an IDE build
++# server) also refuses the stop; a process whose command line hides these names is not
++# seen; a lock left without a PID is treated as in progress and must be removed by hand.
++# If the process list cannot be read, the stop is refused (fail closed). The BLOCKED-ON or
++# FAILED escape above is unchanged and is checked first.
++SBT_LOCK="${TMPDIR:-/tmp}"; SBT_LOCK="${SBT_LOCK%/}/scholarchain-hooks/sbt-check.lock"
++sbt_running() {
++  # Print the first process that looks like a running sbt. 0 = found, 1 = none, 3 = unknown.
++  local out line pid args a0 a1 rest
++  out="$(ps -A -ww -o pid= -o command= 2>/dev/null)" || return 3
++  [ -n "$out" ] || return 3
++  while IFS= read -r line; do
++    line="${line#"${line%%[![:space:]]*}"}"
++    pid="${line%%[[:space:]]*}"; args="${line#"$pid"}"; args="${args#"${args%%[![:space:]]*}"}"
++    [ "$pid" = "$$" ] && continue
++    case "$args" in
++      *sbt-launch*.jar*|*xsbt.boot.Boot*) printf '%s %s' "$pid" "$args"; return 0 ;;
++    esac
++    read -r a0 a1 rest <<EOF2
++$args
++EOF2
++    case "${a0##*/}:${a1##*/}" in
++      sbt:*|sbtn:*|*:sbt|*:sbtn) printf '%s %s' "$pid" "$args"; return 0 ;;
++    esac
++  done <<EOF2
++$out
++EOF2
++  return 1
++}
++refuse_in_progress() {
++  {
++    echo "ScholarChain policy BLOCKED completion: an sbt run is already in progress, so this hook did not start another one."
++    echo "Running: $1"
++    echo "Changed:$STALE"
++    [ -n "$SUB_NOTE" ] && echo "$SUB_NOTE"
++    echo "Wait for that sbt run to finish, then end your turn again so the hook can run 'sbt check'. If you cannot wait, end with STATUS: BLOCKED-ON or STATUS: FAILED and the evidence, never STATUS: COMPLETE."
++  } >&2
++  exit 2
++}
++acquire_sbt_lock() {
++  local holder
++  mkdir -p "${SBT_LOCK%/*}" 2>/dev/null
++  if mkdir "$SBT_LOCK" 2>/dev/null; then printf '%s\n' "$$" > "$SBT_LOCK/pid"; return 0; fi
++  holder="$(cat "$SBT_LOCK/pid" 2>/dev/null)"
++  case "$holder" in
++    ''|*[!0-9]*) refuse_in_progress "another verify-tests-ran hook holds $SBT_LOCK (no PID recorded; remove it by hand if no hook is running)" ;;
++  esac
++  if kill -0 "$holder" 2>/dev/null; then
++    refuse_in_progress "verify-tests-ran hook PID $holder is running sbt check (lock $SBT_LOCK)"
++  fi
++  rm -rf "$SBT_LOCK"
++  if mkdir "$SBT_LOCK" 2>/dev/null; then printf '%s\n' "$$" > "$SBT_LOCK/pid"; return 0; fi
++  refuse_in_progress "another verify-tests-ran hook took $SBT_LOCK"
++}
++
+ # Run the project's tests now. sbt check refreshes the marker only when they pass.
+ if command -v sbt >/dev/null 2>&1; then
++  acquire_sbt_lock
++  trap 'rm -rf "$SBT_LOCK"' EXIT
++  RUNNING="$(sbt_running)"; SRC=$?
++  if [ "$SRC" -eq 0 ]; then refuse_in_progress "$RUNNING"; fi
++  if [ "$SRC" -ne 1 ]; then
++    {
++      echo "ScholarChain policy BLOCKED completion: the process list could not be read, so the hook cannot confirm that no other sbt is running and did not start one."
++      echo "Changed:$STALE"
++      [ -n "$SUB_NOTE" ] && echo "$SUB_NOTE"
++      echo "End with STATUS: BLOCKED-ON or STATUS: FAILED and the evidence, or ask the orchestrator to run 'sbt check' alone."
++    } >&2
++    exit 2
++  fi
+   LOG="$STATE_DIR/$SAFE_AGENT.sbt-check.log"
+   if (cd "$SC_PROJECT_DIR" && sbt -batch check) >"$LOG" 2>&1; then
+     echo "verify-tests-ran: sbt check passed after source changes; stop allowed." >&2
+diff --git a/CLAUDE.md b/CLAUDE.md
+index d80a489..08b4c4f 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -45,7 +45,19 @@ Invariants:
+ 
+ ## Definition of done
+ 
+-`sbt check` is the repository definition of done. It runs format checking, compilation, tests, and contract tests that need no AWS access, then updates the test marker `.claude/.last-test-run` only after tests pass. An agent that changed source may not report `STATUS: COMPLETE` until `sbt check` has passed after its last source change. The Stop hook enforces this. An agent must never report a command as successful unless it saw the successful output.
++`sbt check` is the repository definition of done. It is the alias `;scalafmtCheckAll ;scalafmtSbtCheck ;verifyLedger ;verifyJdkGuard ;Test/compile ;markTestRun` in `build.sbt`, and runs, in order:
++
++1. `scalafmtCheckAll` and `scalafmtSbtCheck`: format checks of all sources and build files.
++2. `verifyLedger`: no dynamic or unpinned dependency version; the mirrors of `project/Versions.scala` in `project/build.properties`, `.scalafmt.conf`, and `docker/services/Dockerfile` agree with it; the running sbt and Scala versions match it; and no classpath resolves a `scala-library` newer than the ledger ceiling.
++3. `verifyJdkGuard`: a self-test of the JDK guard predicate, which accepts only Java specification version 17 (the EMR runtime). Separately, the guard refuses to load the build at all on any other JDK, so every sbt task needs JDK 17.
++4. `Test/compile`: compiles main and test sources of every project.
++5. `markTestRun`: runs every aggregated test task (unit, contract, and adversarial tests; tests tagged `AwsLive` are excluded, so no AWS access is needed), then writes the test marker `.claude/.last-test-run` only after all of them pass.
++
++`sbt markTestRun` run on its own also writes the marker after all aggregated tests pass, without the format checks, `verifyLedger`, and `verifyJdkGuard` (the load-time JDK 17 guard still applies). A fresh marker therefore shows that the tests passed, not that every `sbt check` step passed (evidence: `markTestRun` in `build.sbt`; `docs/agent-runs/phase-05/work-order-49-report.md`, finding 5).
++
++Standing sbt practice (evidence: `docs/agent-runs/phase-05/rulings-04.md`, items 3 and 6): agents run narrow sbt tasks only, such as one module's tests; the orchestrator runs the full `sbt check` alone; and one sbt process runs at a time. This is a working practice, not a hook rule. The only related hook behavior is that the stop hook never starts `sbt check` while another sbt is running (see `verify-tests-ran.sh` in `docs/agents.md`).
++
++An agent that changed source may not report `STATUS: COMPLETE` until `sbt check` has passed after its last source change. The Stop hook enforces this. Under the standing practice, such an agent runs narrow sbt tasks and reports `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: orchestrator` for the full `sbt check`, as its role file says. An agent must never report a command as successful unless it saw the successful output.
+ 
+ A subagent's report reaches the orchestrator before its SubagentStop hook runs, so a stop-hook refusal can arrive after a false `STATUS: COMPLETE` (evidence: `docs/agent-runs/phase-02/work-order-05-probe-result.md`, `docs/agent-runs/phase-02/work-order-06-probe-result.md`). Before accepting `STATUS: COMPLETE` from any agent that changed source or build files, the orchestrator confirms `.claude/.last-test-run` is newer than every changed file, or runs `sbt check` itself. Otherwise the result is treated as `FAILED` and routed back to the owner. Source or build files are those the stop hook records: `*.scala`, `*.sc`, `*.sbt`, `*.java`, `build.sbt`, `project/**`, `modules/**`, `tests/**`, `prompts/**`, and `.scalafmt.conf`. The main-session Stop hook also refuses once when any agent's recorded source change in the session is not covered by a passing `sbt check` (see `docs/agents.md`).
+ 
+diff --git a/docs/agents.md b/docs/agents.md
+index 7ff84b7..1c4361e 100644
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -17,7 +17,7 @@ This file is constitutional. It is owned by `factory-engineer` and takes effect
+ 3. Reviewer-class agents (`code-reviewer`) have no write tools and no `Bash`.
+ 4. `infra-engineer` may produce plans but may not apply or deploy them.
+ 5. `deploy-engineer` may execute approved scripts but may not author them.
+-6. Tests must run (and the test marker must be fresh) before an agent reports implementation work `COMPLETE`.
++6. Tests must run (and the test marker must be fresh) before an agent reports implementation work `COMPLETE`. The marker is written only by the sbt task `markTestRun`, after every aggregated test passes. `sbt markTestRun` run on its own therefore also writes it, without the format checks, the ledger check, and the JDK-guard self-test (the guard that refuses to load the build on any JDK other than 17 still applies), so a fresh marker shows that the tests passed, not that every `sbt check` step passed (evidence: `markTestRun` in `build.sbt`; `docs/agent-runs/phase-05/work-order-49-report.md`, finding 5). `sbt check` is the alias `;scalafmtCheckAll ;scalafmtSbtCheck ;verifyLedger ;verifyJdkGuard ;Test/compile ;markTestRun`: format checks, the dependency-ledger check, the self-test of the JDK guard (JDK 17 only), compilation of main and test sources, then every non-`AwsLive` test, with the marker written only after all pass (`CLAUDE.md`, Definition of done, describes each step). Standing practice: agents run narrow sbt tasks only, the orchestrator runs the full `sbt check` alone, and one sbt process runs at a time. This is practice, not hook enforcement; the stop hook only refuses to start a second sbt (known limitation 16).
+ 7. Dangerous commands are blocked by hooks and permission rules. Hooks are executable policy, not suggestions.
+ 8. Constitutional files require human ratification and a fresh session before they take effect.
+ 9. A blocked agent returns `STATUS: BLOCKED-ON` with evidence and the required owner. The orchestrator routes the dependency, validates the repair, and reruns the blocked agent in a fresh context.
+@@ -180,7 +180,7 @@ scripts/cleanup.sh                none
+ - `*` means any subagent and the orchestrator. `none` means no tool call may run it. `scripts/cleanup.sh` needs explicit human invocation outside Claude Code.
+ - No tool call may run a script under `scripts/` that this table does not list.
+ - **Dataset validation is a human-run gate.** No script under `datasets/scripts/**` is in this table, so no tool call may run or `source` any of them, including `validate-manifest.sh` and `test-validate-manifest.sh`. The human runs both validation scripts outside Claude Code, and their output is recorded under `docs/agent-runs/<phase>/` as evidence (for example `docs/agent-runs/phase-03/human-validate-manifest.txt`). `dataset-engineer` authors and maintains the validator and its test and reports `bash -n` results; it never runs them or replicates their logic (control rule 12).
+-- **Executable locations.** A file may be executed as a program only when it is listed in this table, or when it is a control-plane hook or hook test under `.claude/hooks/` (for example `bash .claude/hooks/validate-agent-files.sh`). Every other file is refused, including phase evidence under `docs/agent-runs/**`, other repository files, and files in the temporary directory or elsewhere. This covers direct execution (`./path`, `path`, absolute paths), `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `source`, `.`, interpreters given a file (`python`, `node`, `ruby`, `perl`, `php`, `lua`, `osascript`, `awk -f`, and others), input redirects into a shell or interpreter, and `-c` strings. A shell or interpreter that would read its program from a pipe or process substitution, or that runs under `xargs`, is refused. Inline code (`python3 -c`, `node -e`, a heredoc) stays visible in the command and is allowed. Indirect loading is refused too: a system-binary path with a `..` segment (`/bin/../x`), a `PATH` entry other than the standard system directories and `$PATH` itself (including `env PATH=`, `export PATH=`, `PATH+=`, `env -P`, and empty entries), code-loading variables (`BASH_ENV`, `ZDOTDIR`, `PYTHONPATH`, `PYTHONSTARTUP`, `PYTHONHOME`, `PYTHONUSERBASE`, `RUBYLIB`, `RUBYOPT`, `PERL5LIB`, `PERLLIB`, `PERL5OPT`, `NODE_PATH`, `NODE_OPTIONS`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`), `hash -p`, `enable -f`, `pytest`, interpreter preload flags (`ruby -r` and `-I`, `perl -I` and `-Mlib`, `node -r`, `--require`, `--import`, `--loader`, `--env-file`, `php -c` and `auto_prepend_file`), and `python -m` for any module outside the standard-library allowlist `json.tool`, `base64`, `gzip`, `zipfile`, `tarfile`, `calendar`, `platform`, `sysconfig`, `uuid`, `timeit`, `ast`, `dis`, `tokenize`, or when the current directory holds a file or directory with that module's top-level name.
++- **Executable locations.** A file may be executed as a program only when it is listed in this table, or when it is a control-plane hook or hook test under `.claude/hooks/` (for example `bash .claude/hooks/validate-agent-files.sh`). Every other file is refused, including phase evidence under `docs/agent-runs/**`, other repository files, and files in the temporary directory or elsewhere. This covers direct execution (`./path`, `path`, absolute paths), `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `source`, `.`, interpreters given a file (`python`, `node`, `ruby`, `perl`, `php`, `lua`, `osascript`, `awk -f`, and others), input redirects into a shell or interpreter, and `-c` strings. A shell or interpreter that would read its program from a pipe or process substitution, or that runs under `xargs`, is refused. Inline code (`python3 -c`, `node -e`, a heredoc) stays visible in the command and is allowed. Indirect loading is refused too: a system-binary path with a `..` segment (`/bin/../x`), a system-binary path that is not literal (any character other than letters, digits, `.`, `_`, `+`, `-`, and `/`, for example `/bin/ba[s]h`, `/bin/z?h`, or `/bin/$x`), `rg --pre` and `rg --hostname-bin` (ripgrep runs the named program), the other search-tool options and commands that run or load programs (`rg -z`, the ugrep options of the grep family, `ug`, `ug+`, `ugrep+`, and `ugrep-indexer`; see the hooks table), zsh forms that hide the program (a command word that begins with `=`, glob qualifiers, and glob characters in command words; see the hooks table), a `PATH` entry other than the standard system directories and `$PATH` itself (including `env PATH=`, `export PATH=`, `PATH+=`, `env -P`, and empty entries), code-loading variables (`BASH_ENV`, `ZDOTDIR`, `PYTHONPATH`, `PYTHONSTARTUP`, `PYTHONHOME`, `PYTHONUSERBASE`, `RUBYLIB`, `RUBYOPT`, `PERL5LIB`, `PERLLIB`, `PERL5OPT`, `NODE_PATH`, `NODE_OPTIONS`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `RIPGREP_CONFIG_PATH`), `hash -p`, `enable -f`, `pytest`, interpreter preload flags (`ruby -r` and `-I`, `perl -I` and `-Mlib`, `node -r`, `--require`, `--import`, `--loader`, `--env-file`, `php -c` and `auto_prepend_file`), and `python -m` for any module outside the standard-library allowlist `json.tool`, `base64`, `gzip`, `zipfile`, `tarfile`, `calendar`, `platform`, `sysconfig`, `uuid`, `timeit`, `ast`, `dis`, `tokenize`, or when the current directory holds a file or directory with that module's top-level name.
+ - `incident-responder`'s approved bounded recovery actions are exactly the `scripts/smoke-test.sh` re-verification above plus read-only diagnosis. Any other recovery action needs a constitutional amendment.
+ 
+ ## Lifecycle-to-agent routing
+@@ -254,12 +254,12 @@ Version pinning: every server is pinned to an exact release. Docker images are p
+ 
+ | Hook | Event and matcher | Policy |
+ |---|---|---|
+-| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. |
+-| `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. |
++| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. Splits commands into command words at `;`, `|`, `&`, `(`, and `)`, and, for multi-line commands, additionally at every newline (these extra segments are added, never substituted). A `(` or `)` inside quotes is treated as data only in a plain `rg` or `grep` command (known limitation 1). Before splitting, a raw-text scan that follows shell quoting refuses zsh forms that hide the program: a command word that begins with `=` (EQUALS expansion; a word that begins with `=` and holds other characters is also refused in every position of every segment); an unquoted `(` directly after word or glob text (a glob qualifier list such as `*(e:'cmd':)`, `*(+fn)`, or `foo(.)`) unless the group holds an unquoted `\|` or `(`, and `(#` everywhere, which also refuses function definitions `f() {`, array assignments `a=(x y)`, and `=(cmd)`; glob or wildcard characters (`*`, `?`, `[`, `]`, `{`, `}`, `^`, `<n-m>`, and `~` or `#` after the first character) in a command word, including the word after `env`, `command`, `exec`, `nice`, `time`, `timeout`, `xargs`, `nohup`, `noglob`, and `find -exec`, except `[` and `[[`; glob grouping in a command word when a path of that literal name exists or the command changes directory; and `${(...)}`, `${~...}`, `$~...`, `setopt`, `unsetopt`, `emulate`, and any word naming `GLOB_SUBST`. The scan recurses into substitutions, the words after a shell or `eval` (so `-c` strings are scanned), and here-document bodies read by a shell. Search-tool options that run or load programs are refused in every spelling: `rg --pre` (any form except `--pretty`), `--hostname-bin`, `-z`, and `--search-zip`; for `grep`, `egrep`, `fgrep`, `ugrep`, `ggrep`, `zgrep`, and `bsdgrep`, the ugrep options `--filter`, `--filter-magic-label`, `--pager`, `--view`, `--config`, `---`, `--save-config`, and `--query` (with any abbreviation or extension) and `-Q`; and the commands `ug`, `ug+`, `ugrep+`, and `ugrep-indexer`. Fails closed: any exit other than allow (0) or deny (2), such as an internal error, becomes a deny. |
++| `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. Fails closed: any exit other than allow (0) or deny (2) becomes a deny. |
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+-| `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. On SubagentStop it judges only that agent's edits. On the main-session Stop it judges the union of every agent's recorded edits in the session: an existing file is stale when it is newer than the marker, and a recorded file that no longer exists is stale only when the edits file that recorded it is newer than the marker, so a later passing `sbt check` covers both. Stale files get the same treatment as the agent's own: the `BLOCKED-ON` or `FAILED` escape, then `sbt check` when `sbt` is on PATH, otherwise a refusal that tells the orchestrator to treat the subagent result as `FAILED`. When `stop_hook_active` is true and only subagent edits are stale, it allows the stop with a warning so it cannot loop; the orchestrator's own stale edits keep blocking. |
++| `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. On SubagentStop it judges only that agent's edits. On the main-session Stop it judges the union of every agent's recorded edits in the session: an existing file is stale when it is newer than the marker, and a recorded file that no longer exists is stale only when the edits file that recorded it is newer than the marker, so a later passing `sbt check` covers both. Stale files get the same treatment as the agent's own: the `BLOCKED-ON` or `FAILED` escape, then `sbt check` when `sbt` is on PATH, otherwise a refusal that tells the orchestrator to treat the subagent result as `FAILED`. When `stop_hook_active` is true and only subagent edits are stale, it allows the stop with a warning so it cannot loop; the orchestrator's own stale edits keep blocking. It never starts `sbt check` while another sbt is running: after the escape checks, it takes a lock directory (`scholarchain-hooks/sbt-check.lock` in the system temporary directory, replaced once when its recorded PID is dead), then checks the process list (`ps -A -ww -o pid= -o command=`) for an sbt launcher JVM (`sbt-launch*.jar`, `xsbt.boot.Boot`) or an `sbt` or `sbtn` script as argv[0] or argv[1]. If another hook holds the lock, an sbt is running, or the process list cannot be read, it refuses the stop with a message that an sbt run is in progress (or cannot be ruled out) and that the agent must wait for it or report `BLOCKED-ON` or `FAILED` (known limitation 16). |
+ | `.claude/hooks/validate-agent-files.sh` | PostToolUse `--hook` on constitutional edits; also run by hand | Validates JSON, hook and hook-test syntax and executable bits, hook wiring, agent frontmatter, tool fences, report contracts (`COMMANDS RUN` lists every tool call), unique names, ownership map, routing table, commands, and guard probes, then runs every hook test under `.claude/hooks/tests/` and fails if any check fails. `--no-probes` and `--no-selftest` skip the probes and the hook tests. |
+-| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, the `guard-dangerous.sh` build-scratch exception (including a symbolic-link fixture), physical-location checks on temporary-directory writes in `guard-paths.sh` and `guard-dangerous.sh` (symbolic links, hard links, and dangling links in the temporary directory that lead into a fixture project, `ln` sources, and ordinary temporary writes), and `validate-agent-files.sh --hook`, including mutated negative copies of the control plane. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
++| `.claude/hooks/tests/hooktest.sh` | Not wired; run by `validate-agent-files.sh` and by hand | Self-contained behavioral tests of `format-scala.sh`, `verify-tests-ran.sh`, the `guard-dangerous.sh` build-scratch exception (including a symbolic-link fixture), physical-location checks on temporary-directory writes in `guard-paths.sh` and `guard-dangerous.sh` (symbolic links, hard links, and dangling links in the temporary directory that lead into a fixture project, `ln` sources, and ordinary temporary writes), `validate-agent-files.sh --hook`, including mutated negative copies of the control plane, the `verify-tests-ran.sh` one-sbt-at-a-time refusal (stub `ps` and `sbt`, lock held, stale lock, unreadable process list, and the `BLOCKED-ON` and `FAILED` escapes), and adversarial `guard-dangerous.sh` cases: quoted `(` and `)` in plain `rg` and `grep` searches that must pass, and substitutions, subshells, separators, newlines, here-strings, process substitution, nested and escaped quotes, Unicode quotes, non-literal system-binary paths, `rg --pre`, `RIPGREP_CONFIG_PATH`, argument-less command words, and the Phase 4 review-01 bypass shapes, all of which must be refused. It also covers the zsh scan and the search-tool options (Phase 5, work order 50): `=cmd` words, glob qualifiers, glob characters in command words, grouping that matches an existing path, parameter flags, `GLOB_SUBST`, `rg` and ugrep options that run or load programs, each in plain commands, after wrappers, in `-c` strings, in newline segments, in substitutions, and in here-documents read by a shell; each of these refusals is also checked for its refusal message, so a crash cannot pass as a deny there; and ordinary commands that must stay allowed. Creates all fixtures under one fresh `mktemp` directory in the system temporary directory, removes only that directory, and never writes to the repository. |
+ 
+ Run all validations at any time with `bash .claude/hooks/validate-agent-files.sh`.
+ 
+@@ -267,9 +267,12 @@ Naming constraint: the secret-path guard treats any directory named `secrets/` o
+ 
+ ## Known limitations
+ 
+-Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitations 13 and 14 were accepted in Phase 2 on 2026-11-12. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
++Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitations 13 and 14 were accepted in Phase 2 on 2026-11-12. Limitations 15 and 16, and the Phase 5 changes to limitations 1 and 10, are proposed by `docs/agent-runs/phase-05/work-order-48-factory-engineer.md` and take effect only after human ratification. Limitation 17 and the work order 50 changes to limitations 1 and 10 are proposed by `docs/agent-runs/phase-05/work-order-50-factory-engineer.md` (authority: `docs/agent-runs/phase-05/rulings-24.md`) and also take effect only after human ratification. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
+ 
+ 1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the designated tools from control rule 12 instead: `Read` to read a file, `Grep` (where available) to search file contents for such text, `Write` to create a file containing it, and `Edit` to edit one. Their own hooks still apply, and using a designated tool as one step of retrying a refused intent is still a retry (control rule 12). The four false positives found in Phase 4 are accepted known limitations: `NR>3` in an awk program, `==> X` in a grep pattern, `>Ada` inside a quoted string, and `//` in a quoted heredoc body. Evidence: `docs/agent-runs/phase-04/work-order-02-factory-engineer.md`, `docs/agent-runs/phase-04/rulings-03.md` (items 1 and 2).
++    - **Parentheses in quoted search patterns (Phase 5).** Command splitting treats `(` and `)` as command boundaries even inside quotes, except in one case: a plain `rg` or `grep` command. Plain means the whole command is printable ASCII of at most 4096 bytes and starts with the literal word `rg` or `grep`; unquoted text uses only letters, digits, spaces, and `- _ . / : , = + @ %`; single-quoted text contains no `` ` ``, `$`, or backslash; double-quoted text contains no `` ` ``, `$`, `!`, or backslash; and every quote is closed. bash and zsh parse such a command as one simple command with literal arguments, so a quoted `(` or `)` cannot start a subshell or substitution there, and it is treated as data. Only command splitting changes; every other check still runs on the normalized text. So `rg -F -n "LabeledPair(" <path>` and `rg -F -n 'X(' <path>` pass. Anything outside that shape is split as before and keeps the false positive, for example `LC_ALL=C rg "x(" path`, `rg "x(" path | head`, `rg "\(" path`, `/usr/bin/grep "x(" path`, a pattern with `$`, or a quoted `;`, `|`, or `&` in any command. A mention of a dangerous operation is still refused when the text rule matches it (`rg "terraform apply (" path`); `rg "terraform apply(" path` was refused before only incidentally, by the path after the `(`, and now passes, since the Terraform rule matches `apply` only before a space or the end of the text. Evidence: `docs/agent-runs/phase-05/work-order-10-report.md`, `-15-`, `-17-`, `-27-`, `-37-`, and `-38-report.md`.
++    - **Multi-line commands are also inspected line by line (Phase 5).** bash and zsh end a command at an unquoted newline, so each line is checked as its own command in addition to the joined text. Lines inside here-document bodies and multi-line quoted strings are inspected the same way, which adds false positives: a line that starts with a path, a write command (`rm`, `cp`, `mv`, `tee`, `touch`, `mkdir`, `ln`), an interpreter, or `git` is judged as a command. Use `Write` to create a file with such content.
++    - **zsh expansion scan and search-tool options (Phase 5, work order 50).** The scan described in the hooks table follows shell quoting, but it refuses by shape, so it adds deliberate false positives: any word that begins with `=` and holds other characters, in any position and even inside quotes (for example `grep -n ==x file` or `[[ $a =~ x ]]`); function definitions (`f() { ...; }`); array assignments (`a=(x y)`) and `case` patterns written with a leading `(`; parenthesized text directly after a word outside quotes (for example a `print(x)` line in a here-document read by a shell); glob characters in a word that the scan treats as a command word, including a word after a wrapper's flag that takes a value (`time -p ls *.scala`) and every word after a shell name in the same command (`bash scripts/check.sh *.md`, `rg -n sh '*.md'`); an unterminated quote or backquote anywhere the scan reads as shell text; backquotes in the body of a here-document with an unquoted delimiter (the shell runs them, so they are scanned as commands); `${(...)}`, `${~...}`, `$~...`, and any word that contains `globsubst`; `rg` short options that contain `z`; a `-…Q` option anywhere in a command whose command word is in the grep family; and any long grep option that abbreviates or extends a refused ugrep option (for example `--co` or `--pagerx`). Quote data parentheses, write command words literally, and use `Write` for file content.
+ 2. **Shell-only edits are not recorded by the stop hook.** `verify-tests-ran.sh` records source edits made through `Write`, `Edit`, and `MultiEdit`. A file changed only through a shell command does not make that agent's test marker stale.
+ 3. **Shell ownership checks are heuristic.** `guard-dangerous.sh` checks redirect targets, `tee`, and the operands of `rm`, `mv`, `cp`, `touch`, `mkdir`, `ln`, and `chmod` against the ownership map. It blocks `sed -i`, `perl -i`, `patch`, `ed`, and `dd`. Operands that land in the temporary directory are judged by their physical location at the moment the hook runs (see the path rules above). Writes made by other programs, for example a script or interpreter writing files, are not seen, and neither is a link that such a program creates earlier in the same command. `cd` is tracked only within a single command; `pushd` is not tracked. The `guard-paths.sh` fence on file tools and `code-reviewer`'s ownership audit of every diff remain the main controls.
+ 4. **Directories named `secrets/` or `.secrets/` are treated as secret material.** Reads and writes under them are denied for every agent, so source directories must use other names (see the naming constraint above).
+@@ -279,7 +282,9 @@ Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitati
+ 8. **Hooks load live.** Claude Code applied `.claude/settings.json` as soon as it was written, so hook and permission changes can take effect in a running session before ratification. Ratification and a session restart are still required for a change to count as constitutional.
+ 9. **Reviewer verification is read-only.** `code-reviewer` has no shell, so its verdicts rely on test output that the orchestrator pastes into the work order.
+ 10. **Executable-location checks are heuristic.** `guard-dangerous.sh` recognizes program files by command position, by the shells and interpreters listed under "Executable locations", and by the indirect-loading forms listed there. It does not see:
+-    - programs started by other tools: `make`, `npm`, `npx`, `pip install` (which runs a package's build code), `sbt` tasks, `docker`, `git` hooks, aliases, and `-c core.*` settings, `find -exec`, `scala-cli`, and `java` single-file sources, `-cp`, and `-jar`;
++    - programs started by other tools: `make`, `npm`, `npx`, `pip install` (which runs a package's build code), `sbt` tasks, `docker`, `git` hooks, aliases, and `-c core.*` settings, `find -exec`, `scala-cli`, and `java` single-file sources, `-cp`, and `-jar`. Search-tool options and commands that run or load programs are refused for `rg` and the grep family (see the hooks table); other search tools are not checked. Evidence for the ugrep set (Phase 5, work order 50): in Claude Code 2.1.325 the agent shell's `grep` is a function (`whence -f grep`) that sends arguments matching `--filter*`, `--pager*`, `--view*`, `--format-open*`, `--config*`, `---*`, `--save-config*`, `-@*`, `-z`, `-Z`, `--null`, and `--null-data` to the system `grep` and runs every other call as the bundled ugrep 7.8.4; `grep --help filter`, `pager`, `view`, `config`, and `query` from that ugrep document that `--filter` runs filter commands, `--pager` runs a pager, `--view` runs a viewer or editor from the `-Q` query TUI, `--config` and `---` load a configuration file (which `ug` loads by default), and `--save-config` writes one. The guard refuses these options whatever the function does with them, and it does not rely on the function's routing. Whether ugrep accepts abbreviated long options was not confirmed, so every prefix of a refused option name is refused too;
++    - a command word whose glob characters come from an expansion (for example a variable that holds `ba?h`), or that a wrapper the scan does not know hides (the scan knows `env`, `nice`, `timeout`, `xargs`, `stdbuf`, `sudo`, `doas`, `command`, `builtin`, `exec`, `nohup`, `time`, `noglob`, `nocorrect`, `coproc`, `-`, and `find -exec`, `-execdir`, `-ok`, and `-okdir`). Literal glob characters in command words are refused (see the hooks table);
++    - limits of the zsh scan itself: an unquoted `#` at the start of a word starts a comment, as in non-interactive zsh and bash, so an interactive shell without `INTERACTIVE_COMMENTS` would run text the scan skipped; shell input is recognized only as words that follow `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `csh`, `tcsh`, or `eval` in the same simple command and as here-document bodies those commands read, so text that a program hands to a shell by other means (for example `python3 -c 'import os; os.system(...)'` or `ssh host cmd`) is not scanned; here-document bodies with a quoted delimiter that no shell reads are skipped as data; glob grouping without a wildcard in a command word is refused only when a path of the same literal name exists in the working or project directory when the hook runs (or the command changes directory); a variable that already holds a glob pattern is not judged, because only the forms that make zsh glob a variable value (`GLOB_SUBST`, `${~...}`, `$~...`, and option changes through `setopt`, `unsetopt`, or `emulate`) are refused; and option changes made outside the command (for example in a startup file) are not seen;
+     - files loaded by inline interpreter code, for example `python3 -c 'exec(open("x").read())'`, `node -e 'require("./x")'`, `ruby -e 'load "x"'`, and `perl -e 'do "x"'`;
+     - modules that inline code imports from the current directory, for example `python3 -c 'import x'` next to `./x.py`;
+     - a perl `-M` or `-m` module (any name other than `lib`) found through a load path set elsewhere;
+@@ -304,3 +309,9 @@ Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitati
+ 12. **A broken agent roster blocks every subagent write, including the repair.** `sc_in_roster` reads the agent-roster block in `docs/agents.md`. If that block cannot be parsed (missing markers, a damaged fence, or a deleted file), the roster check fails for every agent type, including `factory-engineer`. `sc_can_write` then denies the write as a non-roster write before it reaches the `factory-engineer` repair fallback (`SC_FACTORY_PATHS` in `lib-policy.sh`), and the build-scratch exception is denied too. The hooks fail closed, so this is a liveness gap, not a security gap. `factory-engineer` cannot repair `docs/agents.md` through Claude Code, and the human must repair the roster block by hand and then run `bash .claude/hooks/validate-agent-files.sh`. The orchestrator identity does not depend on the roster, so the orchestrator can still write `docs/agent-runs/**` while the ownership map parses.
+ 13. **The main-session Stop check for subagent edits refuses once per stop and cannot recall a delivered report.** It runs only when the orchestrator ends its turn, after the subagent's report has already arrived, so it cannot stop a false `STATUS: COMPLETE` from being delivered; it stops the orchestrator from ending the turn on it. To avoid a stop-hook loop, a re-entry with `stop_hook_active` true is allowed with a warning when only subagent edits are stale, so an orchestrator that ignores the first refusal can still stop; control rule 11 remains the primary control. The check sees only edits recorded through `Write`, `Edit`, and `MultiEdit` (limitation 2) under the session's state directory in the system temporary directory, and judges deleted files by the time of the last recorded edit, not the deletion. While any recorded file stays stale, each orchestrator turn end that does not report `BLOCKED-ON` or `FAILED` runs `sbt check` again when `sbt` is on PATH. Claude Code delivers no `agent_id` on the main-session Stop; if a future version did, the union check would not run and only the agent's own edits would be judged.
+ 14. **A quoted status in the orchestrator's final message waives the main-session Stop check.** The `BLOCKED-ON` or `FAILED` escape in `verify-tests-ran.sh` (the escape check on `last_assistant_message`) matches `STATUS: BLOCKED-ON` or `STATUS: FAILED` anywhere in the final message. When the orchestrator quotes one subagent's status, for example while relaying a report, the check allows the stop for every stale subagent edit in the session, not only that agent's. The hook is unchanged; the escape for an agent's own edits, and the SubagentStop check, work as before. Control rule 11 remains the primary control. Evidence: `docs/agent-runs/phase-02/review-01-report.md` (minor 2).
++15. **Agents that have `Bash` do not get the `Grep` and `Glob` tools.** In Claude Code 2.1.32x (native build), the harness bundles ripgrep, ugrep, and bfs and runs in an embedded-search mode: the agent shell (zsh, from a shell snapshot) defines `rg`, `grep`, and `find` as functions that run the bundled tools, and sessions and agents that have `Bash` are not offered the dedicated `Grep` and `Glob` tools, even when the `tools:` line of their role file lists them. Agents without `Bash` (`code-reviewer`) keep `Grep` and `Glob`. Nothing in `.claude/settings.json` or `.claude/settings.local.json` removes them. The `tools:` lines stay unchanged as the ratified allowlist, which the harness narrows; no tool was added. In practice: the orchestrator and every agent with `Bash` read files with `Read` and search with `rg -F -n` (pattern subject to limitation 1) or `find`/`ls`; `code-reviewer` uses `Grep` and `Glob`. "`Grep` where available" in control rule 12 refers to this. Evidence: `docs/agent-runs/phase-05/work-order-48-factory-engineer.md` (item 2) and its report.
++16. **The one-sbt-at-a-time check in the stop hook is heuristic.** `verify-tests-ran.sh` detects a running sbt from the process list (an sbt launcher JVM, or an `sbt` or `sbtn` script as argv[0] or argv[1]) and serializes its own runs with a lock directory in the system temporary directory. Detection is machine-wide, so an sbt of another project or an IDE build server (for example Metals or IntelliJ running sbt) also refuses the stop until it ends. An sbt started under another name, or a command line that hides these names, is not seen. A lock left without a recorded PID, or whose PID has been reused by a live process, refuses every hook-started run until it is removed by hand. The hook does not wait for the running sbt; the agent ends its turn again later or reports `BLOCKED-ON` or `FAILED`. Bash commands that start sbt are not checked by any hook; the standing practice in `CLAUDE.md` (agents run narrow sbt tasks, the orchestrator runs the full check alone) remains the control for them.
++17. **Open carry-overs from the Phase 5 hook work.** These known defects are recorded and not yet fixed (evidence: `docs/agent-runs/phase-05/work-order-49-report.md`, findings 3 and 4 and the further risk; `docs/agent-runs/phase-05/rulings-24.md`, item 4):
++    - **Lock-takeover race.** `verify-tests-ran.sh` replaces a stale lock with `rm` and then `mkdir`, and its EXIT trap removes the lock without checking that it still owns it. Two hooks that fire at the same moment could both hold the lock and start two sbt processes.
++    - **Crash and deny look the same in most probes.** Both PreToolUse guards turn a crash into exit 2, so a block probe or hook test that checks only the exit code cannot tell an internal error from a policy deny; the argument-less probes pass through the crash path. The work order 50 hook tests check the refusal message for each new zsh and search-tool case; every older probe and test still checks only the exit code.
++    - **No crash trap in the Stop hook.** `verify-tests-ran.sh` has no fail-closed EXIT trap. An internal error exits 1, which Claude Code treats as a non-blocking error, so the stop is allowed.

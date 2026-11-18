@@ -1,0 +1,16 @@
+{
+  "source": "s3://graph-b/graph/runs/r1/export/neptune/edges/coauthored-with/",
+  "format": "opencypher",
+  "iamRoleArn": "arn:aws:iam::123456789012:role/sc-neptune-load",
+  "region": "us-east-1",
+  "mode": "NEW",
+  "failOnError": "TRUE",
+  "parallelism": "MEDIUM",
+  "updateSingleCardinalityProperties": "TRUE",
+  "queueRequest": "TRUE",
+  "userProvidedEdgeIds": "TRUE",
+  "dependencies": [
+    "load-1",
+    "load-2"
+  ]
+}

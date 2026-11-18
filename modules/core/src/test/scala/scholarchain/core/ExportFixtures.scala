@@ -230,7 +230,15 @@ object ExportFixtures:
         keyField = "summaryId",
         textField = "text",
         contentHashField = "contentHash",
-        metadataFields = Vector("subjectIds", "window", "templateVersion", "evidenceIds")
+        metadataFields = Vector(
+          "summaryKind",
+          "subjectIds",
+          "windowKey",
+          "windowStartYear",
+          "windowEndYear",
+          "templateVersion",
+          "evidenceIds"
+        )
       )
     )
   )
@@ -243,14 +251,14 @@ object ExportFixtures:
 
   def manifest(target: LoadTarget, entries: Vector[LoadManifestEntry]): LoadManifest =
     LoadManifest(
-      schemaVersion = "load-manifest-v2",
+      schemaVersion = "load-manifest-v3",
       manifestId = LoadManifestId.derive(target, RunIdValue, RunHash, Policy),
       target = target,
       runManifestHash = RunHash,
       codeVersion = "scholarchain-spark-graph-v2",
       windows = ManifestWindows,
       entries = entries,
-      provenance = dprov("load-manifest-v2", s"spark-graph/run_id=$RunIdValue/run-manifest.json")
+      provenance = dprov("load-manifest-v3", s"spark-graph/run_id=$RunIdValue/run-manifest.json")
     )
 
   val VectorManifestRec: LoadManifest = manifest(LoadTarget.S3Vectors, Vector(SummaryEntry))
@@ -296,7 +304,7 @@ object ExportFixtures:
     tableName = "metrics/researcher-metrics",
     recordKind = "researcher-metrics",
     recordSchemaVersion = "researcher-metrics-v1",
-    format = FileFormat.Parquet,
+    format = FileFormat.JsonLines,
     path = "metrics/researcher-metrics/",
     partitionColumns = Vector("windowName"),
     rowCount = 0,
@@ -305,7 +313,7 @@ object ExportFixtures:
     logicalContentHash = LogicalTableHash.Empty,
     logicalHashVersion = "logical-table-v1",
     neptune = None,
-    dynamoDb = Some(DynamoDbLoadSpec("researcher-metrics", "researcherId", Some("window"))),
+    dynamoDb = Some(DynamoDbLoadSpec("researcher-metrics", "researcherId", Some("windowKey"))),
     s3Vectors = None
   )
 
@@ -316,6 +324,7 @@ object ExportFixtures:
       tableName = "paths/path-results",
       recordKind = "path-result",
       recordSchemaVersion = "path-result-v1",
+      format = FileFormat.Parquet,
       path = "paths/path-results",
       dynamoDb = None
     )

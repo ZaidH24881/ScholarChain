@@ -14,11 +14,19 @@ import ExportChecks.*
 // Repair 03 (review M1): `load-manifest-v2` replaces the never-released `load-manifest-v1`. Each
 // entry's byte-level hash is renamed `fileContentHash` (process-specific for Parquet), and the
 // entry gains `logicalContentHash` and `logicalHashVersion` ([[LogicalTableHash]]).
+//
+// Phase 7 (work order 02, Phase 6 carry-over m4): `load-manifest-v3` replaces `load-manifest-v2`,
+// which no loader ever consumed. The wire shape is unchanged, but v3 rejects manifests that v2
+// accepted: DynamoDB keys and S3 Vectors fields must name [[LoadableAttributes]] (never a struct
+// such as `window`), every `DYNAMODB` and `S3_VECTORS` entry is loader-ready JSON Lines, and every
+// manifest window has a [[WindowKey]].
 // ---------------------------------------------------------------------------------------------
 
 /**
  * A graph window by name. `name` is the window's configured name and the value of the `windowName`
  * partition column: lower-case `[a-z0-9][a-z0-9-]*` (for example `all-years`, `2015-2026`).
+ * `window` has a [[WindowKey]] (years in `[0, 9999]`), the scalar that loaders store in place of
+ * the struct.
  */
 @allowUnknownKeys(false)
 final case class NamedYearWindow(name: String, window: YearWindow)
@@ -48,9 +56,12 @@ object NeptuneLoadSpec:
  *   logical table name, `[a-z0-9][a-z0-9-]*`; configuration maps it to the physical table (for
  *   example through `dynamodb.table-prefix`)
  * @param partitionKey
- *   attribute (record field) used as the partition key
+ *   attribute used as the partition key: a key-eligible [[LoadableAttribute]] of the entry's record
+ *   kind ([[LoadableAttribute.isKeyEligible]]: a required string or integer, own or derived; never
+ *   a struct, list, map, boolean, decimal, or optional field)
  * @param sortKey
- *   attribute used as the sort key, when the table has one; differs from `partitionKey`
+ *   attribute used as the sort key, when the table has one; key-eligible like `partitionKey`, and
+ *   different from it. Window-scoped tables use the derived `windowKey` ([[WindowKey]]).
  */
 @allowUnknownKeys(false)
 final case class DynamoDbLoadSpec(
@@ -63,20 +74,23 @@ object DynamoDbLoadSpec:
   given ReadWriter[DynamoDbLoadSpec] = macroRW
 
 /**
- * S3 Vectors load details of one [[SemanticSummary]] table. All field names are record field names
- * and pairwise distinct; the text field is never copied into metadata.
+ * S3 Vectors load details of one [[SemanticSummary]] table. All names are [[LoadableAttributes]] of
+ * [[SemanticSummary]] and pairwise distinct; the text field and the content-hash field are never
+ * copied into metadata.
  *
  * @param summaryKind
  *   the kind of every summary in the table (one vector index per kind, chosen by configuration)
  * @param keyField
- *   field used as the vector key (normally `summaryId`)
+ *   field used as the vector key (normally `summaryId`): a required string attribute
  * @param textField
- *   field that is embedded (normally `text`)
+ *   field that is embedded (normally `text`): a required string attribute
  * @param contentHashField
  *   field holding the text's content hash (normally `contentHash`), so a loader can skip
- *   re-embedding unchanged text
+ *   re-embedding unchanged text: a required string attribute
  * @param metadataFields
- *   fields stored as filterable vector metadata, distinct
+ *   attributes stored as vector metadata, distinct: own scalar or string-list fields (for example
+ *   `subjectIds`) or derived attributes (for example `windowKey`, absent when the summary has no
+ *   window); never `window` or `provenance`
  */
 @allowUnknownKeys(false)
 final case class S3VectorsLoadSpec(
@@ -101,7 +115,9 @@ object S3VectorsLoadSpec:
  * @param recordSchemaVersion
  *   the schema version of every row; supported by the kind named by `recordKind`
  * @param format
- *   file format; `CSV_NEPTUNE_OPENCYPHER` exactly for `NEPTUNE` manifests
+ *   file format: `CSV_NEPTUNE_OPENCYPHER` for `NEPTUNE` manifests; `JSONL` for `DYNAMODB` and
+ *   `S3_VECTORS` manifests (loader-ready JSON Lines: one compact core-JSON record per line,
+ *   decodable with the record kind's `ReadWriter`); `PARQUET` or `JSONL` for `S3` manifests
  * @param path
  *   path or prefix relative to the run's export root: non-empty `/`-separated segments without
  *   white space, `:`, `\`, `.` or `..` segments, and no leading `/`; a trailing `/` marks a prefix.
@@ -131,6 +147,11 @@ object S3VectorsLoadSpec:
  *   present exactly in `DYNAMODB` manifests
  * @param s3Vectors
  *   present exactly in `S3_VECTORS` manifests; the table's records are [[SemanticSummary]]s
+ *
+ * '''Deciding "changed".''' A loader decides whether a table changed since a previous load by
+ * `logicalContentHash` together with `logicalHashVersion` ([[sameLogicalContent]]), never by
+ * `fileContentHash`: the file hash is process-specific for Parquet, so equal rows can give
+ * different file hashes. Entries whose logical hash versions differ are treated as changed.
  */
 @allowUnknownKeys(false)
 final case class LoadManifestEntry(
@@ -148,7 +169,16 @@ final case class LoadManifestEntry(
     neptune: Option[NeptuneLoadSpec],
     dynamoDb: Option[DynamoDbLoadSpec],
     s3Vectors: Option[S3VectorsLoadSpec]
-)
+):
+  /**
+   * True when `previous` describes the same logical table content as this entry: equal
+   * `logicalHashVersion` and equal `logicalContentHash`. `fileContentHash`, paths, file counts, and
+   * formats are deliberately not compared. A loader skips a table exactly when this is true for the
+   * entry of the same table in the last loaded manifest.
+   */
+  def sameLogicalContent(previous: LoadManifestEntry): Boolean =
+    previous != null && logicalHashVersion == previous.logicalHashVersion &&
+      logicalContentHash == previous.logicalContentHash
 
 object LoadManifestEntry:
   given ReadWriter[LoadManifestEntry] = macroRW
@@ -230,11 +260,61 @@ object LoadManifest:
           at(p, "recordKind"),
           s"recordKind '${e.recordKind}' does not match '${e.recordSchemaVersion}' (${k.family})"
         )
-    val formatErrs = consistent(
-      (e.format == FileFormat.CsvNeptuneOpenCypher) == (target == LoadTarget.Neptune),
-      at(p, "format"),
-      s"${FileFormat.CsvNeptuneOpenCypher.wire} is the format of, and only of, NEPTUNE entries"
-    )
+    val formatErrs = target match
+      case LoadTarget.Neptune | LoadTarget.S3 =>
+        consistent(
+          (e.format == FileFormat.CsvNeptuneOpenCypher) == (target == LoadTarget.Neptune),
+          at(p, "format"),
+          s"${FileFormat.CsvNeptuneOpenCypher.wire} is the format of, and only of, NEPTUNE entries"
+        )
+      case LoadTarget.DynamoDb | LoadTarget.S3Vectors =>
+        consistent(
+          e.format == FileFormat.JsonLines,
+          at(p, "format"),
+          s"${target.wire} entries are loader-ready ${FileFormat.JsonLines.wire}, was " +
+            Option(e.format).fold("null")(_.wire)
+        )
+    val kind = RecordKind.forVersion(e.recordSchemaVersion)
+    // A named loadable attribute of `k` that satisfies `accept`; checked only for a well-formed token of a
+    // known record kind, so a malformed name or an unsupported version reports one error.
+    def attribute(
+        field: String,
+        name: String,
+        k: RecordKind,
+        accept: LoadableAttribute => Boolean,
+        what: String
+    ): Errs =
+      if token(at(p, field), name).nonEmpty then ok
+      else
+        LoadableAttributes.find(k, name) match
+          case Some(a) if accept(a) => ok
+          case Some(a)              =>
+            consistent(
+              false,
+              at(p, field),
+              s"$field '$name' of ${k.family} is a ${if a.optional then "optional " else ""}" +
+                s"${a.loadableType.wire} attribute, not $what"
+            )
+          case None =>
+            consistent(
+              false,
+              at(p, field),
+              s"$field '$name' is not a loadable attribute of ${k.family}; loadable: " +
+                LoadableAttributes.forKind(k).map(_.name).mkString(", ")
+            )
+    // Attribute rules apply in the owning target's manifests; elsewhere the presence rule reports
+    // the misplaced load details once.
+    def key(field: String, name: String): Errs =
+      if target != LoadTarget.DynamoDb then ok
+      else
+        kind.fold(ok)(k =>
+          attribute(field, name, k, _.isKeyEligible, "a required string or integer key")
+        )
+    def summaryField(field: String, name: String, accept: LoadableAttribute => Boolean): Errs =
+      if target != LoadTarget.S3Vectors then ok
+      else attribute(field, name, RecordKind.SemanticSummary, accept, "a required string")
+    val requiredText: LoadableAttribute => Boolean =
+      a => !a.optional && a.loadableType == LoadableType.Text
     def presence(field: String, present: Boolean, owner: LoadTarget): Errs =
       consistent(
         present == (target == owner),
@@ -246,8 +326,10 @@ object LoadManifest:
     val dynamoErrs = e.dynamoDb.fold(ok) { d =>
       pattern(at(p, "dynamoDb.logicalTable"), d.logicalTable, LogicalTable, "a logical name") ++
         token(at(p, "dynamoDb.partitionKey"), d.partitionKey) ++
+        key("dynamoDb.partitionKey", d.partitionKey) ++
         d.sortKey.fold(ok)(k =>
           token(at(p, "dynamoDb.sortKey"), k) ++
+            key("dynamoDb.sortKey", k) ++
             consistent(
               k != d.partitionKey,
               at(p, "dynamoDb.sortKey"),
@@ -261,6 +343,12 @@ object LoadManifest:
         token(at(p, "s3Vectors.textField"), v.textField) ++
         token(at(p, "s3Vectors.contentHashField"), v.contentHashField) ++
         tokens(at(p, "s3Vectors.metadataFields"), v.metadataFields) ++
+        summaryField("s3Vectors.keyField", v.keyField, requiredText) ++
+        summaryField("s3Vectors.textField", v.textField, requiredText) ++
+        summaryField("s3Vectors.contentHashField", v.contentHashField, requiredText) ++
+        v.metadataFields.zipWithIndex.flatMap((f, i) =>
+          summaryField(s"s3Vectors.metadataFields[$i]", f, _ => true)
+        ) ++
         distinct(at(p, "s3Vectors.fields"), fields) ++
         consistent(
           e.recordKind == RecordKind.SemanticSummary.family,
@@ -316,8 +404,18 @@ object LoadManifest:
 
   given Validator[LoadManifest] = (m, p) =>
     val windowErrs = m.windows.zipWithIndex.flatMap { (w, i) =>
+      val yearsInRange = Seq(w.window.startYear, w.window.endYear).forall(y =>
+        y >= WindowKey.MinYear && y <= WindowKey.MaxYear
+      )
       pattern(at(p, s"windows[$i].name"), w.name, WindowName, "a window name") ++
-        window(at(p, s"windows[$i].window"), w.window)
+        window(at(p, s"windows[$i].window"), w.window) ++
+        check(
+          yearsInRange,
+          at(p, s"windows[$i].window"),
+          ValidationCode.OutOfRange,
+          s"windows[$i].window years must be in [${WindowKey.MinYear}, ${WindowKey.MaxYear}] " +
+            "to have a window key"
+        )
     }
     val entryErrs =
       m.entries.zipWithIndex.flatMap((e, i) => entryErrors(m.target, e, at(p, s"entries[$i]")))

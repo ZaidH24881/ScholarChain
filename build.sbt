@@ -42,9 +42,12 @@
 //                    after every test task has succeeded
 //   sbt packageJobs  assembly jars for the EMR jobs (hadoop, sparkAnalytics)
 //   sbt dockerLocal  local services image scholarchain-services:local
+//   sbt storageAwsLive  only the storage tests tagged AwsLive (Phase 14/15;
+//                    never part of check or markTestRun; see AwsLiveTests)
 //
 // Tests that need live AWS must carry the MUnit tag "AwsLive"; they are
-// excluded from every test run started by this build.
+// excluded from every Test run started by this build, including check and
+// markTestRun. Only the explicit storageAwsLive path selects them.
 
 import sbtassembly.AssemblyPlugin.autoImport._
 
@@ -110,6 +113,27 @@ lazy val anthropicSdk = Seq(
 // dependency reached only through it from all hadoop classpaths, and so from the
 // hadoop job jar.
 lazy val anthropicSdkExclusions = Seq(ExclusionRule(organization = "com.anthropic"))
+
+// AWS SDK for Java 2.x, compile scope in `storage` only (rag and services see
+// it only transitively through storage). Java artifacts, no Scala binary suffix,
+// explicit versions from the ledger (no BOM import, so verifyLedger sees every
+// revision). One synchronous HTTP client: url-connection-client (JDK
+// HttpURLConnection, no extra transitive libraries). The service modules'
+// default HTTP clients, netty-nio-client (async), apache-client and
+// apache5-client (sync; 2.57.8 pulls apache5-client and Apache HttpClient 5),
+// are excluded on each ModuleID so the exclusion is carried to every project
+// that depends on storage. With exactly one HTTP implementation on the
+// classpath the SDK cannot pick an unintended one. Storage code builds its
+// clients with UrlConnectionHttpClient and must not use the async clients.
+lazy val awsSdkHttpExclusions = Seq(
+  ExclusionRule(organization = "software.amazon.awssdk", name = "netty-nio-client"),
+  ExclusionRule(organization = "software.amazon.awssdk", name = "apache-client"),
+  ExclusionRule(organization = "software.amazon.awssdk", name = "apache5-client")
+)
+lazy val awsSdk = Seq("s3", "dynamodb", "s3vectors", "neptunedata", "url-connection-client")
+  .map(artifact =>
+    ("software.amazon.awssdk" % artifact % Versions.awsSdk).excludeAll(awsSdkHttpExclusions: _*)
+  )
 
 // Hadoop: Java-only artifacts, no Scala binary suffix. Supplied by EMR.
 lazy val hadoopProvided = Seq(
@@ -356,13 +380,45 @@ lazy val sparkAnalytics = (project in file("modules/spark"))
     libraryDependencies ++= sparkProvided
   )
 
+// Explicit AwsLive run path (Phase 14/15 only): the test configuration
+// `AwsLiveTests` of `storage` shares the Test sources, classpath, and fork
+// setting (it extends Test), but has its own testOptions: it selects only tests
+// tagged AwsLive. Its testOptions are defined by Defaults.testTasks in that
+// configuration, so they never see the `--exclude-tags=AwsLive` argument that
+// commonSettings adds to Test; any exclusion of the tag is also filtered out
+// defensively. Run it with
+//   sbt storageAwsLive                                  (all AwsLive tests)
+//   sbt "storage/AwsLiveTests/testOnly <suite>"         (one suite)
+// `check` and `markTestRun` run only `Test / test`, which keeps excluding
+// AwsLive, so this configuration is never part of them, and nothing here can
+// change Test's options in a running session. The build reads no environment
+// variables for this path; the tests themselves refuse to run without an
+// explicit environment profile (storage-engineer's guard).
+lazy val AwsLiveTests = config("awsLiveTests").extend(Test)
+
+lazy val awsLiveTestSettings = inConfig(AwsLiveTests)(Defaults.testTasks) ++ Seq(
+  AwsLiveTests / testOptions := {
+    val excludeArgs = Set(s"--exclude-tags=$AwsLiveTag")
+    val kept        = (AwsLiveTests / testOptions).value.flatMap {
+      case Tests.Argument(framework, args) =>
+        val rest = args.filterNot(excludeArgs.contains)
+        if (rest.isEmpty) None else Some(Tests.Argument(framework, rest))
+      case other => Some(other)
+    }
+    kept :+ Tests.Argument(TestFrameworks.MUnit, s"--include-tags=$AwsLiveTag")
+  }
+)
+
+// Storage tests stay unforked: they run against in-memory fakes and golden
+// files, and an extra test JVM would cost memory on the 8 GB development host.
 lazy val storage = (project in file("modules/storage"))
   .disablePlugins(AssemblyPlugin)
+  .configs(AwsLiveTests)
   .dependsOn(core)
-  .settings(commonSettings)
+  .settings(commonSettings, awsLiveTestSettings)
   .settings(
     name := "scholarchain-storage",
-    libraryDependencies += slf4j
+    libraryDependencies ++= slf4j +: awsSdk
   )
 
 lazy val rag = (project in file("modules/rag"))
@@ -564,3 +620,5 @@ addCommandAlias(
 )
 addCommandAlias("packageJobs", ";hadoop/assembly ;sparkAnalytics/assembly")
 addCommandAlias("dockerLocal", ";dockerLocalBuild")
+// Phase 14/15 only; never part of check or markTestRun. See AwsLiveTests above.
+addCommandAlias("storageAwsLive", ";storage/AwsLiveTests/test")

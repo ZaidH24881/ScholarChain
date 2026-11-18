@@ -17,6 +17,9 @@ import scholarchain.core.*
  *     nodes, and every community membership has a metrics row in its window;
  *   - every exported path result and hop is validated, and `PathEvidence.errors` must be empty for
  *     every exported path (bounded: one row per benchmark pair and window);
+ *   - every loader-ready JSON Lines table (the `DYNAMODB` and `S3_VECTORS` entries) has as many
+ *     lines as its Parquet table has rows, and its first `validationSampleSize` lines decode
+ *     strictly with the core codec of the record kind and pass the core validator;
  *   - each load manifest is validated with the core validator before it is written; an error fails
  *     the run.
  */
@@ -73,6 +76,12 @@ object ExportJob:
       planned.map(p => p -> ew.parquet(p.name, s"parquet/${p.name}", p.df, p.keys, p.partitionBy))
     def frame(name: String): DataFrame =
       ew.frame(written.find(_._1.name == name).getOrElse(throw new IllegalStateException(name))._2)
+
+    // ---- loader-ready JSON Lines (DYNAMODB and S3_VECTORS) --------------------------------------
+    // One JSON Lines copy per DynamoDB or summary table, written from the Parquet table read back.
+    val loadReady = written.flatMap { (p, e) =>
+      Export.loadPath(p).map(path => (p, e, ew.jsonLines(path, path, e, p.keys)))
+    }
 
     // ---- Neptune CSV ---------------------------------------------------------------------------
     val graphEdges = Map(
@@ -153,6 +162,34 @@ object ExportJob:
     checked.flatMap(_._2).foreach(fail.tupled)
     val validation = checked.map(_._1)
 
+    // Loader-ready tables: the line count equals the Parquet row count, and the first
+    // `validationSampleSize` lines (file path order) decode strictly with the core codec of the
+    // record kind and pass its validator. Bounded: at most `validationSampleSize` lines per table.
+    val loadValidation = loadReady.map { (p, e, j) =>
+      val decode = ContractRows.jsonLineByFamily(p.recordKind.get.family)
+      val lines  = ew.sampleLines(j, cap)
+      val errors = lines.zipWithIndex.flatMap { (l, i) =>
+        decode(l).fold(
+          m => Vector(s"line $i: core decoding failed: $m"),
+          _._2.map(s => s"line $i: $s")
+        )
+      }
+      fail(s"EXPORT_LOAD_ROW_COUNT_MISMATCH:${j.name}", math.abs(j.rows - e.rows), "lines vs rows")
+      fail(
+        s"EXPORT_LOAD_CONTRACT_INVALID:${j.name}",
+        errors.size.toLong,
+        errors.take(5).mkString(" | ")
+      )
+      j.name -> ujson.Obj(
+        "tableName"   -> p.name,
+        "rows"        -> num(j.rows),
+        "parquetRows" -> num(e.rows),
+        "files"       -> j.fileCount,
+        "sampled"     -> lines.size,
+        "errors"      -> errors.size
+      )
+    }
+
     // Referential checks in one Spark job: every endpoint `(check, node type, id)` anti-joined with
     // the graph nodes, plus memberships without a metrics row, counted per check.
     val nodes = frame("nodes/graph-nodes").select(F.col("nodeType"), F.col("nodeId").as("id"))
@@ -224,16 +261,24 @@ object ExportJob:
           if role == GraphElementRole.Node then RecordKind.GraphNode else RecordKind.GraphEdge
         Export.entry(e, kind, neptune = Some(NeptuneLoadSpec(role, label)))
       },
-      LoadTarget.DynamoDb -> contract.collect {
-        case (p, e, k) if p.dynamo.isDefined =>
+      // DYNAMODB and S3_VECTORS entries point at the JSON Lines copies; the table name and the
+      // logical hash are those of the Parquet table in the S3 manifest.
+      LoadTarget.DynamoDb -> loadReady.collect {
+        case (p, _, j) if p.dynamo.isDefined =>
           val (table, pk, sk) = p.dynamo.get
-          Export.entry(e, k, dynamo = Some(DynamoDbLoadSpec(table, pk, sk)))
-      },
-      LoadTarget.S3Vectors -> contract.collect {
-        case (p, e, k) if p.vectors.isDefined =>
           Export.entry(
-            e,
-            k,
+            j,
+            p.recordKind.get,
+            dynamo = Some(DynamoDbLoadSpec(table, pk, sk)),
+            tableName = Some(p.name)
+          )
+      },
+      LoadTarget.S3Vectors -> loadReady.collect {
+        case (p, _, j) if p.vectors.isDefined =>
+          Export.entry(
+            j,
+            p.recordKind.get,
+            tableName = Some(p.name),
             vectors = Some(
               S3VectorsLoadSpec(
                 p.vectors.get,
@@ -266,7 +311,7 @@ object ExportJob:
       )
     }
 
-    val tableSummary = (written.map(_._2) ++ neptune.map(_._4)).map { e =>
+    val tableSummary = (written.map(_._2) ++ neptune.map(_._4) ++ loadReady.map(_._3)).map { e =>
       ujson.Obj(
         "name"               -> e.name,
         "path"               -> s"${Export.ExportDir}/${e.path}",
@@ -289,11 +334,17 @@ object ExportJob:
     Output(
       Vector(
         "export" -> ujson.Obj(
-          "exportRoot"        -> Export.ExportDir,
-          "runManifestHash"   -> runManifestHash,
-          "tables"            -> ujson.Arr.from(tableSummary),
-          "neptuneHeaders"    -> ujson.Obj.from(neptuneHeaders),
-          "validation"        -> ujson.Obj.from(validation),
+          "exportRoot"         -> Export.ExportDir,
+          "runManifestHash"    -> runManifestHash,
+          "tables"             -> ujson.Arr.from(tableSummary),
+          "neptuneHeaders"     -> ujson.Obj.from(neptuneHeaders),
+          "validation"         -> ujson.Obj.from(validation),
+          "loadReadyJsonLines" -> ujson.Obj(
+            "writerOptions" -> ujson.Obj.from(
+              ExportWriter.JsonOptions.toSeq.sorted.map((k, v) => k -> ujson.Str(v))
+            ),
+            "tables" -> ujson.Obj.from(loadValidation)
+          ),
           "referentialChecks" -> ujson.Obj.from(refs.map((k, n) => k -> num(n))),
           "pathEvidence"      -> ujson.Obj(
             "exportedResults" -> pathCount,

@@ -38,12 +38,28 @@ import scholarchain.core.Validator.given
  *
  * '''Manifests.''' `NEPTUNE` (the CSV tables), `DYNAMODB` (keyed tables with logical table names
  * and keys), `S3_VECTORS` (one semantic-summary table per kind), `S3` (every Parquet contract
- * table). The manifests are `load-manifest-v2`: each entry has row and file counts, the byte-level
+ * table). The manifests are `load-manifest-v3`: each entry has row and file counts, the byte-level
  * `fileContentHash` (`TableContentHash` of the data files, process-specific for Parquet), the
  * `logicalContentHash` of its rows with `logicalHashVersion = logical-table-v1` ([[LogicalHash]];
  * equal across runs of the same run manifest), and a path relative to the export root; each
  * manifest carries the run-manifest hash and is validated with the core validator before it is
  * written (an error fails the run).
+ *
+ * '''Loader-ready JSON Lines (Phase 7, work order 03).''' The storage loaders read plain files
+ * without Parquet or Spark, so every `DYNAMODB` and `S3_VECTORS` entry points at a JSON Lines copy
+ * of its Parquet table below [[LoadDir]]: `load/dynamodb/<logical table>/` and
+ * `load/s3-vectors/<summary kind>/` ([[loadPath]]). Each line is the compact core JSON of one
+ * record (written from the Parquet table read back, so the rows are the same; see
+ * [[ExportWriter.jsonLines]] for the writer options), and the Hive partition column `windowName`
+ * stays a directory, never a JSON field. The entry's `logicalContentHash` is the Parquet table's
+ * (same rows), so a table in the `S3` and the `DYNAMODB` or `S3_VECTORS` manifest has one logical
+ * hash in both. The `S3` manifest keeps the Parquet tables.
+ *
+ * '''DynamoDB keys.''' Window-scoped tables use the sort key `windowKey`, the core
+ * [[scholarchain.core.WindowKey]] that the loader derives from `window` (it is not written into the
+ * JSON line). Canonical researchers and works are not DynamoDB tables: core gives their record
+ * kinds no loadable attributes ([[scholarchain.core.LoadableAttributes]]), so they are loaded from
+ * the `S3` manifest only.
  *
  * '''Shuffle boundaries.''' Each table's `repartition` (by partition column and first key); the
  * `groupBy` of AUTHORED edges by (researcher, work) and of components and topic links; the
@@ -53,6 +69,25 @@ object Export:
 
   /** Root of the export below the run root. */
   val ExportDir: String = "export"
+
+  /** Root of the loader-ready JSON Lines tables below the export root. */
+  val LoadDir: String = "load"
+
+  /** DynamoDB sort key of every window-scoped table: the derived core `windowKey`. */
+  val WindowSortKey: String = DerivedAttribute.Key.attributeName
+
+  /** Directory name of a summary kind, for example `collaboration-path`. */
+  def summaryDir(k: SummaryKind): String = k.wire.toLowerCase.replace('_', '-')
+
+  /**
+   * The loader-ready JSON Lines path (relative to the export root, without a trailing `/`) of a
+   * planned table: `load/dynamodb/<logical table>` for a DynamoDB table, `load/s3-vectors/<summary
+   * kind>` for a summary table; `None` for every other table.
+   */
+  def loadPath(p: Planned): Option[String] =
+    p.dynamo
+      .map((table, _, _) => s"$LoadDir/dynamodb/$table")
+      .orElse(p.vectors.map(k => s"$LoadDir/s3-vectors/${summaryDir(k)}"))
 
   /** The core status of a job 5 result, or null when it has none (see the object documentation). */
   def coreStatus(status: Column, boundReason: Column): Column =
@@ -410,7 +445,7 @@ object Export:
     val summaryTables = SummaryKind.all.map { k =>
       val df = s.summaries.filter(F.col("summaryKind") === k.wire)
       Planned(
-        s"semantic-summaries/${k.wire.toLowerCase.replace('_', '-')}",
+        s"semantic-summaries/${summaryDir(k)}",
         if k.requiresWindow then df else df.drop("windowName"),
         Some(RecordKind.SemanticSummary),
         Seq("summaryId"),
@@ -427,8 +462,7 @@ object Export:
         Some(RecordKind.CanonicalResearcher),
         Seq("researcherId"),
         Nil,
-        Seq("researcherId", "displayName", "provenance"),
-        dynamo = Some(("researchers", "researcherId", None))
+        Seq("researcherId", "displayName", "provenance")
       ),
       Planned(
         "nodes/works",
@@ -436,8 +470,7 @@ object Export:
         Some(RecordKind.CanonicalWork),
         Seq("workId"),
         Nil,
-        Seq("workId", "title", "provenance"),
-        dynamo = Some(("works", "workId", None))
+        Seq("workId", "title", "provenance")
       ),
       Planned("nodes/venues", venues, Some(RecordKind.Venue), Seq("venueId"), Nil, Seq("venueId")),
       Planned(
@@ -505,7 +538,7 @@ object Export:
         Seq("researcherId"),
         w,
         Seq("researcherId", "componentId", "communityId"),
-        dynamo = Some(("researcher-metrics", "researcherId", Some("window")))
+        dynamo = Some(("researcher-metrics", "researcherId", Some(WindowSortKey)))
       ),
       Planned(
         "components/components",
@@ -514,7 +547,7 @@ object Export:
         Seq("componentId"),
         w,
         Seq("componentId", "componentSize"),
-        dynamo = Some(("components", "componentId", Some("window")))
+        dynamo = Some(("components", "componentId", Some(WindowSortKey)))
       ),
       Planned(
         "communities/communities",
@@ -523,7 +556,7 @@ object Export:
         Seq("communityId"),
         w,
         Seq("communityId", "algorithm", "iterations", "converged"),
-        dynamo = Some(("communities", "communityId", Some("window")))
+        dynamo = Some(("communities", "communityId", Some(WindowSortKey)))
       ),
       Planned(
         "communities/membership",
@@ -532,7 +565,7 @@ object Export:
         Seq("researcherId"),
         w,
         Seq("researcherId", "communityId"),
-        dynamo = Some(("community-membership", "researcherId", Some("window")))
+        dynamo = Some(("community-membership", "researcherId", Some(WindowSortKey)))
       ),
       Planned(
         "communities/cross-community-edges",
@@ -549,7 +582,7 @@ object Export:
         Seq("researcherId"),
         w,
         Seq("researcherId", "communityId"),
-        dynamo = Some(("researcher-bridges", "researcherId", Some("window")))
+        dynamo = Some(("researcher-bridges", "researcherId", Some(WindowSortKey)))
       ),
       Planned(
         "paths/path-results",
@@ -774,16 +807,21 @@ object Export:
       )
     )
 
-  /** A manifest entry of one exported table. */
+  /**
+   * A manifest entry of one exported table. `tableName` defaults to the exported table's name; a
+   * loader-ready JSON Lines copy passes the name of its Parquet table, so the same logical table
+   * has the same `tableName` (and logical hash) in the `S3` manifest and in its load manifest.
+   */
   def entry(
       e: ExportWriter.Exported,
       kind: RecordKind,
       neptune: Option[NeptuneLoadSpec] = None,
       dynamo: Option[DynamoDbLoadSpec] = None,
-      vectors: Option[S3VectorsLoadSpec] = None
+      vectors: Option[S3VectorsLoadSpec] = None,
+      tableName: Option[String] = None
   ): LoadManifestEntry =
     LoadManifestEntry(
-      tableName = e.name,
+      tableName = tableName.getOrElse(e.name),
       recordKind = kind.family,
       recordSchemaVersion = kind.current,
       format = e.format,
@@ -799,9 +837,23 @@ object Export:
       s3Vectors = vectors
     )
 
-  /** Metadata fields of an S3 Vectors summary entry (never the text). */
+  /**
+   * Metadata fields of an S3 Vectors summary entry: loadable attributes of `SemanticSummary` only
+   * (never the text, the content hash, `window`, or `provenance`). `windowKey`, `windowStartYear`,
+   * and `windowEndYear` are derived by the loader from `window` and are absent for a summary
+   * without one. `evidenceIds` is left out on purpose: a long evidence list can exceed the 2 KB
+   * filterable-metadata limit per vector (`docs/agent-runs/phase-07/service-limits.md`); the
+   * evidence stays in ordinary S3 behind a pointer.
+   */
   val VectorMetadataFields: Vector[String] =
-    Vector("summaryKind", "subjectIds", "window", "templateVersion", "evidenceIds")
+    Vector(
+      "summaryKind",
+      "subjectIds",
+      DerivedAttribute.Key.attributeName,
+      DerivedAttribute.StartYear.attributeName,
+      DerivedAttribute.EndYear.attributeName,
+      "templateVersion"
+    )
 
   /** Validation errors of a manifest (empty when valid). */
   def manifestErrors(m: LoadManifest): Vector[String] =

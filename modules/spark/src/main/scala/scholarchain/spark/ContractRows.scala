@@ -347,6 +347,32 @@ object ContractRows:
     RecordKind.SemanticSummary.family     -> (r => check(r, summary))
   )
 
+  /**
+   * One loader-ready JSON line decoded strictly with the core codec of `A` (every field present,
+   * unknown keys rejected), with the record's validation messages; `Left` when decoding fails.
+   */
+  def decodeLine[A <: Product](line: String)(using
+      v: Validator[A],
+      rw: upickle.default.ReadWriter[A]
+  ): Either[String, (Product, Vector[String])] =
+    Json.decode[A](line).map(a => (a, v.errors(a, "").map(e => s"${e.path}: ${e.message}")))
+
+  /**
+   * The strict core decoder and validator of one JSON line, by record family, for every kind a
+   * `DYNAMODB` or `S3_VECTORS` manifest loads.
+   */
+  def jsonLineByFamily: Map[String, String => Either[String, (Product, Vector[String])]] = Map(
+    RecordKind.CoauthorEdge.family        -> (l => decodeLine[CoauthorEdge](l)),
+    RecordKind.ResearcherMetrics.family   -> (l => decodeLine[ResearcherMetrics](l)),
+    RecordKind.Component.family           -> (l => decodeLine[ComponentRecord](l)),
+    RecordKind.Community.family           -> (l => decodeLine[CommunityRecord](l)),
+    RecordKind.CommunityMembership.family -> (l => decodeLine[CommunityMembership](l)),
+    RecordKind.ResearcherBridge.family    -> (l => decodeLine[ResearcherBridge](l)),
+    RecordKind.PathResult.family          -> (l => decodeLine[PathResult](l)),
+    RecordKind.PathHop.family             -> (l => decodeLine[PathHopEvidence](l)),
+    RecordKind.SemanticSummary.family     -> (l => decodeLine[SemanticSummary](l))
+  )
+
   /** The contract validator of each contract table, by table name. */
   def validators: Map[String, Row => Vector[String]] = Map(
     "canonical/researchers"       -> (r => check(r, researcher)),

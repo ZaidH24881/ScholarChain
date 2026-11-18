@@ -1,0 +1,178 @@
+package scholarchain.storage
+
+/** The AWS service a storage error came from. */
+enum Service(val wire: String):
+  case S3        extends Service("s3")
+  case DynamoDb  extends Service("dynamodb")
+  case Neptune   extends Service("neptune")
+  case S3Vectors extends Service("s3vectors")
+
+  /** The embedding port (work order 05); its real adapter is a later rag-engineer work order. */
+  case Embedding extends Service("embedding")
+
+/**
+ * Every failure a storage port or component reports. Ports never throw: adapters translate SDK
+ * exceptions into these values, and fakes produce them directly.
+ *
+ * '''Retryable''' ([[retryable]]): throttling, server errors (5xx), timeouts, the S3 `409 Conflict`
+ * on `PutObject` (G1: "a `PutObject` may be retried after 409"), and DynamoDB unprocessed batch
+ * items. Everything else is final: validation, access, not-found, an S3 precondition failure (412)
+ * and a DynamoDB condition failure are outcomes the caller decides on, never retried blindly.
+ */
+enum StorageError:
+  case Throttled(service: Service, code: String, detail: String)
+  case ServerError(service: Service, status: Int, code: String, detail: String)
+  case Timeout(service: Service, detail: String)
+
+  /** S3 `409 Conflict` on `PutObject` (a concurrent delete, G1); retryable. */
+  case TransientConflict(service: Service, detail: String)
+
+  /** DynamoDB `UnprocessedItems` or `UnprocessedKeys` left after a batch call; retryable. */
+  case Unprocessed(table: String, count: Int)
+
+  /** S3 `412 Precondition Failed`: `If-None-Match: *` found an existing object (G1). */
+  case PreconditionFailed(bucket: String, key: String)
+
+  /** DynamoDB `ConditionalCheckFailedException`. */
+  case ConditionFailed(table: String, detail: String)
+  case ValidationFailed(service: Service, code: String, detail: String)
+  case AccessDenied(service: Service, code: String, detail: String)
+  case NotFound(service: Service, code: String, detail: String)
+  case ItemTooLarge(table: String, bytes: Long, limit: Long)
+  case Unexpected(service: Service, status: Int, code: String, detail: String)
+
+  /** The retry policy gave up; `last` is the last retryable cause. */
+  case RetriesExhausted(last: StorageError, attempts: Int, reason: String)
+
+  /** A replay with different content: reported, never overwritten. */
+  case Conflict(what: String, detail: String)
+
+  /** A local precondition failed before any call (bad key, bad record, bad settings). */
+  case Invalid(detail: String)
+
+  def retryable: Boolean = this match
+    case _: Throttled | _: ServerError | _: Timeout | _: TransientConflict | _: Unprocessed => true
+    case _                                                                                  => false
+
+  def message: String = this match
+    case Throttled(s, c, d)           => s"${s.wire} throttled ($c): $d"
+    case ServerError(s, st, c, d)     => s"${s.wire} server error $st ($c): $d"
+    case Timeout(s, d)                => s"${s.wire} timeout: $d"
+    case TransientConflict(s, d)      => s"${s.wire} 409 conflict: $d"
+    case Unprocessed(t, n)            => s"dynamodb table $t left $n unprocessed request(s)"
+    case PreconditionFailed(b, k)     => s"s3 412: object s3://$b/$k already exists"
+    case ConditionFailed(t, d)        => s"dynamodb condition failed on $t: $d"
+    case ValidationFailed(s, c, d)    => s"${s.wire} validation error ($c): $d"
+    case AccessDenied(s, c, d)        => s"${s.wire} access denied ($c): $d"
+    case NotFound(s, c, d)            => s"${s.wire} not found ($c): $d"
+    case ItemTooLarge(t, b, l)        => s"item of $b bytes exceeds the $l-byte limit of $t"
+    case Unexpected(s, st, c, d)      => s"${s.wire} unexpected error $st ($c): $d"
+    case RetriesExhausted(last, n, r) => s"gave up after $n attempt(s) ($r): ${last.message}"
+    case Conflict(what, d)            => s"conflict on $what: $d"
+    case Invalid(d)                   => d
+
+/**
+ * Error classification per service, from `docs/agent-runs/phase-07/service-limits.md` and the work
+ * order. Pure functions of the HTTP status and error code, so they are tested without the SDK.
+ */
+object ErrorClassifier:
+  import StorageError.*
+
+  /**
+   * S3 general purpose buckets. `412` is [[PreconditionFailed]] (G1). `409` is retryable only on
+   * `PutObject` (G1); on other operations it is final. `429`, `503 SlowDown`, and other 5xx are
+   * retryable; `408` is a timeout.
+   */
+  def s3(
+      status: Int,
+      code: String,
+      detail: String,
+      bucket: String,
+      key: String,
+      isPut: Boolean
+  ): StorageError =
+    val c = Option(code).getOrElse("")
+    status match
+      case 412                      => PreconditionFailed(bucket, key)
+      case 409 if isPut             => TransientConflict(Service.S3, detail)
+      case 429                      => Throttled(Service.S3, c, detail)
+      case 503 if c == "SlowDown"   => Throttled(Service.S3, c, detail)
+      case 408                      => Timeout(Service.S3, detail)
+      case s if s >= 500 && s < 600 => ServerError(Service.S3, s, c, detail)
+      case 403                      => AccessDenied(Service.S3, c, detail)
+      case 404                      => NotFound(Service.S3, c, detail)
+      case 400                      => ValidationFailed(Service.S3, c, detail)
+      case s                        => Unexpected(Service.S3, s, c, detail)
+
+  private val DynamoThrottle = Set(
+    "ProvisionedThroughputExceeded",
+    "Throttling",
+    "ThrottlingException",
+    "RequestLimitExceeded"
+  )
+
+  private val DynamoAccess =
+    Set("AccessDenied", "UnrecognizedClient", "MissingAuthenticationToken", "InvalidSignature")
+
+  /** The code without a trailing `Exception` (the SDK reports both spellings). */
+  def normalizeCode(code: String): String =
+    Option(code).getOrElse("").stripSuffix("Exception")
+
+  /**
+   * DynamoDB. Retryable: `ProvisionedThroughputExceeded`, `ThrottlingException`,
+   * `RequestLimitExceeded`, `InternalServerError`, and every 5xx. `ConditionalCheckFailed` is
+   * [[ConditionFailed]]. Validation, access, and not-found codes are final.
+   */
+  def dynamoDb(status: Int, code: String, detail: String, table: String): StorageError =
+    val c = normalizeCode(code)
+    if DynamoThrottle.contains(c) || DynamoThrottle.contains(code) then
+      Throttled(Service.DynamoDb, c, detail)
+    else if c == "InternalServerError" then ServerError(Service.DynamoDb, status, c, detail)
+    else if c == "ConditionalCheckFailed" then ConditionFailed(table, detail)
+    else if c == "ResourceNotFound" then NotFound(Service.DynamoDb, c, detail)
+    else if DynamoAccess.contains(c) then AccessDenied(Service.DynamoDb, c, detail)
+    else if c == "Validation" || c == "Serialization" then
+      ValidationFailed(Service.DynamoDb, c, detail)
+    else if status >= 500 && status < 600 then ServerError(Service.DynamoDb, status, c, detail)
+    else if status == 403 then AccessDenied(Service.DynamoDb, c, detail)
+    else if status == 400 then ValidationFailed(Service.DynamoDb, c, detail)
+    else Unexpected(Service.DynamoDb, status, c, detail)
+
+  /**
+   * S3 Vectors, from the `PutVectors` error table (S3 in `service-limits.md`). Retryable:
+   * `TooManyRequestsException` 429, `ServiceUnavailableException` 503 (also returned when a batch
+   * exceeds resource capacity), `RequestTimeoutException` 408, `InternalServerException` 500, and
+   * every other 5xx. Final: `ValidationException` 400 (the detail carries its `fieldList`),
+   * `AccessDeniedException` 403, `NotFoundException` 404, `ServiceQuotaExceededException` 402, and
+   * the `Kms*` 400 errors.
+   */
+  def s3Vectors(status: Int, code: String, detail: String): StorageError =
+    val c = normalizeCode(code)
+    if status == 429 || c == "TooManyRequests" then Throttled(Service.S3Vectors, c, detail)
+    else if status == 408 || c == "RequestTimeout" then Timeout(Service.S3Vectors, detail)
+    else if status >= 500 && status < 600 then ServerError(Service.S3Vectors, status, c, detail)
+    else if status == 403 || c == "AccessDenied" then AccessDenied(Service.S3Vectors, c, detail)
+    else if status == 404 || c == "NotFound" then NotFound(Service.S3Vectors, c, detail)
+    else if status == 400 then ValidationFailed(Service.S3Vectors, c, detail)
+    else Unexpected(Service.S3Vectors, status, c, detail)
+
+  /**
+   * Neptune data API (`neptunedata`). The error codes are not in `service-limits.md`, so the
+   * classification is by HTTP status plus the two throttling codes the SDK models: 429,
+   * `ThrottlingException`, and `TooManyRequestsException` are throttling; 408 is a timeout; other
+   * 5xx are server errors. `TimeLimitExceededException` (a query that ran out of its time budget,
+   * N4) is '''final''': retrying the same query would spend the same budget again, so the runtime
+   * bound stays one query timeout. Everything else (bad request, malformed query, access denied,
+   * unknown load ID) is final.
+   */
+  def neptune(status: Int, code: String, detail: String): StorageError =
+    val c = normalizeCode(code)
+    if c == "TimeLimitExceeded" then Unexpected(Service.Neptune, status, c, detail)
+    else if status == 429 || c == "Throttling" || c == "TooManyRequests" then
+      Throttled(Service.Neptune, c, detail)
+    else if status == 408 then Timeout(Service.Neptune, detail)
+    else if status >= 500 && status < 600 then ServerError(Service.Neptune, status, c, detail)
+    else if status == 403 then AccessDenied(Service.Neptune, c, detail)
+    else if status == 404 then NotFound(Service.Neptune, c, detail)
+    else if status == 400 then ValidationFailed(Service.Neptune, c, detail)
+    else Unexpected(Service.Neptune, status, c, detail)

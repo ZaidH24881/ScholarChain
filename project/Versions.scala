@@ -95,6 +95,16 @@ object Versions {
    */
   val anthropicJava = "3.4.0"
 
+  /**
+   * AWS SDK for Java 2.x (software.amazon.awssdk), compile scope in `storage` only: the service
+   * clients s3, dynamodb, s3vectors, and neptunedata plus the url-connection-client synchronous
+   * HTTP client. Every artifact is released together; keep them on one value. 2.57.8 (2026-10-30,
+   * Maven Central bom directory listing) is the newest release at least two weeks old; 2.59.3 was
+   * published 2026-11-17. s3vectors and neptunedata exist at 2.57.8. Source:
+   * docs/agent-runs/phase-07/service-limits.md, "AWS SDK for Java 2.x".
+   */
+  val awsSdk = "2.57.8"
+
   /** Logging API (compile scope where modules log). */
   val slf4j = "2.0.20"
 

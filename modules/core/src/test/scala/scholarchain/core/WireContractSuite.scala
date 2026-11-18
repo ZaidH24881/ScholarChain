@@ -102,6 +102,7 @@ class WireContractSuite extends munit.FunSuite:
   frozen("path-hop", ExportFixtures.Hop1)
   frozen("semantic-summary", ExportFixtures.SummaryRec)
   // Repair 03: load-manifest-v2 (fileContentHash, logicalContentHash, logicalHashVersion).
+  // Phase 7 (work order 02): load-manifest-v3 (loadable scalar metadata such as windowKey).
   frozen("load-manifest", ExportFixtures.VectorManifestRec)
 
   test("a nested record with an unsupported schema version is rejected") {

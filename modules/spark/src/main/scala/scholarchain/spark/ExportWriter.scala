@@ -69,6 +69,76 @@ final class ExportWriter(spark: SparkSession, val exportRoot: String, outputPart
     )
 
   /**
+   * Write the loader-ready JSON Lines copy of a written Parquet table at `<exportRoot>/<path>`.
+   *
+   * '''Rows.''' The Parquet table read back ([[frame]]), so the lines hold exactly the rows of
+   * `source`; the Hive partition columns of `source` (for example `windowName`) are partition
+   * directories here too and never JSON fields, so each line has exactly the core record's fields.
+   * Layout: the same `repartition` and `sortWithinPartitions` as the Parquet table (by partition
+   * columns and `sortBy`), so a run's file set and line order are deterministic.
+   *
+   * '''Writer options''' ([[JsonOptions]]), checked against the core codec (`JsonSupport`, every
+   * field present, `None` as `null`, unknown keys rejected):
+   *   - `ignoreNullFields=false`: a null column (a core `None`, also inside structs such as
+   *     `provenance.contentHash`) is written as an explicit `null`; Spark's default would omit it,
+   *     and core decoding requires every field;
+   *   - `compression=none`: plain `.json` files, so a JVM loader reads them without a codec;
+   *   - `lineSep=\n`: one record per line, every line ends in `\n` (the row count is the line
+   *     count);
+   *   - default UTF-8 encoding; structs (`window`, `provenance`, `bridge`) are JSON objects with
+   *     the core field names; arrays are JSON arrays; `map<string,string>` is a JSON object; enums
+   *     are their wire strings (the columns are already strings); integers are JSON integers and
+   *     doubles are Jackson's `Double.toString` form, which parses back to the same double.
+   *
+   * The logical content hash is `source`'s: the same rows, and `logical-table-v1` does not depend
+   * on the file format, so it is not computed a second time.
+   */
+  def jsonLines(name: String, path: String, source: Exported, sortBy: Seq[String]): Exported =
+    val target      = s"$exportRoot/$path"
+    val partitionBy = source.partitionColumns
+    val w           = shaped(frame(source), sortBy, partitionBy).write
+      .mode(SaveMode.ErrorIfExists)
+      .options(JsonOptions)
+    (if partitionBy.isEmpty then w else w.partitionBy(partitionBy*)).json(target)
+    Exported(
+      name,
+      s"$path/",
+      FileFormat.JsonLines,
+      partitionBy,
+      stats(target, FileFormat.JsonLines),
+      source.logicalContentHash,
+      None,
+      None
+    )
+
+  /**
+   * The first `n` lines of a JSON Lines table, in file path order (bounded driver read: at most `n`
+   * lines are kept).
+   */
+  def sampleLines(e: Exported, n: Int): Vector[String] =
+    val dir = new Path(s"$exportRoot/${e.path}")
+    val fs  = dir.getFileSystem(conf)
+    val b   = Vector.newBuilder[String]
+    var got = 0
+    // Driver-local read loop over at most `n` lines; no shared state.
+    e.files.iterator.takeWhile(_ => got < n).foreach { f =>
+      val in = new java.io.BufferedReader(
+        new java.io.InputStreamReader(
+          fs.open(new Path(dir, f.path)),
+          java.nio.charset.StandardCharsets.UTF_8
+        )
+      )
+      try
+        var line = in.readLine()
+        while line != null && got < n do
+          b += line
+          got += 1
+          line = in.readLine()
+      finally in.close()
+    }
+    b.result()
+
+  /**
    * Write a Neptune openCypher CSV table at `<exportRoot>/<path>`: one header line per file with
    * the given `header` names (positional over the frame's columns), RFC 4180 quoting (`"` doubled).
    */
@@ -121,7 +191,8 @@ final class ExportWriter(spark: SparkSession, val exportRoot: String, outputPart
             val reader = ParquetFileReader.open(HadoopInputFile.fromPath(st.getPath, conf))
             try reader.getRecordCount
             finally reader.close()
-          case _ => math.max(0L, lines - 1L)
+          case FileFormat.JsonLines => lines // one record per line, each ending in `\n`
+          case _ => math.max(0L, lines - 1L) // minus the CSV header line
         val rel = st.getPath.toUri.getPath.stripPrefix(fs.makeQualified(p).toUri.getPath)
         b += FileStat(rel.stripPrefix("/"), bytes, hash, rows)
     b.result().sortBy(_.path)
@@ -158,6 +229,13 @@ final class ExportWriter(spark: SparkSession, val exportRoot: String, outputPart
     )
 
 object ExportWriter:
+
+  /** Spark JSON writer options of the loader-ready JSON Lines tables (see [[jsonLines]]). */
+  val JsonOptions: Map[String, String] = Map(
+    "ignoreNullFields" -> "false",
+    "compression"      -> "none",
+    "lineSep"          -> "\n"
+  )
 
   /** One data file: path relative to its table directory, bytes, content hash, rows. */
   final case class FileStat(path: String, bytes: Long, contentHash: String, rows: Long)

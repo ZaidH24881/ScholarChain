@@ -53,7 +53,10 @@ enum RecordKind(val current: String, val supported: Set[String]):
   case SemanticSummary  extends RecordKind("semantic-summary-v1", Set("semantic-summary-v1"))
   // Repair 03 (review M1): v2 renames the byte hash to `fileContentHash` and adds the logical
   // table hash. v1 was never committed or consumed, so it is no longer supported.
-  case LoadManifest extends RecordKind("load-manifest-v2", Set("load-manifest-v2"))
+  // Phase 7 (work order 02, carry-over m4): v3 requires loadable scalar DynamoDB keys and S3
+  // Vectors fields and JSON Lines for DYNAMODB and S3_VECTORS entries. v2 was never consumed by a
+  // loader, so it is no longer supported.
+  case LoadManifest extends RecordKind("load-manifest-v3", Set("load-manifest-v3"))
 
   def isSupported(version: String): Boolean = supported.contains(version)
 

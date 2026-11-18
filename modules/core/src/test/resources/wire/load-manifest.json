@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "load-manifest-v2",
+  "schemaVersion": "load-manifest-v3",
   "manifestId": "lm:01814fac8823ce7ee8ee5f4bacd09111",
   "target": "S3_VECTORS",
   "runManifestHash": "sha256:daa19f73c56d17c0a1667e748019d43301c50ddbb89cb1283d328fa7c75a4d56",
@@ -43,8 +43,11 @@
         "textField": "text",
         "contentHashField": "contentHash",
         "metadataFields": [
+          "summaryKind",
           "subjectIds",
-          "window",
+          "windowKey",
+          "windowStartYear",
+          "windowEndYear",
           "templateVersion",
           "evidenceIds"
         ]
@@ -58,6 +61,6 @@
     "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
     "policyVersion": "graph-v1+er-v3+scholarchain-spark-graph-v2",
     "contentHash": null,
-    "schemaVersion": "load-manifest-v2"
+    "schemaVersion": "load-manifest-v3"
   }
 }

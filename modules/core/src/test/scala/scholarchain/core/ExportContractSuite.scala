@@ -1010,7 +1010,7 @@ class ExportContractSuite extends munit.FunSuite:
     assertNotEquals(NeptuneEntry.logicalContentHash, LogicalTableHash.Empty)
   }
 
-  test("strict decoding: load-manifest-v2 entries need every hash field, and v1 is rejected") {
+  test("strict decoding: load-manifest-v3 entries need every hash field; v1 and v2 are rejected") {
     def decodeEdited(edit: ujson.Value => Unit): Either[String, LoadManifest] =
       val js = ujson.read(Json.encode(VectorManifestRec))
       edit(js)
@@ -1025,7 +1025,7 @@ class ExportContractSuite extends munit.FunSuite:
       nullHash.map(pathCodes(_)),
       Right(Set(("entries[0].logicalContentHash", MalformedHash)))
     )
-    // The v1 field name is an unknown key in v2.
+    // The v1 field name is an unknown key in v3.
     val oldName = decodeEdited { js =>
       val e = js("entries")(0)
       e("contentHash") = e("fileContentHash")
@@ -1037,6 +1037,20 @@ class ExportContractSuite extends munit.FunSuite:
       js("provenance")("schemaVersion") = ujson.Str("load-manifest-v1")
     }
     assert(v1.left.exists(_.contains("unsupported schemaVersion")), v1)
+    val v2 = decodeEdited { js =>
+      js("schemaVersion") = ujson.Str("load-manifest-v2")
+      js("provenance")("schemaVersion") = ujson.Str("load-manifest-v2")
+    }
+    assert(v2.left.exists(_.contains("unsupported schemaVersion 'load-manifest-v2'")), v2)
+    assertEquals(
+      pathCodes(
+        VectorManifestRec.copy(
+          schemaVersion = "load-manifest-v2",
+          provenance = VectorManifestRec.provenance.copy(schemaVersion = "load-manifest-v2")
+        )
+      ),
+      Set(("schemaVersion", UnsupportedSchemaVersion))
+    )
   }
 
   test("the second summary row of the frozen manifest table is a valid, distinct record") {
@@ -1215,7 +1229,8 @@ class ExportContractSuite extends munit.FunSuite:
     assertEquals(RecordKind.SemanticSummary.family, "semantic-summary")
     assertEquals(RecordKind.CommunityMembership.family, "community-membership")
     assertEquals(RecordKind.forVersion("path-hop-v1"), Some(RecordKind.PathHop))
-    assertEquals(RecordKind.forVersion("load-manifest-v2"), Some(RecordKind.LoadManifest))
+    assertEquals(RecordKind.forVersion("load-manifest-v3"), Some(RecordKind.LoadManifest))
+    assertEquals(RecordKind.forVersion("load-manifest-v2"), None)
     assertEquals(RecordKind.forVersion("load-manifest-v1"), None)
     assertEquals(RecordKind.forVersion("path-hop-v2"), None)
     assertEquals(RecordKind.values.map(_.family).distinct.length, RecordKind.values.length)

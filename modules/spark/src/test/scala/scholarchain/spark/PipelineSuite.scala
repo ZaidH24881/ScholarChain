@@ -6,6 +6,8 @@ import org.apache.spark.sql.{DataFrame, Row, functions as F}
 import org.apache.spark.sql.types.{DataTypes, StructType}
 import scala.jdk.CollectionConverters.*
 import scholarchain.core.{
+  DynamoDbLoadSpec,
+  FileFormat,
   Json,
   LoadManifest,
   LoadManifestEntry,
@@ -505,7 +507,9 @@ class PipelineSuite extends SparkTestSession:
         .map(t => t("name").str -> t("logicalContentHash").str)
         .toMap
     assertEquals(hashes(second), hashes(outcome))
-    assertEquals(hashes(outcome).size, 35) // 26 Parquet tables and 9 Neptune CSV tables
+    // 26 Parquet tables, 9 Neptune CSV tables, and 13 loader-ready JSON Lines tables (8 DynamoDB,
+    // 5 S3 Vectors).
+    assertEquals(hashes(outcome).size, 48)
     // A different nonce is a different run.
     val third = RunResolution.runId(
       RunResolution.coreManifest(
@@ -870,6 +874,95 @@ class PipelineSuite extends SparkTestSession:
       Vector("COLLABORATION_PATH", "COMMUNITY", "RESEARCHER_PROFILE", "TOPIC", "WORK")
     )
     assert(manifestOf(LoadTarget.DynamoDb).entries.forall(_.dynamoDb.isDefined))
+    // Phase 7 (carry-over m4): DynamoDB keys are loadable scalars; window-scoped tables use the
+    // derived windowKey. Canonical researchers and works have no loadable attributes in core and
+    // are not DynamoDB tables.
+    assertEquals(
+      manifestOf(LoadTarget.DynamoDb).entries.map(e => e.tableName -> e.dynamoDb.get).toMap,
+      Map(
+        "graph/coauthor-edges"       -> DynamoDbLoadSpec("coauthor-edges", "edgeId", None),
+        "metrics/researcher-metrics" ->
+          DynamoDbLoadSpec("researcher-metrics", "researcherId", Some("windowKey")),
+        "components/components" -> DynamoDbLoadSpec("components", "componentId", Some("windowKey")),
+        "communities/communities" ->
+          DynamoDbLoadSpec("communities", "communityId", Some("windowKey")),
+        "communities/membership" ->
+          DynamoDbLoadSpec("community-membership", "researcherId", Some("windowKey")),
+        "bridges/researcher-bridges" ->
+          DynamoDbLoadSpec("researcher-bridges", "researcherId", Some("windowKey")),
+        "paths/path-results" -> DynamoDbLoadSpec("path-results", "pathResultId", None),
+        "paths/path-hops"    -> DynamoDbLoadSpec("path-hops", "pathResultId", Some("hopIndex"))
+      )
+    )
+    manifestOf(LoadTarget.S3Vectors).entries.foreach { e =>
+      assertEquals(
+        e.s3Vectors.get.metadataFields,
+        Vector(
+          "summaryKind",
+          "subjectIds",
+          "windowKey",
+          "windowStartYear",
+          "windowEndYear",
+          "templateVersion"
+        ),
+        e.tableName
+      )
+    }
+  }
+
+  test("job 11: loader-ready JSON Lines decode strictly with core and keep the S3 logical hash") {
+    val s3      = manifestOf(LoadTarget.S3).entries.map(e => e.tableName -> e).toMap
+    val dynamo  = manifestOf(LoadTarget.DynamoDb).entries
+    val vectors = manifestOf(LoadTarget.S3Vectors).entries
+    assertEquals((dynamo.size, vectors.size), (8, 5))
+    (dynamo ++ vectors).foreach { e =>
+      val expectedPath = e.dynamoDb.fold(
+        s"load/s3-vectors/${e.s3Vectors.get.summaryKind.wire.toLowerCase.replace('_', '-')}/"
+      )(d => s"load/dynamodb/${d.logicalTable}/")
+      assertEquals(e.path, expectedPath, e.tableName)
+      assertEquals(e.format, FileFormat.JsonLines, e.tableName)
+      val parquet = s3(e.tableName)
+      assertEquals(e.partitionColumns, parquet.partitionColumns, e.tableName)
+      // Every line decodes strictly (core ReadWriter, unknown keys rejected) and validates.
+      val decode = ContractRows.jsonLineByFamily(e.recordKind)
+      val lines  = partFiles(e.path)
+        .sortBy(_.toString)
+        .flatMap(p => Files.readAllLines(p, java.nio.charset.StandardCharsets.UTF_8).asScala)
+      val decoded = lines.map(l => decode(l).fold(m => fail(s"${e.tableName}: $m: $l"), identity))
+      decoded.foreach((_, errors) => assertEquals(errors, Vector.empty, e.tableName))
+      assertEquals(decoded.size.toLong, e.rowCount, e.tableName)
+      assertEquals(e.rowCount, parquet.rowCount, e.tableName)
+      assert(lines.forall(!_.contains("\"windowName\"")), e.tableName)
+      // The same rows as the Parquet table: one logical hash in both manifests, and core's
+      // reference hash of the decoded lines equals it.
+      assertEquals(e.logicalContentHash, parquet.logicalContentHash, e.tableName)
+      assertEquals(LogicalTableHash.compute(decoded.map(_._1)), e.logicalContentHash, e.tableName)
+    }
+    assert(dynamo.forall(_.rowCount > 0), dynamo.map(e => e.tableName -> e.rowCount).toString)
+    // A None field is an explicit null, and the decoding is strict: an extra key (windowName) or a
+    // missing field fails.
+    val metrics = dynamo.find(_.tableName == "metrics/researcher-metrics").get
+    val frank   = partFiles(metrics.path)
+      .flatMap(p => Files.readAllLines(p).asScala)
+      .map(ujson.read(_))
+      .find(j => j("researcherId").str == ids("Frank") && j("window")("startYear").num == 1900)
+      .get
+    assertEquals(frank("bridge"), ujson.Null)
+    val decode = ContractRows.jsonLineByFamily(metrics.recordKind)
+    assert(decode(ujson.write(frank)).isRight)
+    val extra = ujson.copy(frank)
+    extra("windowName") = "all-years"
+    assert(decode(ujson.write(extra)).isLeft)
+    val missing = ujson.copy(frank)
+    val _       = missing.obj.remove("bridge")
+    assert(decode(ujson.write(missing)).isLeft)
+    // The job's own checks found nothing.
+    outcome
+      .summary("export")("loadReadyJsonLines")("tables")
+      .obj
+      .foreach((n, v) =>
+        assertEquals((v("errors").num, v("rows").num), (0.0, v("parquetRows").num), n)
+      )
   }
 
   /** Core decoding of every exported contract record family (by column name, into core records). */

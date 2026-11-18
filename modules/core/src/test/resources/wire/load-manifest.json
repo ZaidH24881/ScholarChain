@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "load-manifest-v2",
+  "manifestId": "lm:01814fac8823ce7ee8ee5f4bacd09111",
+  "target": "S3_VECTORS",
+  "runManifestHash": "sha256:daa19f73c56d17c0a1667e748019d43301c50ddbb89cb1283d328fa7c75a4d56",
+  "codeVersion": "scholarchain-spark-graph-v2",
+  "windows": [
+    {
+      "name": "2015-2026",
+      "window": {
+        "startYear": 2015,
+        "endYear": 2026
+      }
+    },
+    {
+      "name": "all-years",
+      "window": {
+        "startYear": 1900,
+        "endYear": 2100
+      }
+    }
+  ],
+  "entries": [
+    {
+      "tableName": "summaries/researcher-profiles",
+      "recordKind": "semantic-summary",
+      "recordSchemaVersion": "semantic-summary-v1",
+      "format": "JSONL",
+      "path": "summaries/researcher-profiles/",
+      "partitionColumns": [
+        "windowName"
+      ],
+      "rowCount": 2,
+      "fileCount": 4,
+      "fileContentHash": "sha256:3d4ea89f145d908274ecb57615383aae68fdff0e126ccd96f4854ea66830b5e4",
+      "logicalContentHash": "sha256:8a46651934715507215c201c7e5bb190e4acd74fa9dc3201f24ede727e1906a6",
+      "logicalHashVersion": "logical-table-v1",
+      "neptune": null,
+      "dynamoDb": null,
+      "s3Vectors": {
+        "summaryKind": "RESEARCHER_PROFILE",
+        "keyField": "summaryId",
+        "textField": "text",
+        "contentHashField": "contentHash",
+        "metadataFields": [
+          "subjectIds",
+          "window",
+          "templateVersion",
+          "evidenceIds"
+        ]
+      }
+    }
+  ],
+  "provenance": {
+    "sourceDataset": "SCHOLARCHAIN",
+    "snapshot": "2026-11-01",
+    "sourceRecordId": "spark-graph/run_id=run-d4b6708729fed006cdaf7665682d2c8f/run-manifest.json",
+    "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+    "policyVersion": "graph-v1+er-v3+scholarchain-spark-graph-v2",
+    "contentHash": null,
+    "schemaVersion": "load-manifest-v2"
+  }
+}

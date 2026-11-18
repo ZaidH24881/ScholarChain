@@ -61,6 +61,16 @@ final case class ReuseResult(
     unlabelled: ReuseCounts
 )
 
+/** One reused decision: its verdict, whether an abstain was an invalid reply, and the decision. */
+final case class ReusedVerdict(verdict: LlmVerdict, invalid: Boolean, decision: MatchDecision)
+
+/**
+ * The reuse rules applied to plain targets, without a gold set ([[AdjudicationReuse.reusable]]).
+ *
+ * `reused` is keyed by candidate ID; `counts` covers every target.
+ */
+final case class ReuseVerdicts(reused: Map[String, ReusedVerdict], counts: ReuseCounts)
+
 /**
  * Reuse of adjudication decisions made under an earlier policy (Phase 5 rulings-22 item 1).
  *
@@ -204,6 +214,22 @@ object AdjudicationReuse:
       decisions: Vector[MatchDecision],
       expected: AdjudicationExpectation
   ): Either[String, ReuseResult] =
+    placedKinds(targets, decisions, expected).map { placed =>
+      val reused = placed.collect { case (t, Kind.Reused(v, _)) => t.pairId -> v }.toMap
+      val rows   = gold.rows.map(r => reused.get(r.pairId).fold(r)(applied(r, _)))
+
+      def of(p: ReuseTarget => Boolean): ReuseCounts =
+        counts(placed.collect { case (t, k) if p(t) => k })
+
+      ReuseResult(gold.copy(rows = rows), of(_ => true), of(_.labelled), of(!_.labelled))
+    }
+
+  /** Every target with a kind, after the refusal checks; `Left` on a refusal. */
+  private def placedKinds(
+      targets: Vector[ReuseTarget],
+      decisions: Vector[MatchDecision],
+      expected: AdjudicationExpectation
+  ): Either[String, Vector[(ReuseTarget, Kind)]] =
     val byId = decisions.map(d => d.provenance.sourceRecordId -> d).toMap
 
     def kind(t: ReuseTarget): Either[String, (ReuseTarget, Option[Kind])] =
@@ -212,15 +238,26 @@ object AdjudicationReuse:
     for
       _     <- refusal(targets, decisions)
       kinds <- all(targets.map(kind))
-    yield
-      val placed = kinds.collect { case (t, Some(k)) => (t, k) }
-      val reused = placed.collect { case (t, Kind.Reused(v, _)) => t.pairId -> v }.toMap
-      val rows   = gold.rows.map(r => reused.get(r.pairId).fold(r)(applied(r, _)))
+    yield kinds.collect { case (t, Some(k)) => (t, k) }
 
-      def of(p: ReuseTarget => Boolean): ReuseCounts =
-        counts(placed.collect { case (t, k) if p(t) => k })
-
-      ReuseResult(gold.copy(rows = rows), of(_ => true), of(_.labelled), of(!_.labelled))
+  /**
+   * The same reuse rules and refusals as [[overlay]], over plain `targets` without a gold set.
+   *
+   * It serves the slice-wide decision export. The verdicts are keyed by candidate ID, with the
+   * reused decision itself, and the counts cover every target (`labelled` is not read).
+   */
+  def reusable(
+      targets: Vector[ReuseTarget],
+      decisions: Vector[MatchDecision],
+      expected: AdjudicationExpectation
+  ): Either[String, ReuseVerdicts] =
+    val byId = decisions.map(d => d.provenance.sourceRecordId -> d).toMap
+    placedKinds(targets, decisions, expected).map { placed =>
+      val reused = placed.collect { case (t, Kind.Reused(v, invalid)) =>
+        t.candidateId -> ReusedVerdict(v, invalid, byId(t.candidateId))
+      }
+      ReuseVerdicts(reused.toMap, counts(placed.map(_._2)))
+    }
 
   private def applied(r: LabeledPair, v: LlmVerdict): LabeledPair =
     AdjudicationOverlay.applyVerdict(r, v)

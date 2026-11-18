@@ -51,7 +51,8 @@ class WireContractSuite extends munit.FunSuite:
       )
     }
     test(s"wire/$name.json: an unsupported schema version is rejected on decode") {
-      val bumped = golden(name).replaceAll("(\"schemaVersion\": \"[a-z-]+-v)1\"", "$199\"")
+      val bumped =
+        golden(name).replaceAll("(\"schemaVersion\": \"[a-z-]+-v)[0-9]+\"", "$199\"")
       assertNotEquals(bumped, golden(name))
       val result = Json.decode[A](bumped)
       assert(result.left.exists(_.contains("unsupported schemaVersion")), result)
@@ -90,6 +91,18 @@ class WireContractSuite extends munit.FunSuite:
   frozen("identifier-link", IdentifierLinkRec)
   frozen("reject", RejectRec)
   frozen("work-topic-link", WorkTopicLinkRec)
+  // Phase 6 (work order 04): Spark export contracts.
+  frozen("canonical-work", ExportFixtures.CanonicalWorkRec)
+  frozen("component", ExportFixtures.ComponentRec)
+  frozen("community-membership", ExportFixtures.MembershipRec)
+  frozen("community", ExportFixtures.CommunityRec)
+  frozen("cross-community-edge", ExportFixtures.CrossEdgeRec)
+  frozen("researcher-bridge", ExportFixtures.BridgeRec)
+  frozen("path-result", ExportFixtures.PathRec)
+  frozen("path-hop", ExportFixtures.Hop1)
+  frozen("semantic-summary", ExportFixtures.SummaryRec)
+  // Repair 03: load-manifest-v2 (fileContentHash, logicalContentHash, logicalHashVersion).
+  frozen("load-manifest", ExportFixtures.VectorManifestRec)
 
   test("a nested record with an unsupported schema version is rejected") {
     val nested = golden("work-record").replace("\"author-mention-v1\"", "\"author-mention-v9\"")
@@ -125,7 +138,17 @@ class WireContractSuite extends munit.FunSuite:
       "match-candidate",
       "identifier-link",
       "reject",
-      "work-topic-link"
+      "work-topic-link",
+      "canonical-work",
+      "component",
+      "community-membership",
+      "community",
+      "cross-community-edge",
+      "researcher-bridge",
+      "path-result",
+      "path-hop",
+      "semantic-summary",
+      "load-manifest"
     )
     assertEquals(expected.size, RecordKind.values.length)
     expected.foreach(n => assert(golden(n).nonEmpty, n))

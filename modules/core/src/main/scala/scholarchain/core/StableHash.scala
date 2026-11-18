@@ -62,7 +62,7 @@ object StableHash:
   def contentHash(bytes: Array[Byte]): String =
     ContentHashPrefix + sha256Hex(bytes)
 
-  def isContentHash(s: String): Boolean = ContentHashPattern.matches(s)
+  def isContentHash(s: String): Boolean = s != null && ContentHashPattern.matches(s)
 
 /**
  * Content hash of a [[WorkRecord]], version 1: what `provenance.contentHash` covers for a work.

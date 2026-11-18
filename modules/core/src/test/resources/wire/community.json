@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "community-v1",
+  "communityId": "community:openalex:A123",
+  "window": {
+    "startYear": 2015,
+    "endYear": 2026
+  },
+  "communitySize": 2,
+  "internalEdges": 1,
+  "internalWeight": 3,
+  "degreeSum": 3,
+  "weightedDegreeSum": 5,
+  "algorithm": "weighted-label-propagation",
+  "algorithmParameters": {
+    "maxIterations": "30",
+    "minChangeFraction": "0.001"
+  },
+  "iterations": 12,
+  "converged": true,
+  "provenance": {
+    "sourceDataset": "SCHOLARCHAIN",
+    "snapshot": "2026-11-01",
+    "sourceRecordId": "communities/2015-2026/community:openalex:A123",
+    "runId": "run-d4b6708729fed006cdaf7665682d2c8f",
+    "policyVersion": "graph-v1+er-v3+scholarchain-spark-graph-v2",
+    "contentHash": null,
+    "schemaVersion": "community-v1"
+  }
+}

@@ -39,8 +39,33 @@ enum RecordKind(val current: String, val supported: Set[String]):
   case Reject         extends RecordKind("reject-v1", Set("reject-v1"))
   // Phase 4 repair (rulings-10 item 1): the work-to-topic link.
   case WorkTopicLink extends RecordKind("work-topic-link-v1", Set("work-topic-link-v1"))
+  // Phase 6 additions (work order 04): Spark export contracts.
+  case CanonicalWork extends RecordKind("canonical-work-v1", Set("canonical-work-v1"))
+  case Component     extends RecordKind("component-v1", Set("component-v1"))
+  case CommunityMembership
+      extends RecordKind("community-membership-v1", Set("community-membership-v1"))
+  case Community extends RecordKind("community-v1", Set("community-v1"))
+  case CrossCommunityEdge
+      extends RecordKind("cross-community-edge-v1", Set("cross-community-edge-v1"))
+  case ResearcherBridge extends RecordKind("researcher-bridge-v1", Set("researcher-bridge-v1"))
+  case PathResult       extends RecordKind("path-result-v1", Set("path-result-v1"))
+  case PathHop          extends RecordKind("path-hop-v1", Set("path-hop-v1"))
+  case SemanticSummary  extends RecordKind("semantic-summary-v1", Set("semantic-summary-v1"))
+  // Repair 03 (review M1): v2 renames the byte hash to `fileContentHash` and adds the logical
+  // table hash. v1 was never committed or consumed, so it is no longer supported.
+  case LoadManifest extends RecordKind("load-manifest-v2", Set("load-manifest-v2"))
 
   def isSupported(version: String): Boolean = supported.contains(version)
+
+  /**
+   * The record family: `current` without its `-v<n>` suffix (`work` for `work-v1`). It is the
+   * `recordKind` value of a [[LoadManifestEntry]].
+   */
+  def family: String = current.replaceFirst("-v[0-9]+$", "")
+
+object RecordKind:
+  /** The kind whose `supported` versions contain `version`, if any. */
+  def forVersion(version: String): Option[RecordKind] = values.find(_.isSupported(version))
 
 /** A record that carries its wire schema version. */
 trait Versioned:

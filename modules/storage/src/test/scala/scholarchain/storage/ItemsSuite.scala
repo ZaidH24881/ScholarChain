@@ -21,11 +21,14 @@ class ItemsSuite extends munit.FunSuite:
       spec,
       schema,
       "lm:" + "0" * 32,
+      RunB,
       Some(Window),
       ServiceLimits.DynamoDbMaxItemBytes
     )
     val prepared = p.fold(e => fail(s"rejected: $e"), identity)
     assertEquals(codec.decodeItem(prepared.item), Right(a))
+    // the run stamp is the loading run, a top-level string; recordRunId stays the record's own run
+    assertEquals(prepared.item(ItemAttributes.LoadRunId), AttrValue.S(RunB))
     assertEquals(prepared.item("windowKey"), AttrValue.S("2015-2026"))
     assertEquals(prepared.item("windowStartYear"), AttrValue.N("2015"))
     assertEquals(prepared.item("windowEndYear"), AttrValue.N("2026"))

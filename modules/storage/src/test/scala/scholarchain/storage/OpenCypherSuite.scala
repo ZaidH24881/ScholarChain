@@ -1,7 +1,7 @@
 package scholarchain.storage
 
 import scholarchain.core.*
-import scholarchain.storage.fake.RecordingCypherPort
+import scholarchain.storage.fake.{InMemoryKeyValueStore, RecordingCypherPort}
 import Fixtures.*
 
 object Golden:
@@ -12,16 +12,17 @@ object Golden:
     finally src.close()
 
 class OpenCypherSuite extends munit.FunSuite:
-  private val q = CypherQueries(graphLimit = 100, maxPathDepth = 6)
+  private val q     = CypherQueries(graphLimit = 100, maxPathDepth = 6)
+  private val scope = scopeOf(RunTarget.Neptune, RunA)
   private def ok(e: Either[String, CypherQuery]): CypherQuery = e.fold(m => fail(m), identity)
 
   private val samples: Vector[(String, CypherQuery)] = Vector(
-    "researcher-by-id"      -> ok(q.researcherById(R1)),
-    "researchers-by-name"   -> ok(q.researchersByName("ada lovelace", 10)),
-    "coauthors-in-window"   -> ok(q.coauthorsInWindow(R1, Window, 25)),
-    "coauthor-edge-of-pair" -> ok(q.coauthorEdgeOfPair(R2, R1, Window)),
-    "works-of-researcher"   -> ok(q.worksOfResearcher(R1, Window, 20)),
-    "bounded-path"          -> ok(q.boundedPath(R1, R3, Window, 3, 1))
+    "researcher-by-id"      -> ok(q.researcherById(scope, R1)),
+    "researchers-by-name"   -> ok(q.researchersByName(scope, "ada lovelace", 10)),
+    "coauthors-in-window"   -> ok(q.coauthorsInWindow(scope, R1, Window, 25)),
+    "coauthor-edge-of-pair" -> ok(q.coauthorEdgeOfPair(scope, R2, R1, Window)),
+    "works-of-researcher"   -> ok(q.worksOfResearcher(scope, R1, Window, 20)),
+    "bounded-path"          -> ok(q.boundedPath(scope, R1, R3, Window, 3, 1))
   )
 
   test("every template matches its golden query text and parameters") {
@@ -33,16 +34,49 @@ class OpenCypherSuite extends munit.FunSuite:
     }
   }
 
+  test("every template scopes every matched node and relationship to the $runId parameter") {
+    // the variables each template binds; each must carry `<v>.runId = $runId`
+    val variables = Map(
+      "researcher-by-id"      -> Vector("r"),
+      "researchers-by-name"   -> Vector("r"),
+      "coauthors-in-window"   -> Vector("r", "e", "c"),
+      "coauthor-edge-of-pair" -> Vector("a", "e", "b"),
+      "works-of-researcher"   -> Vector("r", "au", "w"),
+      "bounded-path"          -> Vector("e", "n")
+    )
+    samples.foreach { (name, query) =>
+      assertEquals(query.parameters("runId").str, RunA, name)
+      variables(name).foreach(v => assert(query.text.contains(s"$v.runId = $$runId"), s"$name $v"))
+    }
+    // no variable-length or anonymous pattern escapes the scope
+    samples.foreach((name, query) => assert(!query.text.contains("-[:"), name))
+  }
+
+  test("the run parameter cannot be omitted, injected, or taken from another target") {
+    // omitted: a missing scope is refused before any query exists
+    assert(q.researcherById(null, R1).isLeft)
+    // injected: a scope whose run is not a core run ID is refused, and a valid one never reaches
+    // the query text
+    val evil = scopeOf(RunTarget.Neptune, "run-x' OR 1=1 //")
+    assert(q.researcherById(evil, R1).isLeft)
+    assert(q.coauthorsInWindow(evil, R1, Window, 5).isLeft)
+    assert(q.boundedPath(evil, R1, R2, Window, 2, 1).isLeft)
+    samples.foreach((name, query) => assert(!query.text.contains(RunA), name))
+    // another target: a vector-index or DynamoDB scope cannot scope a graph read
+    assert(q.researcherById(scopeOf(RunTarget.DynamoDb, RunA), R1).isLeft)
+    assert(q.worksOfResearcher(scopeOf(RunTarget.vectorIndex("x-v1"), RunA), R1, Window, 5).isLeft)
+  }
+
   test("a malicious input reaches only the parameters, never the query text") {
     val evil  = "x' OR 1=1 //"
-    val query = ok(q.researchersByName(evil, 5))
+    val query = ok(q.researchersByName(scope, evil, 5))
     assert(!query.text.contains(evil))
     assert(!query.text.contains("1=1"))
     assertEquals(query.parameters("normalizedName").str, evil)
     assertEquals(query.text, samples.find(_._1 == "researchers-by-name").get._2.text)
     // an identifier that is not a researcher ID is refused before any query exists
-    assert(q.researcherById(evil).isLeft)
-    assert(q.coauthorsInWindow(s"openalex:A1}) DETACH DELETE r //", Window, 5).isLeft)
+    assert(q.researcherById(scope, evil).isLeft)
+    assert(q.coauthorsInWindow(scope, s"openalex:A1}) DETACH DELETE r //", Window, 5).isLeft)
   }
 
   test("no template contains a write clause, and the check finds each one") {
@@ -61,17 +95,37 @@ class OpenCypherSuite extends munit.FunSuite:
   }
 
   test("limits and depth are bounded by configuration") {
-    assert(q.coauthorsInWindow(R1, Window, 0).isLeft)
-    assert(q.coauthorsInWindow(R1, Window, 101).isLeft)
-    assert(q.coauthorsInWindow(R1, Window, 100).isRight)
-    assert(q.boundedPath(R1, R2, Window, 7, 1).isLeft)
-    assert(q.boundedPath(R1, R2, Window, 0, 1).isLeft)
-    assert(ok(q.boundedPath(R1, R2, Window, 6, 1)).text.contains("*1..6]"))
-    assert(q.boundedPath(R1, R1, Window, 2, 1).isLeft)
-    assert(q.coauthorEdgeOfPair(R1, R1, Window).isLeft)
-    assert(q.coauthorsInWindow(R1, YearWindow(2026, 2015), 5).isLeft)
-    assert(q.researchersByName("x" * 257, 5).isLeft)
+    assert(q.coauthorsInWindow(scope, R1, Window, 0).isLeft)
+    assert(q.coauthorsInWindow(scope, R1, Window, 101).isLeft)
+    assert(q.coauthorsInWindow(scope, R1, Window, 100).isRight)
+    assert(q.boundedPath(scope, R1, R2, Window, 7, 1).isLeft)
+    assert(q.boundedPath(scope, R1, R2, Window, 0, 1).isLeft)
+    assert(ok(q.boundedPath(scope, R1, R2, Window, 6, 1)).text.contains("*1..6]"))
+    assert(q.boundedPath(scope, R1, R1, Window, 2, 1).isLeft)
+    assert(q.coauthorEdgeOfPair(scope, R1, R1, Window).isLeft)
+    assert(q.coauthorsInWindow(scope, R1, YearWindow(2026, 2015), 5).isLeft)
+    assert(q.researchersByName(scope, "x" * 257, 5).isLeft)
   }
+
+  /** Pointers whose `neptune` target is active on `RunA`. */
+  private def activePointers(): ActiveRunPointers =
+    val time  = FakeTime(0)
+    val store = InMemoryKeyValueStore(runtimeSchemas)
+    val p     = pointers(store, time)
+    // the pointer item, written directly as only a test may (loaders go through `advance`)
+    val a = ActiveRun(
+      RunTarget.Neptune,
+      RunA,
+      "lm:test",
+      StableHash.contentHash("x"),
+      1L,
+      PointerMove.Advance,
+      "2026-11-18T00:00:00Z",
+      None,
+      None
+    )
+    assert(store.put(physical("artifact-registry"), p.toItem(a, p.Active), None).isRight)
+    p
 
   test("the reader decodes rows under the prompt's names and fails on a bad row or a port error") {
     val row = ujson.Obj(
@@ -87,8 +141,9 @@ class OpenCypherSuite extends munit.FunSuite:
       "lastCollaborationYear"  -> 2020,
       "coauthorEdgeId"         -> Edge12
     )
+    val ptrs   = activePointers()
     val port   = RecordingCypherPort(Map(CypherTemplate.CoauthorsInWindow -> Vector(row)))
-    val reader = GraphReader(port, q, retrier(FakeTime(0)))
+    val reader = GraphReader(port, q, ptrs, retrier(FakeTime(0)))
     val links  = reader.coauthors(R1, Window, 10).fold(e => fail(e.message), identity)
     assertEquals(
       links,
@@ -97,13 +152,14 @@ class OpenCypherSuite extends munit.FunSuite:
     val bad = RecordingCypherPort(
       Map(CypherTemplate.CoauthorsInWindow -> Vector(ujson.Obj("researcherId" -> 1)))
     )
-    assert(GraphReader(bad, q, retrier(FakeTime(0))).coauthors(R1, Window, 10).isLeft)
+    assert(GraphReader(bad, q, ptrs, retrier(FakeTime(0))).coauthors(R1, Window, 10).isLeft)
     // a response that failed after the status line (N4) arrives as a final error: no partial rows
     port.faults.inject(
       "execute",
       StorageError.Unexpected(Service.Neptune, 0, "SdkClientException", "stream reset")
     )
     assert(reader.coauthors(R1, Window, 10).isLeft)
-    // the query that reached the port carried the input only in its parameters
-    assert(port.queries.forall(x => !x.text.contains(R1)))
+    // the query that reached the port carried the input and the run only in its parameters
+    assert(port.queries.forall(x => !x.text.contains(R1) && !x.text.contains(RunA)))
+    assert(port.queries.forall(_.parameters("runId").str == RunA))
   }

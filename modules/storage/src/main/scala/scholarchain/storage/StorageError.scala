@@ -7,7 +7,7 @@ enum Service(val wire: String):
   case Neptune   extends Service("neptune")
   case S3Vectors extends Service("s3vectors")
 
-  /** The embedding port (work order 05); its real adapter is a later rag-engineer work order. */
+  /** The embedding port; its provider adapters are rag-engineer's (Phase 8, work order 05). */
   case Embedding extends Service("embedding")
 
 /**
@@ -50,26 +50,42 @@ enum StorageError:
   /** A local precondition failed before any call (bad key, bad record, bad settings). */
   case Invalid(detail: String)
 
+  /**
+   * A run-scoped read found no active-run pointer for `target` ([[ActiveRunPointers]]). Reads fail
+   * closed: they never fall back to the rows of all runs. Final, not retryable.
+   */
+  case NoActiveRun(target: String)
+
+  /**
+   * A vector read returned a vector embedded by another model (provider, model ID, version, or
+   * dimension) than the configured one the query vector came from (Phase 8, work order 07). Vectors
+   * of different models are never comparable, so the read fails closed. Final.
+   */
+  case EmbeddingModelMismatch(what: String, expected: String, found: String)
+
   def retryable: Boolean = this match
     case _: Throttled | _: ServerError | _: Timeout | _: TransientConflict | _: Unprocessed => true
     case _                                                                                  => false
 
   def message: String = this match
-    case Throttled(s, c, d)           => s"${s.wire} throttled ($c): $d"
-    case ServerError(s, st, c, d)     => s"${s.wire} server error $st ($c): $d"
-    case Timeout(s, d)                => s"${s.wire} timeout: $d"
-    case TransientConflict(s, d)      => s"${s.wire} 409 conflict: $d"
-    case Unprocessed(t, n)            => s"dynamodb table $t left $n unprocessed request(s)"
-    case PreconditionFailed(b, k)     => s"s3 412: object s3://$b/$k already exists"
-    case ConditionFailed(t, d)        => s"dynamodb condition failed on $t: $d"
-    case ValidationFailed(s, c, d)    => s"${s.wire} validation error ($c): $d"
-    case AccessDenied(s, c, d)        => s"${s.wire} access denied ($c): $d"
-    case NotFound(s, c, d)            => s"${s.wire} not found ($c): $d"
-    case ItemTooLarge(t, b, l)        => s"item of $b bytes exceeds the $l-byte limit of $t"
-    case Unexpected(s, st, c, d)      => s"${s.wire} unexpected error $st ($c): $d"
-    case RetriesExhausted(last, n, r) => s"gave up after $n attempt(s) ($r): ${last.message}"
-    case Conflict(what, d)            => s"conflict on $what: $d"
-    case Invalid(d)                   => d
+    case Throttled(s, c, d)              => s"${s.wire} throttled ($c): $d"
+    case ServerError(s, st, c, d)        => s"${s.wire} server error $st ($c): $d"
+    case Timeout(s, d)                   => s"${s.wire} timeout: $d"
+    case TransientConflict(s, d)         => s"${s.wire} 409 conflict: $d"
+    case Unprocessed(t, n)               => s"dynamodb table $t left $n unprocessed request(s)"
+    case PreconditionFailed(b, k)        => s"s3 412: object s3://$b/$k already exists"
+    case ConditionFailed(t, d)           => s"dynamodb condition failed on $t: $d"
+    case ValidationFailed(s, c, d)       => s"${s.wire} validation error ($c): $d"
+    case AccessDenied(s, c, d)           => s"${s.wire} access denied ($c): $d"
+    case NotFound(s, c, d)               => s"${s.wire} not found ($c): $d"
+    case ItemTooLarge(t, b, l)           => s"item of $b bytes exceeds the $l-byte limit of $t"
+    case Unexpected(s, st, c, d)         => s"${s.wire} unexpected error $st ($c): $d"
+    case RetriesExhausted(last, n, r)    => s"gave up after $n attempt(s) ($r): ${last.message}"
+    case Conflict(what, d)               => s"conflict on $what: $d"
+    case Invalid(d)                      => d
+    case NoActiveRun(t)                  => s"no active run for $t; run-scoped reads fail closed"
+    case EmbeddingModelMismatch(w, e, f) =>
+      s"$w was embedded by $f, not by the configured $e; vector reads fail closed"
 
 /**
  * Error classification per service, from `docs/agent-runs/phase-07/service-limits.md` and the work
@@ -155,6 +171,25 @@ object ErrorClassifier:
     else if status == 404 || c == "NotFound" then NotFound(Service.S3Vectors, c, detail)
     else if status == 400 then ValidationFailed(Service.S3Vectors, c, detail)
     else Unexpected(Service.S3Vectors, status, c, detail)
+
+  /**
+   * An embedding provider (Phase 8; facts V6 of `docs/agent-runs/phase-08/embedding-provider-
+   * facts.md`: 4XX client errors with a JSON `detail`, 5XX server errors, 429 on rate limit). For
+   * the provider adapters (rag-engineer). Retryable: 429 (throttled), 408 (timeout), and every 5xx.
+   * Final: 401 and 403 (access), 404, 400 and 422 and other 4XX (validation, for example an
+   * over-long text under `truncation=false`), and anything else. `detail` must never carry the API
+   * key.
+   */
+  def embedding(status: Int, code: String, detail: String): StorageError =
+    val c = Option(code).getOrElse("")
+    status match
+      case 429                      => Throttled(Service.Embedding, c, detail)
+      case 408                      => Timeout(Service.Embedding, detail)
+      case s if s >= 500 && s < 600 => ServerError(Service.Embedding, s, c, detail)
+      case 401 | 403                => AccessDenied(Service.Embedding, c, detail)
+      case 404                      => NotFound(Service.Embedding, c, detail)
+      case s if s >= 400 && s < 500 => ValidationFailed(Service.Embedding, c, detail)
+      case s                        => Unexpected(Service.Embedding, s, c, detail)
 
   /**
    * Neptune data API (`neptunedata`). The error codes are not in `service-limits.md`, so the

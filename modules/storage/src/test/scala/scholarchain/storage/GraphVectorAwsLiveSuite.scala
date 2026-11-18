@@ -82,6 +82,7 @@ class GraphVectorAwsLiveSuite extends munit.FunSuite:
       def md(i: Int, text: String) =
         VectorMetadata.toMap(
           VectorMetadata(
+            s"aws-live-$id-$i",
             SummaryKind.ResearcherProfile,
             Vector(s"openalex:A$i"),
             Some(Window),
@@ -90,12 +91,19 @@ class GraphVectorAwsLiveSuite extends munit.FunSuite:
             None,
             None,
             None,
+            Vector.empty,
+            Vector.empty, // institutionIds: always empty in Phase 8 (S3 Vectors must accept [])
+            "SCHOLARCHAIN",
             StableHash.contentHash(text),
             s"s3://aws-live/$id",
             s"s3://aws-live/$id#evidenceIds",
             StableHash.contentHash(id),
             "aws-live",
-            "v1"
+            "aws-live",
+            "v1",
+            dim,
+            EmbeddingInputType.Document,
+            RunA
           )
         )
       def vec(i: Int) = Vector.tabulate(dim)(j => ((i * 31 + j) % 17 + 1).toFloat / 18f)
@@ -146,9 +154,18 @@ class GraphVectorAwsLiveSuite extends munit.FunSuite:
       credentials
     )
     try
-      val reader =
-        GraphReader(NeptuneOpenCypherPort(client, 5000), CypherQueries(10, 3), liveRetrier)
-      assert(reader.researcher(R1).isRight)
-      assert(reader.coauthors(R1, Window, 5).isRight) // also exercises LIMIT $limit
+      // the query runs through the port with a test run scope (no DynamoDB pointer is read here)
+      val port  = NeptuneOpenCypherPort(client, 5000)
+      val q     = CypherQueries(10, 3)
+      val scope = scopeOf(RunTarget.Neptune, RunA)
+      assert(
+        q.researcherById(scope, R1).toOption.exists(x => liveRetrier.run(port.execute(x)).isRight)
+      )
+      // also exercises LIMIT $limit
+      assert(
+        q.coauthorsInWindow(scope, R1, Window, 5)
+          .toOption
+          .exists(x => liveRetrier.run(port.execute(x)).isRight)
+      )
     finally client.close()
   }

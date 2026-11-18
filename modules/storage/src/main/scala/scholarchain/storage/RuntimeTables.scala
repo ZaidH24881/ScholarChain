@@ -145,8 +145,10 @@ object RunStatus:
 /**
  * One `RunLedger` item. Key: `runId` (S). Attributes: `jobName`, `codeVersion`, `runManifestHash`
  * (S), `runManifestJson` (S, the compact core `RunManifest`), `status` (S), `startedAt`,
- * `updatedAt` (S, ISO-8601 UTC, caller-supplied), `statusDetail` (S, optional), `revision` (N). No
- * TTL: the ledger is audit evidence.
+ * `updatedAt` (S, ISO-8601 UTC, caller-supplied), `statusDetail` (S, optional), `revision` (N), and
+ * (Phase 8) `progressJson` (S, optional): the job's own checkpoint document, for example the
+ * embedding run's `embedding-run-progress-v1` ([[EmbeddingRunProgress]]), with `progressHash` (S,
+ * its SHA-256). No TTL: the ledger is audit evidence.
  */
 final case class RunLedgerEntry(
     runId: String,
@@ -156,7 +158,8 @@ final case class RunLedgerEntry(
     startedAt: String,
     updatedAt: String,
     statusDetail: Option[String],
-    revision: Long
+    revision: Long,
+    progress: Option[String] = None
 )
 
 object RunLedgerEntry:
@@ -172,7 +175,13 @@ object RunLedgerEntry:
       "updatedAt"               -> AttrValue.S(e.updatedAt),
       "revision"                -> AttrValue.integer(e.revision),
       ItemAttributes.ItemFormat -> AttrValue.S(ItemAttributes.FormatV1)
-    ) ++ e.statusDetail.map(d => "statusDetail" -> AttrValue.S(d))
+    ) ++ e.statusDetail.map(d => "statusDetail" -> AttrValue.S(d)) ++
+      e.progress.toVector.flatMap(p =>
+        Vector(
+          "progressJson" -> AttrValue.S(p),
+          "progressHash" -> AttrValue.S(StableHash.contentHash(p))
+        )
+      )
 
   def fromItem(item: Item): Either[String, RunLedgerEntry] =
     import ItemAttributes.{number, text}
@@ -191,6 +200,14 @@ object RunLedgerEntry:
       started  <- text(item, "startedAt")
       updated  <- text(item, "updatedAt")
       revision <- number(item, "revision")
+      progress = item.get("progressJson").collect { case AttrValue.S(s) => s }
+      _ <- Either.cond(
+        progress.forall(p =>
+          item.get("progressHash").contains(AttrValue.S(StableHash.contentHash(p)))
+        ),
+        (),
+        "progressHash mismatch"
+      )
     yield RunLedgerEntry(
       runId,
       manifest,
@@ -199,7 +216,8 @@ object RunLedgerEntry:
       started,
       updated,
       item.get("statusDetail").collect { case AttrValue.S(s) => s },
-      revision
+      revision,
+      progress
     )
 
 enum StartOutcome:
@@ -320,6 +338,53 @@ final class RunLedger(store: KeyValueStore, names: TableNames, retrier: Retrier)
                 .flatMap(_.toRight(StorageError.NotFound(Service.DynamoDb, "NoRun", runId)))
                 .flatMap(judge)
             case Left(e) => Left(e)
+    yield out
+
+  /**
+   * Replace the progress document of a non-terminal run (Phase 8), keeping its status: a put on
+   * condition `status = :read AND revision = :read`, so a concurrent writer's update is detected
+   * ([[StorageError.Conflict]]), never lost. The same progress again is a no-op. The item bound
+   * (400 KB, D1) applies; a larger document is refused.
+   */
+  def recordProgress(
+      runId: String,
+      progressJson: String,
+      at: String
+  ): Either[StorageError, RunLedgerEntry] =
+    for
+      t      <- table
+      ts     <- Records.timestamp("updatedAt", at)
+      stored <- get(runId).flatMap(
+        _.toRight(StorageError.NotFound(Service.DynamoDb, "NoRun", runId))
+      )
+      _ <- Either.cond(
+        !stored.status.terminal,
+        (),
+        StorageError.Conflict(s"run $runId", s"run is ${stored.status.wire}; progress is final")
+      )
+      out <-
+        if stored.progress.contains(progressJson) then Right(stored)
+        else
+          val next = stored.copy(
+            updatedAt = ts,
+            progress = Some(progressJson),
+            revision = stored.revision + 1
+          )
+          val item = RunLedgerEntry.toItem(next)
+          val cond = Condition.And(
+            Condition.Equals("status", AttrValue.S(stored.status.wire)),
+            Condition.Equals("revision", AttrValue.integer(stored.revision))
+          )
+          if ItemSize.of(item) > ServiceLimits.DynamoDbMaxItemBytes then
+            Left(
+              StorageError.ItemTooLarge(t, ItemSize.of(item), ServiceLimits.DynamoDbMaxItemBytes)
+            )
+          else
+            retrier.run(store.put(t, item, Some(cond))) match
+              case Right(())                             => Right(next)
+              case Left(_: StorageError.ConditionFailed) =>
+                Left(StorageError.Conflict(s"run $runId", "the run changed during the update"))
+              case Left(e) => Left(e)
     yield out
 
 // ---------------------------------------------------------------------------------------------
@@ -650,6 +715,12 @@ final class EvidenceBundles(
 /**
  * One completed table load. `entry` is the manifest entry that was loaded; its logical hash and
  * version decide whether a later manifest's entry is the same content.
+ *
+ * @param embeddingModel
+ *   S3 Vectors loads only (Phase 8, work order 07): the [[EmbeddingModel.label]]
+ *   (`provider/modelId@modelVersion/dimension`) of the model whose vectors the load wrote. A later
+ *   load of the same run and logical content is skipped only when this also matches, so a model
+ *   change always reloads. `None` for DynamoDB and Neptune loads.
  */
 final case class TableLoadRecord(
     logicalTable: String,
@@ -660,7 +731,8 @@ final case class TableLoadRecord(
     itemsUnchanged: Long,
     rejectCount: Long,
     completedAt: String,
-    revision: Long
+    revision: Long,
+    embeddingModel: Option[String] = None
 )
 
 /**
@@ -672,7 +744,12 @@ final case class TableLoadRecord(
  *     `LoadManifestEntry`), `itemsWritten`, `itemsUnchanged`, `rejectCount`, `revision` (N),
  *     `completedAt` (S). Updated by compare-and-set on `revision`, so a concurrent loader's update
  *     is detected and reported, never overwritten.
- *   - `entryKey = LOAD#<loadManifestId>`: one history item per manifest, written once.
+ *   - `entryKey = LOAD#<loadManifestId>`: one history item per manifest, written once. A record
+ *     with an `embeddingModel` (S3 Vectors) uses `LOAD#<loadManifestId>#MODEL#<embeddingModel>`, so
+ *     a reload of the same manifest with another model gets its own history item.
+ *
+ * Optional attribute `embeddingModel` (S): present only on S3 Vectors records
+ * ([[TableLoadRecord.embeddingModel]]).
  *
  * No TTL and no deletes: the registry is audit evidence.
  *
@@ -680,13 +757,18 @@ final case class TableLoadRecord(
  * `namespace` separates them: `dynamodb-table/<logicalTable>` (the default, work order 04),
  * `neptune-load/<manifest tableName>` ([[ArtifactRegistry.NeptuneNamespace]]), and
  * `s3-vectors-index/<indexName>` ([[ArtifactRegistry.VectorIndexNamespace]]). For the other
- * namespaces the `logicalTable` field holds the Neptune table name or the index name.
+ * namespaces the `logicalTable` field holds the Neptune table name or the index name. The same
+ * table also holds the active-run pointers (`active-run/<target>`, [[ActiveRunPointers]]).
+ *
+ * '''CURRENT and runs''' (Phase 8). A later load of the same logical content is skipped only when
+ * `CURRENT` also records the same `runId`: a new run reloads (and so re-stamps) every element, so
+ * that every element of the active run carries its run stamp.
  */
 final class ArtifactRegistry(
     store: KeyValueStore,
     names: TableNames,
     retrier: Retrier,
-    namespace: String = ArtifactRegistry.DynamoDbNamespace
+    val namespace: String = ArtifactRegistry.DynamoDbNamespace
 ):
   private val support = TableSupport(store, retrier)
   private def table   = support.physical(names, RuntimeTableSpecs.ArtifactRegistry)
@@ -711,7 +793,7 @@ final class ArtifactRegistry(
       "completedAt"             -> AttrValue.S(r.completedAt),
       "revision"                -> AttrValue.integer(r.revision),
       ItemAttributes.ItemFormat -> AttrValue.S(ItemAttributes.FormatV1)
-    )
+    ) ++ r.embeddingModel.map(m => "embeddingModel" -> AttrValue.S(m))
 
   def fromItem(item: Item): Either[String, TableLoadRecord] =
     import ItemAttributes.{number, text}
@@ -726,12 +808,16 @@ final class ArtifactRegistry(
       r     <- number(item, "rejectCount")
       at    <- text(item, "completedAt")
       rev   <- number(item, "revision")
-      _     <- Either.cond(
+      model <- item.get("embeddingModel") match
+        case None                 => Right(None)
+        case Some(AttrValue.S(s)) => Right(Some(s))
+        case Some(other) => Left(s"attribute 'embeddingModel' must be a string, was $other")
+      _ <- Either.cond(
         item.get("logicalContentHash").contains(AttrValue.S(entry.logicalContentHash)),
         (),
         "logicalContentHash differs from entryJson"
       )
-    yield TableLoadRecord(lt, entry, lm, run, w, u, r, at, rev)
+    yield TableLoadRecord(lt, entry, lm, run, w, u, r, at, rev, model)
 
   def current(logicalTable: String): Either[StorageError, Option[TableLoadRecord]] =
     for
@@ -750,7 +836,8 @@ final class ArtifactRegistry(
       expectedRevision: Option[Long]
   ): Either[StorageError, PutOnce] =
     def same(s: TableLoadRecord): Boolean =
-      s.loadManifestId == r.loadManifestId && r.entry.sameLogicalContent(s.entry)
+      s.loadManifestId == r.loadManifestId && r.entry.sameLogicalContent(s.entry) &&
+        s.embeddingModel == r.embeddingModel
     val rec  = r.copy(revision = expectedRevision.getOrElse(0L) + 1L)
     val cond = expectedRevision.fold(Condition.NotExists("artifactId"))(rv =>
       Condition.Equals("revision", AttrValue.integer(rv))
@@ -780,7 +867,7 @@ final class ArtifactRegistry(
             )
         }
       )
-      hist = s"LOAD#${r.loadManifestId}"
+      hist = s"LOAD#${r.loadManifestId}" + r.embeddingModel.fold("")(m => s"#MODEL#$m")
       _ <- support.putOnce(
         t,
         toItem(rec, hist),

@@ -13,7 +13,13 @@ import upickle.default.{ReadWriter, writeJs}
  *     KB item limit (D1), which every item is checked against before it is written.
  *   - `recordHash` (S): `StableHash.contentHash(recordJson)`; a reload compares it to skip
  *     unchanged items.
- *   - `recordRunId` (S): the record's `provenance.runId`, so readers can filter stale items.
+ *   - `recordRunId` (S): the record's own `provenance.runId`, i.e. the run that '''produced''' the
+ *     record (the export's run). It is provenance, not a read scope: an unchanged record keeps it
+ *     across loads, so it does not say which run '''loaded''' the item.
+ *   - `loadRunId` (S, analytics tables only): the run stamp, i.e. the `provenance.runId` of the
+ *     load manifest whose load last wrote or re-stamped the item. A top-level string attribute,
+ *     usable in a filter expression or a key condition of a future index; [[AnalyticsReader]]
+ *     returns only items whose `loadRunId` is the active run ([[ActiveRunPointers]]).
  *   - `loadManifestId` (S): the load manifest that wrote the item (analytics tables only).
  *   - `itemFormat` (S): `dynamodb-item-v1`.
  */
@@ -21,11 +27,13 @@ object ItemAttributes:
   val RecordJson: String     = "recordJson"
   val RecordHash: String     = "recordHash"
   val RecordRunId: String    = "recordRunId"
+  val LoadRunId: String      = "loadRunId"
   val LoadManifestId: String = "loadManifestId"
   val ItemFormat: String     = "itemFormat"
   val FormatV1: String       = "dynamodb-item-v1"
 
-  val Reserved: Set[String] = Set(RecordJson, RecordHash, RecordRunId, LoadManifestId, ItemFormat)
+  val Reserved: Set[String] =
+    Set(RecordJson, RecordHash, RecordRunId, LoadRunId, LoadManifestId, ItemFormat)
 
   def text(item: Item, name: String): Either[String, String] =
     item.get(name) match
@@ -98,7 +106,7 @@ final case class PreparedItem(
  *     BOOL; an absent optional value is left out (never stored as NULL, so a key or filter never
  *     sees a placeholder);
  *   - the derived window attributes `windowKey` (S), `windowStartYear` (N), `windowEndYear` (N);
- *   - [[ItemAttributes]]: `recordJson`, `recordHash`, `recordRunId`, `loadManifestId`,
+ *   - [[ItemAttributes]]: `recordJson`, `recordHash`, `recordRunId`, `loadRunId`, `loadManifestId`,
  *     `itemFormat`.
  *
  * The partition and sort keys are the attributes the manifest entry names, so the table's key
@@ -189,6 +197,7 @@ final class AnalyticsCodec[A <: Product](val kind: RecordKind)(using
       spec: DynamoDbLoadSpec,
       schema: KeySchema,
       loadManifestId: String,
+      loadRunId: String,
       partitionWindow: Option[YearWindow],
       maxItemBytes: Long
   ): Either[(RejectReason, String), PreparedItem] =
@@ -222,6 +231,7 @@ final class AnalyticsCodec[A <: Product](val kind: RecordKind)(using
         ItemAttributes.RecordJson     -> AttrValue.S(json),
         ItemAttributes.RecordHash     -> AttrValue.S(hash),
         ItemAttributes.RecordRunId    -> AttrValue.S(runIdOf(a)),
+        ItemAttributes.LoadRunId      -> AttrValue.S(loadRunId),
         ItemAttributes.LoadManifestId -> AttrValue.S(loadManifestId),
         ItemAttributes.ItemFormat     -> AttrValue.S(ItemAttributes.FormatV1)
       )
@@ -244,15 +254,31 @@ final class AnalyticsCodec[A <: Product](val kind: RecordKind)(using
 
 /** The codecs of the record kinds a `DYNAMODB` manifest may name. */
 object AnalyticsCodecs:
-  val all: Vector[AnalyticsCodec[?]] = Vector(
-    AnalyticsCodec[CoauthorEdge](RecordKind.CoauthorEdge),
-    AnalyticsCodec[ResearcherMetrics](RecordKind.ResearcherMetrics),
-    AnalyticsCodec[ComponentRecord](RecordKind.Component),
-    AnalyticsCodec[CommunityRecord](RecordKind.Community),
-    AnalyticsCodec[CommunityMembership](RecordKind.CommunityMembership),
-    AnalyticsCodec[ResearcherBridge](RecordKind.ResearcherBridge),
-    AnalyticsCodec[PathResult](RecordKind.PathResult),
+  val coauthorEdge: AnalyticsCodec[CoauthorEdge] =
+    AnalyticsCodec[CoauthorEdge](RecordKind.CoauthorEdge)
+  val researcherMetrics: AnalyticsCodec[ResearcherMetrics] =
+    AnalyticsCodec[ResearcherMetrics](RecordKind.ResearcherMetrics)
+  val component: AnalyticsCodec[ComponentRecord] =
+    AnalyticsCodec[ComponentRecord](RecordKind.Component)
+  val community: AnalyticsCodec[CommunityRecord] =
+    AnalyticsCodec[CommunityRecord](RecordKind.Community)
+  val communityMembership: AnalyticsCodec[CommunityMembership] =
+    AnalyticsCodec[CommunityMembership](RecordKind.CommunityMembership)
+  val researcherBridge: AnalyticsCodec[ResearcherBridge] =
+    AnalyticsCodec[ResearcherBridge](RecordKind.ResearcherBridge)
+  val pathResult: AnalyticsCodec[PathResult]   = AnalyticsCodec[PathResult](RecordKind.PathResult)
+  val pathHop: AnalyticsCodec[PathHopEvidence] =
     AnalyticsCodec[PathHopEvidence](RecordKind.PathHop)
+
+  val all: Vector[AnalyticsCodec[?]] = Vector(
+    coauthorEdge,
+    researcherMetrics,
+    component,
+    community,
+    communityMembership,
+    researcherBridge,
+    pathResult,
+    pathHop
   )
 
   def forFamily(family: String): Option[AnalyticsCodec[?]] = all.find(_.kind.family == family)

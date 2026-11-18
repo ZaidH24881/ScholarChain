@@ -159,26 +159,47 @@ object MetaValue:
     ujson.write(ujson.Obj.from(m.toSeq.sortBy(_._1).map((k, v) => k -> toJson(v))))
 
 /**
- * Metadata of one vector, format `vector-metadata-v1`.
+ * Metadata of one vector, format `vector-metadata-v2` (Phase 8, work order 03).
  *
- * '''Filterable''' (S1: at most 2 KB per vector, checked against the configured bound):
+ * '''Filterable''' (S1: at most 2 KB per vector, checked against the configured bound; every list
+ * holds at most `s3-vectors.max-metadata-list-values` values):
  *   - `summaryKind` (S): the document type;
  *   - `subjectIds` (list of S): as in the summary;
- *   - `windowKey` (S), `windowStartYear`, `windowEndYear` (N): from the summary window, absent when
- *     the summary has none;
+ *   - `windowKey` (S), `windowStartYear`, `windowEndYear` (N): from the summary window; absent for
+ *     `WORK` and `TOPIC` summaries, which carry no window;
  *   - `templateVersion` (S);
- *   - derived compact fields: `researcherIds` (list of S; the profile's researcher, or the path's
- *     two endpoints), `communityId` (S, community summaries), `workId` (S, work summaries),
- *     `topicId` (S, topic summaries). Each is absent when the kind has none.
+ *   - `researcherIds` (list of S, always present, may be empty): the profile's researcher or the
+ *     path's two endpoints; for `WORK` and `COMMUNITY` summaries the evidence IDs that are
+ *     researcher IDs (the work's listed authors, the community's listed members); empty for
+ *     `TOPIC`;
+ *   - `communityId` (S): the community of a `COMMUNITY` summary, or the community evidence ID of a
+ *     researcher profile; absent otherwise;
+ *   - `workId` (S, `WORK` summaries), `topicId` (S, `TOPIC` summaries): absent for other kinds;
+ *   - `topicIds` (list of S, always present, may be empty): the `TOPIC` summary's subject, or the
+ *     evidence IDs that are topic IDs ([[VectorMetadata.TopicIdPattern]]);
+ *   - `institutionIds` (list of S, always present, '''always empty''' in Phase 8):
+ *     `SemanticSummary` carries no institution field (Phase 7 carry-over; domain-engineer, then
+ *     spark-engineer), so no institution ID is invented. The key exists so a later run can fill it
+ *     without a schema change;
+ *   - `sourceDataset` (S): the summary's `provenance.sourceDataset` (`SCHOLARCHAIN` for every
+ *     derived summary; the underlying datasets are reached through the evidence IDs);
+ *   - `embeddingProvider`, `embeddingModelId`, `embeddingModelVersion` (S), `embeddingDimension`
+ *     (N), `embeddingInputType` (S): the model identity, filterable so a query can require the
+ *     model its query vector came from (vectors of different models are never comparable);
+ *   - `runId` (S, Phase 8): the run stamp, the `provenance.runId` of the load manifest whose load
+ *     last wrote or re-stamped the vector. [[VectorSearch]] always adds `runId = <active run>` to
+ *     the query filter, so vectors of other runs are never returned. Always present.
  *
- * '''Non-filterable''' (S1: at most 10 keys per index, fixed at index creation, S6):
- * `metadataVersion`, `contentHash` (of the embedded text), `textRef` (`s3://` URI of the
- * semantic-context document holding the text), `evidenceRef` (the same document's `#evidenceIds`),
- * `sidecarHash` (SHA-256 of that document), `embeddingModelId`, `embeddingModelVersion`.
+ * '''Non-filterable''' (S1: at most 10 keys per index, fixed at index creation, S6; 6 used, 4
+ * spare): `metadataVersion`, `vectorKey` (the vector's key, the summary ID), `contentHash` (of the
+ * embedded text), `textRef` (`s3://` URI of the semantic-context document holding the text),
+ * `evidenceRef` (the same document's `#evidenceIds`), `sidecarHash` (SHA-256 of that document).
  *
- * Long text and evidence lists never enter vector metadata; they stay in ordinary S3.
+ * Total keys per vector: at most 25 (S1: 50). Long text and evidence lists never enter vector
+ * metadata; they stay in ordinary S3.
  */
 final case class VectorMetadata(
+    vectorKey: String,
     summaryKind: SummaryKind,
     subjectIds: Vector[String],
     window: Option[YearWindow],
@@ -187,17 +208,49 @@ final case class VectorMetadata(
     communityId: Option[String],
     workId: Option[String],
     topicId: Option[String],
+    topicIds: Vector[String],
+    institutionIds: Vector[String],
+    sourceDataset: String,
     contentHash: String,
     textRef: String,
     evidenceRef: String,
     sidecarHash: String,
+    embeddingProvider: String,
     embeddingModelId: String,
-    embeddingModelVersion: String
+    embeddingModelVersion: String,
+    embeddingDimension: Int,
+    embeddingInputType: EmbeddingInputType,
+    runId: String
 ):
-  def embeddingModel: String = s"$embeddingModelId@$embeddingModelVersion"
+  /** The model identity and input type, compared to decide whether stored data can be reused. */
+  def embeddingModel: String =
+    s"$embeddingProvider/$embeddingModelId@$embeddingModelVersion/$embeddingDimension/${embeddingInputType.wire}"
+
+  /** The cache key of the embedded text (same content hash, model, and input type). */
+  def cacheKey: EmbeddingCacheKey =
+    EmbeddingCacheKey(
+      contentHash,
+      EmbeddingModel(
+        embeddingProvider,
+        embeddingModelId,
+        embeddingModelVersion,
+        embeddingDimension
+      ),
+      embeddingInputType
+    )
 
 object VectorMetadata:
-  val Version: String = "vector-metadata-v1"
+  val Version: String = "vector-metadata-v2"
+
+  /** The filterable run-stamp key. */
+  val RunIdKey: String = "runId"
+
+  /**
+   * Topic IDs among evidence IDs. Topics come only from OpenAlex (`openalex:T<digits>`, the
+   * `OpenAlexNormalizer` of hadoop-engineer and the `WorkTopicLink` contract); researcher, work,
+   * and venue IDs never match this shape.
+   */
+  val TopicIdPattern: scala.util.matching.Regex = "^openalex:T[0-9]+$".r
 
   /** The metadata fields the `S3_VECTORS` manifest names (`Export.VectorMetadataFields`). */
   val ManifestFields: Vector[String] =
@@ -210,45 +263,94 @@ object VectorMetadata:
       "templateVersion"
     )
 
-  val DerivedFields: Vector[String]  = Vector("researcherIds", "communityId", "workId", "topicId")
-  val FilterableKeys: Vector[String] = ManifestFields ++ DerivedFields
+  val DerivedFields: Vector[String] = Vector(
+    "researcherIds",
+    "communityId",
+    "workId",
+    "topicId",
+    "topicIds",
+    "institutionIds",
+    "sourceDataset"
+  )
+  val ModelFields: Vector[String] = Vector(
+    "embeddingProvider",
+    "embeddingModelId",
+    "embeddingModelVersion",
+    "embeddingDimension",
+    "embeddingInputType"
+  )
+  val LoadFields: Vector[String]     = Vector(RunIdKey)
+  val FilterableKeys: Vector[String] = ManifestFields ++ DerivedFields ++ ModelFields ++ LoadFields
   val NonFilterableKeys: Vector[String] = Vector(
     "metadataVersion",
+    "vectorKey",
     "contentHash",
     "textRef",
     "evidenceRef",
-    "sidecarHash",
-    "embeddingModelId",
-    "embeddingModelVersion"
+    "sidecarHash"
   )
 
-  /** The metadata of a validated summary whose document is at `sidecar`. */
+  /** Keys every vector carries, of every kind (the optional ones are listed in the class doc). */
+  val AlwaysPresentKeys: Vector[String] =
+    (FilterableKeys ++ NonFilterableKeys).filterNot(
+      Set("windowKey", "windowStartYear", "windowEndYear", "communityId", "workId", "topicId")
+    )
+
+  /** The researcher IDs among `ids`, distinct, in order. */
+  private def researchersIn(ids: Vector[String]): Vector[String] =
+    ids.filter(i => ResearcherId.validate(i).isRight).distinct
+
+  /**
+   * The metadata of a validated summary whose document is at `sidecar`, embedded by `model` as
+   * `inputType`, loaded by run `runId`.
+   */
   def of(
       s: SemanticSummary,
       sidecar: SidecarRef,
-      modelId: String,
-      modelVersion: String
+      model: EmbeddingModel,
+      inputType: EmbeddingInputType,
+      runId: String
   ): VectorMetadata =
     val only = s.subjectIds.headOption
+    val ev   = s.evidenceIds
     VectorMetadata(
+      s.summaryId,
       s.summaryKind,
       s.subjectIds,
       s.window,
       s.templateVersion,
       researcherIds = s.summaryKind match
         case SummaryKind.ResearcherProfile | SummaryKind.CollaborationPath => s.subjectIds
-        case _                                                             => Vector.empty
+        case SummaryKind.Work | SummaryKind.Community                      => researchersIn(ev)
+        case SummaryKind.Topic                                             => Vector.empty
       ,
-      communityId = only.filter(_ => s.summaryKind == SummaryKind.Community),
+      communityId = s.summaryKind match
+        case SummaryKind.Community         => only
+        case SummaryKind.ResearcherProfile => ev.find(i => CommunityId.validate(i).isRight)
+        case _                             => None
+      ,
       workId = only.filter(_ => s.summaryKind == SummaryKind.Work),
       topicId = only.filter(_ => s.summaryKind == SummaryKind.Topic),
+      topicIds =
+        if s.summaryKind == SummaryKind.Topic then s.subjectIds
+        else ev.filter(TopicIdPattern.matches).distinct,
+      institutionIds = Vector.empty,
+      sourceDataset = s.provenance.sourceDataset.wire,
       contentHash = s.contentHash,
       textRef = sidecar.uri,
       evidenceRef = sidecar.uri + "#evidenceIds",
       sidecarHash = sidecar.bodyHash,
-      embeddingModelId = modelId,
-      embeddingModelVersion = modelVersion
+      embeddingProvider = model.provider,
+      embeddingModelId = model.modelId,
+      embeddingModelVersion = model.modelVersion,
+      embeddingDimension = model.outputDimension,
+      embeddingInputType = inputType,
+      runId = runId
     )
+
+  /** The longest list of the filterable metadata. */
+  def longestList(m: VectorMetadata): Int =
+    Vector(m.subjectIds, m.researcherIds, m.topicIds, m.institutionIds).map(_.size).max
 
   def filterable(m: VectorMetadata): Map[String, MetaValue] =
     import MetaValue.*
@@ -266,11 +368,20 @@ object VectorMetadata:
         )
     )
     (Vector(
-      "summaryKind"     -> Str(m.summaryKind.wire),
-      "subjectIds"      -> StrList(m.subjectIds),
-      "templateVersion" -> Str(m.templateVersion)
+      "summaryKind"           -> Str(m.summaryKind.wire),
+      "subjectIds"            -> StrList(m.subjectIds),
+      "templateVersion"       -> Str(m.templateVersion),
+      "researcherIds"         -> StrList(m.researcherIds),
+      "topicIds"              -> StrList(m.topicIds),
+      "institutionIds"        -> StrList(m.institutionIds),
+      "sourceDataset"         -> Str(m.sourceDataset),
+      "embeddingProvider"     -> Str(m.embeddingProvider),
+      "embeddingModelId"      -> Str(m.embeddingModelId),
+      "embeddingModelVersion" -> Str(m.embeddingModelVersion),
+      "embeddingDimension"    -> Integer(m.embeddingDimension.toLong),
+      "embeddingInputType"    -> Str(m.embeddingInputType.wire),
+      RunIdKey                -> Str(m.runId)
     ) ++ win ++
-      Option.when(m.researcherIds.nonEmpty)("researcherIds" -> StrList(m.researcherIds)) ++
       m.communityId.map("communityId" -> Str(_)) ++
       m.workId.map("workId" -> Str(_)) ++
       m.topicId.map("topicId" -> Str(_))).toMap
@@ -278,13 +389,12 @@ object VectorMetadata:
   def nonFilterable(m: VectorMetadata): Map[String, MetaValue] =
     import MetaValue.Str
     Map(
-      "metadataVersion"       -> Str(Version),
-      "contentHash"           -> Str(m.contentHash),
-      "textRef"               -> Str(m.textRef),
-      "evidenceRef"           -> Str(m.evidenceRef),
-      "sidecarHash"           -> Str(m.sidecarHash),
-      "embeddingModelId"      -> Str(m.embeddingModelId),
-      "embeddingModelVersion" -> Str(m.embeddingModelVersion)
+      "metadataVersion" -> Str(Version),
+      "vectorKey"       -> Str(m.vectorKey),
+      "contentHash"     -> Str(m.contentHash),
+      "textRef"         -> Str(m.textRef),
+      "evidenceRef"     -> Str(m.evidenceRef),
+      "sidecarHash"     -> Str(m.sidecarHash)
     )
 
   def toMap(m: VectorMetadata): Map[String, MetaValue] = filterable(m) ++ nonFilterable(m)
@@ -343,19 +453,32 @@ object VectorMetadata:
             .map(Some(_))
         case _ => Left("windowKey, windowStartYear, and windowEndYear are present together")
       template <- str("templateVersion")
-      rids     <- list("researcherIds", required = false)
+      vkey     <- str("vectorKey")
+      rids     <- list("researcherIds", required = true)
       cid      <- optStr("communityId")
       wid      <- optStr("workId")
       tid      <- optStr("topicId")
+      tids     <- list("topicIds", required = true)
+      iids     <- list("institutionIds", required = true)
+      ds       <- str("sourceDataset")
       hash     <- str("contentHash")
       _        <- Either.cond(StableHash.isContentHash(hash), (), s"malformed contentHash '$hash'")
       text     <- str("textRef")
       ev       <- str("evidenceRef")
       side     <- str("sidecarHash")
       _        <- Either.cond(StableHash.isContentHash(side), (), s"malformed sidecarHash '$side'")
+      prov     <- str("embeddingProvider")
       mid      <- str("embeddingModelId")
       mv       <- str("embeddingModelVersion")
+      dim      <- optInt("embeddingDimension").flatMap(
+        _.filter(d => d >= 1 && d <= ServiceLimits.VectorMaxDimension)
+          .map(_.toInt)
+          .toRight("metadata 'embeddingDimension' is missing or out of range")
+      )
+      it  <- str("embeddingInputType").flatMap(EmbeddingInputType.fromWire)
+      run <- str(RunIdKey).flatMap(RunId.validate)
     yield VectorMetadata(
+      vkey,
       kind,
       subjects,
       window,
@@ -364,12 +487,19 @@ object VectorMetadata:
       cid,
       wid,
       tid,
+      tids,
+      iids,
+      ds,
       hash,
       text,
       ev,
       side,
+      prov,
       mid,
-      mv
+      mv,
+      dim,
+      it,
+      run
     )
 
 /** A vector to write. */
@@ -434,14 +564,28 @@ trait VectorCleanup:
   def deleteVectors(bucket: String, index: String, keys: Vector[String]): Either[StorageError, Unit]
 
 /**
- * The embedding port: text in, a `float32` vector of `dimension` values out, from the model
- * `modelId` at `modelVersion` (configuration). The real adapter (a model call) is a rag-engineer
- * concern in a later work order; tests use [[fake.DeterministicEmbedder]]. Single attempt per call.
+ * Upper-bound estimate of the JSON `PutVectors` request (Phase 7 review minor 6: the request is
+ * JSON, not 4 bytes per float). The SDK renders each `float32` value as a JSON number; the longest
+ * decimal form of a float widened to a double (`Double.toString`, for example
+ * `-1.1754943508222875E-38`) has 23 characters, so each value counts 24 bytes with its separator.
+ * Strings count their JSON-escaped UTF-8 length. Over-counting can only split a batch earlier,
+ * never send one over the 20 MiB bound (S1). At 1,024 dimensions a vector counts about 24.6 KB, so
+ * 500 vectors (S1) count about 12.3 MB.
  */
-trait EmbeddingPort:
-  def modelId: String
-  def modelVersion: String
-  def embed(text: String): Either[StorageError, Vector[Float]]
+object PutVectorsRequestSize:
+  val BytesPerValue: Long = 24L
+
+  private def jsonString(s: String): Long =
+    ujson.write(ujson.Str(s)).getBytes(StandardCharsets.UTF_8).length.toLong
+
+  /** `{"vectorBucketName":"<b>","indexName":"<i>","vectors":[]}` */
+  def envelope(bucket: String, index: String): Long =
+    jsonString(bucket) + jsonString(index) + 48L
+
+  /** `{"key":"<k>","data":{"float32":[...]},"metadata":{...}},` */
+  def vector(v: PutVector): Long =
+    jsonString(v.key) + BytesPerValue * v.data.size +
+      MetaValue.json(v.metadata).getBytes(StandardCharsets.UTF_8).length.toLong + 48L
 
 /** Vector checks of S4: dimension, finite values, and (cosine) not all zeros. */
 object VectorChecks:
@@ -461,11 +605,15 @@ object VectorChecks:
  * A typed vector filter, compiled to the S2 filter JSON by [[VectorFilterCompiler]].
  *
  * Supported: researcher (`researcherIds`, `$eq` matches any element of a list, S2), subject,
- * community (`communityId`, community summaries), work, topic (`topicId`, topic summaries),
- * document type (`summaryKind`), window (`windowKey` exact, or `windowStartYear`/`windowEndYear`
- * with `$gte`/`$lte`), and template version. Unsupported today, because [[SemanticSummary]] does
- * not carry the field (owner who could add it: domain-engineer for the record field, then
- * spark-engineer for the export): topic on non-topic summaries, institution, and source dataset.
+ * community (`communityId`), work, topic (`topicIds`: the topic summary's subject, or topic
+ * evidence IDs), document type (`summaryKind`), window (`windowKey` exact, or
+ * `windowStartYear`/`windowEndYear` with `$gte`/`$lte`), template version, source dataset
+ * (`sourceDataset`), and embedding model (`embeddingModelId`). Unsupported: institution, because
+ * [[SemanticSummary]] carries no institution field and `institutionIds` is always empty (owner who
+ * could add it: domain-engineer for the record field, then spark-engineer for the export).
+ *
+ * There is deliberately no run filter: the run is never the caller's choice. [[VectorSearch]] adds
+ * the active run ([[VectorFilterCompiler.scoped]]).
  */
 enum VectorFilter:
   case Researcher(id: String)
@@ -485,6 +633,7 @@ enum VectorFilter:
   case TemplateVersion(version: String)
   case Institution(id: String)
   case SourceDataset(dataset: String)
+  case EmbeddingModelIs(modelId: String)
   case All(filters: Vector[VectorFilter])
   case AnyOf(filters: Vector[VectorFilter])
 
@@ -525,7 +674,7 @@ final class VectorFilterCompiler(maxInValues: Int, maxConstraints: Int):
     case Subject(id)          => token("subject", id).map(i => eq("subjectIds", ujson.Str(i)))
     case Community(id)        => token("community", id).map(i => eq("communityId", ujson.Str(i)))
     case Work(id)             => token("work", id).map(i => eq("workId", ujson.Str(i)))
-    case Topic(id)            => token("topic", id).map(i => eq("topicId", ujson.Str(i)))
+    case Topic(id)            => token("topic", id).map(i => eq("topicIds", ujson.Str(i)))
     case DocumentTypes(kinds) =>
       if kinds.isEmpty then Left("DocumentTypes needs at least one kind")
       else if kinds.size > maxInValues then
@@ -570,14 +719,12 @@ final class VectorFilterCompiler(maxInValues: Int, maxConstraints: Int):
       token("template version", v).map(x => eq("templateVersion", ujson.Str(x)))
     case Institution(_) =>
       Left(
-        "institution filters are not supported: SemanticSummary carries no institution field " +
-          "(domain-engineer, then spark-engineer)"
+        "institution filters are not supported: SemanticSummary carries no institution field, " +
+          "so institutionIds is always empty (domain-engineer, then spark-engineer)"
       )
-    case SourceDataset(_) =>
-      Left(
-        "source dataset filters are not supported: SemanticSummary carries no source dataset field " +
-          "(domain-engineer, then spark-engineer)"
-      )
+    case SourceDataset(d) => token("source dataset", d).map(x => eq("sourceDataset", ujson.Str(x)))
+    case EmbeddingModelIs(m) =>
+      token("embedding model", m).map(x => eq("embeddingModelId", ujson.Str(x)))
     case All(fs)   => group("$and", fs)
     case AnyOf(fs) => group("$or", fs)
 
@@ -586,6 +733,33 @@ final class VectorFilterCompiler(maxInValues: Int, maxConstraints: Int):
       _.constraints <= maxConstraints,
       s"filter exceeds s3-vectors.max-filter-constraints $maxConstraints (S1, S2)"
     )
+
+  /**
+   * The filter a query actually sends: `{"$and": [{"runId": {"$eq": <run>}}, <caller>]}`, or only
+   * the run clause without a caller filter. The run clause is a top-level conjunct, so nothing the
+   * caller writes (a clause naming another `runId`, a `$or` around anything) can widen the result
+   * beyond the active run or remove the run clause: a conjunction only narrows. The run clause
+   * counts as one constraint against `maxConstraints`.
+   */
+  def scoped(runId: String, caller: Option[CompiledFilter]): Either[String, CompiledFilter] =
+    val runClause = eq(VectorMetadata.RunIdKey, ujson.Str(runId))
+    for
+      run <- RunId.validate(runId)
+      out <- caller match
+        case None    => Right(runClause)
+        case Some(c) =>
+          Right(
+            CompiledFilter(
+              ujson.Obj("$and" -> ujson.Arr(runClause.json, c.json)),
+              c.constraints + runClause.constraints
+            )
+          )
+      _ <- Either.cond(
+        out.constraints <= maxConstraints,
+        (),
+        s"filter with the run clause exceeds s3-vectors.max-filter-constraints $maxConstraints (S1, S2)"
+      )
+    yield out
 
 // ---------------------------------------------------------------------------------------------
 // Semantic-context sidecar in ordinary S3

@@ -102,8 +102,15 @@ class SettingsAndFilesSuite extends munit.FunSuite:
     val time = FakeTime(0)
     val st   = store(t)
     val reg  = ArtifactRegistry(st, names, retrier(time))
-    val r    = DynamoDbManifestLoader(st, reg, names, dynamo(), retrier(time), time)
-      .load(manifest(Vector(entry(t))), files)
+    val r    = DynamoDbManifestLoader(
+      st,
+      reg,
+      pointers(st, time),
+      names,
+      dynamo(),
+      retrier(time),
+      time
+    ).load(manifest(Vector(entry(t))), files)
     assertEquals(r.map(_.tables.map(_.itemsWritten)), Right(Vector(2L)))
     assert(files.readLines("../../etc/passwd").isLeft)
   }

@@ -1,0 +1,65 @@
+{
+  "specVersion": "spark-run-spec-v2",
+  "jobName": "scholarchain-spark-graph",
+  "nonce": "local-p6-slice-002",
+  "hadoopRunRoot": "target/local-pipeline/run_id=run-725dd1e580431baee4b60d47c123bb71/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "decisionRoot": "target/er-decisions/slice-er-v3-adjv2",
+  "outputRoot": "target/spark-graph-p8",
+  "checkpointDir": "target/spark-graph-p8/_ckpt",
+  "graphPolicyVersion": "graph-v1",
+  "windows": [
+    { "name": "all-years", "startYear": 1900, "endYear": 2100 },
+    { "name": "2000-2009", "startYear": 2000, "endYear": 2009 },
+    { "name": "2010-2014", "startYear": 2010, "endYear": 2014 },
+    { "name": "2015-2026", "startYear": 2015, "endYear": 2026 }
+  ],
+  "shufflePartitions": 8,
+  "outputPartitions": 4,
+  "adaptiveExecution": true,
+  "clusterMaxIterations": 50,
+  "componentMaxIterations": 50,
+  "checkpointInterval": 1,
+  "representativeWorkIdCap": 10,
+  "maximumTeamWorkIdCap": 20,
+  "validationSampleSize": 500,
+  "violationPolicy": "ISOLATE",
+  "overwrite": false,
+  "paths": {
+    "maxDepth": 12,
+    "frontierCap": 5000,
+    "selectionWindow": "all-years",
+    "configuredPairs": [],
+    "sampledPairs": 8,
+    "crossComponentPairs": 3,
+    "sameResearcherPairs": 2,
+    "seed": 20261117,
+    "estimatorSourcesPerComponent": 32,
+    "estimatorMinComponentSize": 50,
+    "estimatorMaxComponents": 5,
+    "estimatorMaxDepth": 30
+  },
+  "communities": {
+    "maxIterations": 100,
+    "minChangeFraction": 0.001,
+    "seed": 20261117
+  },
+  "corenessMaxIterations": 200,
+  "listenerDrainTimeoutMs": 10000,
+  "temporal": {
+    "baselineWindow": "all-years",
+    "yearlySnapshotStartYear": 2022,
+    "yearlySnapshotEndYear": 2024
+  },
+  "summaries": {
+    "windows": ["all-years"],
+    "researcherProfileLimit": 500,
+    "communityLimit": 100,
+    "pathLimit": 20,
+    "workLimit": 10000,
+    "topicLimit": 20,
+    "listLimit": 5,
+    "titleMaxCodePoints": 200,
+    "nameMaxCodePoints": 100,
+    "maxTextCodePoints": 4096
+  }
+}

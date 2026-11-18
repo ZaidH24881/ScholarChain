@@ -19,6 +19,7 @@ object Fixtures:
 
   val Policy   = "graph-v1"
   val RunA     = "run-" + "a" * 32
+  val RunB     = "run-" + "b" * 32
   val Snapshot = "2026-11-01"
   val Window   = YearWindow(2015, 2026)
   val WindowNm = "2015-2026"
@@ -179,6 +180,12 @@ object Fixtures:
     Retrier(settings, time, time, java.util.Random(7L))
 
   def physical(logical: String): String = right(names.physical(logical))
+
+  def pointers(store: KeyValueStore, time: FakeTime): ActiveRunPointers =
+    ActiveRunPointers(store, names, retrier(time), time)
+
+  /** A run scope made directly, as only tests may (production code gets one from the pointer). */
+  def scopeOf(target: RunTarget, runId: String): RunScope = RunScope(target, runId)
 
   def runtimeSchemas: Map[String, KeySchema] =
     RuntimeTableSpecs.all.map(t => physical(t.logical) -> t.keySchema).toMap

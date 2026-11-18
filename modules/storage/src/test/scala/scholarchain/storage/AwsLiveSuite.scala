@@ -118,10 +118,15 @@ class AwsLiveSuite extends munit.FunSuite:
       val store    = DynamoDbKeyValueStore(client)
       val r        = liveRetrier
       val registry = ArtifactRegistry(store, liveNames, r)
-      // never touch a registry that a real load owns
+      val pointers = ActiveRunPointers(store, liveNames, r, Clock.system)
+      // never touch a registry or a pointer that a real load owns
       assume(
         registry.current("components") == Right(None),
         "the components table already has a CURRENT load"
+      )
+      assume(
+        pointers.active(RunTarget.DynamoDb) == Right(None),
+        "the dynamodb active-run pointer is already set"
       )
       val hex   = java.util.UUID.randomUUID().toString.replace("-", "")
       val recs  = (1 to 3).map(i => component(s"sc:r:v1:${hex.take(31)}$i", 1, s"aws-live/$i"))
@@ -131,7 +136,8 @@ class AwsLiveSuite extends munit.FunSuite:
       val table = liveNames.physical("components").toOption.get
       val regT  = liveNames.physical("artifact-registry").toOption.get
       try
-        val loader = DynamoDbManifestLoader(store, registry, liveNames, dynamo(), r, Clock.system)
+        val loader =
+          DynamoDbManifestLoader(store, registry, pointers, liveNames, dynamo(), r, Clock.system)
         assertEquals(loader.load(m, files).map(_.tables.map(_.itemsWritten)), Right(Vector(3L)))
         assert(
           loader
@@ -150,6 +156,16 @@ class AwsLiveSuite extends munit.FunSuite:
             regT,
             Map(
               "artifactId" -> AttrValue.S(registry.artifactId("components")),
+              "entryKey"   -> AttrValue.S(k)
+            )
+          )
+        )
+        // exactly the pointer items this test's first move wrote
+        Seq(pointers.Active, s"RUN#${m.provenance.runId}", "MOVE#000000000001").foreach(k =>
+          store.deleteItem(
+            regT,
+            Map(
+              "artifactId" -> AttrValue.S(pointers.artifactId(RunTarget.DynamoDb)),
               "entryKey"   -> AttrValue.S(k)
             )
           )

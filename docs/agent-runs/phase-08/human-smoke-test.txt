@@ -1,0 +1,31 @@
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10657 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[info] running scholarchain.rag.smoke.SmokeTestMain --run-root target/spark-graph-p8/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --store target/rag-store-p8 --max-calls 30
+SMOKE-CASE researcher rank=1 score=0.4246 passed=true query="Kanak Agarwal 0001" expected=ss:00563d937dfeb6623b04f3286774858f
+SMOKE-CASE researcher rank=1 score=0.4595 passed=true query="Wen Chen 0016" expected=ss:009d590ab9598493f5a43bd2ea76f0e6
+SMOKE-CASE researcher rank=1 score=0.4393 passed=true query="Zhe Zhou 0002" expected=ss:019c3002fc35ebb8b715e285adee7e38
+SMOKE-CASE researcher rank=1 score=0.3509 passed=true query="Liang Shi 0001" expected=ss:01a5fc04a69b855f8647ba3ed5bf698d
+SMOKE-CASE researcher rank=1 score=0.4435 passed=true query="Cheng Liu 0008" expected=ss:01c8b08f7bfb9ae075e3db29d4f65309
+SMOKE-CASE topic rank=1 score=0.6299 passed=true query="Numerical Methods and Algorithms" expected=ss:1debfca570491d08de9bae42ea5b52d8
+SMOKE-CASE topic rank=1 score=0.6066 passed=true query="Career Development and Diversity" expected=ss:31d03fef72b9545a23a6992d2e96ca0a
+SMOKE-CASE topic rank=1 score=0.6073 passed=true query="Environmental Impact and Sustainability" expected=ss:543deba8e1a3f8f2bc348390848df30e
+SMOKE-CASE topic rank=1 score=0.7208 passed=true query="Gender and Technology in Education" expected=ss:7b25da13b8b5a04fbe99f8d10b9d51ff
+SMOKE-CASE topic rank=1 score=0.6664 passed=true query="Climate Change Policy and Economics" expected=ss:a0509395187d7e543b72f9fac3993925
+SMOKE-CASE community rank=1 score=0.4646 passed=true query="Xuehai Zhou, Wenqi Lou, Lei Gong 0003, Teng Wang, Chao Wang 0003" expected=ss:06cac80f02611a5ea702107c67dc8248
+SMOKE-CASE community rank=1 score=0.5228 passed=true query="Keyi Zhang, Mark Horowitz, Caleb Donovick, Teguh Hofstee, Fredrik Kjolstad" expected=ss:078d9e6bc71505b8d14d29ccdea5a91c
+SMOKE-CASE community rank=1 score=0.4851 passed=true query="Krishnendu Chakrabarty, Daehyun Kim 0002, Kyungwook Chang, Sung Kyu Lim, Edward Lee" expected=ss:0c19f36170eca30ce59a2f880a0e7562
+SMOKE-CASE community rank=1 score=0.5101 passed=true query="Luca P. Carloni, Christian Pilato, Paolo Mantovani, Kevin Tien, Emilio G. Cota" expected=ss:0e544097c05f805635249f8352575002
+SMOKE-CASE community rank=1 score=0.5139 passed=true query="Gang Qu 0001, Dongsheng Wang 0002, Yongqiang Lyu 0001, Pengfei Qiu, Jiliang Zhang 0002" expected=ss:10643f4753204c339cab37c585726c45
+SMOKE-CASE paper rank=1 score=0.7008 passed=true query="Cachence: Fine-Grained Cache Partitioning in Both Time and Space." expected=ss:0000f1ef1f4c502fe303b08cbf1aa78d
+SMOKE-CASE paper rank=1 score=0.6936 passed=true query="Bumblebee: A MemCache Design for Die-stacked and Off-chip Heterogeneous Memory Systems." expected=ss:000b5479f48529f303a02007b26d9db3
+SMOKE-CASE paper rank=1 score=0.7003 passed=true query="Interdependent Latch Setup/Hold Time Characterization via Euler-Newton Curve Tracing on State-Transition Equations." expected=ss:0027c5786d050913665d62cd17f4d900
+SMOKE-CASE paper rank=1 score=0.7198 passed=true query="Dynamic voltage and frequency scaling for shared resources in multicore processor designs." expected=ss:002cbc8c99ed171f28b0a297ee06de1b
+SMOKE-CASE paper rank=1 score=0.6563 passed=true query="A universal state-of-charge algorithm for batteries." expected=ss:00371a15bc8bd262b1855dd66484a929
+SMOKE spec=retrieval-smoke-v1 passed=true queries=true researcher=1.0 topic=1.0 community=1.0 paper=1.0 self=1.0 mean_auc=0.9117191834562808 calls=20 latency_p50_ms=12.507541 p95_ms=243.063834 max_ms=376.448542 (local in-memory index (LocalStandIn), not S3 Vectors) summary=target/rag-store-p8/rag-reports/smoke-1794998205881.json
+[success] Total time: 10 s, completed Nov 18, 2026, 4:36:45 AM

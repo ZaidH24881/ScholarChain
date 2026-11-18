@@ -141,6 +141,35 @@ class NeptuneSuite extends munit.FunSuite:
     }
   }
 
+  test(
+    "every staged header is the golden export header plus runId:String, which the export never has"
+  ) {
+    NeptuneSchema.expected.foreach { case (label, (role, header)) =>
+      val staged = NeptuneSchema.staged(label).get
+      assertEquals(
+        staged.mkString(","),
+        Golden.text(s"neptune/headers/$label.csv") + ",runId:String",
+        label
+      )
+      assertEquals(NeptuneHeader.errors(role, staged), Vector.empty, label)
+      assert(!header.exists(_.startsWith("runId:")), label)
+    }
+  }
+
+  test("a staged file keeps every export value byte for byte and adds the run to every row") {
+    val lines   = ExportFiles.splitLines(researchers.csv)
+    val records = Csv.parse(lines.mkString("\n")).fold(e => fail(e.toString), identity)
+    val staged  = NeptuneStaging.render(records, RunA)
+    assertEquals(staged.stripSuffix("\n"), Golden.text("neptune/staged/Researcher.csv"))
+    assertEquals(
+      NeptuneStaging.check(staged, NeptuneSchema.staged("Researcher").get, 3, RunA),
+      Right(())
+    )
+    val back = Csv.parse(staged).fold(e => fail(e.toString), identity)
+    assertEquals(back.map(_.fields.dropRight(1)), records.map(_.fields))
+    assert(NeptuneStaging.check(staged, NeptuneSchema.staged("Researcher").get, 3, RunB).isLeft)
+  }
+
   test("a header with a space or a type outside N1 is rejected") {
     val h = NeptuneSchema.expected("Researcher")._2
     assert(NeptuneHeader.errors(GraphElementRole.Node, h.updated(2, "full name:String")).nonEmpty)
@@ -263,12 +292,19 @@ class NeptuneSuite extends munit.FunSuite:
   )
   private val exportRoot = S3Location("graph-b", "graph/runs/r1/export/")
 
-  private final case class LoaderEnv(port: InMemoryNeptuneLoader, time: FakeTime):
+  private final class Env[P <: NeptuneBulkLoadPort](
+      mkPort: fake.InMemoryObjectStore => P,
+      val time: FakeTime
+  ):
+    val objects  = fake.InMemoryObjectStore(Set("graph-b"))
+    val port: P  = mkPort(objects)
     val store    = fake.InMemoryKeyValueStore(runtimeSchemas)
     val r        = retrier(time)
     val registry = ArtifactRegistry(store, names, r, ArtifactRegistry.NeptuneNamespace)
+    val pointers = Fixtures.pointers(store, time)
+    val staging  = WriteOnceObjects(objects, s3, r)
     def loader(s: NeptuneSettings = neptuneSettings) =
-      NeptuneBulkLoader(port, registry, s, s3.graph, r, time, time)
+      NeptuneBulkLoader(port, registry, pointers, staging, s, s3.graph, r, time, time)
     def load(
         ts: Vector[CsvTable],
         rm: RunManifest = runManifest,
@@ -283,7 +319,12 @@ class NeptuneSuite extends munit.FunSuite:
         )
         .fold(e => fail(e.message), identity)
 
+  private def LoaderEnv(port: InMemoryNeptuneLoader, time: FakeTime) =
+    Env[InMemoryNeptuneLoader](_ => port, time)
+
   private val all = Vector(researchers, works, coauthors(coauthorRow()))
+
+  private val Run1 = RunId.derive(runManifest)
 
   test(
     "the loader request matches its golden JSON; nodes are submitted before edges, which depend on them"
@@ -292,15 +333,26 @@ class NeptuneSuite extends munit.FunSuite:
     val r   = env.load(all)
     assert(r.succeeded, r.toString)
     val reqs = env.port.requests
+    // every job loads the staged copy (with the run column), never the export prefix
+    val Staged =
+      "^s3://graph-b/graph/neptune-staging/([a-z-]+)-[0-9a-f]{12}/snapshot=([^/]+)/run_id=([^/]+)/$".r
     assertEquals(
-      reqs.map(_._2.source.stripPrefix("s3://graph-b/graph/runs/r1/export/")),
-      Vector("neptune/nodes/researcher/", "neptune/nodes/work/", "neptune/edges/coauthored-with/")
+      reqs.map(_._2.source).collect { case Staged(label, snap, run) => (label, snap, run) },
+      Vector("researcher", "work", "coauthored-with").map(l => (l, Snapshot, Run1))
     )
     assertEquals(reqs.take(2).map(_._2.dependencies), Vector(Vector.empty, Vector.empty))
+    val wire = reqs(2)._2.toJson
+    wire("source") = "<staged-source>"
     assertEquals(
-      ujson.write(reqs(2)._2.toJson, indent = 2),
+      ujson.write(wire, indent = 2),
       Golden.text("neptune/loader-request-coauthored-with.json")
     )
+    // the staged edge file carries the run on its one row
+    val (b, k) = env.objects.keys.find(_._2.contains("coauthored-with-")).get
+    val body   = new String(env.objects.get(b, k).toOption.flatten.get.bytes, "UTF-8")
+    assert(body.startsWith(NeptuneSchema.staged("COAUTHORED_WITH").get.mkString(",") + "\n"), body)
+    assert(body.stripSuffix("\n").endsWith("," + Run1), body)
+    assertEquals(env.pointers.active(RunTarget.Neptune).map(_.map(_.runId)), Right(Some(Run1)))
     assertEquals(
       r.entries.map(_.outcome),
       Vector("load-1", "load-2", "load-3").map(GraphLoadOutcome.Loaded(_))
@@ -314,36 +366,47 @@ class NeptuneSuite extends munit.FunSuite:
     val r   = env.load(all, s = neptuneSettings.copy(queueRequest = false))
     assert(r.succeeded, r.toString)
     assert(env.port.requests.forall(_._2.dependencies.isEmpty))
-    val failing = LoaderEnv(InMemoryNeptuneLoader(failSources = Set("nodes/work")), FakeTime(0))
-    val r2      = failing.load(all, s = neptuneSettings.copy(queueRequest = false))
+    // jobs load the staged copy, so the failing source is the staged Work prefix
+    val failing =
+      LoaderEnv(InMemoryNeptuneLoader(failSources = Set("neptune-staging/work-")), FakeTime(0))
+    val r2 = failing.load(all, s = neptuneSettings.copy(queueRequest = false))
     assert(!r2.succeeded)
     assertEquals(failing.port.requests.size, 2) // the edge job was never submitted
     assert(r2.entries.last.outcome.isInstanceOf[GraphLoadOutcome.NotSubmitted])
   }
 
   test(
-    "an unchanged entry is skipped on reload; a changed one is loaded with updateSingleCardinalityProperties"
+    "the same run is skipped on reload; a new run reloads every entry, to re-stamp it, with updateSingleCardinalityProperties"
   ) {
     val env = LoaderEnv(InMemoryNeptuneLoader(), FakeTime(0))
     assert(env.load(all).succeeded)
-    val again = env.load(all)
+    val stagedBefore = env.objects.keys
+    val again        = env.load(all)
     assert(again.entries.forall(_.outcome.isInstanceOf[GraphLoadOutcome.Skipped]), again.toString)
     assertEquals(env.port.requests.size, 3)
-    // a new run where only the coauthor edge's weight changed
+    assertEquals(env.objects.keys, stagedBefore)
+    assert(again.pointer.isInstanceOf[PointerOutcome.Unchanged], again.pointer.toString)
+    // a new run where only the coauthor edge's weight changed: the unchanged node entries are
+    // reloaded too, because their elements must carry the new run
+    val rm2        = runManifest.copy(nonce = "nonce-2")
     val changedRow = coauthorRow().updated(8, Float64(2.5))
     val next       = Vector(researchers, works, coauthors(changedRow))
-    val r          = env.load(next, runManifest.copy(nonce = "nonce-2"))
+    val r          = env.load(next, rm2)
     assert(r.succeeded, r.toString)
-    assertEquals(
-      r.entries.take(2).map(_.outcome.isInstanceOf[GraphLoadOutcome.Skipped]),
-      Vector(true, true)
-    )
-    val req = env.port.requests.last._2
+    assert(r.entries.forall(_.outcome.isInstanceOf[GraphLoadOutcome.Loaded]), r.toString)
+    assertEquals(env.port.requests.size, 6)
+    val reqs = env.port.requests.drop(3).map(_._2)
+    assert(reqs.forall(_.source.contains(s"/run_id=${RunId.derive(rm2)}/")), reqs.toString)
+    val req = reqs.last
     assert(req.updateSingleCardinalityProperties)
-    assertEquals(req.dependencies, Vector.empty) // the node loads were skipped
+    assertEquals(req.dependencies, Vector("load-4", "load-5"))
     assertEquals(
       ujson.read(ujson.write(req.toJson))("updateSingleCardinalityProperties").str,
       "TRUE"
+    )
+    assertEquals(
+      env.pointers.active(RunTarget.Neptune).map(_.map(_.runId)),
+      Right(Some(RunId.derive(rm2)))
     )
   }
 
@@ -355,6 +418,9 @@ class NeptuneSuite extends munit.FunSuite:
     assert(!r.succeeded)
     assertEquals(env.port.requests, Vector.empty)
     assert(r.entries.forall(_.outcome.isInstanceOf[GraphLoadOutcome.NotSubmitted]))
+    assert(r.pointer.isInstanceOf[PointerOutcome.NotMoved], r.pointer.toString)
+    assertEquals(env.objects.keys, Vector.empty) // nothing staged
+    assertEquals(env.pointers.active(RunTarget.Neptune), Right(None))
     val outside = env
       .loader()
       .load(
@@ -396,6 +462,119 @@ class NeptuneSuite extends munit.FunSuite:
     assertEquals(reqs.map(_.updateSingleCardinalityProperties), Vector(true, true))
     val wire = ujson.read(ujson.write(reqs.last.toJson))
     assertEquals(wire("updateSingleCardinalityProperties").str, "TRUE")
+  }
+
+  test("a different export under the same run conflicts at staging and is never loaded") {
+    val env = LoaderEnv(InMemoryNeptuneLoader(), FakeTime(0))
+    assert(env.load(Vector(researchers)).succeeded)
+    val renamed = researchers.copy(rows = researchers.rows.updated(2, researcherRow(R3, "Alan")))
+    val r       = env.load(Vector(renamed))
+    r.entries.head.outcome match
+      case GraphLoadOutcome.Failed(msg) => assert(msg.contains("staging failed"), msg)
+      case other                        => fail(s"expected a staging failure, was $other")
+    assertEquals(env.port.requests.size, 1)
+    assert(r.pointer.isInstanceOf[PointerOutcome.NotMoved], r.pointer.toString)
+  }
+
+  // ---- run-scoped graph reads (Phase 8) ------------------------------------------------------
+
+  private def named(id: String, name: String) =
+    Vector(Text(id), Text("Researcher"), Text(name), Text(name.toLowerCase), Int64(3))
+  private def people(ids: (String, String)*) =
+    researchers.copy(rows = ids.toVector.map(named(_, _)))
+  private val authored = CsvTable(
+    "neptune/edges/authored",
+    "AUTHORED",
+    GraphElementRole.Edge,
+    Vector(Vector(Text("ae:1"), Text(R1), Text(Work1), Text("AUTHORED"), Int64(1)))
+  )
+  private val edge13    = Text(right(CoauthorEdgeId.derive(R1, R3, Window, Policy)))
+  private val run1Graph = Vector(
+    people(R1 -> "Ada", R2 -> "Grace", R3 -> "Alan"),
+    works,
+    coauthors(coauthorRow(), coauthorRow(id = "ge:13", end = R3, evidence = edge13)),
+    authored
+  )
+  // run 2: Alan and the R1-R3 edge are gone; everything else is unchanged
+  private val run2Graph = Vector(
+    people(R1 -> "Ada", R2 -> "Grace"),
+    works,
+    coauthors(coauthorRow()),
+    authored
+  )
+  private val rm2  = runManifest.copy(nonce = "nonce-2")
+  private val Run2 = RunId.derive(rm2)
+
+  private final class GraphEnv(failSources: Set[String] = Set.empty):
+    val env = Env[fake.InMemoryNeptuneGraph](fake.InMemoryNeptuneGraph(_, failSources), FakeTime(0))
+    val reader = GraphReader(env.port, CypherQueries(100, 6), env.pointers, env.r)
+    def load(ts: Vector[CsvTable], rm: RunManifest): NeptuneLoadResult =
+      env
+        .loader()
+        .load(
+          neptuneManifest(ts, rm),
+          InMemoryExportFiles(ts.flatMap(_.files).toMap),
+          exportRoot,
+          None
+        )
+        .fold(e => fail(e.message), identity)
+    def ok[A](e: Either[StorageError, A]): A = e.fold(x => fail(x.message), identity)
+
+  test("no pointer: every graph read fails closed and sends no query") {
+    val g                                          = GraphEnv()
+    val results: Vector[Either[StorageError, Any]] = Vector(
+      g.reader.researcher(R1),
+      g.reader.researchersByName("ada", 5),
+      g.reader.coauthors(R1, Window, 5),
+      g.reader.coauthorEdge(R1, R2, Window),
+      g.reader.works(R1, Window, 5),
+      g.reader.boundedPath(R1, R2, Window, 2)
+    )
+    assert(results.forall(_ == Left(StorageError.NoActiveRun("neptune"))), results.toString)
+    assertEquals(g.env.port.queries, Vector.empty)
+  }
+
+  test("two runs: after the pointer moves, every graph template returns only run 2's elements") {
+    val g  = GraphEnv()
+    val r1 = g.load(run1Graph, runManifest)
+    assert(r1.pointer.isInstanceOf[PointerOutcome.Advanced], r1.toString)
+    // run 1 is active: Alan, the R1-R3 edge, and the R2-R1-R3 path are visible
+    assertEquals(g.ok(g.reader.researcher(R3)).map(_.name), Some(Some("Alan")))
+    assertEquals(g.ok(g.reader.coauthors(R1, Window, 10)).map(_.researcherId).toSet, Set(R2, R3))
+    assertEquals(g.ok(g.reader.boundedPath(R2, R3, Window, 3)).map(_.pathLength), Some(2))
+
+    val r2 = g.load(run2Graph, rm2)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.Advanced], r2.toString)
+    // the stale elements are still in the graph (nothing is deleted) ...
+    assert(g.env.port.node(R3).nonEmpty && g.env.port.edge("ge:13").nonEmpty)
+    // ... but no template returns them
+    assertEquals(g.ok(g.reader.researcher(R3)), None)
+    assertEquals(g.ok(g.reader.researchersByName("alan", 5)), Vector.empty)
+    assertEquals(g.ok(g.reader.coauthors(R1, Window, 10)).map(_.researcherId), Vector(R2))
+    assertEquals(g.ok(g.reader.coauthorEdge(R1, R3, Window)), None)
+    assertEquals(g.ok(g.reader.boundedPath(R2, R3, Window, 3)), None)
+    // unchanged elements present in both runs are returned under run 2
+    assertEquals(g.ok(g.reader.researcher(R1)).map(_.name), Some(Some("Ada")))
+    assertEquals(g.ok(g.reader.coauthorEdge(R2, R1, Window)).map(_.coauthorEdgeId), Some(Edge12))
+    assertEquals(g.ok(g.reader.works(R1, Window, 10)).map(_.workId), Vector(Work1))
+    assertEquals(g.env.port.node(R1).flatMap(_.props.get("runId")), Some(ujson.Str(Run2)))
+    // every query carried the active run as a parameter, never in its text
+    assert(g.env.port.queries.forall(q => !q.text.contains("run-")), g.env.port.queries.toString)
+    assertEquals(g.env.port.queries.last.parameters("runId").str, Run2)
+  }
+
+  test("a run whose load fails does not move the pointer; reads keep returning the previous run") {
+    val g = GraphEnv(failSources = Set(s"run_id=$Run2"))
+    assert(g.load(run1Graph, runManifest).pointer.isInstanceOf[PointerOutcome.Advanced])
+    val r2 = g.load(run2Graph, rm2)
+    assert(!r2.succeeded, r2.toString)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.NotMoved], r2.pointer.toString)
+    assertEquals(
+      g.env.pointers.active(RunTarget.Neptune).map(_.map(_.runId)),
+      Right(Some(Run1))
+    )
+    assertEquals(g.ok(g.reader.researcher(R3)).map(_.name), Some(Some("Alan")))
+    assertEquals(g.ok(g.reader.coauthors(R1, Window, 10)).map(_.researcherId).toSet, Set(R2, R3))
   }
 
   test("CSV parsing follows RFC 4180") {

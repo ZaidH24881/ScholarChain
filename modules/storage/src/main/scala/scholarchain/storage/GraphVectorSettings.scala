@@ -98,6 +98,13 @@ final case class NeptuneSettings(
  *   an index load fails once it has more rejects than this
  * @param embeddingModelVersion
  *   version of the embedding model; with `embeddingModelId` it is stored on every vector
+ * @param embeddingProvider
+ *   the embedding provider (for example `voyage`; Phase 8), part of the cache key and the metadata
+ * @param maxMetadataListValues
+ *   bound on the values of one list in the filterable metadata (`subjectIds`, `researcherIds`,
+ *   `topicIds`, `institutionIds`); a vector with a longer list is rejected, never truncated. Must
+ *   be at least the Spark `summaries.list-limit`, which bounds the evidence lists the lists come
+ *   from. Keeps the worst-case filterable metadata under S1's 2 KB.
  */
 final case class S3VectorsSettings(
     vectorBucket: String,
@@ -114,8 +121,13 @@ final case class S3VectorsSettings(
     maxTopK: Int,
     maxRejects: Int,
     embeddingModelId: String,
-    embeddingModelVersion: String
-)
+    embeddingModelVersion: String,
+    embeddingProvider: String,
+    maxMetadataListValues: Int
+):
+  /** The embedding model every vector of these indexes comes from (output dimension = index). */
+  def embeddingModel: EmbeddingModel =
+    EmbeddingModel(embeddingProvider, embeddingModelId, embeddingModelVersion, dimension)
 
 /**
  * The work order 05 keys that core `ScholarChainConfig` does not have yet (see
@@ -140,7 +152,9 @@ final case class GraphVectorExtraKeys(
     vectorMaxInValues: Int,
     vectorMaxFilterConstraints: Int,
     vectorMaxRejects: Int,
-    embeddingModelVersion: String
+    embeddingModelVersion: String,
+    embeddingProvider: String,
+    vectorMaxMetadataListValues: Int
 )
 
 object GraphVectorSettings:
@@ -167,7 +181,9 @@ object GraphVectorSettings:
     "vectorMaxInValues"                -> "s3-vectors.max-in-values",
     "vectorMaxFilterConstraints"       -> "s3-vectors.max-filter-constraints",
     "vectorMaxRejects"                 -> "s3-vectors.max-rejects",
-    "embeddingModelVersion"            -> "models.embedding-model-version"
+    "embeddingModelVersion"            -> "models.embedding-model-version",
+    "embeddingProvider"                -> "models.embedding-provider",
+    "vectorMaxMetadataListValues"      -> "s3-vectors.max-metadata-list-values"
   )
 
   /** Contract sanity bound on the runtime graph limit, so a typo cannot configure a huge result. */
@@ -220,7 +236,9 @@ object GraphVectorSettings:
       maxTopK = core.retrieval.vectorLimit,
       maxRejects = extra.vectorMaxRejects,
       embeddingModelId = core.models.embeddingModelId,
-      embeddingModelVersion = extra.embeddingModelVersion
+      embeddingModelVersion = extra.embeddingModelVersion,
+      embeddingProvider = extra.embeddingProvider,
+      maxMetadataListValues = extra.vectorMaxMetadataListValues
     )
     val errs = s3VectorsErrors(s)
     if errs.isEmpty then Right(s) else Left(errs)
@@ -297,5 +315,9 @@ object GraphVectorSettings:
       Option.when(blank(s.embeddingModelId))("models.embedding-model-id must not be blank"),
       Option.when(blank(s.embeddingModelVersion))(
         "models.embedding-model-version must not be blank"
+      ),
+      Option.when(s.maxMetadataListValues < 1 || s.maxMetadataListValues > VectorMaxMetadataKeys)(
+        s"s3-vectors.max-metadata-list-values must be in [1, $VectorMaxMetadataKeys]"
       )
-    ).flatten ++ VectorIndexSpecs.indexNameErrors(s.indexes)
+    ).flatten ++ EmbeddingModel.errors(s.embeddingModel, "models.embedding") ++
+      VectorIndexSpecs.indexNameErrors(s.indexes)

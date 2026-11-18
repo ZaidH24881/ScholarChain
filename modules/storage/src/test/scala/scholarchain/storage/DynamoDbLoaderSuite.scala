@@ -13,7 +13,8 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
   ):
     val r        = retrier(time)
     val registry = ArtifactRegistry(store, names, r)
-    val loader   = DynamoDbManifestLoader(store, registry, names, settings, r, time)
+    val pointers = Fixtures.pointers(store, time)
+    val loader   = DynamoDbManifestLoader(store, registry, pointers, names, settings, r, time)
     def load(m: LoadManifest, files: Map[String, String]): ManifestLoadResult =
       loader.load(m, InMemoryExportFiles(files)).fold(e => fail(e.message), identity)
 
@@ -32,30 +33,53 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
     val r1 = e.load(m, f)
     assert(r1.succeeded, r1.toString)
     assertEquals(r1.tables.map(_.itemsWritten), Vector(3L, 2L))
+    assert(r1.pointer.isInstanceOf[PointerOutcome.Advanced], r1.pointer.toString)
     val writes = e.store.batchWriteSizes
     val r2     = e.load(m, f)
     assert(r2.tables.forall(_.outcome.isInstanceOf[TableOutcome.Skipped]), r2.toString)
     assertEquals(e.store.batchWriteSizes, writes)
+    // the replay leaves the pointer where it is
+    assert(r2.pointer.isInstanceOf[PointerOutcome.Unchanged], r2.pointer.toString)
     val stored = e.store
       .items(physical("components"))
       .map(i => AnalyticsCodecs.forFamily("component").get.decodeItem(i))
     assertEquals(stored.flatMap(_.toOption).toSet[Any], comps.records.toSet[Any])
   }
 
-  test("a manifest with one changed table reloads only that table, and only its changed items") {
+  test(
+    "a new run writes its changed items first, then re-stamps the unchanged ones; the same run skips"
+  ) {
     val e = env(dynamo(), comps, mems)
     e.load(manifest(Vector(entry(comps), entry(mems))), comps.files ++ mems.files)
     val comps2 =
       components(component(R1, 2, "c/1"), component(R2, 5, "c/2"), component(R3, 1, "c/3"))
     val rm2    = runManifest.copy(nonce = "nonce-2")
+    val run2   = RunId.derive(rm2)
     val before = e.store.batchWriteSizes.size
-    val r = e.load(manifest(Vector(entry(comps2), entry(mems)), rm2), comps2.files ++ mems.files)
-    val c = only(r, comps.name)
+    val m2     = manifest(Vector(entry(comps2), entry(mems)), rm2)
+    val r      = e.load(m2, comps2.files ++ mems.files)
+    val c      = only(r, comps.name)
     assertEquals(c.outcome, TableOutcome.Loaded)
-    assertEquals((c.itemsWritten, c.itemsUnchanged), (1L, 2L))
-    assert(only(r, mems.name).outcome.isInstanceOf[TableOutcome.Skipped])
-    assertEquals(e.store.batchWriteSizes.drop(before), Vector(1))
+    // one changed item, then two re-stamped items (same content, new run stamp)
+    assertEquals((c.itemsWritten, c.itemsUnchanged, c.itemsRestamped), (3L, 0L, 2L))
+    // an unchanged table of a new run is re-stamped, not skipped
+    val mm = only(r, mems.name)
+    assertEquals((mm.outcome, mm.itemsRestamped), (TableOutcome.Loaded, 2L))
+    assertEquals(e.store.batchWriteSizes.drop(before), Vector(1, 2, 2))
+    assert(
+      e.store
+        .items(physical("components"))
+        .forall(_.get(ItemAttributes.LoadRunId).contains(AttrValue.S(run2)))
+    )
     assertEquals(e.registry.current("components").toOption.flatten.map(_.revision), Some(2L))
+    // the same run again: skipped, nothing written
+    val writes = e.store.batchWriteSizes
+    assert(
+      e.load(m2, comps2.files ++ mems.files)
+        .tables
+        .forall(_.outcome.isInstanceOf[TableOutcome.Skipped])
+    )
+    assertEquals(e.store.batchWriteSizes, writes)
   }
 
   test("malformed line, unknown key, missing field, blank key, and oversized item become rejects") {
@@ -73,7 +97,8 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
     val e = env(dynamo(maxItemBytes = 2000), t)
     val r = only(e.load(manifest(Vector(entry(t))), t.files), t.name)
     assertEquals(r.outcome, TableOutcome.Partial(5), r.toString)
-    assertEquals(r.itemsWritten, 1L)
+    // a load with rejects writes nothing (Phase 8: it can never become the active run)
+    assertEquals(r.itemsWritten, 0L)
     assertEquals(
       r.rejects.map(j => (j.line, j.reason)),
       Vector(
@@ -92,7 +117,7 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
         .contains("extra") || r.rejects(1).detail.toLowerCase.contains("unknown"),
       r.rejects(1).detail
     )
-    assertEquals(e.store.items(physical("components")).size, 1)
+    assertEquals(e.store.items(physical("components")).size, 0)
     // a load with rejects is reported partial and never recorded as CURRENT (repair 01, M1)
     assertEquals(e.registry.current("components"), Right(None))
   }
@@ -116,12 +141,13 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
     val t  = comps.copy(lines = comps.lines :+ "{not json")
     val e  = env(dynamo(), t)
     val m  = manifest(Vector(entry(t)))
-    val r1 = only(e.load(m, t.files), t.name)
-    assertEquals(r1.outcome, TableOutcome.Partial(1), r1.toString)
-    assertEquals(r1.itemsWritten, 3L)
+    val r1 = e.load(m, t.files)
+    assertEquals(only(r1, t.name).outcome, TableOutcome.Partial(1), r1.toString)
+    assertEquals(only(r1, t.name).itemsWritten, 0L)
+    assert(r1.pointer.isInstanceOf[PointerOutcome.NotMoved], r1.pointer.toString)
     val r2 = only(e.load(m, t.files), t.name)
     assertEquals(r2.outcome, TableOutcome.Partial(1), r2.toString)
-    assertEquals((r2.linesRead, r2.itemsWritten, r2.itemsUnchanged), (4L, 0L, 3L))
+    assertEquals((r2.linesRead, r2.itemsWritten, r2.itemsUnchanged), (4L, 0L, 0L))
     // a repaired export of the same table then loads, is recorded, and is skipped afterwards
     val fixed = manifest(Vector(entry(comps)), runManifest.copy(nonce = "nonce-2"))
     assertEquals(only(e.load(fixed, comps.files), comps.name).outcome, TableOutcome.Loaded)
@@ -240,6 +266,143 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
     val e = env(dynamo(), comps)
     val m = manifest(Vector(entry(comps)))
     assert(e.loader.load(m.copy(manifestId = "lm:bad"), InMemoryExportFiles(comps.files)).isLeft)
+  }
+
+  // ---- run-scoped reads (Phase 8) ------------------------------------------------------------
+
+  private def compKey(anchor: String): Item =
+    Map(
+      "componentId" -> AttrValue.S(ComponentId.prefix + anchor),
+      "windowKey"   -> AttrValue.S(WindowNm)
+    )
+  private def compPartition(anchor: String) =
+    "componentId" -> AttrValue.S(ComponentId.prefix + anchor)
+  private def memPartition(r: String) = "researcherId" -> AttrValue.S(r)
+  private val rm2                     = runManifest.copy(nonce = "nonce-2")
+  private val Run1                    = RunId.derive(runManifest)
+  private val Run2                    = RunId.derive(rm2)
+  // run 2: R1 unchanged, R2 changed, R3 gone; membership of R2 gone
+  private val comps2 = components(component(R1, 2, "c/1"), component(R2, 5, "c/2"))
+  private val mems2  = memberships(membership(R1))
+
+  private def reader(e: Env, pages: Int = 5) =
+    AnalyticsReader(e.store, names, e.pointers, e.r, maxQueryPages = pages)
+  private def ok[A](x: Either[StorageError, A]): A = x.fold(err => fail(err.message), identity)
+
+  test("no pointer: every analytics read fails closed") {
+    val e = env(dynamo(), comps, mems)
+    // a load with rejects writes nothing and sets no pointer
+    val t = comps.copy(lines = comps.lines :+ "{not json")
+    e.load(manifest(Vector(entry(t))), t.files)
+    val none = Left(StorageError.NoActiveRun("dynamodb"))
+    assertEquals(reader(e).get(AnalyticsCodecs.component, "components", compKey(R1)), none)
+    assertEquals(
+      reader(e)
+        .query(AnalyticsCodecs.communityMembership, "community-membership", memPartition(R1), 5),
+      none
+    )
+  }
+
+  test("two runs: after the pointer moves, analytics reads return only run 2's items") {
+    val e  = env(dynamo(), comps, mems)
+    val r1 = e.load(manifest(Vector(entry(comps), entry(mems))), comps.files ++ mems.files)
+    assert(r1.pointer.isInstanceOf[PointerOutcome.Advanced], r1.toString)
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R3))).map(_.componentSize),
+      Some(1L)
+    )
+
+    val r2 = e.load(manifest(Vector(entry(comps2), entry(mems2)), rm2), comps2.files ++ mems2.files)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.Advanced], r2.toString)
+    assertEquals(e.pointers.active(RunTarget.DynamoDb).map(_.map(_.runId)), Right(Some(Run2)))
+    // R3's component and R2's membership are still stored (nothing is deleted) ...
+    assertEquals(e.store.items(physical("components")).size, 3)
+    assertEquals(e.store.items(physical("community-membership")).size, 2)
+    // ... but never returned
+    assertEquals(ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R3))), None)
+    assertEquals(
+      ok(reader(e).query(AnalyticsCodecs.component, "components", compPartition(R3), 5)),
+      Vector.empty
+    )
+    assertEquals(
+      ok(
+        reader(e)
+          .query(AnalyticsCodecs.communityMembership, "community-membership", memPartition(R2), 5)
+      ),
+      Vector.empty
+    )
+    // the unchanged key is returned under run 2, the changed key with run 2's content
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R1))),
+      Some(component(R1, 2, "c/1"))
+    )
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R2))).map(_.componentSize),
+      Some(5L)
+    )
+    assertEquals(
+      ok(
+        reader(e)
+          .query(AnalyticsCodecs.communityMembership, "community-membership", memPartition(R1), 5)
+      ),
+      Vector(membership(R1))
+    )
+  }
+
+  test(
+    "a run with rejects, or one that fails, does not move the pointer; reads keep returning the previous run"
+  ) {
+    val e = env(dynamo(), comps, mems)
+    e.load(manifest(Vector(entry(comps), entry(mems))), comps.files ++ mems.files)
+    val bad = comps2.copy(lines = comps2.lines :+ "{not json")
+    val r2  = e.load(manifest(Vector(entry(bad), entry(mems2)), rm2), bad.files ++ mems2.files)
+    assertEquals(only(r2, comps.name).outcome, TableOutcome.Partial(1))
+    assert(r2.pointer.isInstanceOf[PointerOutcome.NotMoved], r2.pointer.toString)
+    assertEquals(e.pointers.active(RunTarget.DynamoDb).map(_.map(_.runId)), Right(Some(Run1)))
+    // the rejected table wrote nothing, so run 1 is fully readable there
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R2))).map(_.componentSize),
+      Some(1L)
+    )
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R3))).map(_.componentSize),
+      Some(1L)
+    )
+    // a failed load (a throttled table beyond the retry bound) does not move it either
+    e.store.leaveUnprocessed(1, 1, 1, 1)
+    val r3 = e.load(manifest(Vector(entry(comps2)), rm2), comps2.files)
+    assert(only(r3, comps.name).outcome.isInstanceOf[TableOutcome.Failed], r3.toString)
+    assertEquals(e.pointers.active(RunTarget.DynamoDb).map(_.map(_.runId)), Right(Some(Run1)))
+  }
+
+  test("a query reads at most maxQueryPages pages and refuses a short result past the bound") {
+    val e = env(dynamo(), comps)
+    e.load(manifest(Vector(entry(comps))), comps.files)
+    // two stale items of another run sort before R1's 2015-2026 item in the same partition
+    Vector("2000-2001", "2001-2002").foreach(w =>
+      assert(
+        e.store
+          .put(
+            physical("components"),
+            compKey(R1) ++ Map(
+              "windowKey"              -> AttrValue.S(w),
+              ItemAttributes.LoadRunId -> AttrValue.S("run-" + "f" * 32)
+            ),
+            None
+          )
+          .isRight
+      )
+    )
+    assert(
+      reader(e, pages = 2)
+        .query(AnalyticsCodecs.component, "components", compPartition(R1), 1)
+        .left
+        .exists(_.message.contains("refusing a partial result"))
+    )
+    assertEquals(
+      ok(reader(e, pages = 3).query(AnalyticsCodecs.component, "components", compPartition(R1), 1)),
+      Vector(component(R1, 2, "c/1"))
+    )
   }
 
   test("a table without partition directories, or with an unknown window, rejects its lines") {

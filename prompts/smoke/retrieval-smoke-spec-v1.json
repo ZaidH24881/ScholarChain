@@ -1,0 +1,70 @@
+{
+  "format": "retrieval-smoke-spec-v1",
+  "specVersion": "retrieval-smoke-v1",
+  "decidedOn": "2026-11-18",
+  "decidedBefore": "any real embedding or smoke-test run; fixed by work order 05, changed only by a new specVersion",
+  "specification": "prompts/smoke/retrieval-smoke-spec-v1.md",
+  "topK": 10,
+  "maxProviderCalls": 30,
+  "queryInputType": "query",
+  "caseSelection": {
+    "order": "summaryId ascending",
+    "casesPerKind": 5,
+    "minQueryCodePoints": 3,
+    "skipValues": ["[untitled]"]
+  },
+  "queryCases": [
+    {
+      "case": "researcher",
+      "summaryKind": "RESEARCHER_PROFILE",
+      "after": "Researcher profile of ",
+      "take": "FIRST_QUOTED",
+      "minMembers": 1,
+      "expected": "every RESEARCHER_PROFILE unit whose extracted query equals this query",
+      "minPassRate": 0.6
+    },
+    {
+      "case": "topic",
+      "summaryKind": "TOPIC",
+      "after": "Topic ",
+      "take": "FIRST_QUOTED",
+      "minMembers": 1,
+      "expected": "every TOPIC unit whose extracted query equals this query",
+      "minPassRate": 0.6
+    },
+    {
+      "case": "community",
+      "summaryKind": "COMMUNITY",
+      "after": " Members with the most coauthors: ",
+      "take": "ALL_QUOTED_JOINED",
+      "minMembers": 2,
+      "expected": "every COMMUNITY unit whose extracted query equals this query",
+      "minPassRate": 0.6
+    },
+    {
+      "case": "paper",
+      "summaryKind": "WORK",
+      "after": "Work ",
+      "take": "FIRST_QUOTED",
+      "minMembers": 1,
+      "expected": "every WORK unit whose extracted query equals this query",
+      "minPassRate": 0.6
+    }
+  ],
+  "joinSeparator": ", ",
+  "documentAsQuery": {
+    "samplesPerIndex": 5,
+    "rule": "the stored vector of a unit, searched run-scoped in its own index, finds the unit within the first n hits, where n is the number of active-run units of that index with the same contentHash",
+    "minPassRate": 1.0
+  },
+  "sameCommunity": {
+    "summaryKind": "RESEARCHER_PROFILE",
+    "samples": 20,
+    "rule": "for a profile with a communityId and at least one other active-run profile of the same community and window, rank every other active-run profile of the index by distance to its stored vector; AUC = share of (same-community, other-community) pairs where the same-community profile ranks closer; ties count one half",
+    "minMeanAuc": 0.55
+  },
+  "latency": {
+    "label": "local in-memory index (LocalStandIn), not S3 Vectors",
+    "percentiles": [50, 95, 100]
+  }
+}

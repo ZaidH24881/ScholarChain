@@ -202,6 +202,62 @@ object NeptuneSchema:
   /** Load order of the node labels; nodes always precede edges. */
   val nodeOrder: Vector[String] = Vector(Researcher, "Work", "Venue", "Institution", "Topic")
 
+  /**
+   * The run-stamp property (Phase 8). Storage adds it while staging the bulk-load files
+   * ([[NeptuneStaging]]), so the Spark export does not change: every node and edge Neptune loads
+   * carries `runId` = the load manifest's run, and every read template filters on it.
+   */
+  val RunProperty: String = "runId"
+  val RunColumn: String   = s"$RunProperty:String"
+
+  /** The header of a staged file of `label`: the expected export header plus [[RunColumn]]. */
+  def staged(label: String): Option[Vector[String]] = expected.get(label).map(_._2 :+ RunColumn)
+
+/**
+ * Staging of the bulk-load files (Phase 8). The validated export files are copied, one staged file
+ * per export part file, to the graph area under `<graph prefix>neptune-staging/<label>-<12 hex of
+ * the table name>/snapshot=<s>/run_id=<r>/<part file name>`, with one more column `runId:String`
+ * holding the run, and loaded from there. The copy is RFC 4180 again: each field is written back
+ * exactly as parsed (quoted fields stay quoted, with `""` for a quote), so the export values are
+ * unchanged. Staged objects are write-once ([[WriteOnceObjects]]): a replay of the same run writes
+ * nothing, and a different body under the same key is a conflict, never an overwrite. Only
+ * `part-*.csv` files are staged, so the source prefix holds nothing else for Neptune to load (N1).
+ */
+object NeptuneStaging:
+  val Product: String = "neptune-staging"
+  val Domain: String  = "scholarchain/neptune-staging/v1"
+
+  /** The product path of an entry's staged files. */
+  def product(e: LoadManifestEntry): String =
+    val label = e.neptune
+      .map(_.label)
+      .getOrElse("entry")
+      .toLowerCase(java.util.Locale.ROOT)
+      .map(c => if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') then c else '-')
+    s"$Product/$label-${StableHash.idHash(Domain, e.tableName).take(12)}"
+
+  private def field(f: CsvField): String =
+    if f.quoted then "\"" + f.value.replace("\"", "\"\"") + "\"" else f.value
+
+  /** The staged text of one parsed export file (header first): every row gains `runId`. */
+  def render(records: Vector[CsvRecord], runId: String): String =
+    records.zipWithIndex
+      .map((r, i) => (r.fields.map(field) :+ (if i == 0 then NeptuneSchema.RunColumn else runId)))
+      .map(_.mkString(",") + "\n")
+      .mkString
+
+  /** Parse the staged text back: header `header`, `rows` rows, each ending in `runId`. */
+  def check(text: String, header: Vector[String], rows: Int, runId: String): Either[String, Unit] =
+    Csv.parse(text) match
+      case Left((n, msg)) => Left(s"staged file does not parse at line $n: $msg")
+      case Right(rs)      =>
+        if rs.isEmpty || rs.head.fields.map(_.value) != header then
+          Left("staged header differs from the expected staged header")
+        else if rs.size - 1 != rows then Left(s"staged file has ${rs.size - 1} rows, not $rows")
+        else if !rs.tail.forall(r => r.fields.size == header.size && r.fields.last.value == runId)
+        then Left("a staged row lacks the run column")
+        else Right(())
+
 /** Why a graph file or row was refused. Any reject refuses the whole manifest load. */
 enum GraphRejectReason(val wire: String):
   case BadHeader           extends GraphRejectReason("BAD_HEADER")
@@ -723,7 +779,8 @@ final case class GraphEntryResult(
 final case class NeptuneLoadResult(
     manifestId: String,
     validation: NeptuneValidation,
-    entries: Vector[GraphEntryResult]
+    entries: Vector[GraphEntryResult],
+    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted")
 ):
   def succeeded: Boolean = validation.ok && entries.forall(e =>
     e.outcome match
@@ -738,22 +795,35 @@ final case class NeptuneLoadResult(
  *      queued jobs), and `exportRoot` must be in the configured graph bucket and prefix.
  *   2. [[NeptuneValidator]] runs first. Any reject refuses the whole load: the bulk loader reads
  *      the files as they are, so a bad row cannot be left out.
- *   3. An entry whose `ArtifactRegistry` `CURRENT` has `sameLogicalContent` (never the file hash)
- *      is skipped. Its stable Spark IDs are already in the graph.
- *   4. Node entries are submitted first, edge entries after them. With `queueRequest` the edge jobs
+ *   3. An entry whose `ArtifactRegistry` `CURRENT` records the '''same run''' and has
+ *      `sameLogicalContent` (never the file hash) is skipped: its elements already carry this run's
+ *      stamp. Same content from another run is reloaded, which re-stamps every element.
+ *   4. '''Staging.''' Each entry to load is staged ([[NeptuneStaging]]): its part files are copied
+ *      to the graph area with the extra `runId:String` column, and the job's `source` is the staged
+ *      prefix, never the export prefix.
+ *   5. Node entries are submitted first, edge entries after them. With `queueRequest` the edge jobs
  *      list the node jobs of this manifest as `dependencies` (N2, FIFO queue); without it the
  *      loader waits for the node jobs before submitting edges.
- *   5. `updateSingleCardinalityProperties` is always `TRUE`, because a bulk load does not update
+ *   6. `updateSingleCardinalityProperties` is always `TRUE`, because a bulk load does not update
  *      property values of existing IDs by default (N2), and `TRUE` is harmless when the IDs are
  *      new. It never depends on registry state: data can be in Neptune with no registry `CURRENT`
  *      (a job that outlived `maxStatusPolls`, or a registry write that failed after completion),
- *      and a load sent with `FALSE` would then silently keep the old property values.
- *   6. Each job is polled at most `maxStatusPolls` times. `LOAD_COMPLETED` records the entry in the
+ *      and a load sent with `FALSE` would then silently keep the old property values, including the
+ *      old `runId`.
+ *   7. Each job is polled at most `maxStatusPolls` times. `LOAD_COMPLETED` records the entry in the
  *      registry; any other end state fails it, and `CURRENT` stays unchanged so a rerun retries.
+ *   8. '''Pointer.''' When every entry is loaded or skipped, the `neptune` active-run pointer is
+ *      advanced to the manifest's run ([[ActiveRunPointers.advance]]); otherwise it stays.
  *
- * '''Not done, by design.''' Rows that disappear from a new export stay in the graph: a bulk load
- * never deletes, and deleting graph data is a human-gated data-destruction action
- * (`docs/agents.md`). Readers that must ignore stale rows filter on the window properties.
+ * '''Not done, by design.''' Nodes and edges that disappear from a new export stay in the graph: a
+ * bulk load never deletes, and deleting graph data is a human-gated data-destruction action
+ * (`docs/agents.md`). They keep the `runId` of the last run that loaded them, so the read templates
+ * ([[CypherQueries]]), which match only elements whose `runId` is the active run, never return
+ * them. Window properties alone could not tell them apart (Phase 7 review minor 3).
+ *
+ * '''While a load runs''' elements are updated in place, so reads under the active run see fewer
+ * elements (those already re-stamped belong to the new run) until the pointer moves; a failed load
+ * leaves that state until a rerun completes. A validation reject submits nothing.
  *
  * Port calls run under the [[Retrier]]. A retried `startLoad` after a timeout may submit a second
  * job for the same files; with stable IDs it loads the same values, so it is harmless.
@@ -761,6 +831,8 @@ final case class NeptuneLoadResult(
 final class NeptuneBulkLoader(
     port: NeptuneBulkLoadPort,
     registry: ArtifactRegistry,
+    pointers: ActiveRunPointers,
+    staging: WriteOnceObjects,
     settings: NeptuneSettings,
     graph: S3Location,
     retrier: Retrier,
@@ -768,17 +840,12 @@ final class NeptuneBulkLoader(
     sleeper: Sleeper
 ):
   private val validator = NeptuneValidator(settings.maxRejects)
+  private val PartFile  = "^part-[^/]*\\.csv$".r
 
-  def source(exportRoot: S3Location, e: LoadManifestEntry): String =
-    s"s3://${exportRoot.bucket}/${exportRoot.prefix}${ExportFiles.dirPrefix(e.path)}"
-
-  def request(
-      exportRoot: S3Location,
-      e: LoadManifestEntry,
-      dependencies: Vector[String]
-  ): NeptuneLoadRequest =
+  /** The request of one entry whose staged files are under `source`. */
+  def request(source: String, dependencies: Vector[String]): NeptuneLoadRequest =
     NeptuneLoadRequest(
-      source(exportRoot, e),
+      source,
       settings.loaderRoleArn,
       settings.region,
       settings.failOnError,
@@ -837,18 +904,78 @@ final class NeptuneBulkLoader(
                       .NotSubmitted(s"validation refused the manifest (${v.rejects.size} rejects)"),
                     None
                   )
-                )
+                ),
+              PointerOutcome.NotMoved("validation refused the manifest")
             )
           )
-        else submit(m, v, exportRoot)
+        else submit(m, v, files)
     yield out
+
+  /**
+   * Stage the part files of `e` with the run column; returns the `s3://` source prefix of the
+   * staged files.
+   */
+  def stage(
+      m: LoadManifest,
+      e: LoadManifestEntry,
+      files: ExportFiles
+  ): Either[StorageError, String] =
+    val runId = m.provenance.runId
+    for
+      header <- e.neptune
+        .flatMap(n => NeptuneSchema.staged(n.label))
+        .toRight(StorageError.Invalid(s"${e.tableName} has no expected header"))
+      all <- files.listFiles(e.path)
+      parts = all.filter(f => PartFile.matches(ExportFiles.fileName(f)))
+      _ <- Either.cond(
+        parts.nonEmpty,
+        (),
+        StorageError.Invalid(s"${e.tableName} has no part-*.csv file to stage")
+      )
+      written <- parts.foldLeft[Either[StorageError, Vector[WriteOutcome]]](Right(Vector.empty)) {
+        (acc, f) =>
+          for
+            done    <- acc
+            lines   <- files.readLines(f)
+            records <- Csv
+              .parse(lines.mkString("\n"))
+              .left
+              .map((n, msg) => StorageError.Invalid(s"$f line $n: $msg"))
+            text = NeptuneStaging.render(records, runId)
+            _ <- NeptuneStaging
+              .check(text, header, records.size - 1, runId)
+              .left
+              .map(msg => StorageError.Invalid(s"$f: $msg"))
+            out <- staging.put(
+              ObjectKey(
+                S3Area.Graph,
+                NeptuneStaging.product(e),
+                m.provenance.snapshot,
+                runId,
+                ExportFiles.fileName(f)
+              ),
+              text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+              SourceRef(SourceType.ScholarChain, m.provenance.snapshot, e.tableName, runId)
+            )
+          yield done :+ out
+      }
+      source = written.head match
+        case WriteOutcome.Created(b, k, _)   => s"s3://$b/${k.take(k.lastIndexOf('/') + 1)}"
+        case WriteOutcome.Unchanged(b, k, _) => s"s3://$b/${k.take(k.lastIndexOf('/') + 1)}"
+      _ <- Either.cond(
+        source.startsWith(s"s3://${graph.bucket}/${graph.prefix}"),
+        (),
+        StorageError.Invalid(s"staged source $source is not under the graph area")
+      )
+    yield source
 
   private def submit(
       m: LoadManifest,
       v: NeptuneValidation,
-      exportRoot: S3Location
+      files: ExportFiles
   ): Either[StorageError, NeptuneLoadResult] =
     val ordered = validator.ordered(m.entries)
+    val runId   = m.provenance.runId
     for previous <- ordered.foldLeft[Either[StorageError, Map[String, Option[TableLoadRecord]]]](
         Right(Map.empty)
       )((acc, e) =>
@@ -860,7 +987,7 @@ final class NeptuneBulkLoader(
       def label(e: LoadManifestEntry) = e.neptune.get.label
       val todo                        = ordered.filter { e =>
         previous(e.tableName) match
-          case Some(p) if e.sameLogicalContent(p.entry) =>
+          case Some(p) if p.runId == runId && e.sameLogicalContent(p.entry) =>
             results += e.tableName -> GraphEntryResult(
               e.tableName,
               label(e),
@@ -872,25 +999,35 @@ final class NeptuneBulkLoader(
       }
       val (nodes, edges) = todo.partition(_.neptune.exists(_.role == GraphElementRole.Node))
       def start(e: LoadManifestEntry, deps: Vector[String]): Option[String] =
-        val req = request(exportRoot, e, deps)
-        retrier.run(port.startLoad(req)) match
-          case Right(id) =>
-            jobs :+= e             -> id
-            results += e.tableName -> GraphEntryResult(
-              e.tableName,
-              label(e),
-              GraphLoadOutcome.Loaded(id),
-              Some(req)
-            )
-            Some(id)
+        stage(m, e, files) match
           case Left(err) =>
             results += e.tableName -> GraphEntryResult(
               e.tableName,
               label(e),
-              GraphLoadOutcome.Failed(s"submit failed: ${err.message}"),
-              Some(req)
+              GraphLoadOutcome.Failed(s"staging failed: ${err.message}"),
+              None
             )
             None
+          case Right(source) =>
+            val req = request(source, deps)
+            retrier.run(port.startLoad(req)) match
+              case Right(id) =>
+                jobs :+= e             -> id
+                results += e.tableName -> GraphEntryResult(
+                  e.tableName,
+                  label(e),
+                  GraphLoadOutcome.Loaded(id),
+                  Some(req)
+                )
+                Some(id)
+              case Left(err) =>
+                results += e.tableName -> GraphEntryResult(
+                  e.tableName,
+                  label(e),
+                  GraphLoadOutcome.Failed(s"submit failed: ${err.message}"),
+                  Some(req)
+                )
+                None
       val nodeIds = nodes.flatMap(start(_, Vector.empty))
       val nodesOk = nodeIds.size == nodes.size
       if !settings.queueRequest then
@@ -912,7 +1049,30 @@ final class NeptuneBulkLoader(
         )
       val pending = if settings.queueRequest then jobs else jobs.drop(nodeJobs.size)
       pending.foreach((e, id) => finish(m, e, id, results).foreach(r => results += r))
-      NeptuneLoadResult(m.manifestId, v, ordered.map(e => results(e.tableName)))
+      val loaded  = NeptuneLoadResult(m.manifestId, v, ordered.map(e => results(e.tableName)))
+      val pointer =
+        if !loaded.succeeded then
+          PointerOutcome.NotMoved(
+            "entries not loaded cleanly: " + loaded.entries
+              .filterNot(r =>
+                r.outcome.isInstanceOf[GraphLoadOutcome.Loaded] ||
+                  r.outcome.isInstanceOf[GraphLoadOutcome.Skipped]
+              )
+              .map(r => s"${r.tableName} ${r.outcome}")
+              .mkString(", ")
+          )
+        else
+          pointers
+            .advance(
+              RunTarget.Neptune,
+              RunCandidate(
+                runId,
+                m.manifestId,
+                m.entries.map(e => LoadCompletion.of(registry.namespace, e.tableName, e))
+              )
+            )
+            .fold(err => PointerOutcome.NotMoved(err.message), identity)
+      loaded.copy(pointer = pointer)
 
   /** Poll one job to its end state and record a completed load; returns the updated result. */
   private def finish(

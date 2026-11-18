@@ -102,41 +102,61 @@ class S3VectorsSuite extends munit.FunSuite:
     maxTopK = 50,
     maxRejects = 10,
     embeddingModelId = "test.embedding-model",
-    embeddingModelVersion = "v1"
+    embeddingModelVersion = "v1",
+    embeddingProvider = "test-provider",
+    maxMetadataListValues = 10
   )
+
+  private val Model = vset.embeddingModel
+
+  private def eset(s: S3VectorsSettings = vset) =
+    EmbeddingSettings(s.embeddingModel, 100, 100000L, 4000, 1000, 10000000L, 50L)
 
   private final class Env(
       settings: S3VectorsSettings = vset,
       overrides: Map[String, Vector[Float]] = Map.empty
   ):
-    val time     = FakeTime(1000)
-    val r        = retrier(time)
-    val vectors  = InMemoryVectorStore()
-    val objects  = InMemoryObjectStore(Set("rag-b", "log-b"))
-    val kv       = InMemoryKeyValueStore(runtimeSchemas)
-    val embedder = DeterministicEmbedder(
-      settings.embeddingModelId,
-      settings.embeddingModelVersion,
-      Dim,
-      overrides
+    val time      = FakeTime(1000)
+    val r         = retrier(time)
+    val vectors   = InMemoryVectorStore()
+    val objects   = InMemoryObjectStore(Set("rag-b", "log-b"))
+    val kv        = InMemoryKeyValueStore(runtimeSchemas)
+    val embedder  = DeterministicEmbedder(settings.embeddingModel, overrides)
+    val once      = WriteOnceObjects(objects, s3, r)
+    val contexts  = SemanticContextStore(once, s3)
+    val cache     = ObjectStoreEmbeddingCache(objects, s3.location(S3Area.SemanticContext), r)
+    val registry  = ArtifactRegistry(kv, names, r, ArtifactRegistry.VectorIndexNamespace)
+    val pointers  = Fixtures.pointers(kv, time)
+    val estimator = CharTokenEstimator(4)
+    val planner   = EmbeddingWorkPlanner(settings, eset(settings), contexts, estimator, cache)
+    val runner    = EmbeddingWorkRunner(
+      planner,
+      embedder,
+      cache,
+      once,
+      RunLedger(kv, names, r),
+      eset(settings),
+      r,
+      time,
+      time
     )
-    val once     = WriteOnceObjects(objects, s3, r)
-    val contexts = SemanticContextStore(once, s3)
-    val registry = ArtifactRegistry(kv, names, r, ArtifactRegistry.VectorIndexNamespace)
     VectorIndexSpecs.all(settings).foreach(vectors.createIndex(settings.vectorBucket, _))
     val loader =
       VectorIndexLoader(
         vectors,
         vectors,
-        embedder,
+        cache,
         contexts,
         once,
         registry,
+        pointers,
         settings,
         r,
         time,
         time
       )
+    val search = VectorSearch(vectors, settings, pointers, r)
+    var lastRun: Either[StorageError, EmbeddingRunReport] = Left(StorageError.Invalid("no run"))
     def load(records: Vector[SemanticSummary], rm: RunManifest = runManifest): IndexLoadResult =
       loadLines(records.map(Json.encode(_)), records, rm)
     def loadLines(
@@ -145,15 +165,51 @@ class S3VectorsSuite extends munit.FunSuite:
         rm: RunManifest = runManifest,
         rows: Option[Long] = None
     ) =
-      loader
-        // rowCount counts the lines written, rejected lines included (repair 01, M1)
-        .load(
-          vectorManifest(records, rm, rows.orElse(Some(lines.size.toLong))),
-          InMemoryExportFiles(files(lines))
-        )
-        .fold(e => fail(e.message), _.indexes.head)
+      // rowCount counts the lines written, rejected lines included (repair 01, M1)
+      val m  = vectorManifest(records, rm, rows.orElse(Some(lines.size.toLong)))
+      val ex = InMemoryExportFiles(files(lines))
+      // the bounded embedding work fills the cache; the loader writes vectors from it
+      lastRun = runner.run(m, ex, EmbeddingRunRequest("abc123", 1, "embed-1"))
+      loader.load(m, ex).fold(e => fail(e.message), _.indexes.head)
     def keys                = vectors.keys("sc-vectors", "researcher-profile-v1")
     def stored(key: String) = vectors.stored("sc-vectors", "researcher-profile-v1", key)
+
+    /** Another embedding model over the same stores (cache, registry, pointers, index). */
+    final class WithModel(s: S3VectorsSettings, nonce: String):
+      val embedder = DeterministicEmbedder(s.embeddingModel)
+      val runner   = EmbeddingWorkRunner(
+        EmbeddingWorkPlanner(s, eset(s), contexts, estimator, cache),
+        embedder,
+        cache,
+        once,
+        RunLedger(kv, names, r),
+        eset(s),
+        r,
+        time,
+        time
+      )
+      val loader =
+        VectorIndexLoader(
+          vectors,
+          vectors,
+          cache,
+          contexts,
+          once,
+          registry,
+          pointers,
+          s,
+          r,
+          time,
+          time
+        )
+      val search = VectorSearch(vectors, s, pointers, r)
+      def load(records: Vector[SemanticSummary]): IndexLoadResult =
+        val m  = vectorManifest(records)
+        val ex = InMemoryExportFiles(files(records.map(Json.encode(_))))
+        runner
+          .run(m, ex, EmbeddingRunRequest("abc123", 1, nonce))
+          .fold(e => fail(e.message), _ => ())
+        loader.load(m, ex).fold(e => fail(e.message), _.indexes.head)
 
   private val three = Vector(
     profile(R1, "Ada wrote 3 papers."),
@@ -174,12 +230,14 @@ class S3VectorsSuite extends munit.FunSuite:
     )
     assertEquals(env.contexts.read(ref.uri + "#evidenceIds"), Right(env.contexts.document(s)))
     assertEquals(env.contexts.put(s), Right(ref)) // write-once replay
-    val md = VectorMetadata.of(s, ref, "m", "v1")
+    val md = VectorMetadata.of(s, ref, Model, EmbeddingInputType.Document, RunB)
+    assertEquals(VectorMetadata.filterable(md).get("runId"), Some(MetaValue.Str(RunB)))
     assertEquals(VectorMetadata.fromMap(VectorMetadata.toMap(md)), Right(md))
     assertEquals(
       VectorMetadata.toMap(md).keySet,
       (VectorMetadata.FilterableKeys.toSet - "communityId" - "workId" - "topicId") ++ VectorMetadata.NonFilterableKeys
     )
+    assertEquals(VectorMetadata.toMap(md).get("vectorKey"), Some(MetaValue.Str(s.summaryId)))
     // the SDK Document form round-trips too (no network involved)
     val doc = aws.Documents.metadata(VectorMetadata.toMap(md))
     assertEquals(aws.Documents.metadataOf(doc), Right(VectorMetadata.toMap(md)))
@@ -187,9 +245,21 @@ class S3VectorsSuite extends munit.FunSuite:
 
   test("missing and malformed metadata are rejected, at read time and at load time") {
     val md = VectorMetadata.toMap(
-      VectorMetadata.of(three.head, SidecarRef("s3://rag-b/x", three.head.contentHash), "m", "v1")
+      VectorMetadata.of(
+        three.head,
+        SidecarRef("s3://rag-b/x", three.head.contentHash),
+        Model,
+        EmbeddingInputType.Document,
+        RunA
+      )
     )
+    assert(VectorMetadata.fromMap(md - "embeddingDimension").isLeft)
+    assert(VectorMetadata.fromMap(md + ("embeddingInputType" -> MetaValue.Str("x"))).isLeft)
+    assert(VectorMetadata.fromMap(md - "institutionIds").isLeft)
     assert(VectorMetadata.fromMap(md - "contentHash").isLeft)
+    // the run stamp is required and must be a core run ID
+    assert(VectorMetadata.fromMap(md - "runId").isLeft)
+    assert(VectorMetadata.fromMap(md + ("runId" -> MetaValue.Str("run-1"))).isLeft)
     assert(VectorMetadata.fromMap(md + ("windowStartYear" -> MetaValue.Str("2015"))).isLeft)
     assert(VectorMetadata.fromMap(md + ("evidenceIds" -> MetaValue.StrList(Vector("x")))).isLeft)
     assert(VectorMetadata.fromMap(md - "windowEndYear").isLeft)
@@ -210,15 +280,19 @@ class S3VectorsSuite extends munit.FunSuite:
       r.rejects.map(x => (x.line, x.reason)),
       Vector(2L -> VectorRejectReason.DecodeFailed, 3L -> VectorRejectReason.InvalidRecord)
     )
-    assertEquals(env.keys, Vector(three.head.summaryId))
+    // scan rejects stop the entry before any write (Phase 8); the embedding work embedded only
+    // the one valid unit (it stays cached for a corrected run)
+    assertEquals(env.keys, Vector.empty)
+    assertEquals(env.embedder.textsEmbedded, 1)
+    assertEquals(env.lastRun.map(_.plan.rejects.size), Right(2))
   }
 
   test("filterable metadata over the configured bound is rejected") {
-    val env  = Env(vset.copy(maxFilterableMetadataBytes = 600))
+    val env  = Env(vset.copy(maxFilterableMetadataBytes = 900))
     val long = profile("openalex:A" + "1" * 400, "A long-named researcher.")
     val r    = env.load(Vector(three.head, long))
     assertEquals(r.rejects.map(_.reason), Vector(VectorRejectReason.MetadataTooLarge))
-    assertEquals(r.vectorsWritten, 1L)
+    assertEquals(r.vectorsWritten, 0L)
   }
 
   test("a key on two lines rejects both lines; nothing is last-writer-wins") {
@@ -229,27 +303,51 @@ class S3VectorsSuite extends munit.FunSuite:
       r.rejects.map(x => (x.line, x.reason)),
       Vector(1L -> VectorRejectReason.DuplicateKey, 3L -> VectorRejectReason.DuplicateKey)
     )
-    assertEquals(env.keys, Vector(three(1).summaryId))
+    assertEquals(env.keys, Vector.empty)
   }
 
   // ---- idempotency and drift -----------------------------------------------------------------
 
-  test("an idempotent reload writes and embeds nothing, also for a new run with the same texts") {
+  test(
+    "a reload of the same run writes and embeds nothing; a new run with the same texts re-stamps without embedding"
+  ) {
     val env = Env()
     val r1  = env.load(three)
-    assertEquals((r1.outcome, r1.vectorsWritten, r1.embeddings), (IndexOutcome.Loaded, 3L, 3L))
+    assertEquals(
+      (r1.outcome, r1.vectorsWritten, r1.vectorsFromCache),
+      (IndexOutcome.Loaded, 3L, 3L)
+    )
     val r2 = env.load(three)
     assert(r2.outcome.isInstanceOf[IndexOutcome.Skipped], r2.toString)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.Unchanged], r2.pointer.toString)
     val rm2   = runManifest.copy(nonce = "nonce-2")
     val runB  = RunId.derive(rm2)
     val again = three.map(s => s.copy(provenance = s.provenance.copy(runId = runB)))
     val r3    = env.load(again, rm2)
     assertEquals(
-      (r3.outcome, r3.vectorsWritten, r3.vectorsUnchanged, r3.embeddings),
-      (IndexOutcome.Loaded, 0L, 3L, 0L)
+      (
+        r3.outcome,
+        r3.vectorsWritten,
+        r3.vectorsUnchanged,
+        r3.vectorsRestamped,
+        r3.vectorsFromCache
+      ),
+      (IndexOutcome.Loaded, 3L, 0L, 3L, 0L)
     )
-    assertEquals(env.embedder.calls, 3)
-    assertEquals(env.vectors.putSizes, Vector(3))
+    // one provider call for the three texts of run 1; none for the same texts in run 2
+    assertEquals((env.embedder.calls, env.embedder.textsEmbedded), (1, 3))
+    assertEquals(env.vectors.putSizes, Vector(3, 3))
+    // the stored data is the same vector; only the run stamp changed, and the text reference kept
+    // pointing at the run-1 document (same bytes, named by their hash)
+    val before =
+      three.map(s =>
+        VectorMetadata
+          .of(s, env.contexts.refFor(s).toOption.get, Model, EmbeddingInputType.Document, RunA)
+      )
+    three.zip(before).foreach { (s, b) =>
+      val md = VectorMetadata.fromMap(env.stored(s.summaryId).get._2).fold(fail(_), identity)
+      assertEquals((md.runId, md.textRef), (runB, b.textRef))
+    }
   }
 
   test("changed text under the same key is re-embedded, replaced, and recorded") {
@@ -261,7 +359,11 @@ class S3VectorsSuite extends munit.FunSuite:
     val rest   = three.tail.map(s => s.copy(provenance = s.provenance.copy(runId = runB)))
     val r      = env.load(edited +: rest, rm2)
     assertEquals(r.outcome, IndexOutcome.Loaded, r.toString)
-    assertEquals((r.vectorsWritten, r.vectorsUnchanged, r.embeddings), (1L, 2L, 1L))
+    // one re-embedded replacement, two re-stamped vectors (no embedding)
+    assertEquals(
+      (r.vectorsWritten, r.vectorsUnchanged, r.vectorsRestamped, r.vectorsFromCache),
+      (3L, 0L, 2L, 1L)
+    )
     assertEquals(edited.summaryId, three.head.summaryId)
     assertEquals(
       r.replacements.map(x => (x.key, x.previousContentHash, x.newContentHash)),
@@ -290,6 +392,98 @@ class S3VectorsSuite extends munit.FunSuite:
     assertEquals(
       env.registry.current("researcher-profile-v1").map(_.map(_.runId)),
       Right(Some(RunId.derive(runManifest)))
+    )
+  }
+
+  // ---- embedding model changes (work order 07, review M1) -----------------------------------
+
+  test(
+    "same run, new embedding model: every vector is replaced, none skipped; an unchanged-model rerun skips with no embedding"
+  ) {
+    val env = Env()
+    val r1  = env.load(three)
+    assertEquals(r1.outcome, IndexOutcome.Loaded, r1.toString)
+    // the same Spark run, re-executed with a new model version token (same provider, ID, dimension)
+    val v2  = vset.copy(embeddingModelVersion = "v2")
+    val alt = env.WithModel(v2, "embed-2")
+    val r2  = alt.load(three)
+    assertEquals(r2.outcome, IndexOutcome.Loaded, r2.toString)
+    assertEquals(
+      (r2.vectorsWritten, r2.vectorsUnchanged, r2.vectorsRestamped, r2.vectorsFromCache),
+      (3L, 0L, 0L, 3L)
+    )
+    assertEquals(
+      r2.replacements.map(x => (x.key, x.previousEmbeddingModel, x.newEmbeddingModel)).toSet,
+      three
+        .map(s =>
+          (
+            s.summaryId,
+            Some("test-provider/test.embedding-model@v1/8/document"),
+            "test-provider/test.embedding-model@v2/8/document"
+          )
+        )
+        .toSet
+    )
+    // the active-run rules hold: same run and manifest, so the pointer stays
+    assert(r2.pointer.isInstanceOf[PointerOutcome.Unchanged], r2.pointer.toString)
+    three.foreach { s =>
+      val md = VectorMetadata.fromMap(env.stored(s.summaryId).get._2).fold(fail(_), identity)
+      assertEquals((md.embeddingModelVersion, md.runId), ("v2", Run1))
+    }
+    assertEquals(
+      env.registry.current("researcher-profile-v1").map(_.flatMap(_.embeddingModel)),
+      Right(Some(v2.embeddingModel.label))
+    )
+    // the new model's vectors are searchable with the new model's settings
+    val q = alt.embedder.vectorOf("Grace wrote 2.")
+    assertEquals(
+      alt.search.search(SummaryKind.ResearcherProfile, q, 10, None).map(_.size),
+      Right(3)
+    )
+    // an unchanged-model rerun of the same run still skips, with zero embedding calls
+    val calls = alt.embedder.calls
+    val r3    = alt.load(three)
+    assert(r3.outcome.isInstanceOf[IndexOutcome.Skipped], r3.toString)
+    assertEquals((r3.vectorsWritten, r3.vectorsFromCache), (0L, 0L))
+    assertEquals(alt.embedder.calls, calls)
+  }
+
+  test("a search over an index holding another model's vectors fails closed") {
+    val env = Env()
+    env.load(three)
+    val q = env.embedder.vectorOf("Grace wrote 2.")
+    assertEquals(
+      env.search.search(SummaryKind.ResearcherProfile, q, 10, None).map(_.size),
+      Right(3)
+    )
+    // every model field is checked: version token, model ID, provider (dimension: same index size)
+    Vector(
+      vset.copy(embeddingModelVersion = "v2"),
+      vset.copy(embeddingModelId = "other-model"),
+      vset.copy(embeddingProvider = "bedrock-titan")
+    ).foreach { s =>
+      env.WithModel(s, "unused").search.search(SummaryKind.ResearcherProfile, q, 10, None) match
+        case Left(StorageError.EmbeddingModelMismatch(_, expected, found)) =>
+          assertEquals((expected, found), (s.embeddingModel.label, Model.label))
+        case other => fail(s"expected an embedding model mismatch, was $other")
+    }
+    // a hit stamped with another dimension also fails, even when the query vector fits the index
+    val md = VectorMetadata.toMap(
+      VectorMetadata
+        .of(
+          three.head,
+          env.contexts.refFor(three.head).toOption.get,
+          Model.copy(outputDimension = 16),
+          EmbeddingInputType.Document,
+          Run1
+        )
+    )
+    env.vectors.putVectors("sc-vectors", "researcher-profile-v1", Vector(PutVector("x", q, md)))
+    assert(
+      env.search
+        .search(SummaryKind.ResearcherProfile, q, 10, None)
+        .left
+        .exists(_.isInstanceOf[StorageError.EmbeddingModelMismatch])
     )
   }
 
@@ -349,7 +543,8 @@ class S3VectorsSuite extends munit.FunSuite:
     assertEquals(env.loadLines(lines, three).outcome, IndexOutcome.Partial(1))
     val again = env.loadLines(lines, three)
     assertEquals(again.outcome, IndexOutcome.Partial(1), again.toString)
-    assertEquals((again.linesRead, again.vectorsUnchanged, again.embeddings), (4L, 3L, 0L))
+    assertEquals((again.linesRead, again.vectorsWritten, again.vectorsFromCache), (4L, 0L, 0L))
+    assertEquals(env.keys, Vector.empty)
   }
 
   test("429 then success: the put is retried under the policy") {
@@ -366,7 +561,7 @@ class S3VectorsSuite extends munit.FunSuite:
     assert(!ErrorClassifier.s3Vectors(402, "ServiceQuotaExceededException", "").retryable)
   }
 
-  test("NaN, wrong-dimension, and all-zero embeddings are rejected") {
+  test("NaN, wrong-dimension, and all-zero embeddings are never cached; the loader rejects them") {
     val texts = Vector("Ada wrote 3 papers.", "Grace wrote 2.", "Alan wrote 1.")
     val env   = Env(
       overrides = Map(
@@ -376,7 +571,8 @@ class S3VectorsSuite extends munit.FunSuite:
       )
     )
     val r = env.load(three :+ profile("openalex:A4", "Barbara wrote 5."))
-    assertEquals(r.rejects.map(_.reason), Vector.fill(3)(VectorRejectReason.EmbeddingInvalid))
+    assertEquals(env.lastRun.map(_.progress.invalid), Right(3))
+    assertEquals(r.rejects.map(_.reason), Vector.fill(3)(VectorRejectReason.NotEmbedded))
     assertEquals(r.rejects.map(_.line), Vector(1L, 2L, 3L))
     assertEquals(env.keys.size, 1)
   }
@@ -406,7 +602,14 @@ class S3VectorsSuite extends munit.FunSuite:
       c.compile(VectorFilter.All(Vector(f, VectorFilter.Community(CommunityId.prefix + R1)))).isLeft
     )
     assert(c.compile(VectorFilter.Institution("ror:1")).left.exists(_.contains("not supported")))
-    assert(c.compile(VectorFilter.SourceDataset("OPENALEX")).isLeft)
+    assertEquals(
+      c.compile(VectorFilter.SourceDataset("SCHOLARCHAIN")).map(x => ujson.write(x.json)),
+      Right("""{"sourceDataset":{"$eq":"SCHOLARCHAIN"}}""")
+    )
+    assertEquals(
+      c.compile(VectorFilter.Topic("openalex:T1")).map(x => ujson.write(x.json)),
+      Right("""{"topicIds":{"$eq":"openalex:T1"}}""")
+    )
     assertEquals(
       c.compile(VectorFilter.WindowOverlaps(Window)).map(x => ujson.write(x.json)),
       Right("""{"$and":[{"windowStartYear":{"$lte":2026}},{"windowEndYear":{"$gte":2015}}]}""")
@@ -456,9 +659,11 @@ class S3VectorsSuite extends munit.FunSuite:
   test("search is bounded, filters by researcher, and returns text references that resolve") {
     val env = Env()
     env.load(three)
-    val search = VectorSearch(env.vectors, vset, env.r)
-    val q      = env.embedder.embed("Grace wrote 2.").toOption.get
-    val hits   = search
+    val search = env.search
+    // the retrieval path: one validated query vector
+    val q = env.embedder.embedQuery("Grace wrote 2.").fold(e => fail(e.message), identity)
+    assertEquals(env.embedder.requests.last._2, EmbeddingInputType.Query)
+    val hits = search
       .search(SummaryKind.ResearcherProfile, q, 5, Some(VectorFilter.Researcher(R2)))
       .fold(e => fail(e.message), identity)
     assertEquals(hits.map(_.key), Vector(three(1).summaryId))
@@ -472,6 +677,146 @@ class S3VectorsSuite extends munit.FunSuite:
     assert(search.search(SummaryKind.ResearcherProfile, q.take(4), 3, None).isLeft)
     assert(
       search.search(SummaryKind.ResearcherProfile, q, 3, Some(VectorFilter.Institution("x"))).isLeft
+    )
+  }
+
+  // ---- run-scoped search (Phase 8) -----------------------------------------------------------
+
+  private val rm2         = runManifest.copy(nonce = "nonce-2")
+  private val Run1        = RunId.derive(runManifest)
+  private val Run2        = RunId.derive(rm2)
+  private val IndexTarget = RunTarget.vectorIndex("researcher-profile-v1")
+
+  /** Run 2: R1 unchanged, R2 with new text, R3 gone. */
+  private val run2 = Vector(
+    three(0).copy(provenance = three(0).provenance.copy(runId = Run2)),
+    profile(R2, "Grace wrote 3.", Run2)
+  )
+
+  private def hits(env: Env, filter: Option[VectorFilter] = None): Vector[VectorHit] =
+    val q = env.embedder.vectorOf("Grace wrote 2.")
+    env.search
+      .search(SummaryKind.ResearcherProfile, q, 10, filter)
+      .fold(e => fail(e.message), identity)
+
+  test("no pointer: vector search fails closed") {
+    val env = Env()
+    val q   = Vector.fill(Dim)(0.5f)
+    assertEquals(
+      env.search.search(SummaryKind.ResearcherProfile, q, 5, None),
+      Left(StorageError.NoActiveRun("s3-vectors/researcher-profile-v1"))
+    )
+    // a vector already in the index does not make it searchable without a pointer
+    env.vectors.putVectors(
+      "sc-vectors",
+      "researcher-profile-v1",
+      Vector(PutVector("stray", q, Map("runId" -> MetaValue.Str(Run1))))
+    )
+    assert(
+      env.search
+        .search(SummaryKind.ResearcherProfile, q, 5, None)
+        .left
+        .exists(_.isInstanceOf[StorageError.NoActiveRun])
+    )
+    // another index's pointer does not open this one
+    env.load(three)
+    assert(
+      env.search
+        .search(SummaryKind.Community, q, 5, None)
+        .left
+        .exists(_.isInstanceOf[StorageError.NoActiveRun])
+    )
+  }
+
+  test(
+    "two runs: after the pointer moves, search returns only run 2's vectors; an unchanged key is not re-embedded"
+  ) {
+    val env = Env()
+    val r1  = env.load(three)
+    assert(r1.pointer.isInstanceOf[PointerOutcome.Advanced], r1.toString)
+    assertEquals(hits(env).map(_.key).toSet, three.map(_.summaryId).toSet)
+    val calls = env.embedder.calls
+    val r2    = env.load(run2, rm2)
+    assertEquals(r2.outcome, IndexOutcome.Loaded, r2.toString)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.Advanced], r2.pointer.toString)
+    // only R2's new text is embedded
+    assertEquals((r2.vectorsFromCache, r2.vectorsRestamped), (1L, 1L))
+    assertEquals(env.embedder.calls - calls, 1)
+    assertEquals(env.embedder.requests.last._1, Vector("Grace wrote 3."))
+    // R3 is still in the index (nothing is deleted) but is never returned
+    assert(env.keys.contains(three(2).summaryId))
+    val got = hits(env)
+    assertEquals(got.map(_.key).toSet, Set(three(0).summaryId, three(1).summaryId))
+    assert(got.forall(_.metadata.runId == Run2))
+    assertEquals(
+      got.find(_.key == three(1).summaryId).map(_.metadata.contentHash),
+      Some(run2(1).contentHash)
+    )
+    // a caller filter cannot reach run 1: asking for R3, or for R3 or R1, still yields run 2 only
+    assertEquals(hits(env, Some(VectorFilter.Researcher(R3))), Vector.empty)
+    assertEquals(
+      hits(
+        env,
+        Some(VectorFilter.AnyOf(Vector(VectorFilter.Researcher(R3), VectorFilter.Researcher(R1))))
+      ).map(_.key),
+      Vector(three(0).summaryId)
+    )
+  }
+
+  test("a run with rejects does not move the pointer; search keeps returning the previous run") {
+    val env = Env()
+    env.load(three)
+    val lines = run2.map(Json.encode(_)) :+ "{not json"
+    val r2    = env.loadLines(lines, run2, rm2)
+    assertEquals(r2.outcome, IndexOutcome.Partial(1), r2.toString)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.NotMoved], r2.pointer.toString)
+    assertEquals(
+      env.pointers.active(IndexTarget).map(_.map(_.runId)),
+      Right(Some(Run1))
+    )
+    val got = hits(env)
+    assertEquals(got.map(_.key).toSet, three.map(_.summaryId).toSet)
+    assert(got.forall(_.metadata.runId == Run1))
+    assertEquals(
+      got.find(_.key == three(1).summaryId).map(_.metadata.contentHash),
+      Some(three(1).contentHash)
+    )
+  }
+
+  test(
+    "the run clause is a top-level conjunct: raw caller filters naming another run or using $or cannot widen it"
+  ) {
+    val env = Env()
+    env.load(three)
+    env.load(run2, rm2)
+    val c                                  = VectorFilterCompiler(10, 100)
+    def matching(raw: String): Set[String] =
+      val f = c
+        .scoped(Run2, Some(CompiledFilter(ujson.read(raw), 2)))
+        .fold(fail(_), identity)
+      env.keys
+        .filter(k => fake.InMemoryVectorStore.matches(f.json, env.stored(k).get._2))
+        .toSet
+    val run2Keys = Set(three(0).summaryId, three(1).summaryId)
+    assertEquals(matching(s"""{"runId":{"$$eq":"$Run1"}}"""), Set.empty[String])
+    assertEquals(
+      matching(
+        s"""{"$$or":[{"runId":{"$$eq":"$Run1"}},{"summaryKind":{"$$eq":"RESEARCHER_PROFILE"}}]}"""
+      ),
+      run2Keys
+    )
+    assertEquals(matching(s"""{"runId":{"$$ne":"$Run2"}}"""), Set.empty[String])
+    // the run clause cannot be compiled away: a malformed run is refused, and it counts as a constraint
+    assert(c.scoped("run-x", None).isLeft)
+    val tight = VectorFilterCompiler(10, 1)
+    assert(
+      tight
+        .scoped(Run2, Some(CompiledFilter(ujson.Obj("workId" -> ujson.Obj("$eq" -> "w")), 1)))
+        .isLeft
+    )
+    assertEquals(
+      tight.scoped(Run2, None).map(x => ujson.write(x.json)),
+      Right(s"""{"runId":{"$$eq":"$Run2"}}""")
     )
   }
 
@@ -490,6 +835,8 @@ class S3VectorsSuite extends munit.FunSuite:
     )
     assert(GraphVectorSettings.s3VectorsErrors(vset.copy(maxTopK = 101)).nonEmpty)
     assert(GraphVectorSettings.s3VectorsErrors(vset.copy(dimension = 4097)).nonEmpty)
+    assert(GraphVectorSettings.s3VectorsErrors(vset.copy(maxMetadataListValues = 0)).nonEmpty)
+    assert(GraphVectorSettings.s3VectorsErrors(vset.copy(embeddingProvider = "Voyage AI")).nonEmpty)
     assertEquals(
       OpenSearchGate.check(OpenSearchConfig(enabled = false, endpoint = None)),
       Right(())
@@ -498,21 +845,37 @@ class S3VectorsSuite extends munit.FunSuite:
       OpenSearchGate.check(OpenSearchConfig(enabled = true, endpoint = Some("https://x"))).isLeft
     )
     val mismatch = Env()
-    val wrong    = VectorIndexLoader(
-      mismatch.vectors,
-      mismatch.vectors,
-      DeterministicEmbedder("other-model", "v1", Dim),
-      mismatch.contexts,
+    val wrong    = EmbeddingWorkRunner(
+      mismatch.planner,
+      DeterministicEmbedder(Model.copy(modelId = "other-model")),
+      mismatch.cache,
       mismatch.once,
-      mismatch.registry,
-      vset,
+      RunLedger(mismatch.kv, names, mismatch.r),
+      eset(),
       mismatch.r,
       mismatch.time,
       mismatch.time
     )
     assert(
       wrong
-        .load(vectorManifest(three), InMemoryExportFiles(files(three.map(Json.encode(_)))))
-        .isLeft
+        .run(
+          vectorManifest(three),
+          InMemoryExportFiles(files(three.map(Json.encode(_)))),
+          EmbeddingRunRequest("abc123", 1, "n")
+        )
+        .left
+        .exists(_.message.contains("other-model"))
     )
+    // a planner whose embedding model differs from the indexes' refuses to plan
+    val p2 = EmbeddingWorkPlanner(
+      vset,
+      eset().copy(model = Model.copy(outputDimension = 16)),
+      mismatch.contexts,
+      mismatch.estimator,
+      mismatch.cache
+    )
+    assert(
+      p2.plan(vectorManifest(three), InMemoryExportFiles(files(three.map(Json.encode(_))))).isLeft
+    )
+    assertEquals(mismatch.embedder.calls, 0)
   }

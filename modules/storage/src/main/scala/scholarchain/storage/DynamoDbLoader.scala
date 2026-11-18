@@ -4,16 +4,26 @@ import scholarchain.core.*
 
 /** What happened to one manifest entry. */
 enum TableOutcome:
-  /** `ArtifactRegistry` already records the same logical content; nothing was read or written. */
+  /**
+   * `ArtifactRegistry` already records the same logical content '''loaded by the same run''';
+   * nothing was read or written.
+   */
   case Skipped(previousManifestId: String)
   case Loaded
 
   /**
-   * Every valid line was written, but `rejectCount` lines (within `maxRejectsPerTable`) were
-   * rejected. `CURRENT` is not advanced, so the next load attempts the table again; the items
-   * written here are pure functions of their lines and stay valid.
+   * `rejectCount` lines (within `maxRejectsPerTable`) were rejected, so '''nothing of the manifest
+   * was written''' (Phase 8): a run with rejects can never become active, and writing its rows
+   * would overwrite rows of the active run. `CURRENT` is not advanced, so the next load attempts
+   * the table again.
    */
   case Partial(rejectCount: Int)
+
+  /**
+   * The table scanned clean, but another table of the same manifest has rejects or failed its scan,
+   * so nothing of the manifest was written (`reason` names those tables).
+   */
+  case Deferred(reason: String)
 
   /** The table failed; `CURRENT` is unchanged, so a rerun resumes it. */
   case Failed(reason: String)
@@ -27,51 +37,76 @@ final case class TableLoadResult(
     itemsWritten: Long,
     itemsUnchanged: Long,
     writeBatches: Int,
-    rejects: Vector[LoadReject]
+    rejects: Vector[LoadReject],
+    itemsRestamped: Long = 0L
 )
 
-final case class ManifestLoadResult(manifestId: String, tables: Vector[TableLoadResult]):
-  /** No table failed; tables may be [[TableOutcome.Partial]] (rejects within the bound). */
+final case class ManifestLoadResult(
+    manifestId: String,
+    tables: Vector[TableLoadResult],
+    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted")
+):
+  /**
+   * No table failed; tables may be [[TableOutcome.Partial]] or [[TableOutcome.Deferred]] (rejects
+   * within the bound, nothing written).
+   */
   def succeeded: Boolean = tables.forall(t => !t.outcome.isInstanceOf[TableOutcome.Failed])
 
 /**
- * Manifest-driven DynamoDB loader (prompt item 3, work order 04 item 5).
+ * Manifest-driven DynamoDB loader (prompt item 3, work order 04 item 5; run stamps and the
+ * active-run pointer, Phase 8 work order 02).
  *
- * For a valid `DYNAMODB` [[LoadManifest]], each entry is loaded on its own:
+ * For a valid `DYNAMODB` [[LoadManifest]] of run `R` (its `provenance.runId`):
  *
- *   1. '''Skip.''' When `ArtifactRegistry` `CURRENT` of the logical table holds an entry with
- *      `sameLogicalContent` (logical hash and version; never the file hash), the table is skipped.
- *   2. '''Scan.''' Every `part-*.json` file under the entry path is read; partition directories
- *      must be the entry's `partitionColumns` (`windowName=<name>`). Each line is decoded strictly,
- *      keyed, validated, checked against its partition window, encoded, and size-checked
- *      ([[AnalyticsCodec.prepare]]); failures and duplicate keys are rejects (with file and line),
- *      never written. More than `maxRejectsPerTable` rejects fail the table. The line count must
- *      always equal the entry's `rowCount` (rejected lines are still lines), else the table fails
- *      before any write; this catches a missing or truncated part file even when rejects exist.
- *      When there are no rejects, the `LogicalTableHash` of the decoded records must equal the
- *      entry's `logicalContentHash`, else the table fails before any write. With rejects the hash
- *      of the accepted rows cannot match the manifest's hash of all rows, so it is not compared,
- *      and the entry is never recorded as `CURRENT` (step 4).
+ *   1. '''Skip.''' When `ArtifactRegistry` `CURRENT` of a logical table records run `R` and an
+ *      entry with `sameLogicalContent` (logical hash and version; never the file hash), the table
+ *      is skipped: every item already carries the run stamp `R`. Same content from another run is
+ *      '''not''' skipped; it is re-stamped (step 4).
+ *   2. '''Scan every table first.''' Every `part-*.json` file under each entry path is read;
+ *      partition directories must be the entry's `partitionColumns` (`windowName=<name>`). Each
+ *      line is decoded strictly, keyed, validated, checked against its partition window, encoded,
+ *      and size-checked ([[AnalyticsCodec.prepare]]); failures and duplicate keys are rejects (with
+ *      file and line). More than `maxRejectsPerTable` rejects fail the table. The line count must
+ *      always equal the entry's `rowCount` (rejected lines are still lines). Without rejects, the
+ *      `LogicalTableHash` of the decoded records must equal the entry's `logicalContentHash`. '''If
+ *      any table has a reject or fails its scan, nothing of the manifest is written''': the
+ *      rejected tables are [[TableOutcome.Partial]] or [[TableOutcome.Failed]], the clean ones
+ *      [[TableOutcome.Deferred]]. A run with rejects can never become active, so writing any of its
+ *      rows would only overwrite rows of the active run.
  *   3. '''Write changed items.''' Lines are re-read in chunks of `batchGetSize`; one `BatchGetItem`
- *      (projection: key attributes and `recordHash`) finds the stored hashes, and only new or
- *      changed items are written with `BatchWriteItem` in chunks of `batchWriteSize`.
- *      `UnprocessedKeys` and `UnprocessedItems` are retried under the retry policy.
- *   4. '''Record.''' Without rejects, `CURRENT` is compare-and-set to this entry, and a history
- *      item is written; the outcome is `Loaded`. With rejects, nothing is recorded and the outcome
- *      is [[TableOutcome.Partial]], so a later load never skips the table and retries the rejected
- *      lines.
+ *      (projection: key attributes, `recordHash`, `loadRunId`) finds the stored state. New or
+ *      changed items (by `recordHash`) are written with `BatchWriteItem` in chunks of
+ *      `batchWriteSize`, stamped `loadRunId = R`. An item with the same hash and stamp `R` is
+ *      unchanged; one with the same hash and another stamp is remembered for step 4.
+ *   4. '''Re-stamp unchanged items.''' After step 3 of the table, the remembered items are written
+ *      again with `loadRunId = R` (the same item; only the stamp and `loadManifestId` differ). This
+ *      is what keeps an unchanged row readable under the new run. Deferring it keeps the previous
+ *      run's unchanged rows of the table readable for as long as possible if the load fails midway.
+ *   5. '''Record.''' `CURRENT` is compare-and-set to this entry, and a history item is written.
+ *   6. '''Pointer.''' When every entry is `Loaded` or `Skipped`, the `dynamodb` active-run pointer
+ *      is advanced to `R` ([[ActiveRunPointers.advance]], which verifies every `CURRENT` itself).
+ *      Otherwise it stays where it was.
+ *
+ * `UnprocessedKeys` and `UnprocessedItems` are retried under the retry policy.
  *
  * '''Idempotency without condition expressions.''' `BatchWriteItem` takes no conditions (D1). The
- * items of one entry are a pure function of its JSON lines, so writing one twice writes the same
- * value; the hash comparison avoids the write. A partly failed load leaves `CURRENT` unchanged, so
- * a rerun scans again and writes only the items still missing or different. The one race the hash
- * check cannot see is two loaders writing different manifests to one table at the same time; the
- * `CURRENT` compare-and-set detects it afterwards and fails the later loader (reported, never
- * overwritten). Loads of one table must therefore run one at a time (the bounded pipeline does).
+ * items of one entry are a pure function of its JSON lines and the run, so writing one twice writes
+ * the same value; the hash and stamp comparison avoids the write. A partly failed load leaves
+ * `CURRENT` unchanged, so a rerun scans again and writes only the items still missing, different,
+ * or stamped by another run. The one race the comparison cannot see is two loaders writing
+ * different manifests to one table at the same time; the `CURRENT` compare-and-set detects it
+ * afterwards and fails the later loader (reported, never overwritten). Loads of one table must
+ * therefore run one at a time (the bounded pipeline does).
+ *
+ * '''What readers see while a load runs.''' Items are updated in place, so while a load of run `R2`
+ * is writing (or after it failed during the write steps) the active run `R1` loses the rows already
+ * rewritten or re-stamped: reads under `R1` return fewer rows, never rows of `R2`. A load with
+ * rejects writes nothing and so never shrinks the active view.
  */
 final class DynamoDbManifestLoader(
     store: KeyValueStore,
     registry: ArtifactRegistry,
+    pointers: ActiveRunPointers,
     names: TableNames,
     settings: DynamoDbSettings,
     retrier: Retrier,
@@ -90,28 +125,75 @@ final class DynamoDbManifestLoader(
         (),
         StorageError.Invalid(s"a ${m.target.wire} manifest is not a DYNAMODB manifest")
       )
-    yield ManifestLoadResult(m.manifestId, m.entries.map(e => loadEntry(m, e, files)))
+    yield
+      val scanned = m.entries.map(e => scan(m, e, files))
+      val blocked = scanned.collect {
+        case Left(r) if !r.outcome.isInstanceOf[TableOutcome.Skipped] => r.tableName
+      }
+      val tables =
+        if blocked.nonEmpty then
+          scanned.map {
+            case Left(r)  => r
+            case Right(s) =>
+              s.result(
+                TableOutcome.Deferred(
+                  s"nothing written: ${blocked.mkString(", ")} had rejects or failed"
+                )
+              )
+          }
+        else
+          scanned.map {
+            case Left(r)  => r
+            case Right(s) => write(m, s, files)
+          }
+      ManifestLoadResult(m.manifestId, tables, movePointer(m, tables))
 
-  // Local control flow only: a table failure unwinds `loadEntry` and becomes TableOutcome.Failed.
+  private def movePointer(m: LoadManifest, tables: Vector[TableLoadResult]): PointerOutcome =
+    val notClean = tables.filter(t =>
+      t.outcome match
+        case TableOutcome.Loaded | _: TableOutcome.Skipped => false
+        case _                                             => true
+    )
+    if notClean.nonEmpty then
+      PointerOutcome.NotMoved(
+        s"tables not loaded cleanly: ${notClean.map(t => s"${t.tableName} ${t.outcome}").mkString(", ")}"
+      )
+    else
+      val candidate = RunCandidate(
+        m.provenance.runId,
+        m.manifestId,
+        m.entries.map(e => LoadCompletion.of(registry.namespace, e.dynamoDb.get.logicalTable, e))
+      )
+      pointers
+        .advance(RunTarget.DynamoDb, candidate)
+        .fold(err => PointerOutcome.NotMoved(err.message), identity)
+
+  // Local control flow only: a table failure unwinds and becomes TableOutcome.Failed.
   private final class TableFailure(val reason: String) extends Exception(reason, null, false, false)
 
   private def fail(reason: String): Nothing = throw TableFailure(reason)
 
   private def orFail[A](e: Either[StorageError, A]): A = e.fold(err => fail(err.message), identity)
 
-  private def loadEntry(
-      m: LoadManifest,
+  /** A table that scanned clean and is ready to write. */
+  private final case class Scanned(
       e: LoadManifestEntry,
-      files: ExportFiles
-  ): TableLoadResult =
-    val spec      = e.dynamoDb.get // present in every entry of a valid DYNAMODB manifest
-    val physical  = names.physical(spec.logicalTable).getOrElse("")
-    var linesRead = 0L
-    var written   = 0L
-    var unchanged = 0L
-    var batches   = 0
-    var rejects   = Vector.empty[LoadReject]
-    def result(outcome: TableOutcome) =
+      spec: DynamoDbLoadSpec,
+      physical: String,
+      codec: AnalyticsCodec[?],
+      schema: KeySchema,
+      previous: Option[TableLoadRecord],
+      dataFiles: Vector[String],
+      windows: Map[String, Either[String, Option[YearWindow]]],
+      linesRead: Long
+  ):
+    def result(
+        outcome: TableOutcome,
+        written: Long = 0L,
+        unchanged: Long = 0L,
+        batches: Int = 0,
+        restamped: Long = 0L
+    ): TableLoadResult =
       TableLoadResult(
         e.tableName,
         spec.logicalTable,
@@ -121,6 +203,31 @@ final class DynamoDbManifestLoader(
         written,
         unchanged,
         batches,
+        Vector.empty,
+        restamped
+      )
+
+  /** Pass 1 of one entry: skip, or scan and verify; `Left` is a final result (no write). */
+  private def scan(
+      m: LoadManifest,
+      e: LoadManifestEntry,
+      files: ExportFiles
+  ): Either[TableLoadResult, Scanned] =
+    val spec      = e.dynamoDb.get // present in every entry of a valid DYNAMODB manifest
+    val runId     = m.provenance.runId
+    val physical  = names.physical(spec.logicalTable).getOrElse("")
+    var linesRead = 0L
+    var rejects   = Vector.empty[LoadReject]
+    def result(outcome: TableOutcome) =
+      TableLoadResult(
+        e.tableName,
+        spec.logicalTable,
+        physical,
+        outcome,
+        linesRead,
+        0L,
+        0L,
+        0,
         rejects
       )
     try
@@ -131,22 +238,18 @@ final class DynamoDbManifestLoader(
       val schema   = codec.keySchema(spec).fold(fail, identity)
       val previous = orFail(registry.current(spec.logicalTable))
       previous match
-        case Some(p) if e.sameLogicalContent(p.entry) =>
-          result(TableOutcome.Skipped(p.loadManifestId))
+        case Some(p) if p.runId == runId && e.sameLogicalContent(p.entry) =>
+          Left(result(TableOutcome.Skipped(p.loadManifestId)))
         case _ =>
           val dataFiles =
             orFail(files.listFiles(e.path)).filter(f => PartFile.matches(f.split('/').last))
           if e.rowCount > 0 && dataFiles.isEmpty then
             fail(s"no part-*.json files under '${e.path}'")
-          val windows = dataFiles.map(f => f -> partitionWindow(m, e, f)).toMap
-
-          // Pass 1: scan, reject, verify.
-          val seen     = scala.collection.mutable.HashSet.empty[Item]
-          val rejected = scala.collection.mutable.HashSet.empty[(String, Long)]
-          var partial  = LogicalTableHash.Partial.empty
+          val windows = dataFiles.map(f => f -> ExportFiles.partitionWindow(m, e, f)).toMap
+          val seen    = scala.collection.mutable.HashSet.empty[Item]
+          var partial = LogicalTableHash.Partial.empty
           def reject(f: String, n: Long, r: RejectReason, d: String): Unit =
             rejects :+= LoadReject(e.tableName, f, n, r, d)
-            rejected += ((f, n))
             if rejects.size > settings.maxRejectsPerTable then
               fail(
                 s"${rejects.size} rejects exceed dynamodb.max-rejects-per-table ${settings.maxRejectsPerTable}"
@@ -159,7 +262,15 @@ final class DynamoDbManifestLoader(
               windows(f) match
                 case Left(msg) => reject(f, n, RejectReason.PartitionMismatch, msg)
                 case Right(w)  =>
-                  codec.prepare(line, spec, schema, m.manifestId, w, settings.maxItemBytes) match
+                  codec.prepare(
+                    line,
+                    spec,
+                    schema,
+                    m.manifestId,
+                    runId,
+                    w,
+                    settings.maxItemBytes
+                  ) match
                     case Left((r, d)) => reject(f, n, r, d)
                     case Right(p)     =>
                       if !seen.add(p.key) then
@@ -169,89 +280,116 @@ final class DynamoDbManifestLoader(
           }
           if linesRead != e.rowCount then
             fail(s"read $linesRead lines; the manifest says rowCount ${e.rowCount}")
-          if rejects.isEmpty && partial.result != e.logicalContentHash then
+          if rejects.nonEmpty then Left(result(TableOutcome.Partial(rejects.size)))
+          else if partial.result != e.logicalContentHash then
             fail(
               s"logical hash ${partial.result} of the lines differs from the manifest's ${e.logicalContentHash}"
             )
-          seen.clear()
-
-          // Pass 2: write new or changed items only.
-          val projection = schema.keyNames :+ ItemAttributes.RecordHash
-          dataFiles.foreach { f =>
-            if windows(f).isRight then
-              val lines    = orFail(files.readLines(f))
-              val prepared = lines.zipWithIndex.iterator.flatMap { (line, i) =>
-                if rejected.contains((f, i.toLong + 1L)) then None
-                else
-                  codec
-                    .prepare(
-                      line,
-                      spec,
-                      schema,
-                      m.manifestId,
-                      windows(f).toOption.flatten,
-                      settings.maxItemBytes
-                    )
-                    .toOption
-              }
-              prepared.grouped(settings.batchGetSize).foreach { chunk =>
-                val stored  = orFail(storedHashes(physical, chunk.map(_.key).toVector, projection))
-                val changed = chunk.filterNot(p => stored.get(p.key).contains(p.recordHash))
-                unchanged += chunk.size - changed.size
-                changed.grouped(settings.batchWriteSize).foreach { batch =>
-                  batches += orFail(writeBatch(physical, batch.map(_.item).toVector))
-                  written += batch.size
-                }
-              }
-          }
-
-          // A load with rejects is never recorded as CURRENT, so no later load skips it.
-          if rejects.isEmpty then
-            val record = TableLoadRecord(
-              spec.logicalTable,
-              e,
-              m.manifestId,
-              m.provenance.runId,
-              written,
-              unchanged,
-              0L,
-              java.time.Instant.ofEpochMilli(clock.nowMillis()).toString,
-              0L
+          else
+            Right(
+              Scanned(e, spec, physical, codec, schema, previous, dataFiles, windows, linesRead)
             )
-            orFail(registry.recordLoad(record, previous.map(_.revision)))
-          val count = rejects.size
-          result(if count == 0 then TableOutcome.Loaded else TableOutcome.Partial(count))
+    catch case f: TableFailure => Left(result(TableOutcome.Failed(f.reason)))
+
+  /** Passes 2 and 3 of a clean table, then its `CURRENT`. */
+  private def write(m: LoadManifest, s: Scanned, files: ExportFiles): TableLoadResult =
+    val runId                         = m.provenance.runId
+    var written                       = 0L
+    var unchanged                     = 0L
+    var restamped                     = 0L
+    var batches                       = 0
+    def result(outcome: TableOutcome) = s.result(outcome, written, unchanged, batches, restamped)
+    try
+      def prepared(f: String): Iterator[(Long, PreparedItem)] =
+        orFail(files.readLines(f)).zipWithIndex.iterator.flatMap { (line, i) =>
+          s.codec
+            .prepare(
+              line,
+              s.spec,
+              s.schema,
+              m.manifestId,
+              runId,
+              s.windows(f).toOption.flatten,
+              settings.maxItemBytes
+            )
+            .toOption
+            .map(p => (i.toLong + 1L) -> p)
+        }
+
+      // Pass 2: write new or changed items; remember unchanged items of another run.
+      val toRestamp = scala.collection.mutable.HashSet.empty[(String, Long)]
+      s.dataFiles.foreach { f =>
+        prepared(f).grouped(settings.batchGetSize).foreach { chunk =>
+          val stored =
+            orFail(storedState(s.physical, chunk.map(_._2.key).toVector, s.schema.keyNames))
+          val changed = chunk.filter { (n, p) =>
+            stored.get(p.key) match
+              case Some((h, run)) if h == p.recordHash =>
+                if run.contains(runId) then unchanged += 1 else toRestamp += ((f, n))
+                false
+              case _ => true
+          }
+          changed.map(_._2).grouped(settings.batchWriteSize).foreach { batch =>
+            batches += orFail(writeBatch(s.physical, batch.map(_.item).toVector))
+            written += batch.size
+          }
+        }
+      }
+
+      // Pass 3: re-stamp the unchanged items of another run (no content change).
+      if toRestamp.nonEmpty then
+        s.dataFiles.foreach { f =>
+          prepared(f)
+            .filter((n, _) => toRestamp.contains((f, n)))
+            .map(_._2)
+            .grouped(settings.batchWriteSize)
+            .foreach { batch =>
+              batches += orFail(writeBatch(s.physical, batch.map(_.item).toVector))
+              written += batch.size
+              restamped += batch.size
+            }
+        }
+
+      val record = TableLoadRecord(
+        s.spec.logicalTable,
+        s.e,
+        m.manifestId,
+        runId,
+        written,
+        unchanged,
+        0L,
+        java.time.Instant.ofEpochMilli(clock.nowMillis()).toString,
+        0L
+      )
+      orFail(registry.recordLoad(record, s.previous.map(_.revision)))
+      result(TableOutcome.Loaded)
     catch case f: TableFailure => result(TableOutcome.Failed(f.reason))
 
-  /** The window named by the file's partition directories, checked against the manifest. */
-  private def partitionWindow(
-      m: LoadManifest,
-      e: LoadManifestEntry,
-      file: String
-  ): Either[String, Option[YearWindow]] = ExportFiles.partitionWindow(m, e, file)
-
-  /** Stored `recordHash` per key, retrying unprocessed keys. */
-  private def storedHashes(
+  /** Stored `(recordHash, loadRunId)` per key, retrying unprocessed keys. */
+  private def storedState(
       table: String,
       keys: Vector[Item],
-      projection: Vector[String]
-  ): Either[StorageError, Map[Item, String]] =
-    retrier.loop[(Vector[Item], Map[Item, String]), Map[Item, String]]((keys, Map.empty)) {
-      (pending, acc) =>
-        store.batchGet(table, pending, projection).map { r =>
-          val names = projection.dropRight(1)
-          val found = acc ++ r.items.flatMap(i =>
-            i.get(ItemAttributes.RecordHash).collect { case AttrValue.S(h) =>
-              i.view.filterKeys(names.contains).toMap -> h
-            }
-          )
-          if r.unprocessedKeys.isEmpty then Step.Done(found)
-          else
-            Step.Continue(
-              (r.unprocessedKeys, found),
-              StorageError.Unprocessed(table, r.unprocessedKeys.size)
+      keyNames: Vector[String]
+  ): Either[StorageError, Map[Item, (String, Option[String])]] =
+    type State = Map[Item, (String, Option[String])]
+    val projection = keyNames ++ Vector(ItemAttributes.RecordHash, ItemAttributes.LoadRunId)
+    retrier.loop[(Vector[Item], State), State]((keys, Map.empty)) { (pending, acc) =>
+      store.batchGet(table, pending, projection).map { r =>
+        val found = acc ++ r.items.flatMap(i =>
+          i.get(ItemAttributes.RecordHash).collect { case AttrValue.S(h) =>
+            i.view.filterKeys(keyNames.contains).toMap -> (
+              h,
+              i.get(ItemAttributes.LoadRunId).collect { case AttrValue.S(run) => run }
             )
-        }
+          }
+        )
+        if r.unprocessedKeys.isEmpty then Step.Done(found)
+        else
+          Step.Continue(
+            (r.unprocessedKeys, found),
+            StorageError.Unprocessed(table, r.unprocessedKeys.size)
+          )
+      }
     }
 
   /** Write one batch; returns the number of `BatchWriteItem` calls it took. */
@@ -263,3 +401,96 @@ final class DynamoDbManifestLoader(
           Step.Continue((unprocessed, calls + 1), StorageError.Unprocessed(table, unprocessed.size))
       }
     }
+
+/**
+ * Run-scoped reads of the analytics tables (Phase 8, work order 02). Every call first resolves the
+ * `dynamodb` active-run pointer ([[ActiveRunPointers.scope]]); with no pointer it fails closed with
+ * `StorageError.NoActiveRun`. Only items whose `loadRunId` is the active run are returned; items of
+ * other runs (older rows that a later run no longer has, or rows of a run that is loading) are
+ * never returned.
+ *
+ * '''Filter, not key.''' The run is a filter on the top-level `loadRunId` attribute, applied to
+ * every item the table returns (the same billing as a DynamoDB `FilterExpression`, which also
+ * charges for the items read before filtering). Keys stay the Spark identifiers, so one item per
+ * key exists and is updated in place.
+ *
+ * '''Cost.''' Every call adds one strongly consistent `GetItem` of the pointer (1 RCU). [[get]] is
+ * one `GetItem` as before; a stale item costs the same and yields `None`. [[query]] also reads the
+ * stale items of the partition (keys an earlier run had and the active run does not), which are
+ * read, billed, and dropped; at most `maxQueryPages` pages are read, and a query that reaches that
+ * bound without `limit` items of the active run fails instead of returning a silently short result.
+ */
+final class AnalyticsReader(
+    store: KeyValueStore,
+    names: TableNames,
+    pointers: ActiveRunPointers,
+    retrier: Retrier,
+    maxQueryPages: Int
+):
+  require(maxQueryPages >= 1, "maxQueryPages must be >= 1")
+
+  private def stamped(runId: String)(item: Item): Boolean =
+    item.get(ItemAttributes.LoadRunId).contains(AttrValue.S(runId))
+
+  private def scoped(logicalTable: String): Either[StorageError, (String, String)] =
+    for
+      scope <- pointers.scope(RunTarget.DynamoDb)
+      run   <- scope.runFor(RunTarget.DynamoDb)
+      t     <- names.physical(logicalTable).left.map(StorageError.Invalid(_))
+    yield (t, run)
+
+  /** The item with `key` in `logicalTable`, when it belongs to the active run. */
+  def get[A <: Product](
+      codec: AnalyticsCodec[A],
+      logicalTable: String,
+      key: Item
+  ): Either[StorageError, Option[A]] =
+    scoped(logicalTable).flatMap { (t, run) =>
+      retrier.run(store.get(t, key, consistent = true)).flatMap { got =>
+        got
+          .filter(stamped(run))
+          .fold(Right(None))(i =>
+            codec.decodeItem(i).map(Some(_)).left.map(m => StorageError.Invalid(s"$t: $m"))
+          )
+      }
+    }
+
+  /** At most `limit` items of the active run with partition key `partition`, in sort key order. */
+  def query[A <: Product](
+      codec: AnalyticsCodec[A],
+      logicalTable: String,
+      partition: (String, AttrValue),
+      limit: Int
+  ): Either[StorageError, Vector[A]] =
+    @scala.annotation.tailrec
+    def go(
+        t: String,
+        run: String,
+        start: Option[Item],
+        pages: Int,
+        acc: Vector[Item]
+    ): Either[StorageError, Vector[Item]] =
+      retrier.run(store.query(t, partition, start, limit, consistent = true)) match
+        case Left(e)     => Left(e)
+        case Right(page) =>
+          val all = acc ++ page.items.filter(stamped(run))
+          if all.size >= limit || page.lastEvaluatedKey.isEmpty then Right(all.take(limit))
+          else if pages + 1 >= maxQueryPages then
+            Left(
+              StorageError.Invalid(
+                s"query of $t read $maxQueryPages page(s) and found ${all.size} of $limit items of " +
+                  s"run $run; refusing a partial result"
+              )
+            )
+          else go(t, run, page.lastEvaluatedKey, pages + 1, all)
+    if limit < 1 then Left(StorageError.Invalid(s"limit must be >= 1, was $limit"))
+    else
+      scoped(logicalTable).flatMap { (t, run) =>
+        go(t, run, None, 0, Vector.empty).flatMap(
+          _.foldLeft[Either[StorageError, Vector[A]]](Right(Vector.empty))((acc, i) =>
+            acc.flatMap(v =>
+              codec.decodeItem(i).map(v :+ _).left.map(m => StorageError.Invalid(s"$t: $m"))
+            )
+          )
+        )
+      }

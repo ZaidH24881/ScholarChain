@@ -114,8 +114,9 @@ lazy val anthropicSdk = Seq(
 // hadoop job jar.
 lazy val anthropicSdkExclusions = Seq(ExclusionRule(organization = "com.anthropic"))
 
-// AWS SDK for Java 2.x, compile scope in `storage` only (rag and services see
-// it only transitively through storage). Java artifacts, no Scala binary suffix,
+// AWS SDK for Java 2.x, compile scope in `storage` (rag and services see these
+// clients only transitively through storage), plus bedrockruntime in `rag`
+// (below). Java artifacts, no Scala binary suffix,
 // explicit versions from the ledger (no BOM import, so verifyLedger sees every
 // revision). One synchronous HTTP client: url-connection-client (JDK
 // HttpURLConnection, no extra transitive libraries). The service modules'
@@ -134,6 +135,15 @@ lazy val awsSdk = Seq("s3", "dynamodb", "s3vectors", "neptunedata", "url-connect
   .map(artifact =>
     ("software.amazon.awssdk" % artifact % Versions.awsSdk).excludeAll(awsSdkHttpExclusions: _*)
   )
+
+// Bedrock Runtime synchronous client, compile scope in `rag` only, for the
+// Titan Text Embeddings V2 adapter (the configurable alternative to Voyage).
+// Same ledger value and the same HTTP-client exclusions as the storage SDK
+// artifacts, so url-connection-client (reached through storage) stays the only
+// HTTP implementation on the rag and services classpaths.
+lazy val awsSdkBedrockRuntime =
+  ("software.amazon.awssdk" % "bedrockruntime" % Versions.awsSdk)
+    .excludeAll(awsSdkHttpExclusions: _*)
 
 // Hadoop: Java-only artifacts, no Scala binary suffix. Supplied by EMR.
 lazy val hadoopProvided = Seq(
@@ -427,7 +437,7 @@ lazy val rag = (project in file("modules/rag"))
   .settings(commonSettings)
   .settings(
     name := "scholarchain-rag",
-    libraryDependencies += slf4j
+    libraryDependencies ++= Seq(slf4j, awsSdkBedrockRuntime)
   )
 
 lazy val services = (project in file("modules/services"))

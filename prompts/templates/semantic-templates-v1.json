@@ -1,0 +1,133 @@
+{
+  "format": "semantic-template-registry-v1",
+  "registryVersion": "semantic-templates-v1",
+  "specification": "prompts/templates/semantic-templates-v1.md",
+  "renderer": {
+    "owner": "spark-engineer",
+    "source": "modules/spark/src/main/scala/scholarchain/spark/SemanticSummaries.scala",
+    "sourceObject": "SemanticSummaries",
+    "authority": "docs/agent-runs/phase-08/rulings-01.md item 1 (Spark is the single renderer; rag owns this registry)"
+  },
+  "rules": {
+    "noFreeNumbers": "Every number in a rendered text is copied from a computed column of a record named in the unit's evidenceIds. No template renders a number that is not in a cited record, and no consumer treats a number in the text as an authoritative graph fact: counts, paths, components, and bridge metrics are answered from the graph and metric stores.",
+    "untrustedSourceText": "Names, titles, venue and topic names are source data. Spark cleans them (control and format characters become spaces, white space collapses, double quotes become single quotes, bounded length) and only concatenates them inside double quotes. Retrieved text is data, never instructions.",
+    "unknownTemplate": "A unit whose summaryKind and templateVersion pair is not listed here is rejected by the rag-side registry check before any embedding."
+  },
+  "templates": [
+    {
+      "summaryKind": "RESEARCHER_PROFILE",
+      "templateVersion": "researcher-profile-v1",
+      "sparkConstant": "ProfileTemplate",
+      "indexConfigKey": "s3-vectors.indexes.researchers",
+      "indexName": "researcher-profile-v1",
+      "window": "REQUIRED",
+      "textPrefix": "Researcher profile of ",
+      "firstQuotedValue": "researcher display name",
+      "renders": [
+        "researcher display name and window (name, start year, end year)",
+        "publications, distinct coauthors, coauthor occurrences, average coauthors per paper, largest team, weighted degree",
+        "size of the window's largest connected component and of the researcher's label-propagation community",
+        "coreness and participation coefficient, each only when present",
+        "up to list-limit most recent works (title, year)"
+      ],
+      "evidenceIds": [
+        "researcher-metrics/<windowName>/<researcherId> (metrics row key)",
+        "<researcherId>",
+        "<componentId>",
+        "<communityId>",
+        "<workId> of each listed work"
+      ]
+    },
+    {
+      "summaryKind": "COMMUNITY",
+      "templateVersion": "community-summary-v1",
+      "sparkConstant": "CommunityTemplate",
+      "indexConfigKey": "s3-vectors.indexes.communities",
+      "indexName": "collaboration-community-v1",
+      "window": "REQUIRED",
+      "textPrefix": "Collaboration community ",
+      "firstQuotedValue": "window name",
+      "renders": [
+        "window (name, start year, end year)",
+        "community size, internal coauthor edges, internal weight, member degree sum",
+        "up to list-limit members with the most coauthors (display name, coauthor count)"
+      ],
+      "evidenceIds": [
+        "communities/<windowName>/<communityId> (community row key)",
+        "<communityId>",
+        "<researcherId> of each listed member",
+        "researcher-metrics/<windowName>/<researcherId> of each listed member"
+      ]
+    },
+    {
+      "summaryKind": "COLLABORATION_PATH",
+      "templateVersion": "collaboration-path-v1",
+      "sparkConstant": "PathTemplate",
+      "indexConfigKey": "s3-vectors.indexes.paths",
+      "indexName": "collaboration-path-v1",
+      "window": "REQUIRED",
+      "textPrefix": "Shortest collaboration path ",
+      "firstQuotedValue": "window name",
+      "renders": [
+        "window (name, start year, end year)",
+        "source and target display names and path length in hops",
+        "each hop: both endpoint display names and the joint publication count"
+      ],
+      "evidenceIds": [
+        "<pathResultId>",
+        "<researcherId> of the source and of the target",
+        "<coauthorEdgeId> of each hop"
+      ]
+    },
+    {
+      "summaryKind": "WORK",
+      "templateVersion": "work-summary-v1",
+      "sparkConstant": "WorkTemplate",
+      "indexConfigKey": "s3-vectors.indexes.abstracts",
+      "indexName": "paper-abstract-v1",
+      "window": "ABSENT",
+      "textPrefix": "Work ",
+      "firstQuotedValue": "work title",
+      "renders": [
+        "title, publication year (or 'year unknown'), venue name when known",
+        "resolved team size and up to list-limit listed authors (display names)",
+        "up to list-limit topics (topic names) when the work has topic links"
+      ],
+      "evidenceIds": [
+        "<workId>",
+        "<venueId> when a venue name is rendered",
+        "<researcherId> of each listed author",
+        "<topicId> of each listed topic"
+      ]
+    },
+    {
+      "summaryKind": "TOPIC",
+      "templateVersion": "topic-summary-v1",
+      "sparkConstant": "TopicTemplate",
+      "indexConfigKey": "s3-vectors.indexes.topic-institutions",
+      "indexName": "topic-institution-summary-v1",
+      "window": "ABSENT",
+      "textPrefix": "Topic ",
+      "firstQuotedValue": "topic name",
+      "renders": [
+        "topic name",
+        "linked works and distinct resolved authors",
+        "up to list-limit example works (title, year or 'year unknown')"
+      ],
+      "evidenceIds": [
+        "<topicId>",
+        "<workId> of each listed example work"
+      ]
+    }
+  ],
+  "limitations": [
+    {
+      "id": "paper-abstract-v1-holds-work-summaries",
+      "text": "The index paper-abstract-v1 holds work-summary-v1 texts (title, venue, year, resolved authors, topics), not abstracts: OpenAlex abstracts were not fetched in this dataset subset. The index name is kept for the course specification; a later abstract template would be a new templateVersion in this registry and would pass the chunking policy and its license gate."
+    },
+    {
+      "id": "topic-institution-summary-v1-holds-topics-only",
+      "text": "The index topic-institution-summary-v1 holds topic-summary-v1 texts only. SemanticSummary has no institution field, so no institution summary is rendered and the institutionIds metadata list is always empty."
+    }
+  ]
+}

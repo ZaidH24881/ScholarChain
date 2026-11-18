@@ -18,6 +18,12 @@ import scholarchain.core.*
 //   evidence pointer       -> coauthorEdgeId (String, the CoauthorEdge record ID; the record is in
 //                             the DynamoDB coauthor-edges table, key edgeId)
 // The templates return the prompt names as column aliases, so callers never see the export names.
+//
+// Run scope (Phase 8, work order 02): every template takes the parameter `$runId` and requires
+// `runId = $runId` on every node and every relationship it matches, so elements that an earlier
+// run loaded and the active run no longer has are never returned. The run comes only from a
+// [[RunScope]] (the `neptune` active-run pointer); it is validated as a core run ID and travels in
+// `parameters` like every other input, never in the query text.
 // ---------------------------------------------------------------------------------------------
 
 /** The allowlisted read templates. */
@@ -81,21 +87,36 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
       })
     )
 
-  def researcherById(id: String): Either[String, CypherQuery] =
-    researcher(id).map(r =>
-      build(
-        CypherTemplate.ResearcherById,
-        """MATCH (r:Researcher {`~id`: $researcherId})
-          |RETURN id(r) AS researcherId, r.name AS name, r.normalizedName AS normalizedName,
-          |  r.mentionCount AS mentionCount
-          |LIMIT 1""".stripMargin,
-        "researcherId" -> r
-      )
+  /** The validated run of a `neptune` scope; a missing or foreign scope is refused. */
+  private def run(scope: RunScope): Either[String, String] =
+    Option(scope)
+      .toRight("a run scope is required")
+      .flatMap(_.runFor(RunTarget.Neptune).left.map(_.message))
+      .flatMap(RunId.validate)
+
+  def researcherById(scope: RunScope, id: String): Either[String, CypherQuery] =
+    for
+      run <- run(scope)
+      r   <- researcher(id)
+    yield build(
+      CypherTemplate.ResearcherById,
+      """MATCH (r:Researcher {`~id`: $researcherId})
+        |WHERE r.runId = $runId
+        |RETURN id(r) AS researcherId, r.name AS name, r.normalizedName AS normalizedName,
+        |  r.mentionCount AS mentionCount
+        |LIMIT 1""".stripMargin,
+      "researcherId" -> r,
+      "runId"        -> run
     )
 
   /** Name resolution on the exported `normalizedName` (exact match; rulings-01 item 2). */
-  def researchersByName(normalizedName: String, n: Int): Either[String, CypherQuery] =
+  def researchersByName(
+      scope: RunScope,
+      normalizedName: String,
+      n: Int
+  ): Either[String, CypherQuery] =
     for
+      run  <- run(scope)
       name <- Option(normalizedName)
         .filter(s => s.trim.nonEmpty && s.length <= MaxNameChars)
         .toRight(s"normalized name must be non-blank and at most $MaxNameChars characters")
@@ -103,24 +124,32 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
     yield build(
       CypherTemplate.ResearchersByName,
       """MATCH (r:Researcher)
-        |WHERE r.normalizedName = $normalizedName
+        |WHERE r.normalizedName = $normalizedName AND r.runId = $runId
         |RETURN id(r) AS researcherId, r.name AS name, r.normalizedName AS normalizedName,
         |  r.mentionCount AS mentionCount
         |ORDER BY mentionCount DESC, researcherId ASC
         |LIMIT $limit""".stripMargin,
       "normalizedName" -> name,
+      "runId"          -> run,
       "limit"          -> l
     )
 
-  def coauthorsInWindow(id: String, w: YearWindow, n: Int): Either[String, CypherQuery] =
+  def coauthorsInWindow(
+      scope: RunScope,
+      id: String,
+      w: YearWindow,
+      n: Int
+  ): Either[String, CypherQuery] =
     for
-      r  <- researcher(id)
-      ww <- window(w)
-      l  <- limit(n)
+      run <- run(scope)
+      r   <- researcher(id)
+      ww  <- window(w)
+      l   <- limit(n)
     yield build(
       CypherTemplate.CoauthorsInWindow,
       """MATCH (r:Researcher {`~id`: $researcherId})-[e:COAUTHORED_WITH]-(c:Researcher)
-        |WHERE e.startYear = $windowStartYear AND e.endYear = $windowEndYear
+        |WHERE r.runId = $runId AND e.runId = $runId AND c.runId = $runId
+        |  AND e.startYear = $windowStartYear AND e.endYear = $windowEndYear
         |RETURN id(c) AS researcherId, c.name AS name, id(e) AS graphEdgeId, e.window AS windowName,
         |  e.startYear AS windowStartYear, e.endYear AS windowEndYear,
         |  e.jointPublicationCount AS jointPublicationCount, e.weight AS weight,
@@ -129,20 +158,28 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
         |ORDER BY weight DESC, jointPublicationCount DESC, researcherId ASC
         |LIMIT $limit""".stripMargin,
       "researcherId"    -> r,
+      "runId"           -> run,
       "windowStartYear" -> ww.startYear,
       "windowEndYear"   -> ww.endYear,
       "limit"           -> l
     )
 
   /** The coauthor edge of a pair in a window, with its evidence pointer (at most 2 rows read). */
-  def coauthorEdgeOfPair(a: String, b: String, w: YearWindow): Either[String, CypherQuery] =
+  def coauthorEdgeOfPair(
+      scope: RunScope,
+      a: String,
+      b: String,
+      w: YearWindow
+  ): Either[String, CypherQuery] =
     for
-      p  <- ResearcherPair.of(Option(a).getOrElse(""), Option(b).getOrElse(""))
-      ww <- window(w)
+      run <- run(scope)
+      p   <- ResearcherPair.of(Option(a).getOrElse(""), Option(b).getOrElse(""))
+      ww  <- window(w)
     yield build(
       CypherTemplate.CoauthorEdgeOfPair,
       """MATCH (a:Researcher {`~id`: $researcherA})-[e:COAUTHORED_WITH]-(b:Researcher {`~id`: $researcherB})
-        |WHERE e.startYear = $windowStartYear AND e.endYear = $windowEndYear
+        |WHERE a.runId = $runId AND e.runId = $runId AND b.runId = $runId
+        |  AND e.startYear = $windowStartYear AND e.endYear = $windowEndYear
         |RETURN id(b) AS researcherId, b.name AS name, id(e) AS graphEdgeId, e.window AS windowName,
         |  e.startYear AS windowStartYear, e.endYear AS windowEndYear,
         |  e.jointPublicationCount AS jointPublicationCount, e.weight AS weight,
@@ -151,24 +188,33 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
         |LIMIT $limit""".stripMargin,
       "researcherA"     -> p.a,
       "researcherB"     -> p.b,
+      "runId"           -> run,
       "windowStartYear" -> ww.startYear,
       "windowEndYear"   -> ww.endYear,
       "limit"           -> 2
     )
 
-  def worksOfResearcher(id: String, w: YearWindow, n: Int): Either[String, CypherQuery] =
+  def worksOfResearcher(
+      scope: RunScope,
+      id: String,
+      w: YearWindow,
+      n: Int
+  ): Either[String, CypherQuery] =
     for
-      r  <- researcher(id)
-      ww <- window(w)
-      l  <- limit(n)
+      run <- run(scope)
+      r   <- researcher(id)
+      ww  <- window(w)
+      l   <- limit(n)
     yield build(
       CypherTemplate.WorksOfResearcher,
-      """MATCH (r:Researcher {`~id`: $researcherId})-[:AUTHORED]-(w:Work)
-        |WHERE w.year >= $windowStartYear AND w.year <= $windowEndYear
+      """MATCH (r:Researcher {`~id`: $researcherId})-[au:AUTHORED]-(w:Work)
+        |WHERE r.runId = $runId AND au.runId = $runId AND w.runId = $runId
+        |  AND w.year >= $windowStartYear AND w.year <= $windowEndYear
         |RETURN id(w) AS workId, w.name AS title, w.year AS year, w.doi AS doi
         |ORDER BY year DESC, workId ASC
         |LIMIT $limit""".stripMargin,
       "researcherId"    -> r,
+      "runId"           -> run,
       "windowStartYear" -> ww.startYear,
       "windowEndYear"   -> ww.endYear,
       "limit"           -> l
@@ -176,11 +222,12 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
 
   /**
    * A shortest path of at most `depth` hops in one window: every hop's edge has the window's
-   * bounds. The precomputed `path-results` table (DynamoDB) answers configured benchmark pairs;
-   * this template is the bounded fallback for other pairs, limited by depth, `limit`, and the query
-   * timeout.
+   * bounds, and every node and edge of the path belongs to the active run. The precomputed
+   * `path-results` table (DynamoDB) answers configured benchmark pairs; this template is the
+   * bounded fallback for other pairs, limited by depth, `limit`, and the query timeout.
    */
   def boundedPath(
+      scope: RunScope,
       a: String,
       b: String,
       w: YearWindow,
@@ -188,11 +235,12 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
       n: Int
   ): Either[String, CypherQuery] =
     for
-      s  <- researcher(a)
-      t  <- researcher(b)
-      _  <- Either.cond(s != t, (), "a path needs two different researchers")
-      ww <- window(w)
-      d  <- Either.cond(
+      run <- run(scope)
+      s   <- researcher(a)
+      t   <- researcher(b)
+      _   <- Either.cond(s != t, (), "a path needs two different researchers")
+      ww  <- window(w)
+      d   <- Either.cond(
         depth >= 1 && depth <= maxPathDepth,
         depth,
         s"depth must be in [1, $maxPathDepth], was $depth"
@@ -201,13 +249,16 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
     yield build(
       CypherTemplate.BoundedPath,
       s"""MATCH p = (a:Researcher {`~id`: $$sourceId})-[es:COAUTHORED_WITH*1..$d]-(b:Researcher {`~id`: $$targetId})
-         |WHERE ALL(e IN relationships(p) WHERE e.startYear = $$windowStartYear AND e.endYear = $$windowEndYear)
+         |WHERE ALL(e IN relationships(p) WHERE e.runId = $$runId
+         |    AND e.startYear = $$windowStartYear AND e.endYear = $$windowEndYear)
+         |  AND ALL(n IN nodes(p) WHERE n.runId = $$runId)
          |RETURN [n IN nodes(p) | id(n)] AS researcherIds,
          |  [e IN relationships(p) | e.coauthorEdgeId] AS coauthorEdgeIds, length(p) AS pathLength
          |ORDER BY pathLength ASC
          |LIMIT $$limit""".stripMargin,
       "sourceId"        -> s,
       "targetId"        -> t,
+      "runId"           -> run,
       "windowStartYear" -> ww.startYear,
       "windowEndYear"   -> ww.endYear,
       "limit"           -> l
@@ -261,12 +312,24 @@ final case class GraphPath(
  * Typed runtime graph reads. This is the only Neptune surface the runtime gets: the allowlisted
  * read templates, under the [[Retrier]], with results decoded strictly (a row that does not decode
  * fails the call, because a deterministic graph fact must never be guessed).
+ *
+ * Every call first resolves the `neptune` active-run pointer ([[ActiveRunPointers.scope]], one
+ * `GetItem`); with no pointer it fails closed with `StorageError.NoActiveRun` and sends no query.
  */
-final class GraphReader(port: OpenCypherPort, queries: CypherQueries, retrier: Retrier):
+final class GraphReader(
+    port: OpenCypherPort,
+    queries: CypherQueries,
+    pointers: ActiveRunPointers,
+    retrier: Retrier
+):
 
-  private def run[A](q: Either[String, CypherQuery], decode: ujson.Obj => Either[String, A]) =
+  private def run[A](
+      q: RunScope => Either[String, CypherQuery],
+      decode: ujson.Obj => Either[String, A]
+  ) =
     for
-      query <- q.left.map(StorageError.Invalid(_))
+      scope <- pointers.scope(RunTarget.Neptune)
+      query <- q(scope).left.map(StorageError.Invalid(_))
       rows  <- retrier.run(port.execute(query))
       out   <- rows.foldLeft[Either[StorageError, Vector[A]]](Right(Vector.empty))((acc, r) =>
         acc.flatMap(v =>
@@ -276,13 +339,13 @@ final class GraphReader(port: OpenCypherPort, queries: CypherQueries, retrier: R
     yield out
 
   def researcher(id: String): Either[StorageError, Option[ResearcherNode]] =
-    run(queries.researcherById(id), GraphRows.researcher).map(_.headOption)
+    run(queries.researcherById(_, id), GraphRows.researcher).map(_.headOption)
 
   def researchersByName(name: String, limit: Int): Either[StorageError, Vector[ResearcherNode]] =
-    run(queries.researchersByName(name, limit), GraphRows.researcher)
+    run(queries.researchersByName(_, name, limit), GraphRows.researcher)
 
   def coauthors(id: String, w: YearWindow, limit: Int): Either[StorageError, Vector[CoauthorLink]] =
-    run(queries.coauthorsInWindow(id, w, limit), GraphRows.link)
+    run(queries.coauthorsInWindow(_, id, w, limit), GraphRows.link)
 
   /** The edge of a pair, or `None`; two edges for one pair and window is an invariant failure. */
   def coauthorEdge(
@@ -290,7 +353,7 @@ final class GraphReader(port: OpenCypherPort, queries: CypherQueries, retrier: R
       b: String,
       w: YearWindow
   ): Either[StorageError, Option[CoauthorLink]] =
-    run(queries.coauthorEdgeOfPair(a, b, w), GraphRows.link).flatMap {
+    run(queries.coauthorEdgeOfPair(_, a, b, w), GraphRows.link).flatMap {
       case Vector()  => Right(None)
       case Vector(e) => Right(Some(e))
       case more      =>
@@ -298,7 +361,7 @@ final class GraphReader(port: OpenCypherPort, queries: CypherQueries, retrier: R
     }
 
   def works(id: String, w: YearWindow, limit: Int): Either[StorageError, Vector[WorkNode]] =
-    run(queries.worksOfResearcher(id, w, limit), GraphRows.work)
+    run(queries.worksOfResearcher(_, id, w, limit), GraphRows.work)
 
   def boundedPath(
       a: String,
@@ -306,7 +369,7 @@ final class GraphReader(port: OpenCypherPort, queries: CypherQueries, retrier: R
       w: YearWindow,
       depth: Int
   ): Either[StorageError, Option[GraphPath]] =
-    run(queries.boundedPath(a, b, w, depth, 1), GraphRows.path).map(_.headOption)
+    run(queries.boundedPath(_, a, b, w, depth, 1), GraphRows.path).map(_.headOption)
 
 /** Strict decoders of the template result rows. */
 object GraphRows:

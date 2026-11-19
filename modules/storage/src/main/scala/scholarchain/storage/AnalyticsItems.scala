@@ -106,6 +106,8 @@ final case class PreparedItem(
  *     BOOL; an absent optional value is left out (never stored as NULL, so a key or filter never
  *     sees a placeholder);
  *   - the derived window attributes `windowKey` (S), `windowStartYear` (N), `windowEndYear` (N);
+ *   - for `researcher-metrics` and `researcher-bridges` items, the rank attributes
+ *     `rank<Attribute>` (S) of [[RankIndexes]] (Phase 9), the sort keys of the ranking indexes;
  *   - [[ItemAttributes]]: `recordJson`, `recordHash`, `recordRunId`, `loadRunId`, `loadManifestId`,
  *     `itemFormat`.
  *
@@ -121,6 +123,10 @@ final class AnalyticsCodec[A <: Product](val kind: RecordKind)(using
   require(
     attributes.forall(a => !ItemAttributes.Reserved.contains(a.name)),
     s"a loadable attribute of ${kind.family} collides with a reserved item attribute"
+  )
+  require(
+    attributes.forall(a => !RankIndexes.attributeNames.contains(a.name)),
+    s"a loadable attribute of ${kind.family} collides with a rank attribute"
   )
 
   def decode(line: String): Either[String, A] = Json.decode[A](line)
@@ -225,9 +231,13 @@ final class AnalyticsCodec[A <: Product](val kind: RecordKind)(using
             )
           )
         case _ => Right(())
+      rank <- RankIndexes
+        .attributes(kind, attrs)
+        .left
+        .map(msg => (RejectReason.UnloadableAttribute, msg))
       json = Json.encode(a)
       hash = StableHash.contentHash(json)
-      item = attrs ++ Map(
+      item = attrs ++ rank ++ Map(
         ItemAttributes.RecordJson     -> AttrValue.S(json),
         ItemAttributes.RecordHash     -> AttrValue.S(hash),
         ItemAttributes.RecordRunId    -> AttrValue.S(runIdOf(a)),

@@ -107,12 +107,16 @@ enum QueryOperation(val wire: String) extends WireEnum:
 object QueryOperation extends WireEnumCompanion[QueryOperation]("QueryOperation"):
   def all: Seq[QueryOperation] = values.toSeq
 
-/** Outcome of claim verification against an evidence bundle. */
+/**
+ * Outcome of claim verification against an evidence bundle: exactly the four results of the spec's
+ * ClaimVerificationAgent. Introduced with `answer-claim-v2`; the v1 values `UNCERTAIN` and
+ * `REMOVED` no longer exist.
+ */
 enum VerificationStatus(val wire: String) extends WireEnum:
-  case Verified    extends VerificationStatus("VERIFIED")
-  case Uncertain   extends VerificationStatus("UNCERTAIN")
-  case Unsupported extends VerificationStatus("UNSUPPORTED")
-  case Removed     extends VerificationStatus("REMOVED")
+  case Verified           extends VerificationStatus("VERIFIED")
+  case PartiallySupported extends VerificationStatus("PARTIALLY_SUPPORTED")
+  case Unsupported        extends VerificationStatus("UNSUPPORTED")
+  case Conflicting        extends VerificationStatus("CONFLICTING")
 
 object VerificationStatus extends WireEnumCompanion[VerificationStatus]("VerificationStatus"):
   def all: Seq[VerificationStatus] = values.toSeq

@@ -63,6 +63,22 @@ enum StorageError:
    */
   case EmbeddingModelMismatch(what: String, expected: String, found: String)
 
+  /**
+   * A ranking read was asked for a metric that has no order (`COMPONENT`, `COMMUNITY`: identifiers,
+   * not values) or that another read ranks (Phase 9, work order 03). Final.
+   */
+  case NotRankable(metric: String, detail: String)
+
+  /**
+   * The entity-resolution decision output offered to the runtime is not the one the Spark run
+   * consumed (its run manifest names other inputs, or the files changed since). Final: identity
+   * evidence of another ER output would not match the graph.
+   */
+  case ErOutputMismatch(detail: String)
+
+  /** The runtime has no source for `what` (an input was not loaded or does not exist). Final. */
+  case Unavailable(what: String, detail: String)
+
   def retryable: Boolean = this match
     case _: Throttled | _: ServerError | _: Timeout | _: TransientConflict | _: Unprocessed => true
     case _                                                                                  => false
@@ -86,6 +102,9 @@ enum StorageError:
     case NoActiveRun(t)                  => s"no active run for $t; run-scoped reads fail closed"
     case EmbeddingModelMismatch(w, e, f) =>
       s"$w was embedded by $f, not by the configured $e; vector reads fail closed"
+    case NotRankable(m, d)   => s"metric $m is not rankable: $d"
+    case ErOutputMismatch(d) => s"the entity-resolution output does not match the Spark run: $d"
+    case Unavailable(w, d)   => s"$w is unavailable: $d"
 
 /**
  * Error classification per service, from `docs/agent-runs/phase-07/service-limits.md` and the work

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain/query-plan-output-v1",
+  "title": "QueryPlannerAgent output",
+  "description": "The model output of prompt query-planner-v1. Validated first against this schema, then against the operation allowlist and slot rules (scholarchain.rag.runtime.PlanRules), then against the core QueryPlan validator. It never carries query text or identifiers: names are resolved by ResearcherResolverAgent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "decision",
+    "operation",
+    "researcherNames",
+    "windowName",
+    "compareWindowName",
+    "topics",
+    "venues",
+    "institutions",
+    "rankingMetric",
+    "parameters",
+    "unsupportedReason"
+  ],
+  "properties": {
+    "decision": { "enum": ["PLAN", "UNSUPPORTED"] },
+    "operation": {
+      "enum": [
+        "RANK_RESEARCHERS",
+        "RESEARCHER_PROFILE",
+        "DIRECT_COLLABORATION",
+        "SHORTEST_PATH",
+        "COMPONENT_LOOKUP",
+        "COMMUNITY_ANALYSIS",
+        "BRIDGE_ANALYSIS",
+        "CORENESS_LOOKUP",
+        "TEAM_SIZE_ANALYSIS",
+        "TEMPORAL_TREND",
+        "NEIGHBORS",
+        "SEMANTIC_CONTEXT",
+        null
+      ]
+    },
+    "researcherNames": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "windowName": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "compareWindowName": { "type": ["string", "null"], "minLength": 1, "maxLength": 64 },
+    "topics": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "venues": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "institutions": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
+    "rankingMetric": {
+      "enum": [
+        "PUBLICATION_COUNT",
+        "DISTINCT_COAUTHOR_COUNT",
+        "TOTAL_COAUTHOR_OCCURRENCES",
+        "AVERAGE_COAUTHORS_PER_PAPER",
+        "MAXIMUM_COAUTHORS_ON_ONE_PAPER",
+        "WEIGHTED_DEGREE",
+        "BRIDGE_SCORE",
+        "CORENESS",
+        null
+      ]
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "pathDepth"],
+      "properties": {
+        "limit": { "type": ["integer", "null"], "minimum": 1, "maximum": 100 },
+        "pathDepth": { "type": ["integer", "null"], "minimum": 1, "maximum": 10 }
+      }
+    },
+    "unsupportedReason": { "type": ["string", "null"], "minLength": 1, "maxLength": 300 }
+  }
+}

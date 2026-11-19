@@ -76,6 +76,39 @@ class SerializationSuite extends munit.FunSuite:
     allWire.foreach(w => assert(w.matches("^[A-Z][A-Z0-9_]*$"), w))
   }
 
+  test("VerificationStatus has exactly the spec's four wire values") {
+    assertEquals(
+      VerificationStatus.all.map(_.wire),
+      Seq("VERIFIED", "PARTIALLY_SUPPORTED", "UNSUPPORTED", "CONFLICTING")
+    )
+    assertEquals(
+      Json.decode[VerificationStatus]("\"PARTIALLY_SUPPORTED\""),
+      Right(VerificationStatus.PartiallySupported)
+    )
+    assertEquals(
+      Json.decode[VerificationStatus]("\"CONFLICTING\""),
+      Right(VerificationStatus.Conflicting)
+    )
+    for old <- Seq("UNCERTAIN", "REMOVED") do
+      val result = Json.decode[VerificationStatus](s"\"$old\"")
+      assert(result.left.exists(_.contains(s"unknown VerificationStatus value '$old'")), result)
+      val inClaim = Json.encode(Claim).replace("\"VERIFIED\"", s"\"$old\"")
+      assert(inClaim.contains(old), inClaim)
+      assert(Json.decode[AnswerClaim](inClaim).left.exists(_.contains(old)))
+  }
+
+  test("a v1 answer claim or response fails decoding as an unsupported schema version") {
+    val claimV1 = Json.encode(Claim).replace("answer-claim-v2", "answer-claim-v1")
+    val claim   = Json.decode[AnswerClaim](claimV1)
+    assert(claim.left.exists(_.contains("unsupported schemaVersion")), claim)
+    val responseV1 = Json.encode(Response).replace("answer-response-v2", "answer-response-v1")
+    val response   = Json.decode[AnswerResponse](responseV1)
+    assert(response.left.exists(_.contains("unsupported schemaVersion")), response)
+    val nestedV1 = Json.encode(Response).replace("answer-claim-v2", "answer-claim-v1")
+    val nested   = Json.decode[AnswerResponse](nestedV1)
+    assert(nested.left.exists(_.contains("answer-claim-v1")), nested)
+  }
+
   test("an unknown enum string fails decoding with a clear error") {
     val result = Json.decode[MatchOutcome]("\"accepted\"")
     assert(result.left.exists(_.contains("unknown MatchOutcome value 'accepted'")), result)

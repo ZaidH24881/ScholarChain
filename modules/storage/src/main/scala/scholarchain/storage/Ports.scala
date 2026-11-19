@@ -42,8 +42,42 @@ final case class BatchGetResult(items: Vector[Item], unprocessedKeys: Vector[Ite
 /** One query page; `lastEvaluatedKey` continues the query (D1: at most 1 MB per call). */
 final case class QueryPage(items: Vector[Item], lastEvaluatedKey: Option[Item])
 
+/**
+ * A global secondary index of a table (Phase 9, work order 03): its name, key attributes, and the
+ * non-key attributes it projects (`ProjectionType INCLUDE`; the table keys and the index keys are
+ * always projected). An item that lacks either index key attribute is not in the index (a sparse
+ * index), as in DynamoDB.
+ */
+final case class SecondaryIndex(
+    indexName: String,
+    partitionKey: (String, KeyType),
+    sortKey: (String, KeyType),
+    projected: Vector[String]
+):
+  def keyNames: Vector[String] = Vector(partitionKey._1, sortKey._1)
+
+/**
+ * One `Query` of a secondary index, in the shape DynamoDB takes it: `IndexName`,
+ * `KeyConditionExpression #pk = :pk`, `ScanIndexForward`, `Limit`, and `ExclusiveStartKey` (the
+ * `LastEvaluatedKey` of the previous page: table keys plus index keys). A secondary index read is
+ * eventually consistent (DynamoDB has no strongly consistent read on a global secondary index).
+ */
+final case class IndexQuery(
+    indexName: String,
+    partition: (String, AttrValue),
+    scanIndexForward: Boolean,
+    limit: Int,
+    exclusiveStartKey: Option[Item]
+)
+
 /** A DynamoDB-like key-value table store. */
 trait KeyValueStore:
+  /**
+   * One page of an index query: the projected attributes of at most `q.limit` items with the index
+   * partition key, in index sort key order (descending when `scanIndexForward` is false).
+   */
+  def queryIndex(table: String, q: IndexQuery): Either[StorageError, QueryPage]
+
   /** Put the whole item, when `condition` holds for the stored item (else `ConditionFailed`). */
   def put(table: String, item: Item, condition: Option[Condition]): Either[StorageError, Unit]
 

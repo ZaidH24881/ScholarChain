@@ -30,6 +30,7 @@ class ActiveRunSuite extends munit.FunSuite:
         limit: Int,
         consistent: Boolean
     ) = inner.query(table, partition, start, limit, consistent)
+    def queryIndex(table: String, q: IndexQuery) = inner.queryIndex(table, q)
 
   private final class Env:
     val time     = FakeTime(0)

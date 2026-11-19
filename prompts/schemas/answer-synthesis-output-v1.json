@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain/answer-synthesis-output-v1",
+  "title": "AnswerSynthesisAgent output",
+  "description": "The model output of prompt answer-synthesis-v1: typed claims with cited evidence IDs and the structured values each claim asserts, so ClaimVerificationAgent compares typed values, not only prose. There is no free answer field and no reasoning field: the final answer text is composed from the verified claims.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["claims", "missingEvidence"],
+  "properties": {
+    "claims": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claimId", "kind", "text", "evidenceIds", "values"],
+        "properties": {
+          "claimId": { "type": "string", "pattern": "^c[0-9]{1,3}$" },
+          "kind": {
+            "enum": [
+              "IDENTITY",
+              "METRIC_VALUE",
+              "TEAM_SIZE",
+              "PATH_HOP",
+              "COMMUNITY",
+              "BRIDGE",
+              "TIME_WINDOW",
+              "PUBLICATION",
+              "COMPARISON",
+              "SEMANTIC_DESCRIPTION",
+              "MISSING_EVIDENCE"
+            ]
+          },
+          "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+          "evidenceIds": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "researcherIds": {
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+              },
+              "windowName": { "type": ["string", "null"], "minLength": 1, "maxLength": 64 },
+              "quantities": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["field", "value"],
+                  "properties": {
+                    "field": {
+                      "enum": [
+                        "PUBLICATION_COUNT",
+                        "DISTINCT_COAUTHOR_COUNT",
+                        "TOTAL_COAUTHOR_OCCURRENCES",
+                        "AVERAGE_COAUTHORS_PER_PAPER",
+                        "MAXIMUM_COAUTHORS_ON_ONE_PAPER",
+                        "WEIGHTED_DEGREE",
+                        "CORENESS",
+                        "BRIDGE_SCORE",
+                        "WEIGHTED_BRIDGE_SCORE",
+                        "DEGREE",
+                        "CROSS_COMMUNITY_DEGREE",
+                        "DISTINCT_NEIGHBOUR_COMMUNITIES",
+                        "COMPONENT_SIZE",
+                        "COMMUNITY_SIZE",
+                        "JOINT_PUBLICATION_COUNT",
+                        "EDGE_WEIGHT",
+                        "FIRST_COLLABORATION_YEAR",
+                        "LAST_COLLABORATION_YEAR",
+                        "PATH_LENGTH",
+                        "RANK",
+                        "MENTION_COUNT",
+                        "LINKS_INTO_COMMUNITY"
+                      ]
+                    },
+                    "researcherId": { "type": ["string", "null"], "maxLength": 128 },
+                    "otherResearcherId": { "type": ["string", "null"], "maxLength": 128 },
+                    "windowName": { "type": ["string", "null"], "maxLength": 64 },
+                    "isChange": { "type": "boolean" },
+                    "value": { "type": "number" }
+                  }
+                }
+              },
+              "works": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["workId"],
+                  "properties": {
+                    "workId": { "type": "string", "minLength": 1, "maxLength": 256 },
+                    "title": { "type": ["string", "null"], "maxLength": 1000 }
+                  }
+                }
+              },
+              "path": {
+                "type": ["array", "null"],
+                "maxItems": 11,
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+              },
+              "communityId": { "type": ["string", "null"], "maxLength": 200 },
+              "componentId": { "type": ["string", "null"], "maxLength": 200 }
+            }
+          },
+          "uncertainty": { "type": ["string", "null"], "maxLength": 300 }
+        }
+      }
+    },
+    "missingEvidence": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+Standing instructions for Phase 9:
+
+Same process rules as Phases 6–8 (read-only tools for reading, narrow sbt for agents, the orchestrator runs the full check, one sbt at a time, no process tools, stop on refusal without retry). This Mac has 8 GB RAM: no parallel JVMs. Full check limit 480 s.
+LLM use: only QueryPlannerAgent (typed QueryPlan, validated against the operation allowlist) and AnswerSynthesisAgent use an LLM, through the existing configurable Anthropic/Bedrock client with claude-haiku-5-5 (prices from docs/agent-runs/phase-05). ClaimVerificationAgent is deterministic code that checks every claim against the EvidenceBundle; no LLM verifies numbers. Bounded retries for malformed output; hard call limits and a dry-run cost estimate.
+No AWS account yet: runtime agents run against local stand-ins built from the real Phase 6 Spark exports and the Phase 8 local vector store (an in-memory graph executing the same parameterized Neptune query templates, fake DynamoDB, the local vector index). Real Neptune and S3 Vectors are exercised in Phases 14–15.
+Benchmark: 20–30 questions with expected answers derived from the Spark outputs, covering every allowed operation, at least two ambiguous names that must return candidates or abstain, a path query, a temporal comparison, a bridge query, and prompt-injection cases in both user text and retrieved text. Score deterministic retrieval and semantic retrieval separately, as the gate requires.
+Keys: ANTHROPIC_API_KEY and VOYAGE_API_KEY reach the process only through my own shell; no agent reads them. I run the benchmark myself in my terminal, as in Phases 5 and 8. Report the cost per run.
+Scope: one code-review round; afterwards only true majors get a repair. Do not commit.

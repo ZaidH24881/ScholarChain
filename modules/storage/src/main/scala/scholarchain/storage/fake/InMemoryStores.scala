@@ -104,7 +104,8 @@ final class InMemoryObjectStore(buckets: Set[String]) extends ObjectStore with O
  */
 final class InMemoryKeyValueStore(
     schemas: Map[String, KeySchema],
-    queryPageBytes: Long = ServiceLimits.DynamoDbQueryPageBytes
+    queryPageBytes: Long = ServiceLimits.DynamoDbQueryPageBytes,
+    indexes: Map[String, Vector[SecondaryIndex]] = Map.empty
 ) extends KeyValueStore
     with ItemCleanup:
   val faults                  = Faults()
@@ -295,6 +296,70 @@ final class InMemoryKeyValueStore(
             }
             val taken = if page.isEmpty && rest.nonEmpty then rest.take(1) else page
             Right(QueryPage(taken, Option.when(rest.size > taken.size)(s.keyOf(taken.last))))
+        }
+      }
+    }
+
+  /**
+   * Index query with the DynamoDB semantics the readers rely on: an unknown index or a partition
+   * attribute other than the index partition key is a validation error; only items holding both
+   * index keys (of the declared types) are in the index; items are ordered by the index sort key
+   * (then by table key, so equal sort keys still page deterministically), reversed when
+   * `scanIndexForward` is false; a page returns the projected attributes (table keys, index keys,
+   * `projected`) of at most `limit` items within the page byte bound, and `LastEvaluatedKey` holds
+   * the table and index keys of its last item.
+   */
+  def queryIndex(table: String, q: IndexQuery): Either[StorageError, QueryPage] =
+    synchronized {
+      faults.next("queryIndex").toLeft(()).flatMap { _ =>
+        def invalid(msg: String) =
+          Left(StorageError.ValidationFailed(Service.DynamoDb, "Validation", msg))
+        schemaOf(table).flatMap { s =>
+          indexes.getOrElse(table, Vector.empty).find(_.indexName == q.indexName) match
+            case None =>
+              invalid(s"The table does not have the specified index: ${q.indexName}")
+            case Some(ix) if q.partition._1 != ix.partitionKey._1 =>
+              invalid(s"${q.partition._1} is not the partition key of index ${ix.indexName}")
+            case Some(_) if q.limit < 1 => invalid("limit must be >= 1")
+            case Some(ix)               =>
+              def typed(v: Option[AttrValue], t: KeyType): Boolean = (v, t) match
+                case (Some(_: AttrValue.S), KeyType.S) => true
+                case (Some(_: AttrValue.N), KeyType.N) => true
+                case _                                 => false
+              val (sk, skType) = ix.sortKey
+              val keyed        = (i: Item) => (s.keyOf(i) ++ ix.keyNames.map(n => n -> i(n))).toMap
+              val ordering: Ordering[Item] = (a, b) =>
+                val c = AttrOrder.compare(a(sk), b(sk))
+                if c != 0 then c
+                else
+                  s.keyNames.iterator
+                    .map(n => AttrOrder.compare(a(n), b(n)))
+                    .find(_ != 0)
+                    .getOrElse(0)
+              val asc = data(table).values
+                .filter(i =>
+                  i.get(q.partition._1).contains(q.partition._2) &&
+                    typed(i.get(ix.partitionKey._1), ix.partitionKey._2) &&
+                    typed(i.get(sk), skType)
+                )
+                .toVector
+                .sorted(using ordering)
+              val all   = if q.scanIndexForward then asc else asc.reverse
+              val start = q.exclusiveStartKey.fold(0)(k => all.indexWhere(i => keyed(i) == k) + 1)
+              val rest  = all.drop(start)
+              var bytes = 0L
+              val page  = rest.take(q.limit).takeWhile { i =>
+                bytes += ItemSize.of(i)
+                bytes <= queryPageBytes
+              }
+              val taken = if page.isEmpty && rest.nonEmpty then rest.take(1) else page
+              val keep  = (s.keyNames ++ ix.keyNames ++ ix.projected).toSet
+              Right(
+                QueryPage(
+                  taken.map(_.view.filterKeys(keep).toMap),
+                  Option.when(rest.size > taken.size)(keyed(taken.last))
+                )
+              )
         }
       }
     }

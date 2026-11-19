@@ -25,9 +25,14 @@ enum RecordKind(val current: String, val supported: Set[String]):
   case EvidenceItem      extends RecordKind("evidence-v1", Set("evidence-v1"))
   case EvidenceBundle    extends RecordKind("evidence-bundle-v1", Set("evidence-bundle-v1"))
   case QueryPlan         extends RecordKind("query-plan-v1", Set("query-plan-v1"))
-  case AnswerClaim       extends RecordKind("answer-claim-v1", Set("answer-claim-v1"))
-  case AnswerResponse    extends RecordKind("answer-response-v1", Set("answer-response-v1"))
-  case RunManifest       extends RecordKind("run-manifest-v1", Set("run-manifest-v1"))
+  // Phase 9 (work order 01): v2 replaces the VerificationStatus values with the spec's VERIFIED,
+  // PARTIALLY_SUPPORTED, UNSUPPORTED, and CONFLICTING, and requires every non-VERIFIED claim to
+  // state its uncertainty. AnswerResponse embeds AnswerClaim, so it moves to v2 as well. v1 was
+  // never persisted or consumed, and its UNCERTAIN and REMOVED values have no v2 meaning, so v1 is
+  // no longer supported.
+  case AnswerClaim    extends RecordKind("answer-claim-v2", Set("answer-claim-v2"))
+  case AnswerResponse extends RecordKind("answer-response-v2", Set("answer-response-v2"))
+  case RunManifest    extends RecordKind("run-manifest-v1", Set("run-manifest-v1"))
   // Phase 4 additions: mention-level and pipeline records of the Hadoop stage, which runs before
   // entity resolution.
   case MentionTeam extends RecordKind("mention-team-v1", Set("mention-team-v1"))

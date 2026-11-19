@@ -634,9 +634,9 @@ object Validator:
         "a VERIFIED claim must cite at least one evidence ID"
       ) ++
       consistent(
-        c.verificationStatus != VerificationStatus.Uncertain || c.uncertainty.nonEmpty,
+        c.verificationStatus == VerificationStatus.Verified || c.uncertainty.nonEmpty,
         at(p, "uncertainty"),
-        "an UNCERTAIN claim must state its uncertainty"
+        "a PARTIALLY_SUPPORTED, UNSUPPORTED, or CONFLICTING claim must state its uncertainty"
       ) ++
       nonBlankOpt(at(p, "uncertainty"), c.uncertainty)
 

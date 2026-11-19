@@ -462,6 +462,39 @@ final class AnalyticsReader(
       partition: (String, AttrValue),
       limit: Int
   ): Either[StorageError, Vector[A]] =
+    val page: Page = (t, start) => store.query(t, partition, start, limit, consistent = true)
+    paged(codec, logicalTable, limit, page).map(_._2.map(_._2))
+
+  /**
+   * At most `limit` items of the active run from the secondary index `indexName` of `logicalTable`
+   * with index partition key `partition`, in index order (descending when `descending`), each with
+   * the item as the index returned it (its projected attributes) and its decoded record. The same
+   * active-run filter and page bound as [[query]] apply: stale items are read and dropped, and a
+   * query that reaches `maxQueryPages` pages without `limit` items of the run fails. Returns the
+   * active run as well.
+   */
+  def queryIndex[A <: Product](
+      codec: AnalyticsCodec[A],
+      logicalTable: String,
+      indexName: String,
+      partition: (String, AttrValue),
+      descending: Boolean,
+      limit: Int
+  ): Either[StorageError, (String, Vector[(Item, A)])] =
+    val page: Page = (t, start) =>
+      store.queryIndex(t, IndexQuery(indexName, partition, !descending, limit, start))
+    paged(codec, logicalTable, limit, page)
+
+  /** One page read of a physical table, from an optional start key. */
+  private type Page = (String, Option[Item]) => Either[StorageError, QueryPage]
+
+  /** The paging loop of [[query]] and [[queryIndex]]: run filter, page bound, strict decoding. */
+  private def paged[A <: Product](
+      codec: AnalyticsCodec[A],
+      logicalTable: String,
+      limit: Int,
+      page: Page
+  ): Either[StorageError, (String, Vector[(Item, A)])] =
     @scala.annotation.tailrec
     def go(
         t: String,
@@ -470,11 +503,11 @@ final class AnalyticsReader(
         pages: Int,
         acc: Vector[Item]
     ): Either[StorageError, Vector[Item]] =
-      retrier.run(store.query(t, partition, start, limit, consistent = true)) match
-        case Left(e)     => Left(e)
-        case Right(page) =>
-          val all = acc ++ page.items.filter(stamped(run))
-          if all.size >= limit || page.lastEvaluatedKey.isEmpty then Right(all.take(limit))
+      retrier.run(page(t, start)) match
+        case Left(e)  => Left(e)
+        case Right(p) =>
+          val all = acc ++ p.items.filter(stamped(run))
+          if all.size >= limit || p.lastEvaluatedKey.isEmpty then Right(all.take(limit))
           else if pages + 1 >= maxQueryPages then
             Left(
               StorageError.Invalid(
@@ -482,15 +515,20 @@ final class AnalyticsReader(
                   s"run $run; refusing a partial result"
               )
             )
-          else go(t, run, page.lastEvaluatedKey, pages + 1, all)
+          else go(t, run, p.lastEvaluatedKey, pages + 1, all)
     if limit < 1 then Left(StorageError.Invalid(s"limit must be >= 1, was $limit"))
     else
       scoped(logicalTable).flatMap { (t, run) =>
-        go(t, run, None, 0, Vector.empty).flatMap(
-          _.foldLeft[Either[StorageError, Vector[A]]](Right(Vector.empty))((acc, i) =>
-            acc.flatMap(v =>
-              codec.decodeItem(i).map(v :+ _).left.map(m => StorageError.Invalid(s"$t: $m"))
-            )
-          )
-        )
+        go(t, run, None, 0, Vector.empty).flatMap(decodeAll(codec, t, _)).map(run -> _)
       }
+
+  private def decodeAll[A <: Product](
+      codec: AnalyticsCodec[A],
+      t: String,
+      items: Vector[Item]
+  ): Either[StorageError, Vector[(Item, A)]] =
+    items.foldLeft[Either[StorageError, Vector[(Item, A)]]](Right(Vector.empty))((acc, i) =>
+      acc.flatMap(v =>
+        codec.decodeItem(i).map(a => v :+ (i -> a)).left.map(m => StorageError.Invalid(s"$t: $m"))
+      )
+    )

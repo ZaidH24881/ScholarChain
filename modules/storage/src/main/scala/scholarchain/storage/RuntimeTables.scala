@@ -8,8 +8,9 @@ final case class TableSpec(logical: String, keySchema: KeySchema, ttlAttribute: 
 
 /**
  * The five runtime tables. Logical names are code contracts; physical names are
- * `dynamodb.table-prefix + logical` ([[TableNames]]). No table has a GSI or an LSI (see the work
- * order 04 report for the access patterns).
+ * `dynamodb.table-prefix + logical` ([[TableNames]]). No table has an LSI. Since Phase 9 the
+ * entity-link cache has one global secondary index, [[EntityLinkCache.byTarget]] (see the work
+ * order 04 report of Phase 7 for the other access patterns).
  */
 object RuntimeTableSpecs:
   val RunLedger: TableSpec =
@@ -414,7 +415,8 @@ final class EntityLinkCache(
     names: TableNames,
     settings: DynamoDbSettings,
     clock: Clock,
-    retrier: Retrier
+    retrier: Retrier,
+    targetIndex: Option[String] = None
 ):
   private val support = TableSupport(store, retrier)
   private def table   = support.physical(names, RuntimeTableSpecs.EntityLinkCache)
@@ -467,16 +469,57 @@ final class EntityLinkCache(
     for
       t     <- table
       items <- support.queryAll(t, "lookupKey" -> AttrValue.S(lookupKey), limit)
-      live = items.filter(i =>
+      out   <- live(items, policyVersion)
+    yield out
+
+  private def live(
+      items: Vector[Item],
+      policyVersion: String
+  ): Either[StorageError, Vector[MatchDecision]] =
+    items
+      .filter(i =>
         i.get("expiresAt").collect { case AttrValue.N(n) => n.toLong >= now }.getOrElse(false) &&
           i.get("policyVersion").contains(AttrValue.S(policyVersion))
       )
-      out <- live.foldLeft[Either[StorageError, Vector[MatchDecision]]](Right(Vector.empty)) {
-        (acc, i) =>
-          acc.flatMap(v =>
-            ItemAttributes.record[MatchDecision](i).map(v :+ _).left.map(StorageError.Invalid(_))
-          )
+      .foldLeft[Either[StorageError, Vector[MatchDecision]]](Right(Vector.empty)) { (acc, i) =>
+        acc.flatMap(v =>
+          ItemAttributes.record[MatchDecision](i).map(v :+ _).left.map(StorageError.Invalid(_))
+        )
       }
+
+  /**
+   * The live decisions whose `targetId` is `targetId` under `policyVersion`, at most `limit` (Phase
+   * 9): a Query of the `by-target` index ([[EntityLinkCache.ByTargetIndex]]), in `lookupKey` order.
+   * Together with [[lookup]] it gives every decision an identifier takes part in, on either side. A
+   * cache without a configured index refuses with [[StorageError.Unavailable]].
+   */
+  def lookupByTarget(
+      targetId: String,
+      policyVersion: String,
+      limit: Int
+  ): Either[StorageError, Vector[MatchDecision]] =
+    @scala.annotation.tailrec
+    def go(
+        t: String,
+        ix: String,
+        start: Option[Item],
+        acc: Vector[Item]
+    ): Either[StorageError, Vector[Item]] =
+      if acc.size >= limit then Right(acc.take(limit))
+      else
+        val q = IndexQuery(ix, "targetId" -> AttrValue.S(targetId), true, limit - acc.size, start)
+        retrier.run(store.queryIndex(t, q)) match
+          case Left(e)                             => Left(e)
+          case Right(QueryPage(items, None))       => Right((acc ++ items).take(limit))
+          case Right(QueryPage(items, Some(next))) => go(t, ix, Some(next), acc ++ items)
+    for
+      t  <- table
+      ix <- targetIndex.toRight(
+        StorageError.Unavailable("the entity-link by-target index", "no index name is configured")
+      )
+      _     <- Bounds.check("limit", limit, Int.MaxValue)
+      items <- go(t, ix, None, Vector.empty)
+      out   <- live(items, policyVersion)
     yield out
 
   /** The canonical researcher IDs that `lookupKey` resolves to (accepted decisions only). */
@@ -490,6 +533,27 @@ final class EntityLinkCache(
     )
 
 object EntityLinkCache:
+  /** Logical name of the reverse index (physical: `dynamodb.index-prefix` + this name). */
+  val ByTargetIndex: String = "entity-link-by-target"
+
+  /**
+   * The reverse index of the cache (Phase 9): partition `targetId` (S), sort `lookupKey` (S),
+   * projecting what [[EntityLinkCache.lookupByTarget]] reads. Every cache item holds both keys.
+   */
+  def byTarget(physicalName: String): SecondaryIndex =
+    SecondaryIndex(
+      physicalName,
+      "targetId"  -> KeyType.S,
+      "lookupKey" -> KeyType.S,
+      Vector(
+        "decision",
+        "policyVersion",
+        "expiresAt",
+        ItemAttributes.RecordJson,
+        ItemAttributes.RecordHash
+      )
+    )
+
   /** The lookup key of a DBLP person name: its `IdentifierNormalizer.joinKey`. */
   def nameKey(rawName: String): Either[String, String] =
     DblpPersonName

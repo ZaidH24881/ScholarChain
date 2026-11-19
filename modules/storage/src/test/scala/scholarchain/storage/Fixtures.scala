@@ -285,7 +285,19 @@ object Fixtures:
       val codec = AnalyticsCodecs.forFamily(t.kind.family).get
       physical(t.spec.logicalTable) -> right(codec.keySchema(t.spec))
     }
-    InMemoryKeyValueStore(runtimeSchemas ++ analytics)
+    val rank = ts.map(t =>
+      physical(t.spec.logicalTable) -> right(RankIndexes.indexesOf(t.spec.logicalTable, indexNames))
+    )
+    InMemoryKeyValueStore(
+      runtimeSchemas ++ analytics,
+      ServiceLimits.DynamoDbQueryPageBytes,
+      rank.filter(_._2.nonEmpty).toMap + (physical(RuntimeTableSpecs.EntityLinkCache.logical) ->
+        Vector(EntityLinkCache.byTarget(byTargetIndex)))
+    )
+
+  /** Physical secondary index names of the tests (`dynamodb.index-prefix` = `ix-`). */
+  val indexNames    = IndexNames("ix-")
+  val byTargetIndex = right(indexNames.physical(EntityLinkCache.ByTargetIndex))
 
   // ---- Runtime records -----------------------------------------------------------------------
 
@@ -363,7 +375,7 @@ object Fixtures:
 
   def answer(summary: String): AnswerResponse =
     AnswerResponse(
-      "answer-response-v1",
+      "answer-response-v2",
       "q-1",
       summary,
       Window,
@@ -377,6 +389,6 @@ object Fixtures:
         RunA,
         None,
         Some(StableHash.contentHash(summary)),
-        "answer-response-v1"
+        "answer-response-v2"
       )
     )

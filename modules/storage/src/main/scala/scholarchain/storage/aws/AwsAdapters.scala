@@ -364,6 +364,39 @@ final class DynamoDbKeyValueStore(client: DynamoDbClient) extends KeyValueStore 
       yield QueryPage(items, last)
     }
 
+  /**
+   * `Query` with `IndexName` on a global secondary index: `#pk = :pk`, `ScanIndexForward`, `Limit`,
+   * `ExclusiveStartKey`. No `ConsistentRead`: a global secondary index supports only eventually
+   * consistent reads.
+   */
+  def queryIndex(table: String, q: IndexQuery): Either[StorageError, QueryPage] =
+    attempt(table) {
+      val b = ddb.QueryRequest
+        .builder()
+        .tableName(table)
+        .indexName(q.indexName)
+        .keyConditionExpression("#pk = :pk")
+        .expressionAttributeNames(Map("#pk" -> q.partition._1).asJava)
+        .expressionAttributeValues(Map(":pk" -> toSdk(q.partition._2)).asJava)
+        .scanIndexForward(q.scanIndexForward)
+        .limit(q.limit)
+      q.exclusiveStartKey.foreach(k => b.exclusiveStartKey(itemToSdk(k)))
+      val resp = client.query(b.build())
+      for
+        items <- resp
+          .items()
+          .asScala
+          .toVector
+          .foldLeft[Either[StorageError, Vector[Item]]](Right(Vector.empty))((acc, m) =>
+            acc.flatMap(v => decode(table, m).map(v :+ _))
+          )
+        last <-
+          if resp.hasLastEvaluatedKey && !resp.lastEvaluatedKey().isEmpty then
+            decode(table, resp.lastEvaluatedKey()).map(Some(_))
+          else Right(None)
+      yield QueryPage(items, last)
+    }
+
   def deleteItem(table: String, key: Item): Either[StorageError, Unit] = attempt(table) {
     client.deleteItem(ddb.DeleteItemRequest.builder().tableName(table).key(itemToSdk(key)).build())
     Right(())

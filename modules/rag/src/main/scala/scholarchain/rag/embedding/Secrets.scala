@@ -11,6 +11,9 @@ final class ApiKey private (value: String):
   /** The `Authorization` header value (V9: bearer key). Used only to build a request. */
   private[embedding] def bearer: String = "Bearer " + value
 
+  /** The bare key, for an `x-api-key` header. Used only to build a request. */
+  private[rag] def headerValue: String = value
+
   /** `text` with every occurrence of the key replaced by `<redacted>`. */
   def redact(text: String): String =
     if text == null then "" else text.replace(value, ApiKey.Redacted)
@@ -19,11 +22,29 @@ object ApiKey:
   val Redacted: String = "<redacted>"
 
   /**
-   * The key held by the environment variable `name`, read through `env`. A missing or blank value
-   * is refused with a message that names the variable, never a value.
+   * An obvious placeholder rather than a key (Phase 9 work order 16, item 3(b)): only dots (`...`,
+   * `…`), `CHANGE_ME` or `changeme` in any case, or a value wrapped in matching single or double
+   * quotes (quotes copied into the shell value).
+   */
+  def isPlaceholder(v: String): Boolean =
+    val dots    = v.forall(c => c == '.' || c == '…')
+    val change  = v.equalsIgnoreCase("CHANGE_ME") || v.equalsIgnoreCase("changeme")
+    val wrapped = v.length >= 2 && (v.head == '"' || v.head == '\'') && v.last == v.head
+    dots || change || wrapped
+
+  /**
+   * The key held by the environment variable `name`, read through `env`. A missing or blank value,
+   * or an obvious placeholder ([[isPlaceholder]]), is refused before any call, with a message that
+   * names the variable, never a value. The Anthropic and Voyage keys both load here.
    */
   def fromEnv(name: String, env: String => Option[String]): Either[String, ApiKey] =
     env(name).map(_.trim).filter(_.nonEmpty) match
+      case Some(v) if isPlaceholder(v) =>
+        Left(
+          s"the environment variable $name holds a placeholder, not a key (only dots, a " +
+            "change-me marker, or a value wrapped in quotes); set the real key in your own " +
+            "shell, without quotes"
+        )
       case Some(v) => Right(new ApiKey(v))
       case None    =>
         Left(

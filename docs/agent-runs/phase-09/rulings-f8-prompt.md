@@ -1,0 +1,1 @@
+Re-review scope: only the F8 fix (a number’s time range must match its fact’s, including comparison deltas and mention counts) and regressions from it. No new search for older gaps. Any finding outside that scope is recorded as a known failure mode and carried over, not repaired. On APPROVE, give me the --execute benchmark commands and the dry-run cost.

@@ -211,11 +211,16 @@ private[local] object ItemJson:
  * write also written to `kv/<table>/<sha256 of the key>.json`. Items are loaded back at
  * construction.
  */
-final class LocalKeyValueStore private[local] (root: LocalRoot, schemas: Map[String, KeySchema])
-    extends KeyValueStore:
+final class LocalKeyValueStore private[local] (
+    root: LocalRoot,
+    schemas: Map[String, KeySchema],
+    indexes: Map[String, Vector[SecondaryIndex]] = Map.empty
+) extends KeyValueStore:
   val Format: String    = "local-item-v1"
-  private val delegate  = InMemoryKeyValueStore(schemas)
   private val TableName = ServiceLimits.DynamoDbTableNamePattern.r
+
+  private val delegate =
+    InMemoryKeyValueStore(schemas, ServiceLimits.DynamoDbQueryPageBytes, indexes)
 
   private def path(table: String, item: Item): Either[StorageError, Path] =
     for
@@ -290,6 +295,9 @@ final class LocalKeyValueStore private[local] (root: LocalRoot, schemas: Map[Str
       consistent: Boolean
   ): Either[StorageError, QueryPage] =
     delegate.query(table, partition, exclusiveStartKey, limit, consistent)
+
+  def queryIndex(table: String, q: IndexQuery): Either[StorageError, QueryPage] =
+    delegate.queryIndex(table, q)
 
 /**
  * Local stand-in for S3 Vectors ([[VectorReader]] and [[VectorWriter]]): the

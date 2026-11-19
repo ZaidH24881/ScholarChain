@@ -296,7 +296,7 @@ object Fixtures:
   )
 
   val Claim: AnswerClaim = AnswerClaim(
-    schemaVersion = "answer-claim-v1",
+    schemaVersion = "answer-claim-v2",
     claimId = "claim-1",
     text = ClaimText,
     evidenceIds = Vector(MetricEvidenceId),
@@ -305,7 +305,7 @@ object Fixtures:
       "The value depends on the researcher-identity resolution policy and dataset snapshots."
     ),
     provenance = prov(
-      "answer-claim-v1",
+      "answer-claim-v2",
       SourceType.ScholarChain,
       QueryId,
       Some("verifier-v1"),
@@ -448,7 +448,7 @@ object Fixtures:
   )
 
   val Response: AnswerResponse = AnswerResponse(
-    schemaVersion = "answer-response-v1",
+    schemaVersion = "answer-response-v2",
     queryId = QueryId,
     summary = SummaryText,
     window = Window,
@@ -471,7 +471,7 @@ object Fixtures:
     claims = Vector(Claim),
     evidenceIds = Vector(MetricEvidenceId, ChunkEvidenceId),
     provenance = prov(
-      "answer-response-v1",
+      "answer-response-v2",
       SourceType.ScholarChain,
       QueryId,
       Some("synthesis-v1"),

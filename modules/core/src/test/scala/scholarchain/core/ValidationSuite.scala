@@ -230,6 +230,53 @@ class ValidationSuite extends munit.FunSuite:
     assertEquals(codes(Claim.copy(evidenceIds = Vector.empty)), Set(Inconsistent))
   }
 
+  test("a VERIFIED claim must cite at least one evidence ID") {
+    val bare = Claim.copy(verificationStatus = VerificationStatus.Verified, evidenceIds = Vector())
+    assertEquals(codes(bare), Set(Inconsistent))
+    assertEquals(paths(bare), Set("evidenceIds"))
+    assertValid(Claim.copy(verificationStatus = VerificationStatus.Verified, uncertainty = None))
+  }
+
+  test("a PARTIALLY_SUPPORTED, UNSUPPORTED, or CONFLICTING claim must state its uncertainty") {
+    val qualified = Seq(
+      VerificationStatus.PartiallySupported,
+      VerificationStatus.Unsupported,
+      VerificationStatus.Conflicting
+    )
+    assertEquals(
+      qualified.toSet ++ Set(VerificationStatus.Verified),
+      VerificationStatus.all.toSet
+    )
+    qualified.foreach { s =>
+      val silent = Claim.copy(verificationStatus = s, uncertainty = None)
+      assertEquals(codes(silent), Set(Inconsistent), s)
+      assertEquals(paths(silent), Set("uncertainty"), s)
+      assertEquals(codes(silent.copy(uncertainty = Some(" "))), Set(BlankField), s)
+      assertValid(Claim.copy(verificationStatus = s))
+      // Only VERIFIED must cite evidence: a qualified claim may cite none.
+      assertValid(Claim.copy(verificationStatus = s, evidenceIds = Vector.empty))
+    }
+    val inResponse = Response.copy(claims =
+      Vector(Claim.copy(verificationStatus = VerificationStatus.Conflicting, uncertainty = None))
+    )
+    assertEquals(paths(inResponse), Set("claims[0].uncertainty"))
+  }
+
+  test("v1 answer claims and responses are no longer supported") {
+    val claimV1 = Claim.copy(
+      schemaVersion = "answer-claim-v1",
+      provenance = Claim.provenance.copy(schemaVersion = "answer-claim-v1")
+    )
+    assertEquals(codes(claimV1), Set(UnsupportedSchemaVersion))
+    val responseV1 = Response.copy(
+      schemaVersion = "answer-response-v1",
+      provenance = Response.provenance.copy(schemaVersion = "answer-response-v1")
+    )
+    assertEquals(codes(responseV1), Set(UnsupportedSchemaVersion))
+    assertEquals(RecordKind.AnswerClaim.current, "answer-claim-v2")
+    assertEquals(RecordKind.AnswerResponse.current, "answer-response-v2")
+  }
+
   test("match decisions need reason codes and a UTC timestamp") {
     assertEquals(codes(Decision.copy(reasonCodes = Vector.empty)), Set(Empty))
     assertEquals(codes(Decision.copy(decidedAt = "2026-11-01 12:00")), Set(MalformedTimestamp))

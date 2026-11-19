@@ -221,10 +221,16 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
     )
 
   /**
-   * A shortest path of at most `depth` hops in one window: every hop's edge has the window's
-   * bounds, and every node and edge of the path belongs to the active run. The precomputed
-   * `path-results` table (DynamoDB) answers configured benchmark pairs; this template is the
-   * bounded fallback for other pairs, limited by depth, `limit`, and the query timeout.
+   * Shortest paths of at most `depth` hops in one window, '''shortest first''' (`ORDER BY
+   * pathLength ASC`, then `LIMIT`): every hop's edge has the window's bounds, every node and edge
+   * of the path belongs to the active run, and no researcher repeats (the `size([...]) = 1`
+   * predicate makes every path simple; without it a variable-length match also returns trails that
+   * revisit a node). Each row carries the per-hop graph edge ID, evidence pointer, weight, joint
+   * publication count, and first and last collaboration years; supporting publication IDs are on
+   * the `coauthor-edges` record each `coauthorEdgeId` names. Paths of equal length come in an order
+   * the text leaves open. The precomputed `path-results` table (DynamoDB) answers configured
+   * benchmark pairs; this template is the bounded path read for any pair, limited by depth,
+   * `limit`, and the query timeout.
    */
   def boundedPath(
       scope: RunScope,
@@ -252,8 +258,15 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
          |WHERE ALL(e IN relationships(p) WHERE e.runId = $$runId
          |    AND e.startYear = $$windowStartYear AND e.endYear = $$windowEndYear)
          |  AND ALL(n IN nodes(p) WHERE n.runId = $$runId)
+         |  AND ALL(n IN nodes(p) WHERE size([m IN nodes(p) WHERE m = n]) = 1)
          |RETURN [n IN nodes(p) | id(n)] AS researcherIds,
-         |  [e IN relationships(p) | e.coauthorEdgeId] AS coauthorEdgeIds, length(p) AS pathLength
+         |  [e IN relationships(p) | id(e)] AS graphEdgeIds,
+         |  [e IN relationships(p) | e.coauthorEdgeId] AS coauthorEdgeIds,
+         |  [e IN relationships(p) | e.weight] AS hopWeights,
+         |  [e IN relationships(p) | e.jointPublicationCount] AS hopJointPublicationCounts,
+         |  [e IN relationships(p) | e.firstYear] AS hopFirstCollaborationYears,
+         |  [e IN relationships(p) | e.lastYear] AS hopLastCollaborationYears,
+         |  length(p) AS pathLength
          |ORDER BY pathLength ASC
          |LIMIT $$limit""".stripMargin,
       "sourceId"        -> s,
@@ -302,10 +315,27 @@ final case class WorkNode(
     doi: Option[String]
 )
 
+/**
+ * One hop of a [[GraphPath]]: hop `i` (0-based) joins `researcherIds(i)` and `researcherIds(i +
+ * 1)`. The years are the edge's first and last collaboration years inside the queried window;
+ * supporting publication IDs are on the `coauthor-edges` record named by `coauthorEdgeId`.
+ */
+final case class GraphHop(
+    fromResearcherId: String,
+    toResearcherId: String,
+    graphEdgeId: String,
+    coauthorEdgeId: String,
+    weight: Double,
+    jointPublicationCount: Long,
+    firstCollaborationYear: Int,
+    lastCollaborationYear: Int
+)
+
 final case class GraphPath(
     researcherIds: Vector[String],
     coauthorEdgeIds: Vector[String],
-    pathLength: Int
+    pathLength: Int,
+    hops: Vector[GraphHop]
 )
 
 /**
@@ -363,13 +393,28 @@ final class GraphReader(
   def works(id: String, w: YearWindow, limit: Int): Either[StorageError, Vector[WorkNode]] =
     run(queries.worksOfResearcher(_, id, w, limit), GraphRows.work)
 
+  /** The shortest path of at most `depth` hops, or `None` (one row of `bounded-path`). */
   def boundedPath(
       a: String,
       b: String,
       w: YearWindow,
       depth: Int
   ): Either[StorageError, Option[GraphPath]] =
-    run(queries.boundedPath(_, a, b, w, depth, 1), GraphRows.path).map(_.headOption)
+    shortestPaths(a, b, w, depth, 1).map(_.headOption)
+
+  /**
+   * At most `limit` simple paths of at most `depth` hops, shortest first (`bounded-path`). `limit`
+   * is bounded by `retrieval.graph-limit`, `depth` by `retrieval.max-path-depth`, and the query by
+   * the Neptune query timeout.
+   */
+  def shortestPaths(
+      a: String,
+      b: String,
+      w: YearWindow,
+      depth: Int,
+      limit: Int
+  ): Either[StorageError, Vector[GraphPath]] =
+    run(queries.boundedPath(_, a, b, w, depth, limit), GraphRows.path)
 
 /** Strict decoders of the template result rows. */
 object GraphRows:
@@ -446,14 +491,38 @@ object GraphRows:
       d  <- optStr(r, "doi")
     yield WorkNode(id, t, y.map(_.toInt), d)
 
+  private def nums(r: ujson.Obj, k: String): Either[String, Vector[Double]] =
+    r.value.get(k) match
+      case Some(ujson.Arr(xs)) if xs.forall(_.numOpt.nonEmpty) => Right(xs.map(_.num).toVector)
+      case other => Left(s"'$k' must be a list of numbers, was ${other.getOrElse("missing")}")
+
+  private def longs(r: ujson.Obj, k: String): Either[String, Vector[Long]] =
+    nums(r, k).flatMap(xs =>
+      Either.cond(xs.forall(_.isWhole), xs.map(_.toLong), s"'$k' must be a list of integers")
+    )
+
   def path(r: ujson.Obj): Either[String, GraphPath] =
     for
       ids <- strs(r, "researcherIds")
+      ges <- strs(r, "graphEdgeIds")
       es  <- strs(r, "coauthorEdgeIds")
+      ws  <- nums(r, "hopWeights")
+      jc  <- longs(r, "hopJointPublicationCounts")
+      fy  <- longs(r, "hopFirstCollaborationYears")
+      ly  <- longs(r, "hopLastCollaborationYears")
       len <- long(r, "pathLength")
       _   <- Either.cond(
-        ids.size == len + 1 && es.size == len,
+        ids.size == len + 1 && Vector(ges, es).forall(_.size == len) &&
+          Vector(ws.size, jc.size, fy.size, ly.size).forall(_ == len),
         (),
-        s"a path of length $len needs ${len + 1} researchers and $len edges"
+        s"a path of length $len needs ${len + 1} researchers and $len values per hop list"
       )
-    yield GraphPath(ids, es, len.toInt)
+      _ <- Either.cond(ids.distinct.size == ids.size, (), "a path repeats a researcher")
+    yield GraphPath(
+      ids,
+      es,
+      len.toInt,
+      es.indices.toVector.map(i =>
+        GraphHop(ids(i), ids(i + 1), ges(i), es(i), ws(i), jc(i), fy(i).toInt, ly(i).toInt)
+      )
+    )

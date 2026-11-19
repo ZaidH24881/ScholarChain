@@ -1,0 +1,7 @@
+Phase 10 check-02 (orchestrator, 2026-11-18)
+Command: sbt -batch check (foreground; full output in check-02-output.txt)
+Covers: WO 01, WO 02, WO 03 (modules/services/**).
+Result: exit 0; sbt "Total time: 385 s", wall 398 s (limit 480 s); markTestRun updated .claude/.last-test-run at 22:49:44, after every changed file.
+Test totals (Passed lines in output order): 591, 173 (172 passed, 1 skipped), 38 (services), 301, 118, 57, 118, 4, 47.
+Sum: 1,447 tests, 0 failed, 0 errors, 1 skipped (gated probe). No [error] lines.
+Process departure: immediately before the run, the hook lock directory scholarchain-hooks/sbt-check.lock existed (its `pid` file was listed), so a hook-started sbt check (from service-engineer's SubagentStop) was very likely running concurrently with this run. That breaks the one-sbt-at-a-time practice; the orchestrator did not check the lock before starting. Both runs finished; the lock is gone. From here the orchestrator waits for the lock to clear before any sbt.

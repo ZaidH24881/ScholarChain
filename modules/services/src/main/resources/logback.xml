@@ -1,0 +1,17 @@
+<configuration>
+  <!-- Services log lines are single JSON objects (scholarchain.services.ServiceLog); the pattern
+       prints them unchanged, one per line, to standard output for the container log driver.
+       Undertow, XNIO, and the AWS SDK log at WARN so that no request or header detail is logged. -->
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%msg%n</pattern>
+    </encoder>
+  </appender>
+  <logger name="io.undertow" level="WARN"/>
+  <logger name="org.xnio" level="WARN"/>
+  <logger name="org.jboss" level="WARN"/>
+  <logger name="software.amazon.awssdk" level="WARN"/>
+  <root level="INFO">
+    <appender-ref ref="STDOUT"/>
+  </root>
+</configuration>

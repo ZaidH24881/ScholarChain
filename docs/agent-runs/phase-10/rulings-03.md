@@ -1,0 +1,5 @@
+# Phase 10, rulings 03 (orchestrator, 2026-11-18): WO 06 Risk 1
+
+1. **True major.** With default configuration every production `GET /v1/graph/nodes/{id}/neighbors` is refused (fanout 100 > storage maxFanout 50). The graph exploration API is a required service, so this is a requirement failure. The cause is the orchestrator's WO 06 instruction ("passing today's configured values"), which carried over a defect from the removed `expand`.
+2. **Repair (service-engineer, WO 07).** GraphService passes `fanout = min(retrieval.graph-limit, retrieval.max-lookups-per-call)`, the same formula storage uses, and the test fixtures' `limitsOf` uses the production formula, so the tests exercise default limits. A test must fail on the WO 06 code: a default-config neighbour request against limits built by the production formula returns 200. Nothing else changes.
+3. **Risk 2 (config drift between core and rag limits)** is recorded as a carry-over for rag-engineer and storage-engineer (one source for runtime read limits), not repaired now.

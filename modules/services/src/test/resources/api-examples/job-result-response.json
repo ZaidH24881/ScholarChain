@@ -1,0 +1,96 @@
+{
+  "apiVersion": "v1",
+  "queryId": "q:11f5b4d579c04cf8174d9b4d46fb378e",
+  "jobId": "<jobId>",
+  "status": "ANSWERED",
+  "verificationStatus": "VERIFIED",
+  "abstention": null,
+  "answer": {
+    "schemaVersion": "answer-response-v2",
+    "queryId": "q:11f5b4d579c04cf8174d9b4d46fb378e",
+    "summary": "Ada Lovelace has 5 publications and 2 distinct coauthors in 2015-2026. Per-researcher entity-resolution match confidence is not available in this run; identity rests on an exact normalized-name match, the identifier namespace, mention counts, and coauthor context. No affiliation or institution data exists in this run, so affiliations were not used to disambiguate. Name lookups probe the DBLP homonym numbers 0001 to 0020 and return at most 10 candidates; a namesake numbered beyond 0020 or beyond that limit would not be seen, so a candidate list may be incomplete.",
+    "window": {
+      "startYear": 2015,
+      "endYear": 2026
+    },
+    "researchers": [
+      {
+        "researcherId": "openalex:A1",
+        "displayName": "Ada Lovelace",
+        "publicationCount": 5,
+        "distinctCoauthorCount": 2,
+        "weightedDegree": 4,
+        "averageCoauthorsPerPaper": 1.5,
+        "maximumCoauthorsOnOnePaper": 3,
+        "maximumTeamWorkIds": [
+          "doi:10.1000/1-2"
+        ],
+        "componentId": "component:openalex:A1",
+        "communityId": "community:openalex:A1",
+        "bridgeMetric": {
+          "name": "participationCoefficient",
+          "value": 0.25
+        },
+        "claimIds": [
+          "c1"
+        ]
+      }
+    ],
+    "claims": [
+      {
+        "schemaVersion": "answer-claim-v2",
+        "claimId": "c1",
+        "text": "Ada Lovelace has 5 publications and 2 distinct coauthors in 2015-2026.",
+        "evidenceIds": [
+          "ev:501fe6d107fca4df2c1075591fed2c77"
+        ],
+        "verificationStatus": "VERIFIED",
+        "uncertainty": null,
+        "provenance": {
+          "sourceDataset": "SCHOLARCHAIN",
+          "snapshot": "snap-2026-11-01",
+          "sourceRecordId": "q:11f5b4d579c04cf8174d9b4d46fb378e",
+          "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "policyVersion": "answer-synthesis-v2",
+          "contentHash": "sha256:3ae908f8e58b6dccc934505c9fdde1b47b74467c921e5ebd927b043f7fcf4759",
+          "schemaVersion": "answer-claim-v2"
+        }
+      }
+    ],
+    "evidenceIds": [
+      "ev:f4adea8c5ddd92e03345e10f665bc032",
+      "ev:501fe6d107fca4df2c1075591fed2c77",
+      "ev:3688789ddbe56a4a17b1808cf6f9f995"
+    ],
+    "provenance": {
+      "sourceDataset": "SCHOLARCHAIN",
+      "snapshot": "snap-2026-11-01",
+      "sourceRecordId": "q:11f5b4d579c04cf8174d9b4d46fb378e",
+      "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "policyVersion": "answer-synthesis-v2",
+      "contentHash": "sha256:3ce5c9647a60ddd1750f218c043c47d6530445a0fd30c607fb9d43f1ec9e4811",
+      "schemaVersion": "answer-response-v2"
+    }
+  },
+  "evidenceIds": [
+    "ev:f4adea8c5ddd92e03345e10f665bc032",
+    "ev:501fe6d107fca4df2c1075591fed2c77",
+    "ev:3688789ddbe56a4a17b1808cf6f9f995"
+  ],
+  "constraints": {
+    "requested": {
+      "windowName": "2015-2026"
+    },
+    "satisfied": true,
+    "violations": []
+  },
+  "links": {
+    "job": "/v1/jobs/<jobId>",
+    "explain": "/v1/explain/q:11f5b4d579c04cf8174d9b4d46fb378e",
+    "evidence": [
+      "/v1/evidence/ev:f4adea8c5ddd92e03345e10f665bc032",
+      "/v1/evidence/ev:501fe6d107fca4df2c1075591fed2c77",
+      "/v1/evidence/ev:3688789ddbe56a4a17b1808cf6f9f995"
+    ]
+  }
+}

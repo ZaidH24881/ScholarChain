@@ -22,7 +22,16 @@ class OpenCypherSuite extends munit.FunSuite:
     "coauthors-in-window"   -> ok(q.coauthorsInWindow(scope, R1, Window, 25)),
     "coauthor-edge-of-pair" -> ok(q.coauthorEdgeOfPair(scope, R2, R1, Window)),
     "works-of-researcher"   -> ok(q.worksOfResearcher(scope, R1, Window, 20)),
-    "bounded-path"          -> ok(q.boundedPath(scope, R1, R3, Window, 3, 1))
+    "bounded-path"          -> ok(q.boundedPath(scope, R1, R3, Window, 3, 1)),
+    "bounded-neighbourhood" -> ok(
+      q.boundedNeighbourhood(
+        scope,
+        R1,
+        Window,
+        Set(EdgeType.CoauthoredWith, EdgeType.Authored),
+        10
+      )
+    )
   )
 
   test("every template matches its golden query text and parameters") {
@@ -42,7 +51,8 @@ class OpenCypherSuite extends munit.FunSuite:
       "coauthors-in-window"   -> Vector("r", "e", "c"),
       "coauthor-edge-of-pair" -> Vector("a", "e", "b"),
       "works-of-researcher"   -> Vector("r", "au", "w"),
-      "bounded-path"          -> Vector("e", "n")
+      "bounded-path"          -> Vector("e", "n"),
+      "bounded-neighbourhood" -> Vector("r", "e", "n", "au")
     )
     samples.foreach { (name, query) =>
       assertEquals(query.parameters("runId").str, RunA, name)
@@ -105,6 +115,27 @@ class OpenCypherSuite extends munit.FunSuite:
     assert(q.coauthorEdgeOfPair(scope, R1, R1, Window).isLeft)
     assert(q.coauthorsInWindow(scope, R1, YearWindow(2026, 2015), 5).isLeft)
     assert(q.researchersByName(scope, "x" * 257, 5).isLeft)
+  }
+
+  test("bounded-neighbourhood: one constant text; edge types, limit, and window are parameters") {
+    val both  = Set(EdgeType.CoauthoredWith, EdgeType.Authored)
+    val coOne = ok(q.boundedNeighbourhood(scope, R1, Window, Set(EdgeType.CoauthoredWith), 3))
+    val full  = samples.find(_._1 == "bounded-neighbourhood").get._2
+    // the edge-type selection never changes the text: it travels as an allowlisted list
+    assertEquals(coOne.text, full.text)
+    assertEquals(coOne.parameters("edgeTypes"), ujson.Arr("COAUTHORED_WITH"))
+    assertEquals(coOne.parameters("limit").num, 3.0)
+    // edge types outside the allowlist, an empty set, and a missing set are refused
+    assert(q.boundedNeighbourhood(scope, R1, Window, Set(EdgeType.ResolvesTo), 3).isLeft)
+    assert(q.boundedNeighbourhood(scope, R1, Window, Set.empty, 3).isLeft)
+    assert(q.boundedNeighbourhood(scope, R1, Window, null, 3).isLeft)
+    // the limit is bounded by retrieval.graph-limit; the window and the ID are validated
+    assert(q.boundedNeighbourhood(scope, R1, Window, both, 0).isLeft)
+    assert(q.boundedNeighbourhood(scope, R1, Window, both, 101).isLeft)
+    assert(q.boundedNeighbourhood(scope, R1, YearWindow(2026, 2015), both, 3).isLeft)
+    val evil = s"openalex:A1}) DETACH DELETE r //"
+    assert(q.boundedNeighbourhood(scope, evil, Window, both, 3).isLeft)
+    assert(q.boundedNeighbourhood(scopeOf(RunTarget.DynamoDb, RunA), R1, Window, both, 3).isLeft)
   }
 
   /** Pointers whose `neptune` target is active on `RunA`. */

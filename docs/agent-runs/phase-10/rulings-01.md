@@ -1,0 +1,10 @@
+# Phase 10, rulings 01 (orchestrator, 2026-11-18)
+
+Orchestrator decisions within the human's standing instructions. None of them changes the constitution.
+
+1. **Sequence.** WO 01 domain-engineer (core configuration keys), WO 02 build-engineer (HTTP library, Secrets Manager client, services main class wiring), WO 03 service-engineer (the services), WO 04 code-reviewer (one round), then repairs for true majors only. Strictly sequential: one JVM at a time.
+2. **Configuration keys.** WO 01 adds the 41 keys listed in `phase-07/work-order-04-report.md` and `phase-07/work-order-05-report.md`, the 4 retrieval keys proposed in `phase-09/work-order-02-report.md`, and a new `services` section for the HTTP runtime. All new keys are additive under `config-version = 1`, the precedent used in Phases 4 and 5.
+3. **Main class.** The services main class is `scholarchain.services.Main` (source: service-engineer; `assembly / mainClass` and `Compile / mainClass`: build-engineer). One image; the service is chosen by the configuration key `services.role` (environment `SCHOLARCHAIN_SERVICE_ROLE`), values `query`, `jobs`, `evidence`, `graph`, `explain`, `all`. The Dockerfile `ENTRYPOINT` stays `java -jar`.
+4. **HTTP library.** build-engineer chooses Cask if a pinned Cask release built for Scala 3 resolves within the ledger rules (`scala3-library` no newer than 3.3.7, `scala-library` no newer than `scalaLibraryCeiling` 2.13.16, uPickle unified on the ledger's 4.4.3 without a binary break). Otherwise the JDK `com.sun.net.httpserver.HttpServer` (no new dependency). The choice and the evidence are reported.
+5. **Secrets Manager.** The services API key is read through the AWS SDK `secretsmanager` client in AWS and from an environment variable locally. The artifact is added to `services` only, with the existing HTTP-client exclusions.
+6. **Graph-RAG runtime.** Services call the Phase 9 `collab-workflow-v1` through rag's public API only. Tests use the existing fakes (in-memory graph, fake DynamoDB, local vector index) and a deterministic stub LLM; no paid call is made.

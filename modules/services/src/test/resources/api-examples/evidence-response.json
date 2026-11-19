@@ -1,0 +1,91 @@
+{
+  "apiVersion": "v1",
+  "evidenceId": "ev:f4adea8c5ddd92e03345e10f665bc032",
+  "queryId": "q:11f5b4d579c04cf8174d9b4d46fb378e",
+  "context": "graph",
+  "evidenceType": "MATCH_DECISION",
+  "entityId": "openalex:A1",
+  "workId": null,
+  "sourceUri": "neptune://researcher-by-id/openalex:A1",
+  "sourceRecord": {
+    "sourceDataset": "SCHOLARCHAIN",
+    "snapshot": "snap-2026-11-01",
+    "sourceRecordId": "neptune://researcher-by-id/openalex:A1",
+    "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "provenance": {
+    "sourceDataset": "SCHOLARCHAIN",
+    "snapshot": "snap-2026-11-01",
+    "sourceRecordId": "neptune://researcher-by-id/openalex:A1",
+    "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "policyVersion": "collab-workflow-v1",
+    "contentHash": "sha256:e6a1470c6a6bd56db19c598057cc9cbcc2494ae2a9a8eb7eaea4a94227e7c1e4",
+    "schemaVersion": "evidence-v1"
+  },
+  "graphPath": null,
+  "score": 1,
+  "textPointer": null,
+  "supporting": {
+    "kind": "IDENTITY",
+    "entityId": "openalex:A1",
+    "sourceUri": "neptune://researcher-by-id/openalex:A1",
+    "template": "researchers-by-name:ada lovelace",
+    "researchers": [
+      {
+        "researcherId": "openalex:A1",
+        "name": "Ada Lovelace"
+      }
+    ],
+    "window": null,
+    "quantities": [
+      {
+        "field": "MENTION_COUNT",
+        "researcherId": "openalex:A1",
+        "otherResearcherId": null,
+        "window": null,
+        "value": 4,
+        "derived": false,
+        "inputs": []
+      }
+    ],
+    "works": [],
+    "path": null,
+    "communityId": null,
+    "componentId": null,
+    "detail": {
+      "displayName": "Ada Lovelace",
+      "normalizedName": "ada lovelace",
+      "namespace": "openalex",
+      "sourceIdentifiers": [
+        "openalex:A1"
+      ],
+      "matchedBy": "researchers-by-name:ada lovelace",
+      "resolutionRule": "single-candidate",
+      "coauthorContext": [
+        {
+          "researcherId": "openalex:A2",
+          "name": "Alan Turing"
+        },
+        {
+          "researcherId": "openalex:A7",
+          "name": "Barbara Liskov"
+        }
+      ],
+      "erDecisions": {
+        "count": 0,
+        "byOutcome": {},
+        "policyVersions": []
+      },
+      "erConfidenceAvailable": false,
+      "affiliations": "none in this run"
+    },
+    "provenance": {
+      "sourceDataset": "SCHOLARCHAIN",
+      "snapshot": "snap-2026-11-01",
+      "sourceRecordId": "neptune://researcher-by-id/openalex:A1",
+      "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "policyVersion": "collab-workflow-v1",
+      "schemaVersion": "evidence-v1"
+    }
+  }
+}

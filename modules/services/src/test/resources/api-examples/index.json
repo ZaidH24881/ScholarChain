@@ -1,0 +1,128 @@
+{
+  "apiVersion": "v1",
+  "note": "Frozen request and response examples of every route, in the order the contract test sends them to one harness (fixture graph, stub LLM, fixed clock). Path placeholders {name} are bound from earlier live responses as given in bindings. Response placeholders: <jobId>, <timestamp>, <auditRef>, <requestId>, <traceId>, and latencyMs 0; see ApiExamplesSuite for the exact normalized paths.",
+  "bindings": {
+    "jobId": { "example": "query-async", "path": "jobId" },
+    "queryId": { "example": "query-sync", "path": "queryId" },
+    "evidenceId": { "example": "query-sync", "path": "evidenceIds.0" }
+  },
+  "examples": [
+    {
+      "name": "query-sync",
+      "route": "query",
+      "method": "POST",
+      "path": "/v1/query",
+      "authenticated": true,
+      "request": "query-request-sync.json",
+      "response": "query-response-sync.json",
+      "status": 200
+    },
+    {
+      "name": "query-async",
+      "route": "query",
+      "method": "POST",
+      "path": "/v1/query",
+      "authenticated": true,
+      "request": "query-request-async.json",
+      "response": "query-response-async.json",
+      "status": 202
+    },
+    {
+      "name": "job",
+      "route": "job",
+      "method": "GET",
+      "path": "/v1/jobs/{jobId}",
+      "authenticated": true,
+      "response": "job-response.json",
+      "status": 200
+    },
+    {
+      "name": "job-result",
+      "route": "job-result",
+      "method": "GET",
+      "path": "/v1/jobs/{jobId}/result",
+      "authenticated": true,
+      "response": "job-result-response.json",
+      "status": 200
+    },
+    {
+      "name": "evidence",
+      "route": "evidence",
+      "method": "GET",
+      "path": "/v1/evidence/{evidenceId}",
+      "authenticated": true,
+      "response": "evidence-response.json",
+      "status": 200
+    },
+    {
+      "name": "explain",
+      "route": "explain",
+      "method": "GET",
+      "path": "/v1/explain/{queryId}",
+      "authenticated": true,
+      "response": "explain-response.json",
+      "status": 200
+    },
+    {
+      "name": "graph-node",
+      "route": "graph-node",
+      "method": "GET",
+      "path": "/v1/graph/nodes/openalex:A1",
+      "authenticated": true,
+      "response": "graph-node-response.json",
+      "status": 200
+    },
+    {
+      "name": "graph-neighbors",
+      "route": "graph-neighbors",
+      "method": "GET",
+      "path": "/v1/graph/nodes/openalex:A1/neighbors",
+      "query": {
+        "window": "2015-2026",
+        "depth": "2",
+        "edgeTypes": "COAUTHORED_WITH,AUTHORED",
+        "pageSize": "2"
+      },
+      "authenticated": true,
+      "response": "graph-neighbors-response.json",
+      "status": 200
+    },
+    {
+      "name": "healthz",
+      "route": "healthz",
+      "method": "GET",
+      "path": "/healthz",
+      "authenticated": false,
+      "response": "healthz-response.json",
+      "status": 200
+    },
+    {
+      "name": "readyz",
+      "route": "readyz",
+      "method": "GET",
+      "path": "/readyz",
+      "authenticated": false,
+      "response": "readyz-response.json",
+      "status": 200
+    },
+    {
+      "name": "error-invalid-json",
+      "route": "query",
+      "method": "POST",
+      "path": "/v1/query",
+      "authenticated": true,
+      "body": "{\"question\": \"x\", ",
+      "response": "error-invalid-json-response.json",
+      "status": 400
+    },
+    {
+      "name": "metrics",
+      "route": "metrics",
+      "method": "GET",
+      "path": "/metrics",
+      "authenticated": true,
+      "response": "metrics-response.json",
+      "status": 200
+    }
+  ]
+}

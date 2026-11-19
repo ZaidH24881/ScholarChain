@@ -1,0 +1,3 @@
+# Phase 10 orchestrator refusals
+
+1. 2026-11-18. Intent: list type declarations in rag runtime `Pipeline.scala`, `Llm.scala`, `Model.scala` while drafting WO 03. Command: `rg -n "^(final )?(case )?(class|object|trait) " <three paths>`. Verbatim refusal: "ScholarChain policy BLOCKED this action. Blocked: Executing 'modules/rag/src/main/scala/scholarchain/rag/runtime/pipeline.scala' is denied: it is not an approved script location." Cause: parentheses in a regex pattern (known limitation 1). Not retried; WO 03 leaves the rag API discovery to service-engineer. Policy owner: factory-engineer and the human.

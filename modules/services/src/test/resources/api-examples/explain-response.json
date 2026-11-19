@@ -1,0 +1,157 @@
+{
+  "apiVersion": "v1",
+  "queryId": "q:7f50e90d6ddb9e4fd073cec48ee7f06b",
+  "workflowVersion": "collab-workflow-v1",
+  "graphRunId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "snapshot": "snap-2026-11-01",
+  "questionHash": "sha256:c83a1e9702b8a706008a74901490f153f254a07e36fe6a0daa0b967752073966",
+  "plan": {
+    "schemaVersion": "query-plan-v1",
+    "queryId": "q:7f50e90d6ddb9e4fd073cec48ee7f06b",
+    "operation": "RESEARCHER_PROFILE",
+    "window": {
+      "startYear": 2015,
+      "endYear": 2026
+    },
+    "researcherIds": [
+      "openalex:A1"
+    ],
+    "topics": [],
+    "institutions": [],
+    "venues": [],
+    "rankingMetric": null,
+    "parameters": {
+      "windowName": "2015-2026"
+    },
+    "bounds": {
+      "graphLimit": 100,
+      "vectorLimit": 5,
+      "maxPathDepth": 4
+    },
+    "provenance": {
+      "sourceDataset": "SCHOLARCHAIN",
+      "snapshot": "snap-2026-11-01",
+      "sourceRecordId": "q:7f50e90d6ddb9e4fd073cec48ee7f06b",
+      "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "policyVersion": "query-planner-v1",
+      "contentHash": null,
+      "schemaVersion": "query-plan-v1"
+    }
+  },
+  "stages": [
+    {
+      "stage": "planner",
+      "latencyMs": 0
+    },
+    {
+      "stage": "resolver",
+      "latencyMs": 0
+    },
+    {
+      "stage": "graph",
+      "latencyMs": 0
+    },
+    {
+      "stage": "semantic",
+      "latencyMs": 0
+    },
+    {
+      "stage": "evidence",
+      "latencyMs": 0
+    },
+    {
+      "stage": "synthesis",
+      "latencyMs": 0
+    },
+    {
+      "stage": "verification",
+      "latencyMs": 0
+    },
+    {
+      "stage": "audit",
+      "latencyMs": 0
+    }
+  ],
+  "promptVersions": {
+    "plannerPrompt": "query-planner-v1",
+    "plannerPromptHash": "sha256:353c2c707443c7e4b9d3f0e9892934fecd9c4a047375da8e577ce5735169b60e",
+    "synthesisPrompt": "answer-synthesis-v2",
+    "synthesisPromptHash": "sha256:898ce154107e2374520e2570e5bd14f96e12342df1a50fadedb9f37d12642fa2"
+  },
+  "schemaVersions": {
+    "plannerSchema": "scholarchain/query-plan-output-v1",
+    "synthesisSchema": "scholarchain/answer-synthesis-output-v2",
+    "auditSchema": "scholarchain/query-audit-v1",
+    "semanticBlockSchema": "scholarchain/semantic-context-block-v1"
+  },
+  "modelVersions": {
+    "modelId": "claude-haiku-5-5",
+    "configVersion": "rag-config-test"
+  },
+  "metricVersions": [
+    "collab-workflow-v1",
+    "graph-v1+er-v3"
+  ],
+  "templates": [
+    "researchers-by-name",
+    "researcher-metrics",
+    "researcher-bridges"
+  ],
+  "evidenceIds": [
+    "ev:f4adea8c5ddd92e03345e10f665bc032",
+    "ev:501fe6d107fca4df2c1075591fed2c77",
+    "ev:3688789ddbe56a4a17b1808cf6f9f995"
+  ],
+  "scoreComponents": [
+    {
+      "evidenceId": "ev:f4adea8c5ddd92e03345e10f665bc032",
+      "evidenceType": "MATCH_DECISION",
+      "context": "graph",
+      "score": 1
+    },
+    {
+      "evidenceId": "ev:501fe6d107fca4df2c1075591fed2c77",
+      "evidenceType": "METRIC_RECORD",
+      "context": "graph",
+      "score": 1
+    },
+    {
+      "evidenceId": "ev:3688789ddbe56a4a17b1808cf6f9f995",
+      "evidenceType": "METRIC_RECORD",
+      "context": "graph",
+      "score": 1
+    }
+  ],
+  "counters": {
+    "llmCalls": 2,
+    "inputTokens": 2000,
+    "outputTokens": 400,
+    "plannerAttempts": 1,
+    "claims": 1,
+    "keptClaims": 1,
+    "removedClaims": 0,
+    "graphFacts": 3,
+    "semanticItems": 0,
+    "droppedGraphFacts": 0,
+    "droppedSemanticItems": 0,
+    "estimatedTokens": 4917
+  },
+  "verification": {
+    "answerStatus": "VERIFIED",
+    "claims": [
+      {
+        "claimId": "c1",
+        "kind": "METRIC_VALUE",
+        "status": "VERIFIED",
+        "kept": true,
+        "rules": [],
+        "evidenceIds": [
+          "ev:501fe6d107fca4df2c1075591fed2c77"
+        ]
+      }
+    ]
+  },
+  "abstention": null,
+  "auditRef": "<auditRef>",
+  "reasoning": "not recorded: model thinking is disabled and no reasoning is stored"
+}

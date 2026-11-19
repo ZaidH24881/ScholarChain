@@ -48,6 +48,11 @@ final case class GraphElement(
  *     orders only by length, so among paths of equal length Neptune may return another selection;
  *     this graph returns them in ascending order of their `(researcher ID, edge ID)` step sequence.
  *     Every returned path is a valid shortest-first answer of the text.
+ *   - `bounded-neighbourhood`: the `coauthors-in-window` rows and the `works-of-researcher` rows of
+ *     the node, each branch only when its type is in `$edgeTypes` and each cut by `$limit`;
+ *     coauthor rows come before work rows. Neptune may return the two UNION ALL branches in either
+ *     order; the reader groups rows by their `edgeType` column, so the order between branches does
+ *     not matter.
  *
  * Mutable state is confined and `synchronized`.
  */
@@ -254,6 +259,25 @@ final class LocalNeptuneGraph(
           .filter((e, _) => inWindow(e))
           .flatMap((e, c) => researcher(c).map(e -> _))
       )
+    // coauthors-in-window order: weight DESC (null first), count DESC (null first), ID ASC
+    def strongest(id: String): Vector[(GraphElement, GraphElement)] =
+      links(id).sortWith { case ((ea, ca), (eb, cb)) =>
+        val w = -asc(num(ea, "weight"), num(eb, "weight"))
+        val j = -asc(num(ea, "jointPublicationCount"), num(eb, "jointPublicationCount"))
+        if w != 0 then w < 0 else if j != 0 then j < 0 else ca.id.compareTo(cb.id) < 0
+      }
+    // works-of-researcher: works of the run with a year inside the window, year DESC, ID ASC
+    def worksOf(id: String): Vector[GraphElement] =
+      researcher(id).toVector
+        .flatMap(r => incident(r.id, "AUTHORED").flatMap((_, w) => nodes.get(w)))
+        .filter(w =>
+          w.label == "Work" && inRun(w) &&
+            num(w, "year").exists(y => y >= i("windowStartYear") && y <= i("windowEndYear"))
+        )
+        .sortWith { (a, b) =>
+          val y = -asc(num(a, "year"), num(b, "year"))
+          if y != 0 then y < 0 else a.id.compareTo(b.id) < 0
+        }
     q.template match
       case CypherTemplate.ResearcherById =>
         researcher(s("researcherId")).map(researcherRow).toVector
@@ -271,30 +295,14 @@ final class LocalNeptuneGraph(
           .take(i("limit"))
           .map(researcherRow)
       case CypherTemplate.CoauthorsInWindow =>
-        links(s("researcherId"))
-          .sortWith { case ((ea, ca), (eb, cb)) =>
-            val w = -asc(num(ea, "weight"), num(eb, "weight"))
-            val j = -asc(num(ea, "jointPublicationCount"), num(eb, "jointPublicationCount"))
-            if w != 0 then w < 0 else if j != 0 then j < 0 else ca.id.compareTo(cb.id) < 0
-          }
-          .take(i("limit"))
-          .map(linkRow)
+        strongest(s("researcherId")).take(i("limit")).map(linkRow)
       case CypherTemplate.CoauthorEdgeOfPair =>
         links(s("researcherA"))
           .filter((_, c) => c.id == s("researcherB"))
           .take(i("limit"))
           .map(linkRow)
       case CypherTemplate.WorksOfResearcher =>
-        researcher(s("researcherId")).toVector
-          .flatMap(r => incident(r.id, "AUTHORED").flatMap((_, w) => nodes.get(w)))
-          .filter(w =>
-            w.label == "Work" && inRun(w) &&
-              num(w, "year").exists(y => y >= i("windowStartYear") && y <= i("windowEndYear"))
-          )
-          .sortWith { (a, b) =>
-            val y = -asc(num(a, "year"), num(b, "year"))
-            if y != 0 then y < 0 else a.id.compareTo(b.id) < 0
-          }
+        worksOf(s("researcherId"))
           .take(i("limit"))
           .map(w =>
             ujson.Obj(
@@ -304,6 +312,53 @@ final class LocalNeptuneGraph(
               "doi"    -> p(w, "doi")
             )
           )
+      case CypherTemplate.BoundedNeighbourhood =>
+        // the two UNION ALL branches, each gated by `$edgeTypes` and cut by its own LIMIT
+        val types        = ps("edgeTypes").arr.map(_.str).toSet
+        val id           = s("researcherId")
+        val coauthorRows =
+          if !types.contains("COAUTHORED_WITH") then Vector.empty
+          else
+            strongest(id).take(i("limit")).map { (e, c) =>
+              ujson.Obj(
+                "edgeType"               -> "COAUTHORED_WITH",
+                "nodeId"                 -> c.id,
+                "label"                  -> p(c, "name"),
+                "year"                   -> ujson.Null,
+                "doi"                    -> ujson.Null,
+                "graphEdgeId"            -> e.id,
+                "windowName"             -> p(e, "window"),
+                "windowStartYear"        -> p(e, "startYear"),
+                "windowEndYear"          -> p(e, "endYear"),
+                "jointPublicationCount"  -> p(e, "jointPublicationCount"),
+                "weight"                 -> p(e, "weight"),
+                "firstCollaborationYear" -> p(e, "firstYear"),
+                "lastCollaborationYear"  -> p(e, "lastYear"),
+                "coauthorEdgeId"         -> p(e, "coauthorEdgeId")
+              )
+            }
+        val workRows =
+          if !types.contains("AUTHORED") then Vector.empty
+          else
+            worksOf(id).take(i("limit")).map { w =>
+              ujson.Obj(
+                "edgeType"               -> "AUTHORED",
+                "nodeId"                 -> w.id,
+                "label"                  -> p(w, "name"),
+                "year"                   -> p(w, "year"),
+                "doi"                    -> p(w, "doi"),
+                "graphEdgeId"            -> ujson.Null,
+                "windowName"             -> ujson.Null,
+                "windowStartYear"        -> ujson.Null,
+                "windowEndYear"          -> ujson.Null,
+                "jointPublicationCount"  -> ujson.Null,
+                "weight"                 -> ujson.Null,
+                "firstCollaborationYear" -> ujson.Null,
+                "lastCollaborationYear"  -> ujson.Null,
+                "coauthorEdgeId"         -> ujson.Null
+              )
+            }
+        coauthorRows ++ workRows
       case CypherTemplate.BoundedPath =>
         val depth = LocalNeptuneGraph.depthOf(q.text)
         val limit = i("limit")

@@ -106,6 +106,15 @@ object Versions {
    */
   val awsSdk = "2.57.8"
 
+  /**
+   * Cask HTTP server (com.lihaoyi::cask, Scala 3 artifact cask_3), compile scope in `services`
+   * only. 0.11.3 (2025-10-18, Maven Central cask_3 directory listing) is the newest release and is
+   * at least two weeks old. Built on scala3-library 3.3.4 and uPickle 4.0.2; in `services` both
+   * unify on this ledger (scala3-library 3.3.7, scala-library 2.13.16, uPickle 4.4.3, same 4.x
+   * major). Brings Undertow 2.3.18.Final. Source: phase-10 work order 02 (rulings-01, item 4).
+   */
+  val cask = "0.11.3"
+
   /** Logging API (compile scope where modules log). */
   val slf4j = "2.0.20"
 

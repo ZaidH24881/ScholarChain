@@ -1,0 +1,57 @@
+{
+  "apiVersion": "v1",
+  "nodeId": "openalex:A1",
+  "window": "2015-2026",
+  "depth": 2,
+  "edgeTypes": [
+    "AUTHORED",
+    "COAUTHORED_WITH"
+  ],
+  "items": [
+    {
+      "edgeType": "COAUTHORED_WITH",
+      "depth": 1,
+      "fromId": "openalex:A1",
+      "toId": "openalex:A2",
+      "node": {
+        "nodeId": "openalex:A2",
+        "nodeType": "RESEARCHER",
+        "label": "Alan Turing"
+      },
+      "edge": {
+        "graphEdgeId": "ge:50ed9df4b015514c3866daa088e269d1",
+        "coauthorEdgeId": "ce:50ed9df4b015514c3866daa088e269d1",
+        "jointPublicationCount": 3,
+        "weight": 2.5,
+        "firstCollaborationYear": 2016,
+        "lastCollaborationYear": 2020
+      }
+    },
+    {
+      "edgeType": "COAUTHORED_WITH",
+      "depth": 1,
+      "fromId": "openalex:A1",
+      "toId": "openalex:A7",
+      "node": {
+        "nodeId": "openalex:A7",
+        "nodeType": "RESEARCHER",
+        "label": "Barbara Liskov"
+      },
+      "edge": {
+        "graphEdgeId": "ge:703e55bdc731ff881e3bfa6f290846f0",
+        "coauthorEdgeId": "ce:703e55bdc731ff881e3bfa6f290846f0",
+        "jointPublicationCount": 2,
+        "weight": 1.5,
+        "firstCollaborationYear": 2016,
+        "lastCollaborationYear": 2020
+      }
+    }
+  ],
+  "page": {
+    "pageSize": 2,
+    "returned": 2,
+    "total": 8,
+    "truncated": false,
+    "nextCursor": "eyJ2IjoxLCJvIjoyLCJoIjoiMTJlNWFjZmVkMTFmZDY1NCJ9"
+  }
+}

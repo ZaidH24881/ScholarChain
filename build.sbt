@@ -145,6 +145,18 @@ lazy val awsSdkBedrockRuntime =
   ("software.amazon.awssdk" % "bedrockruntime" % Versions.awsSdk)
     .excludeAll(awsSdkHttpExclusions: _*)
 
+// Secrets Manager synchronous client, compile scope in `services` only, for the
+// services API key in AWS (phase-10 rulings-01, item 5). Same ledger value and
+// HTTP-client exclusions, so url-connection-client stays the only SDK HTTP
+// implementation on the services classpath.
+lazy val awsSdkSecretsManager =
+  ("software.amazon.awssdk" % "secretsmanager" % Versions.awsSdk)
+    .excludeAll(awsSdkHttpExclusions: _*)
+
+// Cask HTTP server (Scala 3 artifact, uses uPickle), compile scope in `services`
+// only (phase-10 rulings-01, item 4). Its uPickle unifies on Versions.upickle.
+lazy val cask = "com.lihaoyi" %% "cask" % Versions.cask
+
 // Hadoop: Java-only artifacts, no Scala binary suffix. Supplied by EMR.
 lazy val hadoopProvided = Seq(
   "org.apache.hadoop" % "hadoop-client-api"     % Versions.hadoop % Provided,
@@ -445,7 +457,11 @@ lazy val services = (project in file("modules/services"))
   .settings(commonSettings, assemblyCommon)
   .settings(
     name := "scholarchain-services",
-    libraryDependencies ++= Seq(slf4j, logback),
+    libraryDependencies ++= Seq(slf4j, logback, cask, awsSdkSecretsManager),
+    // One image; the service role is chosen at runtime by services.role
+    // (SCHOLARCHAIN_SERVICE_ROLE). Source: service-engineer.
+    Compile / mainClass        := Some("scholarchain.services.Main"),
+    assembly / mainClass       := Some("scholarchain.services.Main"),
     assembly / assemblyJarName := "scholarchain-services-assembly.jar"
   )
 

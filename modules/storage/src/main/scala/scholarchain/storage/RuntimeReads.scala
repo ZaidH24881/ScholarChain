@@ -317,7 +317,44 @@ final class CollaborationReads(
     analytics: AnalyticsReads,
     settings: RuntimeReadSettings,
     graphLimit: Int
-):
+) extends NeighbourhoodReads:
+
+  /**
+   * The bounds of [[neighbourhood]]: depth by `retrieval.max-path-depth`, fanout by
+   * `retrieval.graph-limit` and `retrieval.max-lookups-per-call` (each link's evidence is one point
+   * read), results by `retrieval.graph-limit`, and the lookup budget by
+   * `retrieval.max-lookups-per-call`.
+   */
+  val neighbourhoodLimits: NeighbourhoodLimits = NeighbourhoodLimits(
+    maxDepth = graph.maxPathDepth,
+    maxFanout = math.min(graphLimit, settings.maxLookupsPerCall),
+    maxResults = graphLimit,
+    maxLookups = settings.maxLookupsPerCall
+  )
+
+  /**
+   * The bounded neighbourhood ([[Neighbourhoods.walk]]): the start node is one `researcher-by-id`
+   * read; each visited node is one `bounded-neighbourhood` query (at most `fanout` links and
+   * `fanout` works) plus one evidence GetItem per link, and every link must trace to an agreeing
+   * coauthor-edge record.
+   */
+  def neighbourhood(request: NeighbourhoodRequest): Either[StorageError, Option[Neighbourhood]] =
+    Neighbourhoods.validate(request, neighbourhoodLimits).flatMap { r =>
+      Neighbourhoods.walk(
+        r,
+        id => graph.researcher(id).map(_.nonEmpty),
+        from =>
+          for
+            got <- graph.neighbourhoodHop(from, r.window, r.edgeTypes, r.fanout)
+            (links, works) = got
+            records <-
+              if links.isEmpty then Right(Map.empty[String, CoauthorEdge])
+              else analytics.coauthorEdges(links.map(_.coauthorEdgeId))
+            ev <- Neighbourhoods.evidenced(from, links, records)
+          yield NeighbourhoodHop(ev, works)
+      )
+    }
+
   /**
    * At most `limit` simple paths of at most `depth` hops, shortest first, each hop with its
    * coauthor edge record. `depth * limit` evidence reads must fit `maxLookupsPerCall`. A hop whose

@@ -79,6 +79,13 @@ enum StorageError:
   /** The runtime has no source for `what` (an input was not loaded or does not exist). Final. */
   case Unavailable(what: String, detail: String)
 
+  /**
+   * A caller-supplied bound of a bounded read is outside the range the storage configuration allows
+   * (Phase 10, work order 05): `parameter` names the argument (for example `depth`), `detail` the
+   * allowed range or set. Refused before any read. Final.
+   */
+  case OutOfBounds(parameter: String, detail: String)
+
   def retryable: Boolean = this match
     case _: Throttled | _: ServerError | _: Timeout | _: TransientConflict | _: Unprocessed => true
     case _                                                                                  => false
@@ -105,6 +112,7 @@ enum StorageError:
     case NotRankable(m, d)   => s"metric $m is not rankable: $d"
     case ErOutputMismatch(d) => s"the entity-resolution output does not match the Spark run: $d"
     case Unavailable(w, d)   => s"$w is unavailable: $d"
+    case OutOfBounds(p, d)   => s"$p is out of bounds: $d"
 
 /**
  * Error classification per service, from `docs/agent-runs/phase-07/service-limits.md` and the work

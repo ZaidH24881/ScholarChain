@@ -12,7 +12,7 @@ import com.typesafe.config.{
 import java.io.File
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
-import scholarchain.core.YearWindow
+import scholarchain.core.{EdgeType, YearWindow}
 
 /**
  * Layers ScholarChain configuration. Precedence, highest first:
@@ -106,7 +106,123 @@ object ConfigLoader:
     "SCHOLARCHAIN_HADOOP_OVERSIZE_TEAM_THRESHOLD"  -> "hadoop.teams.oversize-team-threshold",
     "SCHOLARCHAIN_HADOOP_DEFAULT_REDUCERS"         -> "hadoop.reducers.default",
     "SCHOLARCHAIN_HADOOP_INTERMEDIATE_CODEC"       -> "hadoop.intermediate-compression-codec",
-    "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "hadoop.rejects.max-excerpt-chars"
+    "SCHOLARCHAIN_HADOOP_REJECT_MAX_EXCERPT_CHARS" -> "hadoop.rejects.max-excerpt-chars",
+    // Phase 10 (additive in config-version 1): read only by loadRuntime.
+    "SCHOLARCHAIN_SEMANTIC_CONTEXT_PREFIX" -> "storage.semantic-context-prefix",
+    "SCHOLARCHAIN_REPORTS_BUCKET"          -> "storage.reports-bucket",
+    "SCHOLARCHAIN_REPORTS_PREFIX"          -> "storage.reports-prefix",
+    "SCHOLARCHAIN_LOGS_BUCKET"             -> "storage.logs-bucket",
+    "SCHOLARCHAIN_LOGS_PREFIX"             -> "storage.logs-prefix",
+    "SCHOLARCHAIN_AWS_ENDPOINT_OVERRIDE"   -> "storage.aws.endpoint-override",
+    "SCHOLARCHAIN_NEPTUNE_LOADER_ROLE_ARN" -> "neptune.loader.iam-role-arn",
+    "SCHOLARCHAIN_VECTOR_DIMENSION"        -> "s3-vectors.dimension",
+    "SCHOLARCHAIN_EMBEDDING_MODEL_VERSION" -> "models.embedding-model-version",
+    "SCHOLARCHAIN_EMBEDDING_PROVIDER"      -> "models.embedding-provider",
+    "SCHOLARCHAIN_MAX_PATH_RESULTS"        -> "retrieval.max-path-results",
+    "SCHOLARCHAIN_SERVICE_ROLE"            -> "services.role",
+    "SCHOLARCHAIN_HTTP_BIND_HOST"          -> "services.http.bind-host",
+    "SCHOLARCHAIN_HTTP_PORT"               -> "services.http.port",
+    "SCHOLARCHAIN_API_KEY_ENV"             -> "services.auth.api-key-env",
+    "SCHOLARCHAIN_API_KEY_SECRET_ARN"      -> "services.auth.api-key-secret-arn",
+    "SCHOLARCHAIN_METRICS_ENABLED"         -> "services.metrics.enabled"
+  )
+
+  /**
+   * Keys that [[loadRuntime]] requires in addition to [[RequiredKeys]]; they have no packaged
+   * default. [[load]] does not read them.
+   */
+  val RuntimeRequiredKeys: Vector[String] = Vector(
+    "storage.reports-bucket",
+    "storage.logs-bucket",
+    "models.embedding-model-version",
+    "models.embedding-provider"
+  )
+
+  /**
+   * Every key added in Phase 10 (work order 01), all additive in `config-version = 1` and read only
+   * by [[loadRuntime]]: the Phase 7 storage carry-over (work orders 04 and 05), the Phase 8 keys
+   * that storage's stopgap also lists, the Phase 9 read keys, and the `services` section.
+   */
+  val RuntimeKeys: Vector[String] = Vector(
+    // Phase 7 work order 04 (22 keys).
+    "storage.semantic-context-prefix",
+    "storage.reports-bucket",
+    "storage.reports-prefix",
+    "storage.logs-bucket",
+    "storage.logs-prefix",
+    "storage.s3.max-metadata-bytes",
+    "storage.s3.list-page-size",
+    "storage.aws.endpoint-override",
+    "storage.aws.api-call-timeout-ms",
+    "storage.aws.api-call-attempt-timeout-ms",
+    "storage.aws.connection-timeout-ms",
+    "storage.aws.socket-timeout-ms",
+    "storage.retry.max-attempts",
+    "storage.retry.base-delay-ms",
+    "storage.retry.max-delay-ms",
+    "storage.retry.total-deadline-ms",
+    "dynamodb.batch-write-size",
+    "dynamodb.batch-get-size",
+    "dynamodb.max-item-bytes",
+    "dynamodb.max-rejects-per-table",
+    "dynamodb.query-session-ttl-seconds",
+    "dynamodb.entity-link-cache-ttl-seconds",
+    // Phase 7 work order 05 (19 keys).
+    "neptune.loader.iam-role-arn",
+    "neptune.loader.fail-on-error",
+    "neptune.loader.parallelism",
+    "neptune.loader.queue-request",
+    "neptune.loader.max-queued-jobs",
+    "neptune.loader.max-rejects",
+    "neptune.loader.status-poll-interval-ms",
+    "neptune.loader.max-status-polls",
+    "s3-vectors.dimension",
+    "s3-vectors.distance-metric",
+    "s3-vectors.put-batch-size",
+    "s3-vectors.max-request-bytes",
+    "s3-vectors.get-batch-size",
+    "s3-vectors.min-put-interval-ms",
+    "s3-vectors.max-filterable-metadata-bytes",
+    "s3-vectors.max-in-values",
+    "s3-vectors.max-filter-constraints",
+    "s3-vectors.max-rejects",
+    "models.embedding-model-version",
+    // Phase 8, listed by storage GraphVectorSettings.MissingCoreKeys (2 keys).
+    "models.embedding-provider",
+    "s3-vectors.max-metadata-list-values",
+    // Phase 9 work order 02 (4 keys), plus the fifth storage RuntimeReadSettings key (1 key).
+    "retrieval.max-path-results",
+    "retrieval.analytics-max-query-pages",
+    "retrieval.max-windows-per-researcher",
+    "retrieval.max-lookups-per-call",
+    "retrieval.max-rank-results",
+    // Phase 10 services section (26 keys).
+    "services.role",
+    "services.http.bind-host",
+    "services.http.port",
+    "services.http.max-body-bytes",
+    "services.http.worker-threads",
+    "services.auth.header-name",
+    "services.auth.api-key-env",
+    "services.auth.api-key-secret-arn",
+    "services.auth.secret-cache-ttl-ms",
+    "services.query.max-question-chars",
+    "services.query.async-queue-capacity",
+    "services.query.async-workers",
+    "services.query.job-ttl-seconds",
+    "services.query.idempotency-ttl-seconds",
+    "services.graph.max-depth",
+    "services.graph.default-page-size",
+    "services.graph.max-page-size",
+    "services.graph.timeout-ms",
+    "services.graph.allowed-edge-types",
+    "services.resilience.retry-max-attempts",
+    "services.resilience.retry-base-delay-ms",
+    "services.resilience.retry-max-delay-ms",
+    "services.resilience.circuit-breaker-failure-threshold",
+    "services.resilience.circuit-breaker-open-ms",
+    "services.resilience.circuit-breaker-half-open-calls",
+    "services.metrics.enabled"
   )
 
   /** Keys with no packaged default; loading fails until they are supplied. */
@@ -196,6 +312,40 @@ object ConfigLoader:
           val rangeErrors = ConfigValidation.entityResolutionErrors(e)
           if rangeErrors.isEmpty then Right(e) else Left(rangeErrors)
         case _ => Left(errs)
+    }
+
+  /**
+   * Load everything [[load]] loads, plus the Phase 10 keys in [[RuntimeKeys]]: storage areas and
+   * client bounds, DynamoDB and Neptune loader bounds, S3 Vectors bounds, the embedding model
+   * identity, the runtime read bounds, and the `services` section. Same layering and strict reading
+   * as [[load]]. It requires [[RequiredKeys]] and [[RuntimeRequiredKeys]]. The `core` field equals
+   * what [[load]] returns for the same inputs. [[load]] itself is unchanged and never reads these
+   * keys, so existing callers are not affected by them.
+   *
+   * No secret value is read: `services.auth.api-key-env` names an environment variable that this
+   * loader never looks up, and `services.auth.api-key-secret-arn` is only checked for ARN shape.
+   */
+  def loadRuntime(
+      env: Map[String, String]
+  ): Either[Vector[ConfigError], ScholarChainRuntimeConfig] =
+    loadRuntime(env, DefaultsResource)
+
+  def loadRuntime(
+      env: Map[String, String],
+      defaultsResource: String
+  ): Either[Vector[ConfigError], ScholarChainRuntimeConfig] =
+    layered(env, defaultsResource).flatMap { c =>
+      val coreResult = read(c)
+      val r          = Reader(c)
+      val sections   = readRuntimeSections(r)
+      val readErrors = r.errors.distinct.toVector
+      (coreResult, sections) match
+        case (Right(core), Some(build)) if readErrors.isEmpty =>
+          val cfg         = build(core)
+          val rangeErrors = RuntimeConfigValidation.errors(cfg)
+          if rangeErrors.isEmpty then Right(cfg) else Left(rangeErrors)
+        case (Left(coreErrors), _) => Left(coreErrors ++ readErrors)
+        case _                     => Left(readErrors)
     }
 
   private def checkVersion(r: Reader, version: Option[Int]): Unit =
@@ -302,6 +452,19 @@ object ConfigLoader:
             None
           else Some(Some(s.trim))
         }
+
+    /**
+     * A required S3 key prefix that may be empty (the storage semantics of the Phase 10 area
+     * prefixes). The placeholder `CHANGE_ME` is rejected; the shape is checked by
+     * [[RuntimeConfigValidation]].
+     */
+    def prefixStr(path: String): Option[String] =
+      attempt(path)(c.getString(path)).flatMap { s =>
+        if s.trim == Placeholder then
+          failPlaceholder(path)
+          None
+        else Some(s)
+      }
 
     private def failPlaceholder(path: String): Unit =
       fail(
@@ -683,6 +846,175 @@ object ConfigLoader:
     for d <- deadline; t <- timeout; rt <- retries; c <- concurrency
     yield OperationsConfig(d, t, rt, c)
 
+  // Phase 10 runtime sections. Every key is read before combining, so one load reports every
+  // problem; the result is completed with the loaded core configuration.
+  private def readRuntimeSections(
+      r: Reader
+  ): Option[ScholarChainConfig => ScholarChainRuntimeConfig] =
+    val storage    = readStorageRuntime(r)
+    val dynamo     = readDynamoDbRuntime(r)
+    val loader     = readNeptuneLoader(r)
+    val vectors    = readVectorsRuntime(r)
+    val embedding  = readEmbeddingModel(r)
+    val readLimits = readRuntimeReads(r)
+    val services   = readServices(r)
+    for
+      st <- storage; d <- dynamo; l <- loader; v <- vectors; e <- embedding; rl <- readLimits
+      sv <- services
+    yield (core: ScholarChainConfig) => ScholarChainRuntimeConfig(core, st, d, l, v, e, rl, sv)
+
+  private def readStorageRuntime(r: Reader): Option[StorageRuntimeConfig] =
+    val semantic    = r.prefixStr("storage.semantic-context-prefix")
+    val reportsB    = r.str("storage.reports-bucket")
+    val reportsP    = r.prefixStr("storage.reports-prefix")
+    val logsB       = r.str("storage.logs-bucket")
+    val logsP       = r.prefixStr("storage.logs-prefix")
+    val metadata    = r.wholeInt("storage.s3.max-metadata-bytes")
+    val listPage    = r.wholeInt("storage.s3.list-page-size")
+    val endpoint    = r.optStr("storage.aws.endpoint-override")
+    val callTimeout = r.wholeLong("storage.aws.api-call-timeout-ms")
+    val attempt     = r.wholeLong("storage.aws.api-call-attempt-timeout-ms")
+    val connection  = r.wholeLong("storage.aws.connection-timeout-ms")
+    val socket      = r.wholeLong("storage.aws.socket-timeout-ms")
+    val maxAttempts = r.wholeInt("storage.retry.max-attempts")
+    val baseDelay   = r.wholeLong("storage.retry.base-delay-ms")
+    val maxDelay    = r.wholeLong("storage.retry.max-delay-ms")
+    val deadline    = r.wholeLong("storage.retry.total-deadline-ms")
+    for
+      sc <- semantic; rb    <- reportsB; rp    <- reportsP; lb <- logsB; lp      <- logsP
+      md <- metadata; lps   <- listPage
+      ep <- endpoint; ct    <- callTimeout; at <- attempt; cn  <- connection; so <- socket
+      ma <- maxAttempts; bd <- baseDelay; xd   <- maxDelay; td <- deadline
+    yield StorageRuntimeConfig(
+      sc,
+      rb,
+      rp,
+      lb,
+      lp,
+      S3ClientConfig(md, lps),
+      AwsClientConfig(ep, ct, at, cn, so),
+      StorageRetryConfig(ma, bd, xd, td)
+    )
+
+  private def readDynamoDbRuntime(r: Reader): Option[DynamoDbRuntimeConfig] =
+    val write   = r.wholeInt("dynamodb.batch-write-size")
+    val get     = r.wholeInt("dynamodb.batch-get-size")
+    val item    = r.wholeLong("dynamodb.max-item-bytes")
+    val rejects = r.wholeInt("dynamodb.max-rejects-per-table")
+    val session = r.wholeLong("dynamodb.query-session-ttl-seconds")
+    val link    = r.wholeLong("dynamodb.entity-link-cache-ttl-seconds")
+    for w <- write; g <- get; i <- item; rj <- rejects; s <- session; l <- link
+    yield DynamoDbRuntimeConfig(w, g, i, rj, s, l)
+
+  private def readNeptuneLoader(r: Reader): Option[NeptuneLoaderConfig] =
+    val role        = r.optStr("neptune.loader.iam-role-arn")
+    val failOnError = r.bool("neptune.loader.fail-on-error")
+    val parallelism = r.str("neptune.loader.parallelism")
+    val queue       = r.bool("neptune.loader.queue-request")
+    val queued      = r.wholeInt("neptune.loader.max-queued-jobs")
+    val rejects     = r.wholeInt("neptune.loader.max-rejects")
+    val interval    = r.wholeLong("neptune.loader.status-poll-interval-ms")
+    val polls       = r.wholeInt("neptune.loader.max-status-polls")
+    for
+      ro <- role; f      <- failOnError; p <- parallelism; q <- queue; mq <- queued; rj <- rejects
+      i  <- interval; po <- polls
+    yield NeptuneLoaderConfig(ro, f, p, q, mq, rj, i, po)
+
+  private def readVectorsRuntime(r: Reader): Option[S3VectorsRuntimeConfig] =
+    val dimension   = r.wholeInt("s3-vectors.dimension")
+    val metric      = r.str("s3-vectors.distance-metric")
+    val putBatch    = r.wholeInt("s3-vectors.put-batch-size")
+    val request     = r.wholeLong("s3-vectors.max-request-bytes")
+    val getBatch    = r.wholeInt("s3-vectors.get-batch-size")
+    val interval    = r.wholeLong("s3-vectors.min-put-interval-ms")
+    val filterable  = r.wholeInt("s3-vectors.max-filterable-metadata-bytes")
+    val inValues    = r.wholeInt("s3-vectors.max-in-values")
+    val constraints = r.wholeInt("s3-vectors.max-filter-constraints")
+    val rejects     = r.wholeInt("s3-vectors.max-rejects")
+    val listValues  = r.wholeInt("s3-vectors.max-metadata-list-values")
+    for
+      d <- dimension; m <- metric; pb <- putBatch; rq <- request; gb <- getBatch; i <- interval
+      fm <- filterable; iv <- inValues; fc <- constraints; rj <- rejects; lv <- listValues
+    yield S3VectorsRuntimeConfig(d, m, pb, rq, gb, i, fm, iv, fc, rj, lv)
+
+  private def readEmbeddingModel(r: Reader): Option[EmbeddingModelConfig] =
+    val provider = r.str("models.embedding-provider")
+    val version  = r.str("models.embedding-model-version")
+    for p <- provider; v <- version yield EmbeddingModelConfig(p, v)
+
+  private def readRuntimeReads(r: Reader): Option[RuntimeReadLimits] =
+    val paths   = r.wholeInt("retrieval.max-path-results")
+    val pages   = r.wholeInt("retrieval.analytics-max-query-pages")
+    val windows = r.wholeInt("retrieval.max-windows-per-researcher")
+    val lookups = r.wholeInt("retrieval.max-lookups-per-call")
+    val rank    = r.wholeInt("retrieval.max-rank-results")
+    for p <- paths; pg <- pages; w <- windows; l <- lookups; rk <- rank
+    yield RuntimeReadLimits(p, pg, w, l, rk)
+
+  private val RolePath      = "services.role"
+  private val EdgeTypesPath = "services.graph.allowed-edge-types"
+
+  private def readServices(r: Reader): Option[ServicesConfig] =
+    val role = r.str(RolePath).flatMap { s =>
+      ServiceRole.fromWire(s) match
+        case Right(v)  => Some(v)
+        case Left(msg) =>
+          r.fail(RolePath, s"'$RolePath' $msg: set environment variable SCHOLARCHAIN_SERVICE_ROLE")
+          None
+    }
+    val bindHost      = r.str("services.http.bind-host")
+    val port          = r.wholeInt("services.http.port")
+    val maxBody       = r.wholeLong("services.http.max-body-bytes")
+    val workers       = r.wholeInt("services.http.worker-threads")
+    val header        = r.str("services.auth.header-name")
+    val apiKeyEnv     = r.str("services.auth.api-key-env")
+    val secretArn     = r.optStr("services.auth.api-key-secret-arn")
+    val secretTtl     = r.wholeLong("services.auth.secret-cache-ttl-ms")
+    val questionChars = r.wholeInt("services.query.max-question-chars")
+    val queueCapacity = r.wholeInt("services.query.async-queue-capacity")
+    val asyncWorkers  = r.wholeInt("services.query.async-workers")
+    val jobTtl        = r.wholeLong("services.query.job-ttl-seconds")
+    val idemTtl       = r.wholeLong("services.query.idempotency-ttl-seconds")
+    val maxDepth      = r.wholeInt("services.graph.max-depth")
+    val defaultPage   = r.wholeInt("services.graph.default-page-size")
+    val maxPage       = r.wholeInt("services.graph.max-page-size")
+    val graphTimeout  = r.wholeLong("services.graph.timeout-ms")
+    val edgeTypes     = r.strList(EdgeTypesPath).flatMap { names =>
+      val parsed = names.map(n => n -> EdgeType.fromWire(n))
+      val bad    = parsed.collect { case (n, Left(_)) => n }
+      if bad.isEmpty then Some(parsed.collect { case (_, Right(t)) => t })
+      else
+        r.fail(
+          EdgeTypesPath,
+          s"'$EdgeTypesPath' holds unknown edge types ${bad.mkString(", ")}; expected core " +
+            s"EdgeType values: ${EdgeType.all.map(_.wire).mkString(", ")}"
+        )
+        None
+    }
+    val retryAttempts = r.wholeInt("services.resilience.retry-max-attempts")
+    val retryBase     = r.wholeLong("services.resilience.retry-base-delay-ms")
+    val retryMax      = r.wholeLong("services.resilience.retry-max-delay-ms")
+    val failures      = r.wholeInt("services.resilience.circuit-breaker-failure-threshold")
+    val openMs        = r.wholeLong("services.resilience.circuit-breaker-open-ms")
+    val halfOpen      = r.wholeInt("services.resilience.circuit-breaker-half-open-calls")
+    val metrics       = r.bool("services.metrics.enabled")
+    for
+      ro <- role; bh           <- bindHost; p       <- port; mb         <- maxBody; wt <- workers
+      hn <- header; ak         <- apiKeyEnv; sa     <- secretArn; st    <- secretTtl
+      qc <- questionChars; cap <- queueCapacity; aw <- asyncWorkers; jt <- jobTtl; it  <- idemTtl
+      md <- maxDepth; dp      <- defaultPage; mp <- maxPage; gt  <- graphTimeout; et <- edgeTypes
+      ra <- retryAttempts; rb <- retryBase; rm   <- retryMax; ft <- failures; om     <- openMs
+      ho <- halfOpen; me      <- metrics
+    yield ServicesConfig(
+      ro,
+      HttpConfig(bh, p, mb, wt),
+      AuthConfig(hn, ak, sa, st),
+      QueryServiceConfig(qc, cap, aw, jt, it),
+      GraphServiceConfig(md, dp, mp, gt, et),
+      ResilienceConfig(ra, rb, rm, ft, om, ho),
+      MetricsConfig(me)
+    )
+
   private def readHadoop(r: Reader): Option[HadoopConfig] =
     val policy       = r.str("hadoop.policy-version")
     val recordTypes  = r.strList("hadoop.dblp.record-types")
@@ -714,14 +1046,16 @@ object ConfigLoader:
 
 /** Range, format, and ordering rules for a loaded configuration. */
 object ConfigValidation:
-  private val Bucket      = "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$".r
-  private val Region      = "^[a-z]{2}(-[a-z]+)+-[0-9]+$".r
-  private val AccountId   = "^[0-9]{12}$".r
-  private val Environment = "^[a-z][a-z0-9-]*$".r
-  private val IndexName   = "^[a-z0-9][a-z0-9-]*$".r
-  private val NoSpace     = "^\\S+$".r
-  private val SecretArn   = "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:\\S+$".r
-  private val EnvVarName  = "^[A-Z_][A-Z0-9_]*$".r
+  // Shared with RuntimeConfigValidation (Phase 10), hence package-private.
+  private[config] val Bucket    = "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$".r
+  private val Region            = "^[a-z]{2}(-[a-z]+)+-[0-9]+$".r
+  private val AccountId         = "^[0-9]{12}$".r
+  private val Environment       = "^[a-z][a-z0-9-]*$".r
+  private val IndexName         = "^[a-z0-9][a-z0-9-]*$".r
+  private[config] val NoSpace   = "^\\S+$".r
+  private[config] val SecretArn =
+    "^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:\\S+$".r
+  private[config] val EnvVarName = "^[A-Z_][A-Z0-9_]*$".r
 
   def errors(c: ScholarChainConfig): Vector[ConfigError] =
     val b                                                      = Vector.newBuilder[ConfigError]

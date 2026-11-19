@@ -35,6 +35,16 @@ enum CypherTemplate(val name: String):
   case WorksOfResearcher  extends CypherTemplate("works-of-researcher")
   case BoundedPath        extends CypherTemplate("bounded-path")
 
+  /** One hop of a bounded neighbourhood (Phase 10, work order 05). */
+  case BoundedNeighbourhood extends CypherTemplate("bounded-neighbourhood")
+
+/**
+ * The edge types a bounded neighbourhood may follow, in wire order. Every other [[EdgeType]] is
+ * refused before a query exists.
+ */
+object NeighbourhoodEdgeTypes:
+  val Allowed: Vector[EdgeType] = Vector(EdgeType.Authored, EdgeType.CoauthoredWith)
+
 /**
  * A query built from a template. The constructor is private to `storage`, so code outside this
  * module (rag, services) cannot send arbitrary query text through [[OpenCypherPort]].
@@ -53,7 +63,7 @@ final class CypherQuery private[storage] (
  * Builds the template queries. `graphLimit` and `maxPathDepth` come from configuration
  * (`retrieval.graph-limit`, `retrieval.max-path-depth`); a caller may ask for less, never more.
  */
-final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
+final class CypherQueries(val graphLimit: Int, val maxPathDepth: Int):
   require(graphLimit >= 1 && maxPathDepth >= 1, "graph bounds must be >= 1")
 
   /** Clauses that write, delete, or call procedures; no template contains one. */
@@ -76,14 +86,22 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
   private def window(w: YearWindow): Either[String, YearWindow] =
     WindowKey.windowError(w).toLeft(w)
 
-  /** Parameters are strings and integers only; each becomes one JSON value of `parameters`. */
-  private def build(t: CypherTemplate, text: String, ps: (String, String | Int)*): CypherQuery =
+  /**
+   * Parameters are strings, integers, and lists of strings only; each becomes one JSON value of
+   * `parameters`.
+   */
+  private def build(
+      t: CypherTemplate,
+      text: String,
+      ps: (String, String | Int | Vector[String])*
+  ): CypherQuery =
     CypherQuery(
       t,
       text,
       ujson.Obj.from(ps.map {
-        case (k, s: String) => k -> ujson.Str(s)
-        case (k, i: Int)    => k -> ujson.Num(i.toDouble)
+        case (k, s: String)    => k -> ujson.Str(s)
+        case (k, i: Int)       => k -> ujson.Num(i.toDouble)
+        case (k, v: Vector[?]) => k -> ujson.Arr.from(v.map(x => ujson.Str(x.toString)))
       })
     )
 
@@ -277,6 +295,69 @@ final class CypherQueries(graphLimit: Int, maxPathDepth: Int):
       "limit"           -> l
     )
 
+  /**
+   * One hop of a bounded neighbourhood (Phase 10, work order 05): the researcher's
+   * `COAUTHORED_WITH` edges of the window (to researchers of the run) and its `AUTHORED` works with
+   * a year inside the window, each branch selected only when its type is in `$edgeTypes` and each
+   * cut to at most `$limit` rows in its own order (coauthors: weight DESC, joint publication count
+   * DESC, node ID ASC, as `coauthors-in-window`; works: year DESC, node ID ASC, as
+   * `works-of-researcher`). The text is one constant: the edge types travel in `parameters` as a
+   * list of allowlisted wire names ([[NeighbourhoodEdgeTypes]]), never in the text. Every node and
+   * relationship matched is scoped to `$runId`. The breadth-first walk over these hops, its depth,
+   * result cap, and lookup budget are [[Neighbourhoods.walk]].
+   */
+  def boundedNeighbourhood(
+      scope: RunScope,
+      id: String,
+      w: YearWindow,
+      edgeTypes: Set[EdgeType],
+      n: Int
+  ): Either[String, CypherQuery] =
+    for
+      run <- run(scope)
+      r   <- researcher(id)
+      ww  <- window(w)
+      ts  <- Option(edgeTypes)
+        .filter(ts => ts.nonEmpty && ts.forall(NeighbourhoodEdgeTypes.Allowed.contains))
+        .toRight(
+          s"edge types must be a non-empty subset of ${NeighbourhoodEdgeTypes.Allowed.map(_.wire).mkString(", ")}"
+        )
+      l <- limit(n)
+    yield build(
+      CypherTemplate.BoundedNeighbourhood,
+      """MATCH (r:Researcher {`~id`: $researcherId})-[e:COAUTHORED_WITH]-(n:Researcher)
+        |WHERE 'COAUTHORED_WITH' IN $edgeTypes
+        |  AND r.runId = $runId AND e.runId = $runId AND n.runId = $runId
+        |  AND e.startYear = $windowStartYear AND e.endYear = $windowEndYear
+        |RETURN 'COAUTHORED_WITH' AS edgeType, id(n) AS nodeId, n.name AS label, null AS year,
+        |  null AS doi, id(e) AS graphEdgeId, e.window AS windowName,
+        |  e.startYear AS windowStartYear, e.endYear AS windowEndYear,
+        |  e.jointPublicationCount AS jointPublicationCount, e.weight AS weight,
+        |  e.firstYear AS firstCollaborationYear, e.lastYear AS lastCollaborationYear,
+        |  e.coauthorEdgeId AS coauthorEdgeId
+        |ORDER BY weight DESC, jointPublicationCount DESC, nodeId ASC
+        |LIMIT $limit
+        |UNION ALL
+        |MATCH (r:Researcher {`~id`: $researcherId})-[au:AUTHORED]-(n:Work)
+        |WHERE 'AUTHORED' IN $edgeTypes
+        |  AND r.runId = $runId AND au.runId = $runId AND n.runId = $runId
+        |  AND n.year >= $windowStartYear AND n.year <= $windowEndYear
+        |RETURN 'AUTHORED' AS edgeType, id(n) AS nodeId, n.name AS label, n.year AS year,
+        |  n.doi AS doi, null AS graphEdgeId, null AS windowName,
+        |  null AS windowStartYear, null AS windowEndYear,
+        |  null AS jointPublicationCount, null AS weight,
+        |  null AS firstCollaborationYear, null AS lastCollaborationYear,
+        |  null AS coauthorEdgeId
+        |ORDER BY year DESC, nodeId ASC
+        |LIMIT $limit""".stripMargin,
+      "researcherId"    -> r,
+      "runId"           -> run,
+      "windowStartYear" -> ww.startYear,
+      "windowEndYear"   -> ww.endYear,
+      "edgeTypes"       -> ts.toVector.map(_.wire).sorted,
+      "limit"           -> l
+    )
+
 /**
  * The runtime read port: runs one allowlisted [[CypherQuery]] (`executeOpenCypherQuery` with
  * `parameters`, N5) and returns the result rows. The runtime role holds only
@@ -416,6 +497,50 @@ final class GraphReader(
   ): Either[StorageError, Vector[GraphPath]] =
     run(queries.boundedPath(_, a, b, w, depth, limit), GraphRows.path)
 
+  /** `retrieval.max-path-depth`: the deepest path or neighbourhood a read may ask for. */
+  def maxPathDepth: Int = queries.maxPathDepth
+
+  /** `retrieval.graph-limit`: the most rows one template query may return. */
+  def graphLimit: Int = queries.graphLimit
+
+  /**
+   * One hop of a bounded neighbourhood (`bounded-neighbourhood`): at most `limit` coauthor links of
+   * the window and at most `limit` works, each in its template order, for the edge types in
+   * `edgeTypes` only. A row of a type that was not asked for, an unknown edge type, more than
+   * `limit` rows of one type, or a link of another window fails the call.
+   */
+  def neighbourhoodHop(
+      id: String,
+      w: YearWindow,
+      edgeTypes: Set[EdgeType],
+      limit: Int
+  ): Either[StorageError, (Vector[CoauthorLink], Vector[WorkNode])] =
+    run(queries.boundedNeighbourhood(_, id, w, edgeTypes, limit), GraphRows.neighbourhood)
+      .flatMap { rows =>
+        val links = rows.collect { case Left(l) => l }
+        val works = rows.collect { case Right(x) => x }
+        val bad   =
+          Vector(
+            Option.when(links.nonEmpty && !edgeTypes.contains(EdgeType.CoauthoredWith))(
+              "COAUTHORED_WITH rows that were not asked for"
+            ),
+            Option.when(works.nonEmpty && !edgeTypes.contains(EdgeType.Authored))(
+              "AUTHORED rows that were not asked for"
+            ),
+            Option.when(links.size > limit || works.size > limit)(
+              s"more than $limit rows of one edge type"
+            ),
+            Option.when(links.exists(_.window != w))("a coauthor link of another window")
+          ).flatten
+        Either.cond(
+          bad.isEmpty,
+          (links, works),
+          StorageError.Invalid(
+            s"${CypherTemplate.BoundedNeighbourhood.name}: ${bad.mkString("; ")}"
+          )
+        )
+      }
+
 /** Strict decoders of the template result rows. */
 object GraphRows:
   private def str(r: ujson.Obj, k: String): Either[String, String] =
@@ -490,6 +615,27 @@ object GraphRows:
       y  <- optLong(r, "year")
       d  <- optStr(r, "doi")
     yield WorkNode(id, t, y.map(_.toInt), d)
+
+  /**
+   * A `bounded-neighbourhood` row: a coauthor link (`Left`) or a work (`Right`), by its `edgeType`
+   * column; the shared `nodeId` and `label` columns carry the researcher ID and name, or the work
+   * ID and title.
+   */
+  def neighbourhood(r: ujson.Obj): Either[String, Either[CoauthorLink, WorkNode]] =
+    def renamed(id: String, label: String) =
+      ujson.Obj.from(
+        r.value.toSeq.filterNot((k, _) => k == "nodeId" || k == "label") ++
+          Seq(
+            id    -> r.value.getOrElse("nodeId", ujson.Null),
+            label -> r.value.getOrElse("label", ujson.Null)
+          )
+      )
+    str(r, "edgeType").flatMap {
+      case t if t == EdgeType.CoauthoredWith.wire =>
+        link(renamed("researcherId", "name")).map(Left(_))
+      case t if t == EdgeType.Authored.wire => work(renamed("workId", "title")).map(Right(_))
+      case other                            => Left(s"unknown edge type '$other'")
+    }
 
   private def nums(r: ujson.Obj, k: String): Either[String, Vector[Double]] =
     r.value.get(k) match

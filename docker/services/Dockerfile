@@ -27,4 +27,12 @@ USER 10001:10001
 # set by the task definition, never a fixed -Xmx.
 ENV JAVA_TOOL_OPTIONS="-XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
+# One image for every service. The service role (query, jobs, evidence, graph,
+# explain, all) is chosen at runtime by SCHOLARCHAIN_SERVICE_ROLE (configuration
+# key services.role), set by the task definition. No HEALTHCHECK here: the base
+# image is not guaranteed to ship curl; health is probed by the orchestrator
+# (ECS / load balancer) against /healthz and /readyz.
+EXPOSE 8080
+
+# Main-Class in the jar manifest: scholarchain.services.Main (build.sbt).
 ENTRYPOINT ["java", "-jar", "/opt/scholarchain/app.jar"]

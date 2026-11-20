@@ -14,7 +14,14 @@ import scholarchain.core.YearWindow
 import scholarchain.core.config.ScholarChainRuntimeConfig
 import scholarchain.rag.context.SemanticContextBuilder
 import scholarchain.rag.runtime.*
-import scholarchain.storage.{Clock, DistanceMetric, NeighbourhoodReads, Sleeper, TokenEstimator}
+import scholarchain.storage.{
+  Clock,
+  DistanceMetric,
+  NeighbourhoodReads,
+  Sleeper,
+  StorageError,
+  TokenEstimator
+}
 
 // ---------------------------------------------------------------------------------------------
 // Runtime composition: configuration plus ports in, one [[ServiceApp]] out. Main and the tests
@@ -23,14 +30,22 @@ import scholarchain.storage.{Clock, DistanceMetric, NeighbourhoodReads, Sleeper,
 
 // The Graph-RAG side of the composition. `None` ports leave the service running but not ready
 // (readiness fails; the routes that need the port answer 503 NOT_READY).
+//
+// `activeRun` is the readiness view of the stores (Phase 11, ruling 3): the one COMPLETE run that
+// the graph, DynamoDB, and the vector manifest all serve (storage `ActiveRunPointers.agreedRun`),
+// or the typed fail-closed error. When it is not given, readiness uses the rag port's
+// `RuntimeReads.servingRun` (graph and DynamoDB; a single-store fake serves its graph run).
 final case class RuntimePorts(
     workflow: Option[WorkflowPort],
     reads: Option[RuntimeReads],
     neighbourhoods: Option[NeighbourhoodReads],
     windows: Vector[(String, YearWindow)],
-    defaultWindow: String
+    defaultWindow: String,
+    activeRun: Option[() => Either[StorageError, String]] = None
 )
 
+// The request-state stores. The in-memory ones are single-instance and non-durable until Phase 14
+// (human ruling 5): see the header of `Ports.scala`.
 final case class Stores(
     jobs: JobStore,
     records: QueryRecordStore,
@@ -39,13 +54,23 @@ final case class Stores(
 )
 
 object Stores:
+  // Evidence items kept per query-record slot: a finished query stores several evidence items.
+  val EvidencePerRecord: Int = 10
+
+  // The in-memory stores, each bounded by `services.query.max-records` (Phase 11, ruling 10b;
+  // default 100, hard ceiling 1000). Relation to the query queue (decision of work order 27): the
+  // job store never evicts a queued or running job, so at most `max-records` jobs are in flight;
+  // the workflow executor admits at most `async-queue-capacity + async-workers`. The effective
+  // in-flight bound is the smaller of the two, and both refusals are the same typed 503
+  // QUEUE_FULL with Retry-After, so no startup relation between the keys is required. With the
+  // packaged defaults (100 records; queue 100 + 2 workers) the record bound is the binding one.
   def inMemory(rc: ScholarChainRuntimeConfig, clock: Clock): Stores =
     val q   = rc.services.query
-    val cap = InMemoryLimits.MaxRecords
+    val cap = q.maxRecords
     Stores(
       InMemoryJobStore(cap, clock),
       InMemoryQueryRecords(cap, clock),
-      InMemoryEvidence(cap * 10, clock),
+      InMemoryEvidence(cap * EvidencePerRecord, clock),
       InMemoryIdempotency(cap, q.idempotencyTtlSeconds * 1000L, clock)
     )
 
@@ -154,14 +179,19 @@ object Composition:
     val auth = Authenticator(s.auth.headerName, keySource, equal)
     val all  = Vector(workflowB, graphB, storeB)
 
-    val readiness = Readiness(
-      Vector(
-        "auth"     -> (() => auth.ready),
-        "runtime"  -> (() => ports.workflow.isDefined && ports.reads.exists(_.graphRunId.isRight)),
-        "circuits" -> (() => all.forall(_.state != BreakerState.Open))
-      )
+    // Ruling 3: ready only while the stores agree on one COMPLETE run. The check is named, never
+    // detailed: the body shows no run ID, store name, or configuration.
+    val activeRun = ports.activeRun.orElse(ports.reads.map(r => () => r.servingRun))
+    val checks    = Vector[(String, () => Boolean)](
+      "auth"     -> (() => auth.ready),
+      "runtime"  -> (() => ports.workflow.isDefined && ports.reads.isDefined),
+      "run"      -> (() => activeRun.exists(_().isRight)),
+      "circuits" -> (() => all.forall(_.state != BreakerState.Open))
     )
-    val handlers = Handlers(
+    // one thread per check and a queue of the same size; a full pool refuses (the check fails)
+    val readinessPool: ExecutorService = pool("readiness", checks.size)
+    val readiness = Readiness(checks, ops.downstreamTimeoutMs.toLong, readinessPool)
+    val handlers  = Handlers(
       s.role,
       s.metrics.enabled,
       s.http.maxBodyBytes,
@@ -182,7 +212,8 @@ object Composition:
     val closers = Vector[() => Unit](
       () => query.foreach(_.close()),
       () => { val _ = downstream.shutdownNow() },
-      () => { val _ = workflowPool.shutdownNow() }
+      () => { val _ = workflowPool.shutdownNow() },
+      () => { val _ = readinessPool.shutdownNow() }
     )
     new Composition(ServiceApp(handlers), closers)
 
@@ -190,6 +221,26 @@ object Composition:
 // query, so the per-run call limit and USD budget (`runtime.llm.max-calls-per-run`,
 // `budget-usd-per-run`) bound each query. The transport (Anthropic Messages or Bedrock) is shared;
 // the LLM is reached only through rag's `MessagesTransport` and `BudgetedLlm`.
+//
+// Process-wide spend cap (Phase 11, ruling 6): every per-query `BudgetedLlm` draws on `processCap`,
+// the one `ProcessSpendCap` of the process. `Main` creates it once at startup with
+// `ProcessSpendCap.processWide` before any client exists and passes it here; every query of the
+// process therefore shares one cumulative cap (`max-total-usd-per-process`). The default is rag's
+// `ProcessSpendCap.processDefault`, the same process-wide instance.
+//
+// Outcomes (the query path uses `CollaborationWorkflow.run`, rulings 3 and 4):
+//   - `WorkflowFailure.NotServed`: the stores do not serve one agreed COMPLETE run, or stopped
+//     serving it while the question ran. 503 with the fail-closed code (`NO_ACTIVE_RUN`,
+//     `RUN_NOT_COMPLETE`, `RUN_MISMATCH`); no partial answer is returned or stored.
+//   - an `LLM_BUDGET_EXHAUSTED` abstention: answered as 503 `LLM_BUDGET_EXHAUSTED`, not as a 200
+//     typed abstention (decision of work order 27). The cap has no time window, so the condition
+//     lasts until the process restarts: it is a state of the service, not an answer about the
+//     question. A 200 would be stored as the query's result, replayed under its Idempotency-Key,
+//     and shown by the explain route as if the question had been considered; a 503 is not stored,
+//     releases the Idempotency-Key, and tells the caller and the operator that the service cannot
+//     answer. No Retry-After is sent, because waiting does not help. Readiness does not fail on it:
+//     an unready task would be replaced, and the replacement would start with a fresh cap, which
+//     would defeat the cap.
 final class RagWorkflow(
     cfg: RuntimeConfig,
     prompts: PromptSet,
@@ -204,7 +255,8 @@ final class RagWorkflow(
     clock: Clock,
     sleeper: Sleeper,
     mode: String,
-    configVersion: String
+    configVersion: String,
+    processCap: ProcessSpendCap = ProcessSpendCap.processDefault
 ) extends WorkflowPort:
   def workflowVersion: String = cfg.workflowVersion
 
@@ -228,7 +280,8 @@ final class RagWorkflow(
       l.backoffBaseMillis,
       l.backoffMaxMillis,
       clock,
-      sleeper
+      sleeper,
+      processCap
     )
 
   private def workflow(client: BudgetedLlm): CollaborationWorkflow =
@@ -256,5 +309,20 @@ final class RagWorkflow(
       createdAt: String
   ): Either[DownstreamError, WorkflowResult] =
     val wf = workflow(llm())
-    try wf.answer(question, sessionId, createdAt).left.map(DownstreamError.Final("workflow", _))
+    try RagWorkflow.outcome(wf.run(question, sessionId, createdAt))
     catch case NonFatal(e) => Left(DownstreamError.Final("workflow", e.getClass.getSimpleName))
+
+object RagWorkflow:
+  private val Port = "workflow"
+
+  // The services outcome of one `CollaborationWorkflow.run` (see the class comment).
+  def outcome(
+      r: Either[WorkflowFailure, WorkflowResult]
+  ): Either[DownstreamError, WorkflowResult] =
+    r match
+      case Left(f @ WorkflowFailure.NotServed(_)) =>
+        Left(DownstreamError.NotServed(Port, f.failClosedCode.getOrElse("")))
+      case Left(WorkflowFailure.Failed(e)) => Left(DownstreamError.Final(Port, e.message))
+      case Right(w) if w.abstention.exists(_.isInstanceOf[AbstainReason.LlmBudgetExhausted]) =>
+        Left(DownstreamError.BudgetExhausted(Port))
+      case Right(w) => Right(w)

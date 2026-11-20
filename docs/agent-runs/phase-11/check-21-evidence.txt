@@ -1,0 +1,9 @@
+Phase 11 check-21 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 33 (domain-engineer). Output: check-21-output.txt.
+Covers: WO 33 (er-v4 core config), on top of check-20.
+Result: FAILED, as expected. "[error] Total time: 385 s (0:06:25.0), completed Nov 20, 2026, 7:01:27 AM". Format, ledger, JDK guard and Test/compile passed.
+Totals: core 623; entity-resolution 317; storage 203 (202 passed, 1 skipped); rag 155; services 94; spark 65; hadoop 133; contracts 4. All production modules pass. Adversarial: 190 (177 passed, 13 failed).
+Sum: 1,784 tests, 13 failed, 1 skipped.
+Failures:
+- 12 StorageFailure fixtures, routed to WO 32.
+- 1 MatchPolicyAdversarialSuite test 9: the rulesFired expectation must be updated for er-v4, routed to WO 32.
+Marker: not updated.

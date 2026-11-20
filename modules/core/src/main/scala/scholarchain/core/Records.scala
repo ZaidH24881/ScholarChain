@@ -610,7 +610,7 @@ object WorkTopicLink:
  *   `hadoop.rejects.max-excerpt-chars` Unicode code points. There is no unbounded validator: the
  *   only validator is [[Validator.rejectRecord]], built from the loaded `RejectConfig`.
  * @param excerptTruncated
- *   true when `excerpt` is shorter than the raw input
+ *   true when `excerpt` is not the verbatim raw input (bounded or redacted)
  * @param provenance
  *   `sourceRecordId` must equal the [[RejectId.locator]]; `contentHash` (required) is
  *   `StableHash.contentHash(rawBytes)` over the raw input bytes as read (the `Array[Byte]`

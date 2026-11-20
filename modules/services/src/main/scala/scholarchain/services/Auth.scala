@@ -5,7 +5,7 @@ import java.security.MessageDigest
 import java.time.Duration
 import scala.util.control.NonFatal
 import scholarchain.core.config.AuthConfig
-import scholarchain.rag.embedding.ApiKey
+import scholarchain.rag.embedding.{ApiKey, WireLogGuard}
 import scholarchain.storage.Clock
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient
@@ -53,33 +53,63 @@ object EnvKeySource:
         Left(s"the environment variable $name is a placeholder")
       case Some(v) => Right(new EnvKeySource(KeyDigest.of(v)))
 
-// The key in Secrets Manager, read on first use and again after `ttlMillis`. A failed refresh
-// keeps the last good digest (a rotation takes effect at the next successful read) and is
-// reported once per attempt; with no good digest yet every request is refused.
+// The key in Secrets Manager, read on first use and again after `ttlMillis`. A missing, blank, or
+// placeholder secret (`ApiKey.isPlaceholder`, the rule `EnvKeySource` applies) is refused like a
+// failed read, at startup and on every refresh, so a placeholder never authenticates. A failed
+// refresh keeps the last good digest (a rotation takes effect at the next successful read) and is
+// not retried before a backoff: the n-th consecutive failure waits `min(ttlMillis, backoff
+// .delay(n))` (`services.resilience.retry-*` in production; one TTL when no policy is given).
+// One caller at a time performs the fetch, outside the monitor, so a slow or failing Secrets
+// Manager call never serializes the other requests: they keep the last good digest meanwhile.
+// With no good digest yet every request is refused (503 NOT_READY).
 final class SecretsManagerKeySource(
     arn: String,
     ttlMillis: Long,
     fetch: String => Either[String, String],
-    clock: Clock
+    clock: Clock,
+    backoff: Option[RetryPolicy] = None
 ) extends ApiKeySource:
-  private var cached   = Option.empty[KeyDigest]
-  private var loadedAt = 0L
-  val kind: String     = "secrets-manager"
+  private var cached        = Option.empty[KeyDigest]
+  private var loadedAt      = 0L
+  private var nextAttemptAt = 0L
+  private var failures      = 0
+  private var refreshing    = false
+  val kind: String          = "secrets-manager"
 
-  def current(): Either[String, KeyDigest] = synchronized {
-    val now   = clock.nowMillis()
+  private def retryDelay(n: Int): Long =
+    backoff.fold(ttlMillis)(p => math.min(ttlMillis, p.delay(n)))
+
+  // Whether this caller should fetch now; at most one fetch is in flight.
+  private def claim(now: Long): Boolean = synchronized {
     val stale = cached.isEmpty || now - loadedAt >= ttlMillis
-    if stale then
-      val got =
-        try fetch(arn)
-        catch case NonFatal(e) => Left(e.getClass.getSimpleName)
-      got.map(_.trim) match
-        case Right(v) if v.nonEmpty =>
-          cached = Some(KeyDigest.of(v))
-          loadedAt = now
-        case _ => ()
-    cached.toRight("the API key secret could not be read")
+    val due   = stale && !refreshing && now >= nextAttemptAt
+    if due then refreshing = true
+    due
   }
+
+  private def settle(got: Either[String, String]): Unit = synchronized {
+    refreshing = false
+    val now = clock.nowMillis()
+    got.map(_.trim) match
+      case Right(v) if v.nonEmpty && !ApiKey.isPlaceholder(v) =>
+        cached = Some(KeyDigest.of(v))
+        loadedAt = now
+        failures = 0
+        nextAttemptAt = 0L
+      case _ =>
+        failures += 1
+        nextAttemptAt = now + retryDelay(failures)
+  }
+
+  def current(): Either[String, KeyDigest] =
+    if claim(clock.nowMillis()) then
+      var got: Either[String, String] = Left("not read")
+      try
+        got =
+          try fetch(arn)
+          catch case NonFatal(e) => Left(e.getClass.getSimpleName)
+      finally settle(got)
+    synchronized(cached).toRight("the API key secret could not be read")
 
 object SecretsManagerFetch:
   // The `GetSecretValue` call over the one SDK HTTP client of the classpath (url-connection),
@@ -112,14 +142,34 @@ object ApiKeySources:
       auth: AuthConfig,
       env: String => Option[String],
       fetch: => (String => Either[String, String]),
-      clock: Clock
+      clock: Clock,
+      backoff: Option[RetryPolicy] = None
   ): Either[String, ApiKeySource] =
     auth.apiKeySecretArn match
       case Some(arn) =>
-        val src = SecretsManagerKeySource(arn, auth.secretCacheTtlMs, fetch, clock)
+        val src = SecretsManagerKeySource(arn, auth.secretCacheTtlMs, fetch, clock, backoff)
         src.current().map(_ => src).left.map(e => s"no API key: $e")
       case None =>
         EnvKeySource.load(auth.apiKeyEnv, env).left.map(e => s"no API key source is configured: $e")
+
+  // [[fromConfig]] behind rag's `WireLogGuard` (Phase 11, ruling 9b; B04-4 Phase 14 wiring). When
+  // the key comes from Secrets Manager, the SDK response carries the secret, so a JVM property or
+  // a JVM-options variable that could turn on HTTP, TLS, or SDK wire logging refuses the start
+  // before any Secrets Manager client is built or called. The message names the property or
+  // variable, never its value. The environment-variable source makes no call and is not refused.
+  def guarded(
+      auth: AuthConfig,
+      env: String => Option[String],
+      props: String => Option[String],
+      fetch: => (String => Either[String, String]),
+      clock: Clock,
+      backoff: Option[RetryPolicy] = None
+  ): Either[String, ApiKeySource] =
+    val wire =
+      if auth.apiKeySecretArn.isDefined then WireLogGuard.problems(env, props) else Vector()
+    if wire.nonEmpty then
+      Left(s"wire logging could expose the API key secret: ${wire.mkString("; ")}")
+    else fromConfig(auth, env, fetch, clock, backoff)
 
 enum AuthOutcome:
   case Allowed

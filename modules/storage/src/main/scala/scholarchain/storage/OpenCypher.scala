@@ -424,30 +424,54 @@ final case class GraphPath(
  * read templates, under the [[Retrier]], with results decoded strictly (a row that does not decode
  * fails the call, because a deterministic graph fact must never be guessed).
  *
- * Every call first resolves the `neptune` active-run pointer ([[ActiveRunPointers.scope]], one
- * `GetItem`); with no pointer it fails closed with `StorageError.NoActiveRun` and sends no query.
+ * Every call first resolves the `neptune` active-run pointer ([[ActiveRunPointers.scope]], the
+ * pointer and the load state); with no pointer it fails closed with `StorageError.NoActiveRun`, and
+ * (Phase 11, ruling 4) unless the `neptune` load state is COMPLETE for the pointer's run with
+ * `StorageError.RunNotComplete`; either way it sends no query. After the query, an unpinned call
+ * checks again that the graph still serves that run at the same revisions
+ * ([[ActiveRunPointers.readServed]], B35b-2, work order 36) and fails closed otherwise, so a load
+ * that began between the check and the query never yields a short or empty result.
  */
-final class GraphReader(
+final class GraphReader private[storage] (
     port: OpenCypherPort,
     queries: CypherQueries,
-    pointers: ActiveRunPointers,
-    retrier: Retrier
+    private[storage] val pointers: ActiveRunPointers,
+    retrier: Retrier,
+    pin: Option[RunScope]
 ):
+
+  /** A reader that resolves the `neptune` pointer (and its load state) on every call. */
+  def this(
+      port: OpenCypherPort,
+      queries: CypherQueries,
+      pointers: ActiveRunPointers,
+      retrier: Retrier
+  ) = this(port, queries, pointers, retrier, None)
+
+  /** The same reader pinned to one served run, for composed reads ([[CollaborationReads]]). */
+  private[storage] def pinnedTo(scope: RunScope): GraphReader =
+    new GraphReader(port, queries, pointers, retrier, Some(scope))
 
   private def run[A](
       q: RunScope => Either[String, CypherQuery],
       decode: ujson.Obj => Either[String, A]
-  ) =
-    for
-      scope <- pointers.scope(RunTarget.Neptune)
-      query <- q(scope).left.map(StorageError.Invalid(_))
-      rows  <- retrier.run(port.execute(query))
-      out   <- rows.foldLeft[Either[StorageError, Vector[A]]](Right(Vector.empty))((acc, r) =>
-        acc.flatMap(v =>
-          decode(r).map(v :+ _).left.map(m => StorageError.Invalid(s"${query.template.name}: $m"))
+  ): Either[StorageError, Vector[A]] =
+    def in(scope: RunScope): Either[StorageError, Vector[A]] =
+      for
+        _     <- scope.runFor(RunTarget.Neptune)
+        query <- q(scope).left.map(StorageError.Invalid(_))
+        rows  <- retrier.run(port.execute(query))
+        out   <- rows.foldLeft[Either[StorageError, Vector[A]]](Right(Vector.empty))((acc, r) =>
+          acc.flatMap(v =>
+            decode(r)
+              .map(v :+ _)
+              .left
+              .map(m => StorageError.Invalid(s"${query.template.name}: $m"))
+          )
         )
-      )
-    yield out
+      yield out
+    // unpinned: re-check the served run after the query (B35b-2); pinned: the composed caller does
+    pin.fold(pointers.readServed(RunTarget.Neptune)(in))(in)
 
   def researcher(id: String): Either[StorageError, Option[ResearcherNode]] =
     run(queries.researcherById(_, id), GraphRows.researcher).map(_.headOption)

@@ -141,7 +141,9 @@ object ConfigLoader:
   /**
    * Every key added in Phase 10 (work order 01), all additive in `config-version = 1` and read only
    * by [[loadRuntime]]: the Phase 7 storage carry-over (work orders 04 and 05), the Phase 8 keys
-   * that storage's stopgap also lists, the Phase 9 read keys, and the `services` section.
+   * that storage's stopgap also lists, the Phase 9 read keys, and the `services` section. Phase 11
+   * (work order 23) adds `services.query.max-records` and `services.http.read-timeout-ms`, also
+   * additive in `config-version = 1` and read only by [[loadRuntime]].
    */
   val RuntimeKeys: Vector[String] = Vector(
     // Phase 7 work order 04 (22 keys).
@@ -222,7 +224,10 @@ object ConfigLoader:
     "services.resilience.circuit-breaker-failure-threshold",
     "services.resilience.circuit-breaker-open-ms",
     "services.resilience.circuit-breaker-half-open-calls",
-    "services.metrics.enabled"
+    "services.metrics.enabled",
+    // Phase 11 work order 23 (human ruling 10b and 10c, 2 keys).
+    "services.query.max-records",
+    "services.http.read-timeout-ms"
   )
 
   /** Keys with no packaged default; loading fails until they are supplied. */
@@ -966,6 +971,7 @@ object ConfigLoader:
     val port          = r.wholeInt("services.http.port")
     val maxBody       = r.wholeLong("services.http.max-body-bytes")
     val workers       = r.wholeInt("services.http.worker-threads")
+    val readTimeout   = r.wholeLong("services.http.read-timeout-ms")
     val header        = r.str("services.auth.header-name")
     val apiKeyEnv     = r.str("services.auth.api-key-env")
     val secretArn     = r.optStr("services.auth.api-key-secret-arn")
@@ -975,6 +981,7 @@ object ConfigLoader:
     val asyncWorkers  = r.wholeInt("services.query.async-workers")
     val jobTtl        = r.wholeLong("services.query.job-ttl-seconds")
     val idemTtl       = r.wholeLong("services.query.idempotency-ttl-seconds")
+    val maxRecords    = r.wholeInt("services.query.max-records")
     val maxDepth      = r.wholeInt("services.graph.max-depth")
     val defaultPage   = r.wholeInt("services.graph.default-page-size")
     val maxPage       = r.wholeInt("services.graph.max-page-size")
@@ -1002,14 +1009,14 @@ object ConfigLoader:
       ro <- role; bh           <- bindHost; p       <- port; mb         <- maxBody; wt <- workers
       hn <- header; ak         <- apiKeyEnv; sa     <- secretArn; st    <- secretTtl
       qc <- questionChars; cap <- queueCapacity; aw <- asyncWorkers; jt <- jobTtl; it  <- idemTtl
-      md <- maxDepth; dp      <- defaultPage; mp <- maxPage; gt  <- graphTimeout; et <- edgeTypes
-      ra <- retryAttempts; rb <- retryBase; rm   <- retryMax; ft <- failures; om     <- openMs
-      ho <- halfOpen; me      <- metrics
+      md <- maxDepth; dp      <- defaultPage; mp <- maxPage; gt     <- graphTimeout; et <- edgeTypes
+      ra <- retryAttempts; rb <- retryBase; rm   <- retryMax; ft    <- failures; om     <- openMs
+      ho <- halfOpen; me      <- metrics; rt     <- readTimeout; mr <- maxRecords
     yield ServicesConfig(
       ro,
-      HttpConfig(bh, p, mb, wt),
+      HttpConfig(bh, p, mb, wt, rt),
       AuthConfig(hn, ak, sa, st),
-      QueryServiceConfig(qc, cap, aw, jt, it),
+      QueryServiceConfig(qc, cap, aw, jt, it, mr),
       GraphServiceConfig(md, dp, mp, gt, et),
       ResilienceConfig(ra, rb, rm, ft, om, ho),
       MetricsConfig(me)

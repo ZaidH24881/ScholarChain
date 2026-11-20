@@ -64,15 +64,30 @@ object RuntimeConfigValidation:
         s"'storage.aws.endpoint-override' must be an http:// or https:// URI without spaces, was '$e'"
       )
     )
-    atLeast(st.aws.apiCallTimeoutMs, 1, "storage.aws.api-call-timeout-ms")
+    // Phase 11 (ruling 10a, B02b-10): every storage timeout has an upper bound, and the whole-call
+    // bound fits inside the per-query workflow bound (rulings-interpretation-01.md, I-1).
+    import StorageRuntimeConfig.{
+      ClientTimeoutMsLimit,
+      RetryMaxDelayMsLimit,
+      RetryTotalDeadlineMsLimit
+    }
+    val workflowBound = core.operations.workflowBoundMs
+    val callMax       = math.min(ClientTimeoutMsLimit, workflowBound)
+    req(
+      st.aws.apiCallTimeoutMs >= 1 && st.aws.apiCallTimeoutMs <= callMax,
+      "storage.aws.api-call-timeout-ms",
+      s"'storage.aws.api-call-timeout-ms' must be in [1, $callMax] (at most $ClientTimeoutMsLimit, " +
+        "and at most the per-query workflow bound operations.synchronous-deadline-ms x " +
+        s"(operations.max-workflow-retries + 1) = $workflowBound), was ${st.aws.apiCallTimeoutMs}"
+    )
     within(
       st.aws.apiCallAttemptTimeoutMs,
       1,
       math.max(1L, st.aws.apiCallTimeoutMs),
       "storage.aws.api-call-attempt-timeout-ms"
     )
-    atLeast(st.aws.connectionTimeoutMs, 1, "storage.aws.connection-timeout-ms")
-    atLeast(st.aws.socketTimeoutMs, 1, "storage.aws.socket-timeout-ms")
+    within(st.aws.connectionTimeoutMs, 1, ClientTimeoutMsLimit, "storage.aws.connection-timeout-ms")
+    within(st.aws.socketTimeoutMs, 1, ClientTimeoutMsLimit, "storage.aws.socket-timeout-ms")
     within(
       st.retry.maxAttempts,
       1,
@@ -81,12 +96,17 @@ object RuntimeConfigValidation:
     )
     atLeast(st.retry.baseDelayMs, 0, "storage.retry.base-delay-ms")
     req(
-      st.retry.maxDelayMs >= st.retry.baseDelayMs,
+      st.retry.maxDelayMs >= st.retry.baseDelayMs && st.retry.maxDelayMs <= RetryMaxDelayMsLimit,
       "storage.retry.max-delay-ms",
       s"'storage.retry.max-delay-ms' must be >= storage.retry.base-delay-ms " +
-        s"(${st.retry.baseDelayMs}), was ${st.retry.maxDelayMs}"
+        s"(${st.retry.baseDelayMs}) and <= $RetryMaxDelayMsLimit, was ${st.retry.maxDelayMs}"
     )
-    atLeast(st.retry.totalDeadlineMs, 1, "storage.retry.total-deadline-ms")
+    within(
+      st.retry.totalDeadlineMs,
+      1,
+      RetryTotalDeadlineMsLimit,
+      "storage.retry.total-deadline-ms"
+    )
 
     // dynamodb
     val d = c.dynamoDb
@@ -254,6 +274,14 @@ object RuntimeConfigValidation:
         s"fits), was ${h.maxBodyBytes}"
     )
     within(h.workerThreads, 1, WorkerThreadsLimit, "services.http.worker-threads")
+    // Phase 11 (ruling 10c): a connection may not sit reading a request longer than the request
+    // deadline.
+    req(
+      h.readTimeoutMs >= 1 && h.readTimeoutMs <= core.operations.synchronousDeadlineMs,
+      "services.http.read-timeout-ms",
+      s"'services.http.read-timeout-ms' must be in [1, operations.synchronous-deadline-ms " +
+        s"(${core.operations.synchronousDeadlineMs})], was ${h.readTimeoutMs}"
+    )
 
     val a = s.auth
     req(
@@ -300,6 +328,8 @@ object RuntimeConfigValidation:
         s"(${q.jobTtlSeconds}), $TtlSecondsLimit], so a replayed key still finds its job, was " +
         s"${q.idempotencyTtlSeconds}"
     )
+    // Phase 11 (ruling 10b): a hard ceiling on the in-memory store capacity.
+    within(q.maxRecords, 1, MaxRecordsLimit, "services.query.max-records")
 
     val g = s.graph
     val r = core.retrieval
@@ -362,3 +392,37 @@ object RuntimeConfigValidation:
       "services.resilience.circuit-breaker-half-open-calls"
     )
     b.result()
+
+  /**
+   * Phase 11 (ruling 10, `rulings-interpretation-01.md` I-1): the startup check that one storage
+   * call plus one LLM call fit inside the per-query workflow bound,
+   * `storage.aws.api-call-timeout-ms + llmRequestTimeoutMs <= operations.synchronous-deadline-ms x
+   * (operations.max-workflow-retries + 1)`. Core does not load the LLM timeout (it is rag
+   * configuration), so the services call this at startup with the loaded value and its key name;
+   * `loadRuntime` does not run it. An error is reported on `llmKey` and names every value.
+   *
+   * @param llmRequestTimeoutMs
+   *   the runtime LLM request timeout, in milliseconds
+   * @param llmKey
+   *   the configuration key of that timeout, for the message (for example
+   *   `scholarchain-rag.runtime.llm.request-timeout-ms`)
+   */
+  def requestPathFitErrors(
+      c: ScholarChainRuntimeConfig,
+      llmRequestTimeoutMs: Long,
+      llmKey: String
+  ): Vector[ConfigError] =
+    val storageMs = c.storage.aws.apiCallTimeoutMs
+    val bound     = c.core.operations.workflowBoundMs
+    val total     = BigInt(storageMs) + BigInt(llmRequestTimeoutMs)
+    if llmRequestTimeoutMs >= 1 && total <= BigInt(bound) then Vector.empty
+    else
+      Vector(
+        ConfigError(
+          llmKey,
+          s"'$llmKey' ($llmRequestTimeoutMs) must be >= 1, and storage.aws.api-call-timeout-ms " +
+            s"($storageMs) + '$llmKey' must be <= the per-query workflow bound " +
+            "operations.synchronous-deadline-ms x (operations.max-workflow-retries + 1) " +
+            s"($bound), was $total"
+        )
+      )

@@ -24,6 +24,12 @@ Crossref-generated data is CC0; abstracts stay under publisher or author copyrig
 - One REST API response per DOI, abstract removed, under `crossref/retrieved_on=<YYYY-MM-DD>/`
   in the raw bucket, each with a locally computed SHA-256 and its retrieval date. Each batch is
   immutable; a refresh is a new batch.
+- `fetch-crossref.sh` names each local file `works/doi-<escaped DOI>.json`. The bytes `a-z`,
+  `0-9`, `.` and `-` stay; every other byte (uppercase letters, `/`, `:`, `%`, `_`, non-ASCII)
+  becomes `%XX` with uppercase hex. The encoding is reversible, so different DOIs never share a
+  file, also on case-insensitive file systems. The DOI is sent as one percent-encoded URL path
+  segment (`/` as `%2F`) with curl `--globoff`, and is never word-split or globbed (Phase 11,
+  B02b-3). Files written by earlier runs under the old `/`-and-`:`-to-`_` names are not reused.
 
 Sample: `datasets/samples/crossref/works.jsonl` (4 records). Each line is the `message`
 object of `GET https://api.crossref.org/works/{doi}`, without `abstract`.

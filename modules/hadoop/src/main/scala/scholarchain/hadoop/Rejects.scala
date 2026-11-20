@@ -91,9 +91,10 @@ final class RejectFactory(settings: TaskSettings, stage: String):
     val locator = RejectId
       .locator(raw.inputPath, srcId, offset)
       .fold(m => throw new IllegalStateException(m), identity)
-    val snapshot       = settings.snapshot(source)
+    val snapshot = settings.snapshot(source)
+    // Redacted before it is bounded (B02b-1); `cut` is also true when redaction changed the text.
     val (excerpt, cut) =
-      if raw.text.isEmpty then ("", false) else Bounded.codePoints(raw.text, max)
+      if raw.text.isEmpty then ("", false) else ExcerptRedaction.excerpt(source, raw.text, max)
     val detail =
       Option(failure.detail).map(_.trim).filter(_.nonEmpty).map(d => Bounded.codePoints(d, max)._1)
     val r = RejectRecord(

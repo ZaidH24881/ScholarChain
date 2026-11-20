@@ -249,7 +249,8 @@ final class RecordBuilders(settings: TaskSettings):
         raw.inputPath,
         raw.byteOffset,
         raw.contentHash,
-        Bounded.codePoints(raw.text, settings.hadoop.rejects.maxExcerptChars)._1
+        // Redacted before it is bounded (B02b-1): this excerpt becomes conflict-reject excerpts.
+        ExcerptRedaction.excerpt(source, raw.text, settings.hadoop.rejects.maxExcerptChars)._1
       )
     )
 

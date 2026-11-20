@@ -203,7 +203,7 @@ class AdjudicationClientSuite extends munit.FunSuite:
     val ds       = Vector(1, 2, 3).map(bandDecision)
     val accepted = decided(researcher(sameFullName), 0.93)
     val hash     = requestFor(ds(0)).get.inputHash
-    val key      = AdjudicationCacheKey(hash, AdjudicationPrompt.Version, Model, "er-v3")
+    val key      = AdjudicationCacheKey(hash, AdjudicationPrompt.Version, Model, Cfg.policyVersion)
     val cache    = AdjudicationCache.Empty.put(key, "{}")
     val est      = Adjudication
       .estimate(ds :+ accepted, requestFor, Model, cache, anthropicCfg(maxCalls = 2))
@@ -538,6 +538,106 @@ class AdjudicationClientSuite extends munit.FunSuite:
       AdjudicationRunner.execute(out, eligibleOf(ds), AdjudicationCache.Empty, cfg, Env.get, f)
     assert(again.left.exists(_.contains("refusing to overwrite")), again.toString)
     assertEquals(f.sends, 2)
+  }
+
+  // ---- B02b-7: paid replies are never lost on a write failure (stub transport, no paid call)
+
+  test("B02b-7: an --out-dir that is an existing file is refused before any call") {
+    val out = Files.createTempFile("er-adj-file-", ".txt")
+    val f   = FakeFactory()
+    val in  = eligibleOf(Vector(1, 2).map(bandDecision))
+    val res =
+      AdjudicationRunner.execute(out, in, AdjudicationCache.Empty, anthropicCfg(2), Env.get, f)
+    assert(res.left.exists(_.contains("not a writable directory")), res.toString)
+    assert(res.left.exists(_.contains("no call was made")), res.toString)
+    assertEquals((f.sends, f.anthropicKeys.size), (0, 0))
+  }
+
+  test("B02b-7: a final write failure after paid calls keeps every reply for a rerun") {
+    val base = Files.createTempDirectory("er-adj-lost-")
+    val out  = base.resolve("out")
+    val ds   = Vector(1, 2).map(bandDecision)
+    val cfg  = anthropicCfg(maxCalls = 2)
+    // The stub replies normally, but by the time the run ends the cache path is a directory, so
+    // the final write fails after both (stub) paid calls.
+    val sabotage: Reply = c =>
+      Files.createDirectories(out.resolve(AdjudicationRunner.CacheFile).resolve("blocker"))
+      accept(c, TokenUsage(1000, 50))
+    val f   = FakeFactory(sabotage)
+    val res =
+      AdjudicationRunner.execute(out, eligibleOf(ds), AdjudicationCache.Empty, cfg, Env.get, f)
+    assertEquals(f.sends, 2)
+    val partial = out.resolve(AdjudicationRunner.PartialCacheFile)
+    assert(res.left.exists(_.contains("writing the outputs failed")), res.toString)
+    assert(res.left.exists(_.contains(s"--cache $partial")), res.toString)
+    assert(!res.toString.contains(Sentinel), res.toString)
+    // Both paid replies are on disk, in the cache format.
+    val kept = AdjudicationRunner.readCache(Some(partial)).fold(e => fail(e), identity)
+    assertEquals(kept.size, 2)
+    // A rerun with that cache in a new directory pays for nothing.
+    val again = FakeFactory()
+    val out2  = base.resolve("out2")
+    val line  = AdjudicationRunner
+      .execute(out2, eligibleOf(ds), kept, cfg, Env.get, again)
+      .fold(e => fail(e), identity)
+    assertEquals(again.sends, 0)
+    assert(line.contains("calls=0 ") && line.contains("cache_hits=2 "), line)
+    // A finished run leaves no partial file: the final cache holds the same entries.
+    assert(!Files.exists(out2.resolve(AdjudicationRunner.PartialCacheFile)))
+    val fin = AdjudicationRunner.readCache(Some(out2.resolve(AdjudicationRunner.CacheFile)))
+    assertEquals(fin.map(_.entries), Right(kept.entries))
+  }
+
+  test("B02b-7: the cache is persisted after every reply, and a failed persist stops the run") {
+    val out = Files.createTempDirectory("er-adj-persist-").resolve("out")
+    val cfg = anthropicCfg(maxCalls = 3)
+    val ds  = Vector(1, 2, 3).map(bandDecision)
+    // Before each send, record how many entries the partial cache already holds.
+    var seen            = Vector.empty[Int]
+    val counting: Reply = c =>
+      val p = out.resolve(AdjudicationRunner.PartialCacheFile)
+      seen :+= (if Files.isRegularFile(p) then
+                  AdjudicationRunner.readCache(Some(p)).fold(_ => -1, _.size)
+                else 0)
+      accept(c, TokenUsage(1000, 50))
+    val ok = AdjudicationRunner.execute(
+      out,
+      eligibleOf(ds),
+      AdjudicationCache.Empty,
+      cfg,
+      Env.get,
+      FakeFactory(counting)
+    )
+    assert(ok.isRight, ok.toString)
+    assertEquals(seen, Vector(0, 1, 2))
+
+    // The partial path turns into a non-empty directory during the first call: the persist after
+    // that reply fails, and no second paid call is made.
+    val out2         = Files.createTempDirectory("er-adj-persist-fail-").resolve("out")
+    val block: Reply = c =>
+      Files.createDirectories(out2.resolve(AdjudicationRunner.PartialCacheFile).resolve("x"))
+      accept(c, TokenUsage(1000, 50))
+    val f   = FakeFactory(block)
+    val res =
+      AdjudicationRunner.execute(out2, eligibleOf(ds), AdjudicationCache.Empty, cfg, Env.get, f)
+    assertEquals(f.sends, 1)
+    assert(res.left.exists(_.contains("writing the partial cache failed")), res.toString)
+  }
+
+  test("B02b-7: a leftover partial cache in --out-dir is never overwritten") {
+    val out = Files.createTempDirectory("er-adj-left-")
+    Files.writeString(out.resolve(AdjudicationRunner.PartialCacheFile), "{\"entries\":{}}\n")
+    val f   = FakeFactory()
+    val res = AdjudicationRunner.execute(
+      out,
+      eligibleOf(Vector(bandDecision(1))),
+      AdjudicationCache.Empty,
+      anthropicCfg(2),
+      Env.get,
+      f
+    )
+    assert(res.left.exists(_.contains("refusing to overwrite")), res.toString)
+    assertEquals(f.sends, 0)
   }
 
   test("the export-reading entry point refers to no label, gold, or metrics code") {

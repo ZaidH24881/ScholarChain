@@ -2633,7 +2633,7 @@ All environment-specific values must be externalized. A recommended configuratio
 ```yaml
 application:
   environment: "dev"
-  region: "us-east-1"
+  region: "us-east-2"
 
 storage:
   rawBucket: "${RAW_BUCKET}"

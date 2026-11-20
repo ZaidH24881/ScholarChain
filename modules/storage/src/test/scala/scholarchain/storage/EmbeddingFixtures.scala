@@ -117,12 +117,7 @@ object EmbeddingFixtures:
         )
       )
     )
-    val m = manifest(Vector(e), rm)
-    m.copy(
-      target = LoadTarget.S3Vectors,
-      manifestId =
-        LoadManifestId.derive(LoadTarget.S3Vectors, m.provenance.runId, m.runManifestHash, Policy)
-    )
+    manifest(Vector(e), rm, LoadTarget.S3Vectors)
 
   val request = EmbeddingRunRequest("abc123", 1, "embed-1")
 

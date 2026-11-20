@@ -594,7 +594,7 @@ class RuntimeVerifierSubjectSuite extends munit.FunSuite:
     val plain  = named.copy(claimId = "c2", text = "Ada Lovelace is in this component.")
     val v      = verifier.verify(Vector(named, plain), b, Vector.empty)
     val none   = Vector.empty[String]
-    val answer = AnswerComposer(Snapshot, "answer-synthesis-v2")
+    val answer = AnswerComposer(Snapshot, "answer-synthesis-v3")
       .answer("q-subject", Run, Recent, v, b, Vector.empty, none, none)
     assertEquals(v.checks.head.status, VerificationStatus.Unsupported)
     assertEquals(v.checks.head.reasons, Vector(VerifierText.R7))

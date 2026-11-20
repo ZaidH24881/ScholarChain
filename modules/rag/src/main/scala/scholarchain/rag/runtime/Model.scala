@@ -2,6 +2,7 @@ package scholarchain.rag.runtime
 
 import scholarchain.core.*
 import scholarchain.rag.context.ContextCandidate
+import scholarchain.storage.StorageError
 
 // ---------------------------------------------------------------------------------------------
 // Typed values shared by the ten stages. Deterministic graph facts ([[GraphFact]]) and semantic
@@ -9,10 +10,16 @@ import scholarchain.rag.context.ContextCandidate
 // where a graph fact is required, so similarity can never stand in for an edge or a metric.
 // ---------------------------------------------------------------------------------------------
 
+// The LLM stage whose output failed validation (Phase 11 B04-7): the abstention names the stage
+// that failed, so a synthesis failure is never reported as a planner failure.
+enum ModelStage(val label: String):
+  case Planner   extends ModelStage("query planner")
+  case Synthesis extends ModelStage("answer synthesis")
+
 // Why the workflow returns an abstaining answer. An abstention is a typed answer, not an error.
 enum AbstainReason:
   case OutsideAllowlist(detail: String)
-  case MalformedModelOutput(detail: String)
+  case MalformedModelOutput(stage: ModelStage, detail: String)
   case ModelUnavailable(detail: String)
   // The model stopped at its output token cap (`stop_reason: max_tokens`) before the answer was
   // complete (work order 16, item 1(b)); a configuration cause, not an unavailable model.
@@ -24,14 +31,23 @@ enum AbstainReason:
   case MissingEvidence(detail: String)
   case RetrievalFailed(detail: String)
   case AllClaimsFailed(detail: String)
+  // The process-wide LLM spend cap refused the call (Phase 11 ruling 6): no model call was made.
+  // Code `LLM_BUDGET_EXHAUSTED`.
+  case LlmBudgetExhausted(detail: String)
+  // A store does not serve one agreed COMPLETE run (Phase 11 rulings 3 and 4): a fail-closed
+  // storage error (`NoActiveRun`, `RunNotComplete`, `RunMismatch`). No data of the run is used;
+  // the code is the storage fail-closed code, which the services return with HTTP 503.
+  case RunNotServed(error: StorageError)
 
   // The upper-case code of the case (`OutsideAllowlist` gives `OUTSIDE_ALLOWLIST`).
-  def code: String = productPrefix.replaceAll("([a-z])([A-Z])", "$1_$2").toUpperCase
+  def code: String = this match
+    case RunNotServed(e) => e.failClosedCode.getOrElse(StorageError.RunMismatchCode)
+    case _               => productPrefix.replaceAll("([a-z])([A-Z])", "$1_$2").toUpperCase
 
   // A user-facing explanation; it states missing evidence and never guesses.
   def explanation: String = this match
     case OutsideAllowlist(d)         => s"The request is outside the allowlisted analyses ($d)."
-    case MalformedModelOutput(d)     => s"The planner output failed validation ($d)."
+    case MalformedModelOutput(s, d)  => s"The ${s.label} output failed validation ($d)."
     case ModelUnavailable(d)         => s"The language model is unavailable ($d)."
     case OutputLimitReached(d)       => AbstainReason.outputLimit(d)
     case QuestionRejected(d)         => s"The question was not processed ($d)."
@@ -41,8 +57,17 @@ enum AbstainReason:
     case MissingEvidence(d)          => s"The required evidence is missing: $d."
     case RetrievalFailed(d)          => s"Retrieval failed; no evidence-backed answer ($d)."
     case AllClaimsFailed(d)          => s"No statement could be verified ($d)."
+    case LlmBudgetExhausted(d)       =>
+      s"The process-wide language-model spend cap is reached; no model call was made ($d)."
+    case RunNotServed(e) =>
+      s"The stores do not serve one complete run; no partial answer is given (${e.message})."
 
 object AbstainReason:
+  // A storage error as an abstention: a fail-closed serving error is `RunNotServed` (503 in the
+  // services); every other error is a retrieval failure.
+  def ofStorage(e: StorageError): AbstainReason =
+    if e.failClosedCode.isDefined then RunNotServed(e) else RetrievalFailed(e.message)
+
   def outputLimit(d: String): String =
     "The output limit was reached: the language model stopped at its configured output token " +
       s"cap before the answer was complete, so no answer was produced ($d)."
@@ -52,12 +77,14 @@ object AbstainReason:
   def ofLlm(f: LlmFailure): AbstainReason = f match
     case LlmFailure.Incomplete(r) if r == MessagesCodec.MaxTokensStop =>
       OutputLimitReached(f.message)
-    case other => ModelUnavailable(other.message)
+    case LlmFailure.ProcessBudget(_, _, _) => LlmBudgetExhausted(f.message)
+    case other                             => ModelUnavailable(other.message)
 
   // Abstentions that come from the LLM path (a model call or its output), not from retrieval.
   def fromLlm(r: AbstainReason): Boolean = r match
-    case ModelUnavailable(_) | OutputLimitReached(_) | MalformedModelOutput(_) => true
-    case _                                                                     => false
+    case ModelUnavailable(_) | OutputLimitReached(_) | MalformedModelOutput(_, _) => true
+    case LlmBudgetExhausted(_)                                                    => true
+    case _                                                                        => false
 
   // `bound` states how far the candidate search went (the homonym probe bound and the candidate
   // limit), so the reader knows the list may be incomplete beyond it.

@@ -1,0 +1,6 @@
+Phase 11 check-04 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 11 (hadoop-engineer). Output: check-04-output.txt.
+Covers: WO 01 (tests), WO 09 (build), WO 10 (services), WO 11 (hadoop).
+Result: PASSED. "[success] Total time: 356 s (0:05:56.0), completed Nov 20, 2026, 1:06:12 AM" (limit 480 s). Format, ledger, JDK-guard, Test/compile, and every test passed.
+Test totals: core 591; 301; storage 185 (184 passed, 1 skipped, the gated probe); 118; services 63; hadoop 127 (was 118: DblpCdataSuite +9); 57; contracts 4; adversarial 95.
+Sum: 1,541 tests, 1,540 passed, 0 failed, 0 errors, 1 skipped. Baseline (Phase 10 check-04) was 1,480 / 0 / 1: +48 adversarial, +4 TransportSuite, +9 DblpCdataSuite.
+Marker: "markTestRun: updated .claude/.last-test-run", which reads "2026-11-20T07:06:11.993189Z sbt check: tests passed". `find modules tests build.sbt project -newer .claude/.last-test-run` lists nothing, so the marker is newer than every changed source and build file (control rule 11). WO 09, 10 and 11 are accepted on this evidence.

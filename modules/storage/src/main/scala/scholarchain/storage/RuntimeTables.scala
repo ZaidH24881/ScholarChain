@@ -384,7 +384,18 @@ final class RunLedger(store: KeyValueStore, names: TableNames, retrier: Retrier)
             retrier.run(store.put(t, item, Some(cond))) match
               case Right(())                             => Right(next)
               case Left(_: StorageError.ConditionFailed) =>
-                Left(StorageError.Conflict(s"run $runId", "the run changed during the update"))
+                // An ambiguous attempt (a timeout whose write applied) makes the retry fail its
+                // condition on the caller's own write (B03-11): the stored entry then holds this
+                // progress at exactly the next revision and the same status. Anything else is a
+                // concurrent writer's change.
+                get(runId).flatMap {
+                  case Some(now)
+                      if now.revision == next.revision && now.status == next.status &&
+                        now.progress == next.progress =>
+                    Right(now)
+                  case _ =>
+                    Left(StorageError.Conflict(s"run $runId", "the run changed during the update"))
+                }
               case Left(e) => Left(e)
     yield out
 
@@ -646,30 +657,50 @@ final class QuerySessions(
             )
           )
         case None =>
-          val item =
-            stored ++ Map("answerJson" -> AttrValue.S(js), "answerHash" -> AttrValue.S(hash))
-          val cond = Condition.And(
-            Condition.Equals("planHash", stored("planHash")),
-            Condition.NotExists("answerHash")
-          )
-          support.putOnce(
-            t,
-            item,
-            key(sessionId, a.queryId),
-            cond,
-            {
-              case Some(s) if s.get("answerHash").contains(AttrValue.S(hash)) =>
-                Right(PutOnce.Unchanged)
-              case _ =>
-                Left(
-                  StorageError.Conflict(
-                    s"session $sessionId query ${a.queryId}",
-                    "a different answer is stored"
-                  )
+          stored.get("planHash") match
+            case Some(planHash @ AttrValue.S(_)) =>
+              putAnswer(t, sessionId, a.queryId, stored, planHash, js, hash)
+            case _ =>
+              // B03-11: a malformed stored item is an error value, never an exception.
+              Left(
+                StorageError.Invalid(
+                  s"session $sessionId query ${a.queryId}: the stored item has no planHash"
                 )
-            }
-          )
+              )
     yield out
+
+  private def putAnswer(
+      t: String,
+      sessionId: String,
+      queryId: String,
+      stored: Item,
+      planHash: AttrValue,
+      js: String,
+      hash: String
+  ): Either[StorageError, PutOnce] =
+    val item =
+      stored ++ Map("answerJson" -> AttrValue.S(js), "answerHash" -> AttrValue.S(hash))
+    val cond = Condition.And(
+      Condition.Equals("planHash", planHash),
+      Condition.NotExists("answerHash")
+    )
+    support.putOnce(
+      t,
+      item,
+      key(sessionId, queryId),
+      cond,
+      {
+        case Some(s) if s.get("answerHash").contains(AttrValue.S(hash)) =>
+          Right(PutOnce.Unchanged)
+        case _ =>
+          Left(
+            StorageError.Conflict(
+              s"session $sessionId query $queryId",
+              "a different answer is stored"
+            )
+          )
+      }
+    )
 
   def get(
       sessionId: String,

@@ -36,6 +36,12 @@
 #      - SC_CURL_MAX_TIME of 61, 7200, abc, or 0 is refused (exit 2) with no curl call
 #      - SC_CURL_MAX_TIME of 30 is accepted and passed to curl as --max-time 30
 #      - no script sets SC_CURL_MAX_TIME to an inline number
+#      - fetch-openalex refuses every author ID that is not "A" followed by ASCII
+#        digits (exit 2, no curl call), and accepts a well-formed one (B02-6)
+#      - fetch-crossref gives distinct file names to DOIs that collided before
+#        ("/", ":", "_", case, "%2F" versus "%2f"), keeps glob characters literal,
+#        sends each DOI as one percent-encoded URL path segment with --globoff, and
+#        refuses an over-long DOI before any network call (B02b-3)
 # 3. Every script under datasets/scripts passes bash -n.
 # 4. No script under datasets/scripts invokes the AWS CLI or uploads to S3.
 #
@@ -237,7 +243,7 @@ fresh_copy
 mutate_manifest '
 import sys
 p = sys.argv[1]; t = open(p).read()
-t2 = t.replace("arn:aws:secretsmanager:<region>:<account>:secret:<name>", "arn:aws:secretsmanager:us-east-1:123456789012:secret:openalex", 1)
+t2 = t.replace("arn:aws:secretsmanager:<region>:<account>:secret:<name>", "arn:aws:secretsmanager:us-east-2:123456789012:secret:openalex", 1)
 assert t2 != t; open(p, "w").write(t2)'
 expect_invalid "real secret ARN is detected" "secret_ref must be a documented placeholder"
 
@@ -386,6 +392,94 @@ if grep -q -F -- "--max-time 30 " "$CURL_LOG"; then
   ok "SC_CURL_MAX_TIME 30 (lower than the ceiling) is accepted and used"
 else
   ko "SC_CURL_MAX_TIME 30 (lower than the ceiling) is accepted and used (rc $rc)"
+  printf '%s\n' "$out"; cat "$CURL_LOG" 2>/dev/null || true
+fi
+
+# B02-6: fetch-openalex.sh accepts only "A" followed by digits as an author ID, and
+# refuses anything else (exit 2) before any network call. The check runs before the
+# API-key check, so OPENALEX_API_KEY stays unset here.
+for bad in "A" "A12x" "A1/2" "A1/../x" "A.." "../A1" "a123" "A1%2F" "A١٢" "A1*"; do
+  run_fetch fetch-openalex.sh --out "$WORK/out-oa" --author "$bad"
+  if [ "$rc" -eq 2 ] && [ ! -s "$CURL_LOG" ] \
+      && printf '%s\n' "$out" | grep -q "author ID must be A followed by digits only"; then
+    ok "fetch-openalex refuses author ID '$bad' before any network call"
+  else
+    ko "fetch-openalex refuses author ID '$bad' before any network call (rc $rc)"
+    printf '%s\n' "$out"; cat "$CURL_LOG" 2>/dev/null || true
+  fi
+done
+run_fetch fetch-openalex.sh --out "$WORK/out-oa" --author "A5023888391"
+if printf '%s\n' "$out" | grep -q "author ID must be"; then
+  ko "fetch-openalex accepts a well-formed author ID A5023888391"; printf '%s\n' "$out"
+else
+  ok "fetch-openalex accepts a well-formed author ID A5023888391"
+fi
+
+# B02b-3: fetch-crossref.sh maps DOIs to file names injectively (also under case
+# folding), never globs a DOI, percent-encodes it as one URL path segment, and passes
+# --globoff. Each DOI runs alone (the stub curl fails, which stops the script after its
+# first request); the curl log gives the -o target and the URL.
+CR_OUT="$WORK/out-cr"
+CR_CALLS="$WORK/crossref-calls.txt"
+: > "$CR_CALLS"
+# A file that an unquoted "10.1000/a*b" would glob to; the DOI must stay literal.
+mkdir -p "$WORK/globcwd/10.1000"
+: > "$WORK/globcwd/10.1000/axb"
+for d in "10.1000/a_b" "10.1000/a/b" "10.1000/a:b" "10.1000/a_b_" "10.1000/A" "10.1000/a" \
+    "10.1000/a*b" "10.1000/[1-2]" "10.1000/{x,y}" "10.1000/../../members" "10.1000/a%2Fb" \
+    "10.1000/a%2fb" "10.1000/a b" "10.1000/é"; do
+  if out="$(cd "$WORK/globcwd" && env -u OPENALEX_API_KEY -u SC_CURL_MAX_TIME PATH="$STUB:$PATH" \
+      TMPDIR="$WORK/tmp" SC_TEST_CURL_LOG="$WORK/cr-one.log" \
+      bash "$HERE/fetch-crossref.sh" --out "$CR_OUT" --doi "$d" 2>&1)"; then rc=0; else rc=$?; fi
+  if [ -s "$WORK/cr-one.log" ]; then
+    cat "$WORK/cr-one.log" >> "$CR_CALLS"
+  else
+    ko "fetch-crossref issues one request for DOI '$d' (rc $rc)"; printf '%s\n' "$out"
+  fi
+  rm -f "$WORK/cr-one.log"
+done
+if python3 -I -c '
+import os, sys
+out_dir, path = sys.argv[1], sys.argv[2]
+works = os.path.join(out_dir, "works")
+names, problems = [], []
+lines = [l.rstrip("\n") for l in open(path, encoding="utf-8", errors="surrogateescape") if l.strip()]
+if len(lines) != 14:
+    problems.append("expected 14 curl calls, got %d" % len(lines))
+for l in lines:
+    t = l.split(" ")
+    if "--globoff" not in t:
+        problems.append("no --globoff: " + l)
+    o, url = t[t.index("-o") + 1], t[-1]
+    if os.path.dirname(os.path.realpath(o)) != os.path.realpath(works):
+        problems.append("output outside works/: " + o)
+    base = os.path.basename(o)
+    if not base.startswith("doi-") or not base.endswith(".json.download.partial"):
+        problems.append("unexpected file name: " + base)
+    names.append(base.lower())
+    prefix = "https://api.crossref.org/works/"
+    seg = url[len(prefix):] if url.startswith(prefix) else None
+    if seg is None or not seg.startswith("10.1000%2F"):
+        problems.append("URL not one encoded segment: " + url)
+    elif any(c in seg for c in "/*[]{} :"):
+        problems.append("unencoded character in URL segment: " + url)
+if len(set(names)) != len(names):
+    problems.append("file name collision (case-folded): %s" % sorted(names))
+for p in problems:
+    print(p)
+sys.exit(1 if problems else 0)
+' "$CR_OUT" "$CR_CALLS"; then
+  ok "fetch-crossref file names are distinct, URLs are encoded single segments, --globoff is set"
+else
+  ko "fetch-crossref file names are distinct, URLs are encoded single segments, --globoff is set"
+fi
+
+long_doi="10.1000/$(printf 'x%.0s' $(seq 1 300))"
+run_fetch fetch-crossref.sh --out "$WORK/out-cr-long" --doi "$long_doi"
+if [ "$rc" -eq 2 ] && [ ! -s "$CURL_LOG" ]; then
+  ok "fetch-crossref refuses an over-long DOI before any network call"
+else
+  ko "fetch-crossref refuses an over-long DOI before any network call (rc $rc)"
   printf '%s\n' "$out"; cat "$CURL_LOG" 2>/dev/null || true
 fi
 

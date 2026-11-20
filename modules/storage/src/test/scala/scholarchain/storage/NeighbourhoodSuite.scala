@@ -52,24 +52,27 @@ class NeighbourhoodSuite extends munit.FunSuite:
   private val edges =
     table(RecordKind.CoauthorEdge, "coauthor-edges", "edgeId", None, records)
 
-  private def coauthor(id: String, a: String, b: String, jpc: Int, w: String, run: String = RunB) =
+  // the graph is loaded under the DynamoDB manifest's run (Phase 11, ruling 3: one agreed run)
+  private val Run = RunId.derive(runManifest)
+
+  private def coauthor(id: String, a: String, b: String, jpc: Int, w: String, run: String = Run) =
     s"$id,$a,$b,COAUTHORED_WITH,$WindowNm,2015,2026,$jpc,$w,2016,2020,${ce(a, b)},$run"
 
   private val graphCsv = Vector(
     "staged/n/part-0.csv" ->
       s"""|:ID,:LABEL,name:String,normalizedName:String,mentionCount:Int,runId:String
-          |$R1,Researcher,Ada,ada,3,$RunB
-          |$R2,Researcher,Grace,grace,3,$RunB
-          |$R3,Researcher,Alan,alan,3,$RunB
-          |$R4,Researcher,Barbara,barbara,3,$RunB
-          |$R5,Researcher,Edsger,edsger,3,$RunB
+          |$R1,Researcher,Ada,ada,3,$Run
+          |$R2,Researcher,Grace,grace,3,$Run
+          |$R3,Researcher,Alan,alan,3,$Run
+          |$R4,Researcher,Barbara,barbara,3,$Run
+          |$R5,Researcher,Edsger,edsger,3,$Run
           |$R6,Researcher,Other,other,3,$RunA
           |""".stripMargin,
     "staged/n/part-1.csv" ->
       s"""|:ID,:LABEL,name:String,year:Int,doi:String,runId:String
-          |$Work1,Work,First,2020,10.1/x,$RunB
-          |$W2,Work,Second,2016,,$RunB
-          |$W4,Work,Too old,2010,,$RunB
+          |$Work1,Work,First,2020,10.1/x,$Run
+          |$W2,Work,Second,2016,,$Run
+          |$W4,Work,Too old,2010,,$Run
           |""".stripMargin,
     "staged/e/part-0.csv" ->
       (Vector(
@@ -80,15 +83,15 @@ class NeighbourhoodSuite extends munit.FunSuite:
         coauthor("ge:34", R3, R4, 1, "0.5"),
         coauthor("ge:45", R4, R5, 1, "0.4"),
         coauthor("ge:16", R1, R6, 9, "9.0", RunA),
-        s"ge:12old,$R1,$R2,COAUTHORED_WITH,2000-2009,2000,2009,1,1.0,2001,2001,${ce(R1, R2, Old)},$RunB"
+        s"ge:12old,$R1,$R2,COAUTHORED_WITH,2000-2009,2000,2009,1,1.0,2001,2001,${ce(R1, R2, Old)},$Run"
       ) :+ "").mkString("\n"),
     "staged/e/part-1.csv" ->
       (Vector(
         ":ID,:START_ID,:END_ID,:TYPE,mentionCount:Int,runId:String",
-        s"au:1,$R1,$Work1,AUTHORED,1,$RunB",
-        s"au:2,$R1,$W2,AUTHORED,1,$RunB",
-        s"au:3,$R2,$W2,AUTHORED,1,$RunB",
-        s"au:4,$R1,$W4,AUTHORED,1,$RunB"
+        s"au:1,$R1,$Work1,AUTHORED,1,$Run",
+        s"au:2,$R1,$W2,AUTHORED,1,$Run",
+        s"au:3,$R2,$W2,AUTHORED,1,$Run",
+        s"au:4,$R1,$W4,AUTHORED,1,$Run"
       ) :+ "").mkString("\n")
   )
 
@@ -120,7 +123,7 @@ class NeighbourhoodSuite extends munit.FunSuite:
     )
     private val a = ActiveRun(
       RunTarget.Neptune,
-      RunB,
+      Run,
       "lm:graph",
       StableHash.contentHash("g"),
       1L,
@@ -130,6 +133,7 @@ class NeighbourhoodSuite extends munit.FunSuite:
       None
     )
     assert(store.put(physical("artifact-registry"), ptrs.toItem(a, ptrs.Active), None).isRight)
+    putState(store, ptrs, completeState(RunTarget.Neptune, Run, "lm:graph"))
     val analytics = AnalyticsReads(
       AnalyticsReader(store, names, ptrs, r, settings.maxQueryPages),
       settings,
@@ -213,8 +217,8 @@ class NeighbourhoodSuite extends munit.FunSuite:
     // every hop was one parameterized bounded-neighbourhood query: no ID or run in the text
     val hops = env.graph.queries.filter(_.template == CypherTemplate.BoundedNeighbourhood)
     assertEquals(hops.map(_.parameters("researcherId").str), Vector(R1, R2, R3, R1, R2, R3))
-    assert(hops.forall(q => !q.text.contains(R1) && !q.text.contains(RunB)))
-    assert(hops.forall(_.parameters("runId").str == RunB))
+    assert(hops.forall(q => !q.text.contains(R1) && !q.text.contains(Run)))
+    assert(hops.forall(_.parameters("runId").str == Run))
   }
 
   test("an edge-type filter follows only the selected types and spends one lookup per type") {

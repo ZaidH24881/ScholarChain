@@ -17,6 +17,23 @@ import scholarchain.core.*
 //   R4  graph-fact kind citing no graph fact whose kind fits the claim kind
 //       ([[ClaimKind.factKinds]]; semantic items never fit)               -> UNSUPPORTED
 //   R5  SEMANTIC_DESCRIPTION asserting a quantity or a number             -> UNSUPPORTED
+//   R5a SEMANTIC_DESCRIPTION citing no semantic context item (only graph facts or missing
+//       entries; Phase 11 B04-1)                                          -> UNSUPPORTED
+//   R5b SEMANTIC_DESCRIPTION whose text or uncertainty asserts a graph or relational fact: a
+//       coauthorship, collaboration, co- verb, advisor, student, or colleague relation, a shared
+//       work, a connection, path, edge, or hop, a community, component, k-core, or bridge role,
+//       a rank, or a superlative ("strongest", "most central", "top"), found on the
+//       [[NameFold.fold]] text by [[RelationalTerms]] (Phase 11 B04-1; precision repair B16a-1
+//       and B16a-2: whole words, and graph-role nouns only in relational constructions, so
+//       research areas such as "neural networks" or "community detection" are not assertions;
+//       coverage repair B20-1 to B20-3: bundle-name possessives such as "Ada Lovelace's network",
+//       definite, location, membership, and metric frames, rank as a verb, and shared-work and
+//       advisor verbs only before a person reference).
+//       The kind carries no checkable graph value, so no cited graph fact can back such a
+//       statement; it must be made with a graph-fact kind.                -> UNSUPPORTED
+//       The rule is a lexical, fail-closed backstop: a descriptive sentence that uses one of the
+//       relational constructions is removed too, never verified; a paraphrase outside the list is
+//       not caught.
 //   R6  graph-fact kind with no checkable value (quantities, works, path, community or component
 //       ID; also researcher IDs for IDENTITY and the window for TIME_WINDOW) -> UNSUPPORTED
 //   R7  the text names a researcher of the bundle who is not among the claim's researcher IDs
@@ -187,12 +204,15 @@ object RemovedClaim:
     s"Removed by claim verification (${s.wire}); its content is not shown."
 
 object VerifierText:
-  val R1Kept: String       = "R1: restates deterministic missing-evidence entries"
-  val R1: String           = "R1: a missing-evidence claim must cite only missing-evidence entries"
-  val R2: String           = "R2: cites no evidence"
-  val R3: String           = "R3: cites evidence not in the bundle"
-  val R4: String           = "R4: cites no graph fact of a kind that fits the claim kind"
-  val R5: String           = "R5: numbers from retrieved text are not authoritative"
+  val R1Kept: String = "R1: restates deterministic missing-evidence entries"
+  val R1: String     = "R1: a missing-evidence claim must cite only missing-evidence entries"
+  val R2: String     = "R2: cites no evidence"
+  val R3: String     = "R3: cites evidence not in the bundle"
+  val R4: String     = "R4: cites no graph fact of a kind that fits the claim kind"
+  val R5: String     = "R5: numbers from retrieved text are not authoritative"
+  val R5a: String    = "R5a: a semantic description must cite a semantic context item"
+  val R5b: String    = "R5b: a semantic description states a graph or relational fact; " +
+    "graph facts need a graph-fact claim"
   val R6: String           = "R6: no checkable structured value"
   val R7: String           = "R7: names a researcher who is not among its researcherIds"
   val NoAnchor: String     = "is not anchored"
@@ -216,6 +236,12 @@ final class ClaimVerifier(cfg: RuntimeConfig):
   private val Number = s"$Grouped|$Plain".r
 
   private val ok: Out = (Match, "")
+
+  // The graph or relational phrases a text asserts (R5b), found by [[RelationalTerms.find]] on its
+  // [[NameFold.fold]] form with the given (bundle researcher) names removed first, so a name such
+  // as "Ada Most" is not read as a term. Whole words and relational constructions only (B16a-1).
+  def relationalTerms(text: String, names: Iterable[String]): Vector[String] =
+    RelationalTerms.find(text, names)
 
   // Numbers in `text` after identifiers and the given names are removed.
   def numbersIn(text: String, names: Iterable[String]): Vector[BigDecimal] =
@@ -592,6 +618,8 @@ final class ClaimVerifier(cfg: RuntimeConfig):
     val nums    = numbersIn(said, names)
     val semKind = c.kind == ClaimKind.SemanticDescription
     val semNums = semKind && (c.values.quantities.nonEmpty || nums.nonEmpty)
+    val semNone = semKind && sem.isEmpty
+    val semRel  = semKind && relationalTerms(said, names).nonEmpty
 
     def done(s: VerificationStatus, rs: Vector[String]) = ClaimCheck(c, s, rs, known)
 
@@ -602,6 +630,8 @@ final class ClaimVerifier(cfg: RuntimeConfig):
     else if unknown.nonEmpty then done(Unsupported, Vector(R3))
     else if c.kind.graphFact && facts.isEmpty then done(Unsupported, Vector(R4))
     else if semNums then done(Unsupported, Vector(R5))
+    else if semNone then done(Unsupported, Vector(R5a))
+    else if semRel then done(Unsupported, Vector(R5b))
     else if c.kind.graphFact && !checkable(c) then done(Unsupported, Vector(R6))
     else if foreignNames(c, b).nonEmpty then done(Unsupported, Vector(R7))
     else

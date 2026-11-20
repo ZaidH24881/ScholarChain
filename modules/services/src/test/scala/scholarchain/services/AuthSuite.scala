@@ -94,7 +94,7 @@ class AuthSuite extends munit.FunSuite:
       scholarchain.storage.Clock.system
     )
     assertEquals(set.map(_.kind), Right("environment"))
-    val arn    = "arn:aws:secretsmanager:us-east-1:000000000000:secret:services-key-AbCdEf"
+    val arn    = "arn:aws:secretsmanager:us-east-2:000000000000:secret:services-key-AbCdEf"
     val failed = ApiKeySources.fromConfig(
       auth.copy(apiKeySecretArn = Some(arn)),
       _ => None,

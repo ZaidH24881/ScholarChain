@@ -382,6 +382,8 @@ object BenchmarkMain:
         val invoker = SdkBedrockInvoker(region, c.connectTimeoutMillis, c.requestTimeoutMillis)
         BedrockMessages(c.effectiveModelId, c.bedrock.anthropicVersion, invoker)
 
+  // One benchmark run per process: the run's client draws on a process cap built from the run's
+  // own configuration (ruling 6), in addition to the run's call limit and budget.
   private def llmOf(s: Setup, key: Option[ApiKey], deps: IngestionMain.Deps, l: Limits) =
     val c = s.cfg.llm
     BudgetedLlm(
@@ -394,7 +396,8 @@ object BenchmarkMain:
       c.backoffBaseMillis,
       c.backoffMaxMillis,
       deps.clock,
-      deps.sleeper
+      deps.sleeper,
+      ProcessSpendCap.of(c, ProcessSpendCap.StdErr)
     )
 
   private def vectorsOf(

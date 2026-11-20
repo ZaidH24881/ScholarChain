@@ -2,42 +2,36 @@ package scholarchain.storage
 
 import scholarchain.core.*
 import scholarchain.storage.aws.*
-import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider
 import Fixtures.*
 
 /**
  * Bounded live tests of the work order 05 adapters (Phase 14/15). Never part of `sbt check`: tagged
  * `AwsLive` and run only through `sbt storageAwsLive`, and each test refuses to run unless
- * `SCHOLARCHAIN_AWS_LIVE_PROFILE` names a profile and `SCHOLARCHAIN_AWS_LIVE_ENV` is `dev`.
+ * `SCHOLARCHAIN_AWS_LIVE_ENV` is `dev`; credentials and region follow the approved `aws login` path
+ * ([[LiveAws]]: the default chain, profile `scholarchain`, `us-east-2`).
  *
- * Resources come from configuration only: `SCHOLARCHAIN_AWS_REGION`, `SCHOLARCHAIN_VECTOR_BUCKET`,
- * `SCHOLARCHAIN_VECTOR_INDEX` (an existing index; default `researcher-profile-v1`),
- * `SCHOLARCHAIN_VECTOR_DIMENSION`, `SCHOLARCHAIN_VECTOR_DISTANCE_METRIC`,
- * `SCHOLARCHAIN_NEPTUNE_ENDPOINT`, and `SCHOLARCHAIN_NEPTUNE_PORT` (default 8182). No index,
- * bucket, or cluster is created, deleted, or resized. The vector test writes three vectors under
- * fresh `aws-live-<uuid>-<n>` keys and deletes exactly those keys; the Neptune test runs one
- * read-only parameterized query.
+ * Resources come from configuration only: `SCHOLARCHAIN_VECTOR_BUCKET`, `SCHOLARCHAIN_VECTOR_INDEX`
+ * (an existing index; default `researcher-profile-v1`), `SCHOLARCHAIN_VECTOR_DIMENSION`,
+ * `SCHOLARCHAIN_VECTOR_DISTANCE_METRIC`, `SCHOLARCHAIN_NEPTUNE_ENDPOINT`, and
+ * `SCHOLARCHAIN_NEPTUNE_PORT` (default 8182). No index, bucket, or cluster is created, deleted, or
+ * resized. The vector test writes three vectors under fresh `aws-live-<uuid>-<n>` keys and deletes
+ * exactly those keys; the Neptune test runs one read-only parameterized query.
  */
 class GraphVectorAwsLiveSuite extends munit.FunSuite:
   private val AwsLive = new munit.Tag("AwsLive")
 
   private def env(name: String): Option[String] = sys.env.get(name).map(_.trim).filter(_.nonEmpty)
 
+  private def plan: LiveAws.Plan = LiveAws.plan(sys.env).toOption.get
+
   private def guard(names: String*): Unit =
-    assume(
-      env("SCHOLARCHAIN_AWS_LIVE_PROFILE").nonEmpty,
-      "SCHOLARCHAIN_AWS_LIVE_PROFILE is not set"
-    )
-    assume(
-      env("SCHOLARCHAIN_AWS_LIVE_ENV").contains("dev"),
-      "SCHOLARCHAIN_AWS_LIVE_ENV must be dev"
-    )
-    ("SCHOLARCHAIN_AWS_REGION" +: names).foreach(n => assume(env(n).nonEmpty, s"$n is not set"))
+    val p = LiveAws.plan(sys.env)
+    assume(p.isRight, p.left.getOrElse(""))
+    names.foreach(n => assume(env(n).nonEmpty, s"$n is not set"))
 
   private def clientSettings =
-    AwsClientSettings(env("SCHOLARCHAIN_AWS_REGION").get, None, 20000, 5000, 3000, 5000)
-  private def credentials =
-    ProfileCredentialsProvider.create(env("SCHOLARCHAIN_AWS_LIVE_PROFILE").get)
+    AwsClientSettings(plan.region, None, 20000, 5000, 3000, 5000)
+  private def credentials = LiveAws.credentials(plan)
   private def liveRetrier = Retrier(retry, Clock.system, Sleeper.thread, java.util.Random())
 
   private val VectorVars =

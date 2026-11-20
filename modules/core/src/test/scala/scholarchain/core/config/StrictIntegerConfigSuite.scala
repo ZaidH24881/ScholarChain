@@ -14,7 +14,7 @@ class StrictIntegerConfigSuite extends munit.FunSuite:
   /** Synthetic placeholder values for every required key. Never real resources. */
   private val required: Map[String, String] = Map(
     "SCHOLARCHAIN_ENVIRONMENT"           -> "dev",
-    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-1",
+    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-2",
     "SCHOLARCHAIN_AWS_ACCOUNT_ID"        -> "000000000000",
     "SCHOLARCHAIN_RAW_BUCKET"            -> "example-raw",
     "SCHOLARCHAIN_CURATED_BUCKET"        -> "example-curated",

@@ -30,6 +30,12 @@ trait RuntimeReads:
   // The active graph run (the `neptune` pointer); every fact must belong to it.
   def graphRunId: Read[String]
 
+  // The one COMPLETE run that the graph and DynamoDB both serve (Phase 11 rulings 3 and 4), or a
+  // fail-closed `StorageError` (`NoActiveRun`, `RunNotComplete`, `RunMismatch`). The workflow
+  // starts a question on it and re-checks it before synthesis and before answering. A port with a
+  // single store (test fakes) serves its graph run.
+  def servingRun: Read[String] = graphRunId
+
   // The graph snapshot recorded in provenance (the Spark run's dataset snapshot).
   def snapshot: String
 
@@ -89,12 +95,43 @@ trait RuntimeReads:
       filter: Option[VectorFilter]
   ): Read[Vector[VectorHit]]
 
+  // [[searchVectors]] within `runId`, the run the question resolved through [[servingRun]] (Phase
+  // 11 ruling 3, work order 37). An index that serves another run fails closed with
+  // `StorageError.RunMismatch` and sends no query, so semantic context of one run never joins the
+  // graph facts of another. The default is for ports with a single store (test fakes), whose
+  // index serves their one run; the storage-backed port overrides it with
+  // `VectorSearch.searchInRun`.
+  def searchVectorsInRun(
+      runId: String,
+      kind: SummaryKind,
+      vector: Vector[Float],
+      topK: Int,
+      filter: Option[VectorFilter]
+  ): Read[Vector[VectorHit]] = searchVectors(kind, vector, topK, filter)
+
   def readContext(textRef: String): Read[SemanticContextDocument]
+
+// The run a question may use (Phase 11 rulings 3 and 4): the graph and DynamoDB must each serve a
+// COMPLETE run (pointer plus load state, storage `ActiveRunPointers.served`), and it must be the
+// same run. Fails closed with the storage error otherwise.
+object ServingRun:
+  def agreed(p: ActiveRunPointers): Read[String] =
+    for
+      g <- p.served(RunTarget.Neptune)
+      d <- p.served(RunTarget.DynamoDb)
+      _ <- Either.cond(
+        g.runId == d.runId,
+        (),
+        StorageError.RunMismatch(s"neptune serves run ${g.runId}, dynamodb serves run ${d.runId}")
+      )
+    yield g.runId
 
 // [[RuntimeReads]] over the storage local runtime stand-in (the only production adapter here).
 final class LocalRuntimeReads(rt: LocalRuntime, val snapshot: String) extends RuntimeReads:
 
   def graphRunId: Read[String] = rt.pointers.scope(RunTarget.Neptune).map(_.runId)
+
+  override def servingRun: Read[String] = ServingRun.agreed(rt.pointers)
 
   def researcher(id: String): Read[Option[ResearcherNode]] = rt.graph.researcher(id)
 
@@ -173,6 +210,15 @@ final class LocalRuntimeReads(rt: LocalRuntime, val snapshot: String) extends Ru
       filter: Option[VectorFilter]
   ): Read[Vector[VectorHit]] =
     rt.vectorSearch.search(kind, vector, topK, filter)
+
+  override def searchVectorsInRun(
+      runId: String,
+      kind: SummaryKind,
+      vector: Vector[Float],
+      topK: Int,
+      filter: Option[VectorFilter]
+  ): Read[Vector[VectorHit]] =
+    rt.vectorSearch.searchInRun(runId, kind, vector, topK, filter)
 
   def readContext(textRef: String): Read[SemanticContextDocument] =
     rt.semanticContext.read(textRef)

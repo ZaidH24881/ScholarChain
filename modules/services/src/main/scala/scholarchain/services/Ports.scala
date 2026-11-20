@@ -13,15 +13,22 @@ import scholarchain.storage.Clock
 // and the evidence index of finished queries.
 //
 // In-memory implementations serve local runs and tests. Each is bounded by a TTL from
-// configuration and a record capacity, and evicts expired records on every write.
+// configuration and a record capacity (`services.query.max-records`), and evicts expired records
+// when a new key finds it full (unfinished records, such as in-progress reservations and running
+// jobs, are never evicted).
 //
-// DynamoDB mapping for Phase 14 (the storage `QuerySession` table, key `sessionId` + `queryId`,
-// TTL attribute `expiresAt`): a job is the item of its (sessionId, queryId) with the extra
-// attributes `jobId`, `jobState`, `stage`, `startedAt`, `finishedAt`, `errorCode`; the answer is
-// the existing `answerJson`; an idempotency record is an item with `sessionId = "idem#" + key` and
-// `queryId = "-"`, attributes `bodyHash`, `status`, `responseJson`, `expiresAt`, written with a
-// `NotExists` condition; lookups by `jobId` and by `evidenceId` need a secondary index or the
-// storage `EvidenceBundles` table read by `queryId` (gaps reported to storage-engineer).
+// SINGLE-INSTANCE AND NON-DURABLE (Phase 11, human ruling 5, until Phase 14). The in-memory job,
+// idempotency, query-record, and evidence stores live in one JVM:
+//   - they are not shared between processes, so two tasks (or two ECS services of different
+//     roles) each see only their own jobs and records: a job created by one task is unknown to
+//     another, and an Idempotency-Key replays only on the task that first saw it;
+//   - they are lost on every restart or redeploy: running jobs, replay protection, and finished
+//     query records and evidence disappear.
+// Deploy the services as one task until the DynamoDB stores replace them in Phase 14 (owner
+// storage-engineer for the adapters, service-engineer for the wiring; carry-forward of ruling 5).
+// The table key schemas (PK/SK, the `expiresAt` TTL attribute, and the conditional-write rules of
+// the `service-jobs`, `idempotency-keys`, and `query-records` tables) are specified in
+// `modules/storage/docs/storage-contract.md`, section 3 (work order 25).
 // ---------------------------------------------------------------------------------------------
 
 // The Graph-RAG workflow, reached only through the rag public API.
@@ -83,7 +90,12 @@ final case class QueryRecord(
 
 trait QueryRecordStore:
   def put(r: QueryRecord): Either[DownstreamError, Unit]
+
+  // The latest finished record of a query ID (the explain route).
   def get(queryId: String): Either[DownstreamError, Option[QueryRecord]]
+
+  // The record of one job (the job result): a later job with the same query ID never replaces it.
+  def byJob(jobId: String): Either[DownstreamError, Option[QueryRecord]]
 
 trait EvidenceStore:
   def putAll(items: Vector[EvidenceView], expiresAtMillis: Long): Either[DownstreamError, Unit]
@@ -110,30 +122,51 @@ trait IdempotencyStore:
   def complete(key: String, bodyHash: String, r: StoredResponse): Either[DownstreamError, Unit]
   def release(key: String): Either[DownstreamError, Unit]
 
-// A bounded map with per-entry expiry. When full after evicting expired entries, the entry that
-// expires first is dropped. Mutable state: a concurrent map plus this object's monitor for writes.
-private[services] final class ExpiringMap[V](capacity: Int, clock: Clock, expiry: V => Long):
+// A bounded map with per-entry expiry. A new key that finds the map full first drops the expired
+// entries, then the evictable entry that expires first. An entry that is not `evictable` (an
+// in-progress idempotency reservation, a queued or running job) is never dropped before it
+// expires: when only such entries remain, the new key is refused (`false`, the caller's typed
+// 503). The scan over the entries runs only when the map is full, never on an ordinary insert.
+// Mutable state: a concurrent map plus this object's monitor for writes.
+private[services] final class ExpiringMap[V](
+    capacity: Int,
+    clock: Clock,
+    expiry: V => Long,
+    evictable: V => Boolean = (_: V) => true
+):
   private val map = ConcurrentHashMap[String, V]()
 
-  private def evict(): Unit =
-    val now = clock.nowMillis()
-    map.entrySet().removeIf(e => expiry(e.getValue) <= now)
-    while map.size() >= capacity do
-      val first = map.asScala.minByOption((_, v) => expiry(v))
-      first.foreach((k, _) => map.remove(k))
+  // Makes room for one new key; false when every live entry is not evictable.
+  private def room(): Boolean =
+    if map.size() < capacity then true
+    else
+      val now = clock.nowMillis()
+      map.entrySet().removeIf(e => expiry(e.getValue) <= now)
+      while map.size() >= capacity && dropOne() do ()
+      map.size() < capacity
 
-  def put(k: String, v: V): Unit = synchronized {
-    if !map.containsKey(k) then evict()
-    map.put(k, v)
+  private def dropOne(): Boolean =
+    val first = map.asScala.filter((_, v) => evictable(v)).minByOption((_, v) => expiry(v))
+    first.foreach((k, _) => map.remove(k))
+    first.isDefined
+
+  // Stores `v` under `k`; false (nothing stored) when `k` is new and there is no room.
+  def put(k: String, v: V): Boolean = synchronized {
+    val ok = map.containsKey(k) || room()
+    if ok then map.put(k, v)
+    ok
   }
 
-  def putIfAbsent(k: String, v: V): Option[V] = synchronized {
+  // Right(Some(existing)) for a live key, Right(None) when `v` was stored, Left(()) when full.
+  def putIfAbsent(k: String, v: V): Either[Unit, Option[V]] = synchronized {
     get(k) match
-      case Some(existing) => Some(existing)
+      case Some(existing) => Right(Some(existing))
       case None           =>
-        evict()
-        map.put(k, v)
-        None
+        map.remove(k)
+        if room() then
+          map.put(k, v)
+          Right(None)
+        else Left(())
   }
 
   def update(k: String)(f: V => V): Option[V] = synchronized {
@@ -151,51 +184,61 @@ private[services] final class ExpiringMap[V](capacity: Int, clock: Clock, expiry
 
   def size: Int = map.size()
 
-final class InMemoryJobStore(capacity: Int, clock: Clock) extends JobStore:
-  private val jobs = ExpiringMap[JobRecord](capacity, clock, _.expiresAtMillis)
+// A store refusal when only unfinished records fill it (typed 503 QUEUE_FULL).
+private def full(stored: Boolean): Either[DownstreamError, Unit] =
+  Either.cond(stored, (), DownstreamError.Full("store"))
 
-  def create(job: JobRecord) = Right(jobs.put(job.jobId, job))
+// Queued and running jobs are never evicted; only finished ones make room.
+final class InMemoryJobStore(capacity: Int, clock: Clock) extends JobStore:
+  private val jobs = ExpiringMap[JobRecord](capacity, clock, _.expiresAtMillis, _.state.finished)
+
+  def create(job: JobRecord) = full(jobs.put(job.jobId, job))
 
   def update(jobId: String)(f: JobRecord => JobRecord) = Right(jobs.update(jobId)(f))
 
   def get(jobId: String) = Right(jobs.get(jobId))
 
+// Records are keyed by job, so a job's result is its own even when a later job of the same session
+// and question (the same query ID) finishes after it. `get(queryId)` is the latest finished record
+// of that query ID (the explain route).
 final class InMemoryQueryRecords(capacity: Int, clock: Clock) extends QueryRecordStore:
   private val records = ExpiringMap[QueryRecord](capacity, clock, _.expiresAtMillis)
+  private val latest  = ExpiringMap[QueryRecord](capacity, clock, _.expiresAtMillis)
 
-  def put(r: QueryRecord) = Right(records.put(r.queryId, r))
+  def put(r: QueryRecord) =
+    full(records.put(r.jobId, r) && latest.put(r.queryId, r))
 
-  def get(queryId: String) = Right(records.get(queryId))
+  def get(queryId: String) = Right(latest.get(queryId))
+
+  def byJob(jobId: String) = Right(records.get(jobId))
 
 final class InMemoryEvidence(capacity: Int, clock: Clock) extends EvidenceStore:
   private val items = ExpiringMap[(EvidenceView, Long)](capacity, clock, _._2)
 
   def putAll(vs: Vector[EvidenceView], expiresAtMillis: Long) =
-    Right(vs.foreach(v => items.put(v.evidenceId, (v, expiresAtMillis))))
+    full(vs.forall(v => items.put(v.evidenceId, (v, expiresAtMillis))))
 
   def get(evidenceId: String) = Right(items.get(evidenceId).map(_._1))
 
+// An in-progress reservation is never evicted (a later key would otherwise free its key and let a
+// duplicate POST run the workflow twice); only completed records make room. When every record is
+// in progress, a new key is refused with the typed 503 QUEUE_FULL.
 final class InMemoryIdempotency(capacity: Int, ttlMillis: Long, clock: Clock)
     extends IdempotencyStore:
   private final case class Entry(bodyHash: String, response: Option[StoredResponse], expires: Long)
 
-  private val entries = ExpiringMap[Entry](capacity, clock, _.expires)
+  private val entries = ExpiringMap[Entry](capacity, clock, _.expires, _.response.isDefined)
 
   def reserve(key: String, bodyHash: String): Either[DownstreamError, Reservation] =
     val fresh = Entry(bodyHash, None, clock.nowMillis() + ttlMillis)
-    val out   = entries.putIfAbsent(key, fresh) match
-      case None                              => Reservation.Reserved
-      case Some(e) if e.bodyHash != bodyHash => Reservation.Conflict
-      case Some(Entry(_, Some(r), _))        => Reservation.Replay(r)
-      case Some(_)                           => Reservation.InProgress
-    Right(out)
+    entries.putIfAbsent(key, fresh) match
+      case Left(())                                 => Left(DownstreamError.Full("store"))
+      case Right(None)                              => Right(Reservation.Reserved)
+      case Right(Some(e)) if e.bodyHash != bodyHash => Right(Reservation.Conflict)
+      case Right(Some(Entry(_, Some(r), _)))        => Right(Reservation.Replay(r))
+      case Right(Some(_))                           => Right(Reservation.InProgress)
 
   def complete(key: String, bodyHash: String, r: StoredResponse) =
-    Right(entries.put(key, Entry(bodyHash, Some(r), clock.nowMillis() + ttlMillis)))
+    full(entries.put(key, Entry(bodyHash, Some(r), clock.nowMillis() + ttlMillis)))
 
   def release(key: String) = Right(entries.remove(key))
-
-// Stopgap capacities of the in-memory stores (records per store). They bound memory between TTL
-// evictions; a configuration key is proposed to domain-engineer (`services.query.max-records`).
-object InMemoryLimits:
-  val MaxRecords: Int = 10000

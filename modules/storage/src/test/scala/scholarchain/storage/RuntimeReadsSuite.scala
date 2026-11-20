@@ -94,24 +94,38 @@ class RuntimeReadsSuite extends munit.FunSuite:
     )
     tables.filterNot(_ eq metrics).flatMap(_.files).toMap ++ metricFiles
 
-  private val graphCsv = Vector(
-    "staged/n/part-0.csv" ->
+  // the run of the DynamoDB manifest; the graph is loaded under the same run (ruling 3: one run)
+  private val Run = RunId.derive(runManifest)
+
+  private def graphCsv(run: String) = Vector(
+    s"staged-$run/n/part-0.csv" ->
       s"""|:ID,:LABEL,name:String,normalizedName:String,mentionCount:Int,runId:String
-          |$R1,Researcher,Ada,ada,3,$RunB
-          |$R2,Researcher,Grace,grace,3,$RunB
-          |$R3,Researcher,Alan,alan,3,$RunB
-          |$R4,Researcher,Barbara,barbara,3,$RunB
+          |$R1,Researcher,Ada,ada,3,$run
+          |$R2,Researcher,Grace,grace,3,$run
+          |$R3,Researcher,Alan,alan,3,$run
+          |$R4,Researcher,Barbara,barbara,3,$run
           |""".stripMargin,
-    "staged/e/part-0.csv" ->
+    s"staged-$run/e/part-0.csv" ->
       (Vector(
         ":ID,:START_ID,:END_ID,:TYPE,window:String,startYear:Int,endYear:Int,jointPublicationCount:Long,weight:Double,firstYear:Int,lastYear:Int,coauthorEdgeId:String,runId:String",
-        s"ge:12,$R1,$R2,COAUTHORED_WITH,$WindowNm,2015,2026,2,1.5,2016,2020,$Edge12,$RunB",
-        s"ge:13,$R1,$R3,COAUTHORED_WITH,$WindowNm,2015,2026,2,1.0,2016,2020,$Edge13,$RunB",
-        s"ge:34,$R3,$R4,COAUTHORED_WITH,$WindowNm,2015,2026,1,0.5,2017,2017,$Edge34,$RunB"
+        s"ge:12,$R1,$R2,COAUTHORED_WITH,$WindowNm,2015,2026,2,1.5,2016,2020,$Edge12,$run",
+        s"ge:13,$R1,$R3,COAUTHORED_WITH,$WindowNm,2015,2026,2,1.0,2016,2020,$Edge13,$run",
+        s"ge:34,$R3,$R4,COAUTHORED_WITH,$WindowNm,2015,2026,1,0.5,2017,2017,$Edge34,$run"
       ) :+ "").mkString("\n")
   )
 
-  private final class Env:
+  /** A graph port that runs `hook` once, before the next query (to move a pointer mid-call). */
+  private final class HookedGraph(inner: OpenCypherPort) extends OpenCypherPort:
+    var hook: Option[() => Unit]    = None
+    var count                       = 0
+    def execute(query: CypherQuery) =
+      count += 1
+      val h = hook
+      hook = None
+      h.foreach(_())
+      inner.execute(query)
+
+  private final class Env(graphRun: String = Run):
     val time      = FakeTime(0)
     val r         = retrier(time)
     val store     = Fixtures.store(tables*)
@@ -128,32 +142,43 @@ class RuntimeReadsSuite extends munit.FunSuite:
       time
     ).load(m, InMemoryExportFiles(files)).fold(e => fail(e.message), identity)
     assert(loaded.pointer.isInstanceOf[PointerOutcome.Advanced], loaded.toString)
-    // the graph: loaded under run B; its pointer is written directly, as only a test may
+    // the graph: its pointer and COMPLETE load state are written directly, as only a test may
     private val objects = InMemoryObjectStore(Set("graph-b"))
-    graphCsv.foreach((k, v) =>
-      assert(
-        objects.putIfAbsent("graph-b", k, v.getBytes(StandardCharsets.UTF_8), Map.empty).isRight
+    val graph           = LocalNeptuneGraph(objects, 10, 1000, () => 0L)
+
+    /** Load the graph under `run` and point the `neptune` pointer at it (COMPLETE). */
+    def graphAt(run: String, revision: Long): Unit =
+      graphCsv(run).foreach((k, v) =>
+        assert(
+          objects.putIfAbsent("graph-b", k, v.getBytes(StandardCharsets.UTF_8), Map.empty).isRight
+        )
       )
-    )
-    val graph = LocalNeptuneGraph(objects, 10, 1000, () => 0L)
-    Vector("staged/n/", "staged/e/").foreach(p =>
-      assert(graph.loadSource(s"s3://graph-b/$p").isRight)
-    )
-    private val a = ActiveRun(
-      RunTarget.Neptune,
-      RunB,
-      "lm:graph",
-      StableHash.contentHash("g"),
-      1L,
-      PointerMove.Advance,
-      "2026-11-18T00:00:00Z",
-      None,
-      None
-    )
-    assert(store.put(physical("artifact-registry"), ptrs.toItem(a, ptrs.Active), None).isRight)
+      Vector("n/", "e/").foreach(p =>
+        assert(graph.loadSource(s"s3://graph-b/staged-$run/$p").isRight)
+      )
+      val a = ActiveRun(
+        RunTarget.Neptune,
+        run,
+        "lm:graph",
+        StableHash.contentHash("g"),
+        revision,
+        PointerMove.Advance,
+        "2026-11-18T00:00:00Z",
+        None,
+        None
+      )
+      assert(store.put(physical("artifact-registry"), ptrs.toItem(a, ptrs.Active), None).isRight)
+      putState(
+        store,
+        ptrs,
+        completeState(RunTarget.Neptune, run, "lm:graph").copy(revision = revision)
+      )
+
+    graphAt(graphRun, 1L)
     val reader    = AnalyticsReader(store, names, ptrs, r, settings.maxQueryPages)
     val analytics = AnalyticsReads(reader, settings, indexNames)
-    val graphRead = GraphReader(graph, CypherQueries(10, 4), ptrs, r)
+    val port      = HookedGraph(graph)
+    val graphRead = GraphReader(port, CypherQueries(10, 4), ptrs, r)
     val collab    = CollaborationReads(graphRead, analytics, settings, graphLimit = 10)
 
   private def ok[A](e: Either[StorageError, A]): A         = e.fold(x => fail(x.message), identity)
@@ -268,6 +293,71 @@ class RuntimeReadsSuite extends munit.FunSuite:
         "maxRankResults"
       )
     )
+  }
+
+  test("ruling 3 (B03-2): graph and DynamoDB serving different runs, no composed read mixes them") {
+    val env      = Env(graphRun = RunB)
+    val mismatch = (e: Either[StorageError, Any]) =>
+      assert(
+        e.left.exists(x =>
+          x.isInstanceOf[StorageError.RunMismatch] && x.message.contains(
+            s"neptune serves run $RunB"
+          )
+        ),
+        e.toString
+      )
+    mismatch(env.collab.shortestPaths(R2, R3, Window, 2, 2))
+    mismatch(env.collab.directCoauthors(R1, Window, 4))
+    mismatch(env.collab.crossCommunityLinks(R1, Window, 3))
+    mismatch(env.collab.neighbourCommunities(R3, Window, 1))
+    mismatch(
+      env.collab.neighbourhood(
+        NeighbourhoodRequest(R1, Window, 1, Set(EdgeType.CoauthoredWith), 2, 10, 4)
+      )
+    )
+    assertEquals(env.port.count, 0) // refused before any graph query
+    // the single-store reads still serve their own COMPLETE run
+    assertEquals(ok(env.analytics.metrics(R1, Window)), Some(MetricsRec))
+    assertEquals(ok(env.collab.componentOf(R1, Window)).map(_._1), Some(MetricsRec))
+    // the stores agree again once the graph serves the DynamoDB run
+    env.graphAt(Run, 2L)
+    assertEquals(
+      ok(env.collab.directCoauthors(R1, Window, 4)).map(_.link.researcherId),
+      Vector(R2, R3)
+    )
+  }
+
+  test("ruling 3: a pointer or load state that moves during a composed read fails the call") {
+    val env = Env()
+    // between the graph query and the evidence reads, the graph moves to run B
+    env.port.hook = Some(() => env.graphAt(RunB, 2L))
+    val moved = env.collab.directCoauthors(R1, Window, 4)
+    assert(moved.left.exists(_.isInstanceOf[StorageError.RunMismatch]), moved.toString)
+    // a DynamoDB load of another run that begins mid-call: the call fails closed
+    val env2 = Env()
+    env2.port.hook =
+      Some(() => assert(env2.ptrs.states.begin(RunTarget.DynamoDb, RunB, "lm:b", 1L).isRight))
+    assertEquals(
+      env2.collab.shortestPaths(R2, R3, Window, 2, 2),
+      Left(StorageError.RunNotComplete("dynamodb", Some(Run), Some(RunB), Some("LOADING")))
+    )
+    // withAgreedRun hands the caller the readers pinned to the agreed run, and the run itself
+    val env3  = Env()
+    val calls =
+      env3.collab.withAgreedRun((_, a, run) =>
+        a.coauthorEdges(Vector(Edge12, Edge13)).map(_ -> run)
+      )
+    assertEquals(calls.map(_._2), Right(Run))
+    assertEquals(calls.map(_._1.keySet), Right(Set(Edge12, Edge13)))
+  }
+
+  test("ruling 4: a graph whose load is in flight fails every graph read closed") {
+    val env = Env()
+    assert(env.ptrs.states.begin(RunTarget.Neptune, RunB, "lm:b", 1L).isRight)
+    val closed =
+      Left(StorageError.RunNotComplete("neptune", Some(Run), Some(RunB), Some("LOADING")))
+    assertEquals(env.graphRead.researcher(R1), closed)
+    assertEquals(env.collab.directCoauthors(R1, Window, 4), closed)
   }
 
   test("with no dynamodb pointer every analytics read fails closed") {

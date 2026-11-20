@@ -1,0 +1,1100 @@
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10664 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[success] Total time: 1 s, completed Nov 20, 2026, 1:57:13 AM
+[info] scalafmt: Checking 2 Scala sources (/Users/zaidhaidry/ScholarChain)...
+[info] scalafmt: Checking 3 Scala sources (/Users/zaidhaidry/ScholarChain)...
+[success] Total time: 1 s, completed Nov 20, 2026, 1:57:14 AM
+[info] verifyLedger: 54 dependency declarations pinned; ledger mirrors consistent
+[info] verifyLedger: resolved scala-library 2.13.16 (ceiling 2.13.16)
+[success] Total time: 0 s, completed Nov 20, 2026, 1:57:14 AM
+[info] verifyJdkGuard: accepts 17; rejects '11', '21', '1.8', '17.0.1', '', ' 17', '17 ', '170', null; running JDK 17 accepted
+[success] Total time: 0 s, completed Nov 20, 2026, 1:57:14 AM
+[success] Total time: 3 s, completed Nov 20, 2026, 1:57:17 AM
+Test run [36mscholarchain.core.ValidationSuite[0m started
+[32mscholarchain.core.ValidationSuite[0m: finished [90m0.147s[0m
+Test run [36mscholarchain.core.ValidationSuite[0m finished: 0 failed, 0 ignored, 25 total [90m0.161s[0m
+Test run [36mscholarchain.core.WorkTopicLinkSuite[0m started
+[32mscholarchain.core.WorkTopicLinkSuite[0m: finished [90m0.192s[0m
+Test run [36mscholarchain.core.WorkTopicLinkSuite[0m finished: 0 failed, 0 ignored, 21 total [90m0.202s[0m
+Test run [36mscholarchain.core.SerializationSuite[0m started
+[32mscholarchain.core.SerializationSuite[0m: finished [90m0.119s[0m
+Test run [36mscholarchain.core.SerializationSuite[0m finished: 0 failed, 0 ignored, 41 total [90m0.119s[0m
+Test run [36mscholarchain.core.LoadableAttributesSuite[0m started
+[32mscholarchain.core.LoadableAttributesSuite[0m: finished [90m0.276s[0m
+Test run [36mscholarchain.core.LoadableAttributesSuite[0m finished: 0 failed, 0 ignored, 14 total [90m0.285s[0m
+Test run [36mscholarchain.core.WireContractSuite[0m started
+[32mscholarchain.core.WireContractSuite[0m: finished [90m0.163s[0m
+Test run [36mscholarchain.core.WireContractSuite[0m finished: 0 failed, 0 ignored, 188 total [90m0.163s[0m
+Test run [36mscholarchain.core.ExportContractSuite[0m started
+[32mscholarchain.core.ExportContractSuite[0m: finished [90m0.575s[0m
+Test run [36mscholarchain.core.ExportContractSuite[0m finished: 0 failed, 0 ignored, 59 total [90m0.585s[0m
+Test run [36mscholarchain.core.config.ConfigLoaderSuite[0m started
+[32mscholarchain.core.config.ConfigLoaderSuite[0m: finished [90m0.636s[0m
+Test run [36mscholarchain.core.config.ConfigLoaderSuite[0m finished: 0 failed, 0 ignored, 32 total [90m0.645s[0m
+Test run [36mscholarchain.core.StableIdSuite[0m started
+[32mscholarchain.core.StableIdSuite[0m: finished [90m0.068s[0m
+Test run [36mscholarchain.core.StableIdSuite[0m finished: 0 failed, 0 ignored, 21 total [90m0.068s[0m
+Test run [36mscholarchain.core.StrictDecodingSuite[0m started
+[32mscholarchain.core.StrictDecodingSuite[0m: finished [90m0.015s[0m
+Test run [36mscholarchain.core.StrictDecodingSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.015s[0m
+Test run [36mscholarchain.core.LogicalTableHashSuite[0m started
+[32mscholarchain.core.LogicalTableHashSuite[0m: finished [90m0.398s[0m
+Test run [36mscholarchain.core.LogicalTableHashSuite[0m finished: 0 failed, 0 ignored, 19 total [90m0.407s[0m
+Test run [36mscholarchain.storage.GraphVectorAwsLiveSuite[0m started
+Test run [36mscholarchain.storage.GraphVectorAwsLiveSuite[0m finished: [91m1 failed[0m, [33m1 ignored[0m, 0 total [90m0.002s[0m
+Test run [36mscholarchain.core.config.StrictIntegerConfigSuite[0m started
+[32mscholarchain.core.config.StrictIntegerConfigSuite[0m: finished [90m0.742s[0m
+Test run [36mscholarchain.core.config.StrictIntegerConfigSuite[0m finished: 0 failed, 0 ignored, 14 total [90m0.742s[0m
+Test run [36mscholarchain.core.config.EntityResolutionConfigSuite[0m started
+[32mscholarchain.core.config.EntityResolutionConfigSuite[0m: finished [90m0.828s[0m
+Test run [36mscholarchain.core.config.EntityResolutionConfigSuite[0m finished: 0 failed, 0 ignored, 27 total [90m0.828s[0m
+Test run [36mscholarchain.core.config.RuntimeConfigSuite[0m started
+[32mscholarchain.core.config.RuntimeConfigSuite[0m: finished [90m1.081s[0m
+Test run [36mscholarchain.core.config.RuntimeConfigSuite[0m finished: 0 failed, 0 ignored, 24 total [90m1.09s[0m
+Test run [36mscholarchain.storage.OpenCypherSuite[0m started
+[32mscholarchain.storage.OpenCypherSuite[0m: finished [90m0.131s[0m
+Test run [36mscholarchain.storage.OpenCypherSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.131s[0m
+Test run [36mscholarchain.core.config.AdjudicationConfigSuite[0m started
+[32mscholarchain.core.config.AdjudicationConfigSuite[0m: finished [90m0.94s[0m
+Test run [36mscholarchain.core.config.AdjudicationConfigSuite[0m finished: 0 failed, 0 ignored, 29 total [90m0.94s[0m
+Test run [36mscholarchain.storage.RetrySuite[0m started
+[32mscholarchain.storage.RetrySuite[0m: finished [90m0.038s[0m
+Test run [36mscholarchain.storage.RetrySuite[0m finished: 0 failed, 0 ignored, 10 total [90m0.039s[0m
+Test run [36mscholarchain.storage.IdentitySuite[0m started
+[32mscholarchain.storage.IdentitySuite[0m: finished [90m0.173s[0m
+Test run [36mscholarchain.storage.IdentitySuite[0m finished: 0 failed, 0 ignored, 2 total [90m0.173s[0m
+Test run [36mscholarchain.storage.LocalGraphSuite[0m started
+[32mscholarchain.storage.LocalGraphSuite[0m: finished [90m0.119s[0m
+Test run [36mscholarchain.storage.LocalGraphSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.119s[0m
+Test run [36mscholarchain.storage.RuntimeTablesSuite[0m started
+[32mscholarchain.storage.RuntimeTablesSuite[0m: finished [90m0.096s[0m
+Test run [36mscholarchain.storage.RuntimeTablesSuite[0m finished: 0 failed, 0 ignored, 10 total [90m0.096s[0m
+Test run [36mscholarchain.core.HadoopContractSuite[0m started
+[32mscholarchain.core.HadoopContractSuite[0m: finished [90m0.732s[0m
+Test run [36mscholarchain.core.HadoopContractSuite[0m finished: 0 failed, 0 ignored, 71 total [90m0.733s[0m
+Test run [36mscholarchain.storage.ActiveRunSuite[0m started
+[32mscholarchain.storage.ActiveRunSuite[0m: finished [90m0.039s[0m
+Test run [36mscholarchain.storage.ActiveRunSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.039s[0m
+Test run [36mscholarchain.storage.SettingsAndFilesSuite[0m started
+[32mscholarchain.storage.SettingsAndFilesSuite[0m: finished [90m0.019s[0m
+Test run [36mscholarchain.storage.SettingsAndFilesSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.019s[0m
+Test run [36mscholarchain.storage.S3ObjectsSuite[0m started
+[32mscholarchain.storage.S3ObjectsSuite[0m: finished [90m0.021s[0m
+Test run [36mscholarchain.storage.S3ObjectsSuite[0m finished: 0 failed, 0 ignored, 10 total [90m0.021s[0m
+Test run [36mscholarchain.storage.AwsLiveSuite[0m started
+Test run [36mscholarchain.storage.AwsLiveSuite[0m finished: [91m1 failed[0m, [33m1 ignored[0m, 0 total [90m0.0s[0m
+Test run [36mscholarchain.storage.LocalRuntimeProbeSuite[0m started
+[33m==> s [0m[33mscholarchain.storage.LocalRuntimeProbeSuite[0m.[33mopen the local runtime on the Phase 8 run and report what it loaded[0m[33m skipped[0m [90m0.007s[0m
+[32mscholarchain.storage.LocalRuntimeProbeSuite[0m: finished [90m0.008s[0m
+Test run [36mscholarchain.storage.LocalRuntimeProbeSuite[0m finished: 0 failed, 0 ignored, 1 total [90m0.008s[0m
+Test run [36mscholarchain.storage.ItemsSuite[0m started
+[32mscholarchain.storage.ItemsSuite[0m: finished [90m0.083s[0m
+Test run [36mscholarchain.storage.ItemsSuite[0m finished: 0 failed, 0 ignored, 15 total [90m0.084s[0m
+Test run [36mscholarchain.storage.LocalStandInSuite[0m started
+[32mscholarchain.storage.LocalStandInSuite[0m: finished [90m0.074s[0m
+Test run [36mscholarchain.storage.LocalStandInSuite[0m finished: 0 failed, 0 ignored, 3 total [90m0.074s[0m
+Test run [36mscholarchain.storage.NeighbourhoodSuite[0m started
+[32mscholarchain.storage.NeighbourhoodSuite[0m: finished [90m0.512s[0m
+Test run [36mscholarchain.storage.NeighbourhoodSuite[0m finished: 0 failed, 0 ignored, 11 total [90m0.512s[0m
+Test run [36mscholarchain.storage.RankingSuite[0m started
+[32mscholarchain.storage.RankingSuite[0m: finished [90m0.127s[0m
+Test run [36mscholarchain.storage.RankingSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.127s[0m
+Test run [36mscholarchain.storage.NeptuneSuite[0m started
+[32mscholarchain.storage.NeptuneSuite[0m: finished [90m0.399s[0m
+Test run [36mscholarchain.storage.NeptuneSuite[0m finished: 0 failed, 0 ignored, 23 total [90m0.399s[0m
+Test run [36mscholarchain.storage.RuntimeReadsSuite[0m started
+[32mscholarchain.storage.RuntimeReadsSuite[0m: finished [90m0.331s[0m
+Test run [36mscholarchain.storage.RuntimeReadsSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.332s[0m
+Test run [36mscholarchain.storage.DynamoDbLoaderSuite[0m started
+[32mscholarchain.storage.DynamoDbLoaderSuite[0m: finished [90m0.248s[0m
+Test run [36mscholarchain.storage.DynamoDbLoaderSuite[0m finished: 0 failed, 0 ignored, 19 total [90m0.263s[0m
+Test run [36mscholarchain.storage.EmbeddingWorkSuite[0m started
+[32mscholarchain.storage.EmbeddingWorkSuite[0m: finished [90m1.01s[0m
+Test run [36mscholarchain.storage.EmbeddingWorkSuite[0m finished: 0 failed, 0 ignored, 18 total [90m1.013s[0m
+Test run [36mscholarchain.storage.LocalRuntimeSuite[0m started
+[32mscholarchain.storage.LocalRuntimeSuite[0m: finished [90m0.822s[0m
+Test run [36mscholarchain.storage.LocalRuntimeSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.822s[0m
+Test run [36mscholarchain.rag.EmbeddingModelSpecSuite[0m started
+[32mscholarchain.rag.EmbeddingModelSpecSuite[0m: finished [90m0.274s[0m
+Test run [36mscholarchain.rag.EmbeddingModelSpecSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.274s[0m
+Test run [36mscholarchain.rag.SemanticContextSuite[0m started
+[32mscholarchain.rag.SemanticContextSuite[0m: finished [90m0.161s[0m
+Test run [36mscholarchain.rag.SemanticContextSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.161s[0m
+Test run [36mscholarchain.rag.TemplateRegistrySuite[0m started
+[32mscholarchain.rag.TemplateRegistrySuite[0m: finished [90m0.348s[0m
+Test run [36mscholarchain.rag.TemplateRegistrySuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.353s[0m
+Test run [36mscholarchain.rag.VoyageEmbedderSuite[0m started
+[32mscholarchain.rag.VoyageEmbedderSuite[0m: finished [90m0.253s[0m
+Test run [36mscholarchain.rag.VoyageEmbedderSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.253s[0m
+Test run [36mscholarchain.rag.RuntimeStagesSuite[0m started
+[32mscholarchain.rag.RuntimeStagesSuite[0m: finished [90m0.142s[0m
+Test run [36mscholarchain.rag.RuntimeStagesSuite[0m finished: 0 failed, 0 ignored, 14 total [90m0.142s[0m
+Test run [36mscholarchain.rag.RuntimeLlmSuite[0m started
+[32mscholarchain.rag.RuntimeLlmSuite[0m: finished [90m0.543s[0m
+Test run [36mscholarchain.rag.RuntimeLlmSuite[0m finished: 0 failed, 0 ignored, 12 total [90m0.544s[0m
+Test run [36mscholarchain.rag.RuntimeRepairSuite[0m started
+[32mscholarchain.rag.RuntimeRepairSuite[0m: finished [90m0.16s[0m
+Test run [36mscholarchain.rag.RuntimeRepairSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.162s[0m
+Test run [36mscholarchain.rag.RuntimeVerifierSubjectSuite[0m started
+[32mscholarchain.rag.RuntimeVerifierSubjectSuite[0m: finished [90m0.281s[0m
+Test run [36mscholarchain.rag.RuntimeVerifierSubjectSuite[0m finished: 0 failed, 0 ignored, 31 total [90m0.281s[0m
+Test run [36mscholarchain.rag.ChunkerSuite[0m started
+[32mscholarchain.rag.ChunkerSuite[0m: finished [90m0.606s[0m
+Test run [36mscholarchain.rag.ChunkerSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.607s[0m
+Test run [36mscholarchain.rag.RuntimeWorkflowSuite[0m started
+[32mscholarchain.rag.RuntimeWorkflowSuite[0m: finished [90m0.468s[0m
+Test run [36mscholarchain.rag.RuntimeWorkflowSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.468s[0m
+Test run [36mscholarchain.rag.SmokeSuite[0m started
+[32mscholarchain.rag.SmokeSuite[0m: finished [90m1.134s[0m
+Test run [36mscholarchain.rag.SmokeSuite[0m finished: 0 failed, 0 ignored, 6 total [90m1.135s[0m
+Test run [36mscholarchain.entityresolution.review.decisions.DecisionExportSuite[0m started
+[32mscholarchain.entityresolution.review.decisions.DecisionExportSuite[0m: finished [90m0.835s[0m
+Test run [36mscholarchain.entityresolution.review.decisions.DecisionExportSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.842s[0m
+Test run [36mscholarchain.entityresolution.ResearcherFeaturesSuite[0m started
+[32mscholarchain.entityresolution.ResearcherFeaturesSuite[0m: finished [90m0.063s[0m
+Test run [36mscholarchain.entityresolution.ResearcherFeaturesSuite[0m finished: 0 failed, 0 ignored, 13 total [90m0.063s[0m
+Test run [36mscholarchain.entityresolution.policy.ScoringPolicySuite[0m started
+[32mscholarchain.entityresolution.policy.ScoringPolicySuite[0m: finished [90m0.008s[0m
+Test run [36mscholarchain.entityresolution.policy.ScoringPolicySuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.008s[0m
+Test run [36mscholarchain.rag.RuntimeBenchmarkSuite[0m started
+[32mscholarchain.rag.RuntimeBenchmarkSuite[0m: finished [90m1.187s[0m
+Test run [36mscholarchain.rag.RuntimeBenchmarkSuite[0m finished: 0 failed, 0 ignored, 10 total [90m1.187s[0m
+Test run [36mscholarchain.entityresolution.policy.PolicyVariantSuite[0m started
+[32mscholarchain.entityresolution.policy.PolicyVariantSuite[0m: finished [90m0.17s[0m
+Test run [36mscholarchain.entityresolution.policy.PolicyVariantSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.17s[0m
+Test run [36mscholarchain.entityresolution.policy.ExactIdentifiersSuite[0m started
+[32mscholarchain.entityresolution.policy.ExactIdentifiersSuite[0m: finished [90m0.038s[0m
+Test run [36mscholarchain.entityresolution.policy.ExactIdentifiersSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.038s[0m
+Test run [36mscholarchain.entityresolution.evaluation.PolicyVariantEvaluationSuite[0m started
+[32mscholarchain.entityresolution.evaluation.PolicyVariantEvaluationSuite[0m: finished [90m0.191s[0m
+Test run [36mscholarchain.entityresolution.evaluation.PolicyVariantEvaluationSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.191s[0m
+Test run [36mscholarchain.entityresolution.adjudication.AdjudicationClientSuite[0m started
+[32mscholarchain.entityresolution.adjudication.AdjudicationClientSuite[0m: finished [90m0.259s[0m
+Test run [36mscholarchain.entityresolution.adjudication.AdjudicationClientSuite[0m finished: 0 failed, 0 ignored, 28 total [90m0.259s[0m
+Test run [36mscholarchain.entityresolution.SimilaritySuite[0m started
+[32mscholarchain.entityresolution.SimilaritySuite[0m: finished [90m0.007s[0m
+Test run [36mscholarchain.entityresolution.SimilaritySuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.008s[0m
+Test run [36mscholarchain.entityresolution.TextFoldSuite[0m started
+[32mscholarchain.entityresolution.TextFoldSuite[0m: finished [90m0.175s[0m
+Test run [36mscholarchain.entityresolution.TextFoldSuite[0m finished: 0 failed, 0 ignored, 19 total [90m0.176s[0m
+Test run [36mscholarchain.entityresolution.WorkBlockingSuite[0m started
+[32mscholarchain.entityresolution.WorkBlockingSuite[0m: finished [90m0.061s[0m
+Test run [36mscholarchain.entityresolution.WorkBlockingSuite[0m finished: 0 failed, 0 ignored, 12 total [90m0.062s[0m
+Test run [36mscholarchain.entityresolution.OversizeBlocksSuite[0m started
+[32mscholarchain.entityresolution.OversizeBlocksSuite[0m: finished [90m0.109s[0m
+Test run [36mscholarchain.entityresolution.OversizeBlocksSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.109s[0m
+Test run [36mscholarchain.entityresolution.policy.OrcidDisagreementSuite[0m started
+[32mscholarchain.entityresolution.policy.OrcidDisagreementSuite[0m: finished [90m0.02s[0m
+Test run [36mscholarchain.entityresolution.policy.OrcidDisagreementSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.02s[0m
+Test run [36mscholarchain.entityresolution.evaluation.AdjudicationReuseSuite[0m started
+[32mscholarchain.entityresolution.evaluation.AdjudicationReuseSuite[0m: finished [90m1.287s[0m
+Test run [36mscholarchain.entityresolution.evaluation.AdjudicationReuseSuite[0m finished: 0 failed, 0 ignored, 11 total [90m1.288s[0m
+Test run [36mscholarchain.entityresolution.LeakageGuardSuite[0m started
+[32mscholarchain.entityresolution.LeakageGuardSuite[0m: finished [90m0.016s[0m
+Test run [36mscholarchain.entityresolution.LeakageGuardSuite[0m finished: 0 failed, 0 ignored, 3 total [90m0.017s[0m
+Test run [36mscholarchain.entityresolution.evaluation.AdjudicationOverlaySuite[0m started
+[32mscholarchain.entityresolution.evaluation.AdjudicationOverlaySuite[0m: finished [90m0.143s[0m
+Test run [36mscholarchain.entityresolution.evaluation.AdjudicationOverlaySuite[0m finished: 0 failed, 0 ignored, 11 total [90m0.143s[0m
+Test run [36mscholarchain.entityresolution.policy.MatchPolicySuite[0m started
+[32mscholarchain.entityresolution.policy.MatchPolicySuite[0m: finished [90m0.052s[0m
+Test run [36mscholarchain.entityresolution.policy.MatchPolicySuite[0m finished: 0 failed, 0 ignored, 13 total [90m0.052s[0m
+Test run [36mscholarchain.entityresolution.NameNormalizerSuite[0m started
+[32mscholarchain.entityresolution.NameNormalizerSuite[0m: finished [90m0.056s[0m
+Test run [36mscholarchain.entityresolution.NameNormalizerSuite[0m finished: 0 failed, 0 ignored, 19 total [90m0.056s[0m
+Test run [36mscholarchain.entityresolution.policy.SameWorkPositionsSuite[0m started
+[32mscholarchain.entityresolution.policy.SameWorkPositionsSuite[0m: finished [90m0.014s[0m
+Test run [36mscholarchain.entityresolution.policy.SameWorkPositionsSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.014s[0m
+Test run [36mscholarchain.entityresolution.adjudication.AdjudicationSuite[0m started
+[32mscholarchain.entityresolution.adjudication.AdjudicationSuite[0m: finished [90m0.222s[0m
+Test run [36mscholarchain.entityresolution.adjudication.AdjudicationSuite[0m finished: 0 failed, 0 ignored, 24 total [90m0.222s[0m
+Test run [36mscholarchain.entityresolution.evaluation.EvaluationSuite[0m started
+[32mscholarchain.entityresolution.evaluation.EvaluationSuite[0m: finished [90m0.106s[0m
+Test run [36mscholarchain.entityresolution.evaluation.EvaluationSuite[0m finished: 0 failed, 0 ignored, 17 total [90m0.106s[0m
+Test run [36mscholarchain.entityresolution.review.LabelJoinSuite[0m started
+[32mscholarchain.entityresolution.review.LabelJoinSuite[0m: finished [90m0.051s[0m
+Test run [36mscholarchain.entityresolution.review.LabelJoinSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.052s[0m
+Test run [36mscholarchain.entityresolution.review.QueueScopeSuite[0m started
+[32mscholarchain.entityresolution.review.QueueScopeSuite[0m: finished [90m0.158s[0m
+Test run [36mscholarchain.entityresolution.review.QueueScopeSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.158s[0m
+Test run [36mscholarchain.storage.S3VectorsSuite[0m started
+[32mscholarchain.storage.S3VectorsSuite[0m: finished [90m3.175s[0m
+Test run [36mscholarchain.storage.S3VectorsSuite[0m finished: 0 failed, 0 ignored, 23 total [90m3.175s[0m
+Test run [36mscholarchain.entityresolution.NormalizationSuite[0m started
+[32mscholarchain.entityresolution.NormalizationSuite[0m: finished [90m0.019s[0m
+Test run [36mscholarchain.entityresolution.NormalizationSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.019s[0m
+Test run [36mscholarchain.entityresolution.policy.FeatureCatalogSuite[0m started
+[32mscholarchain.entityresolution.policy.FeatureCatalogSuite[0m: finished [90m0.018s[0m
+Test run [36mscholarchain.entityresolution.policy.FeatureCatalogSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.018s[0m
+Test run [36mscholarchain.entityresolution.ResearcherBlockingSuite[0m started
+[32mscholarchain.entityresolution.ResearcherBlockingSuite[0m: finished [90m0.089s[0m
+Test run [36mscholarchain.entityresolution.ResearcherBlockingSuite[0m finished: 0 failed, 0 ignored, 16 total [90m0.089s[0m
+Test run [36mscholarchain.entityresolution.evaluation.PredictionsSuite[0m started
+[32mscholarchain.entityresolution.evaluation.PredictionsSuite[0m: finished [90m0.208s[0m
+Test run [36mscholarchain.entityresolution.evaluation.PredictionsSuite[0m finished: 0 failed, 0 ignored, 2 total [90m0.209s[0m
+Test run [36mscholarchain.entityresolution.WorkFeaturesSuite[0m started
+[32mscholarchain.entityresolution.WorkFeaturesSuite[0m: finished [90m0.399s[0m
+Test run [36mscholarchain.entityresolution.WorkFeaturesSuite[0m finished: 0 failed, 0 ignored, 9 total [90m0.4s[0m
+Test run [36mscholarchain.entityresolution.review.ReviewQueueSuite[0m started
+[32mscholarchain.entityresolution.review.ReviewQueueSuite[0m: finished [90m1.976s[0m
+Test run [36mscholarchain.entityresolution.review.ReviewQueueSuite[0m finished: 0 failed, 0 ignored, 16 total [90m1.987s[0m
+Test run [36mscholarchain.rag.IngestionMainSuite[0m started
+[32mscholarchain.rag.IngestionMainSuite[0m: finished [90m2.81s[0m
+Test run [36mscholarchain.rag.IngestionMainSuite[0m finished: 0 failed, 0 ignored, 7 total [90m2.811s[0m
+Test run [36mscholarchain.services.GraphApiSuite[0m started
+[32mscholarchain.services.GraphApiSuite[0m: finished [90m0.542s[0m
+Test run [36mscholarchain.services.GraphApiSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.542s[0m
+Test run [36mscholarchain.services.OpsSuite[0m started
+[32mscholarchain.services.OpsSuite[0m: finished [90m0.174s[0m
+Test run [36mscholarchain.services.OpsSuite[0m finished: 0 failed, 0 ignored, 6 total [90m0.174s[0m
+Test run [36mscholarchain.services.ExplainEvidenceSuite[0m started
+[32mscholarchain.services.ExplainEvidenceSuite[0m: finished [90m0.668s[0m
+Test run [36mscholarchain.services.ExplainEvidenceSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.668s[0m
+Test run [36mscholarchain.services.AuthSuite[0m started
+[32mscholarchain.services.AuthSuite[0m: finished [90m0.165s[0m
+Test run [36mscholarchain.services.AuthSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.165s[0m
+Test run [36mscholarchain.services.ResilienceSuite[0m started
+[32mscholarchain.services.ResilienceSuite[0m: finished [90m0.062s[0m
+Test run [36mscholarchain.services.ResilienceSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.063s[0m
+[info] Passed: Total 188, Failed 0, Errors 0, Passed 187, Skipped 1
+[info] Passed: Total 591, Failed 0, Errors 0, Passed 591
+[info] Passed: Total 124, Failed 0, Errors 0, Passed 124
+[info] Passed: Total 301, Failed 0, Errors 0, Passed 301
+Test run [36mscholarchain.services.ApiExamplesSuite[0m started
+[32mscholarchain.services.ApiExamplesSuite[0m: finished [90m0.902s[0m
+Test run [36mscholarchain.services.ApiExamplesSuite[0m finished: 0 failed, 0 ignored, 18 total [90m0.902s[0m
+Test run [36mscholarchain.services.LifecycleSuite[0m started
+[32mscholarchain.services.LifecycleSuite[0m: finished [90m0.778s[0m
+Test run [36mscholarchain.services.LifecycleSuite[0m finished: 0 failed, 0 ignored, 1 total [90m0.778s[0m
+io.undertow.server.RequestTooBigException: UT000020: Connection terminated as request was larger than 65536
+	at io.undertow.conduits.ChunkedStreamSourceConduit$MaxEntitySizeChecker.add(ChunkedStreamSourceConduit.java:127)
+	at io.undertow.conduits.ChunkReader.readChunk(ChunkReader.java:111)
+	at io.undertow.conduits.ChunkedStreamSourceConduit.read(ChunkedStreamSourceConduit.java:210)
+	at org.xnio.conduits.ConduitStreamSourceChannel.read(ConduitStreamSourceChannel.java:127)
+	at io.undertow.channels.DetachableStreamSourceChannel.read(DetachableStreamSourceChannel.java:206)
+	at io.undertow.server.HttpServerExchange$ReadDispatchChannel.read(HttpServerExchange.java:2521)
+	at org.xnio.channels.Channels.readBlocking(Channels.java:365)
+	at io.undertow.io.UndertowInputStream.readIntoBuffer(UndertowInputStream.java:133)
+	at io.undertow.io.UndertowInputStream.read(UndertowInputStream.java:112)
+	at io.undertow.io.UndertowInputStream.read(UndertowInputStream.java:101)
+	at scholarchain.services.CaskRoutes.readBounded(Server.scala:29)
+	at scholarchain.services.CaskRoutes.bodyOf(Server.scala:40)
+	at scholarchain.services.CaskRoutes.toApi(Server.scala:54)
+	at scholarchain.services.CaskRoutes.all(Server.scala:64)
+	at scholarchain.services.CaskRoutes.$anonfun$1$$anonfun$1(Server.scala:74)
+	at cask.router.Result$Success.map(Result.scala:21)
+	at scholarchain.services.CaskRoutes.$anonfun$1(Server.scala:74)
+	at cask.router.EntryPoint.invoke(EntryPoint.scala:47)
+	at cask.router.Decorator$.invoke$$anonfun$2(Decorators.scala:59)
+	at cask.endpoints.WebEndpoint.wrapFunction(WebEndpoints.scala:14)
+	at cask.endpoints.WebEndpoint.wrapFunction$(WebEndpoints.scala:10)
+	at cask.endpoints.route.wrapFunction(WebEndpoints.scala:46)
+	at cask.router.Decorator$.invoke(Decorators.scala:52)
+	at cask.main.Main$DefaultHandler.handleRequest(Main.scala:156)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:323)
+	at io.undertow.server.HttpServerExchange$1.run(HttpServerExchange.java:937)
+	at org.jboss.threads.ContextHandler$1.runWith(ContextHandler.java:18)
+	at org.jboss.threads.EnhancedQueueExecutor$Task.doRunWith(EnhancedQueueExecutor.java:2691)
+	at org.jboss.threads.EnhancedQueueExecutor$Task.run(EnhancedQueueExecutor.java:2670)
+	at org.jboss.threads.EnhancedQueueExecutor$ThreadBody.run(EnhancedQueueExecutor.java:1589)
+	at org.xnio.XnioWorker$WorkerThreadFactory$1$1.run(XnioWorker.java:1282)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+java.lang.IllegalStateException: UT000002: The response has already been started
+	at io.undertow.server.HttpServerExchange.setStatusCode(HttpServerExchange.java:1564)
+	at cask.main.Main$.writeResponse(Main.scala:220)
+	at cask.main.Main$.cask$main$Main$DefaultHandler$$_$_$$anonfun$5(Main.scala:133)
+	at scala.runtime.function.JProcedure1.apply(JProcedure1.java:15)
+	at scala.runtime.function.JProcedure1.apply(JProcedure1.java:10)
+	at cask.main.Main$DefaultHandler.handleRequest(Main.scala:158)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:323)
+	at io.undertow.server.HttpServerExchange$1.run(HttpServerExchange.java:937)
+	at org.jboss.threads.ContextHandler$1.runWith(ContextHandler.java:18)
+	at org.jboss.threads.EnhancedQueueExecutor$Task.doRunWith(EnhancedQueueExecutor.java:2691)
+	at org.jboss.threads.EnhancedQueueExecutor$Task.run(EnhancedQueueExecutor.java:2670)
+	at org.jboss.threads.EnhancedQueueExecutor$ThreadBody.run(EnhancedQueueExecutor.java:1589)
+	at org.xnio.XnioWorker$WorkerThreadFactory$1$1.run(XnioWorker.java:1282)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Test run [36mscholarchain.services.TransportSuite[0m started
+[32mscholarchain.services.TransportSuite[0m: finished [90m0.769s[0m
+Test run [36mscholarchain.services.TransportSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.769s[0m
+Test run [36mscholarchain.services.QueryApiSuite[0m started
+[32mscholarchain.services.QueryApiSuite[0m: finished [90m1.139s[0m
+Test run [36mscholarchain.services.QueryApiSuite[0m finished: 0 failed, 0 ignored, 13 total [90m1.144s[0m
+[info] Passed: Total 63, Failed 0, Errors 0, Passed 63
+Test run [36mscholarchain.spark.SparkIdsSuite[0m started
+[32mscholarchain.spark.SparkIdsSuite[0m: finished [90m5.617s[0m
+Test run [36mscholarchain.spark.SparkIdsSuite[0m finished: 0 failed, 0 ignored, 4 total [90m5.627s[0m
+01:57:26.704 WARN  SparkStringUtils - Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+Test run [36mscholarchain.spark.TemporalAnalysisSuite[0m started
+[32mscholarchain.spark.TemporalAnalysisSuite[0m: finished [90m2.916s[0m
+Test run [36mscholarchain.spark.TemporalAnalysisSuite[0m finished: 0 failed, 0 ignored, 3 total [90m2.916s[0m
+Test run [36mscholarchain.spark.LogicalHashSuite[0m started
+[32mscholarchain.spark.LogicalHashSuite[0m: finished [90m2.513s[0m
+Test run [36mscholarchain.spark.LogicalHashSuite[0m finished: 0 failed, 0 ignored, 3 total [90m2.513s[0m
+Test run [36mscholarchain.spark.ConnectedComponentsSuite[0m started
+[32mscholarchain.spark.ConnectedComponentsSuite[0m: finished [90m5.444s[0m
+Test run [36mscholarchain.spark.ConnectedComponentsSuite[0m finished: 0 failed, 0 ignored, 3 total [90m5.444s[0m
+Test run [36mscholarchain.spark.ClusterResolutionSuite[0m started
+[32mscholarchain.spark.ClusterResolutionSuite[0m: finished [90m3.883s[0m
+Test run [36mscholarchain.spark.ClusterResolutionSuite[0m finished: 0 failed, 0 ignored, 3 total [90m3.883s[0m
+Test run [36mscholarchain.spark.RunSpecSuite[0m started
+[32mscholarchain.spark.RunSpecSuite[0m: finished [90m0.04s[0m
+Test run [36mscholarchain.spark.RunSpecSuite[0m finished: 0 failed, 0 ignored, 5 total [90m0.04s[0m
+Test run [36mscholarchain.spark.SummaryTextSuite[0m started
+[32mscholarchain.spark.SummaryTextSuite[0m: finished [90m0.026s[0m
+Test run [36mscholarchain.spark.SummaryTextSuite[0m finished: 0 failed, 0 ignored, 2 total [90m0.026s[0m
+Test run [36mscholarchain.spark.GraphAlgorithmsSuite[0m started
+[32mscholarchain.spark.GraphAlgorithmsSuite[0m: finished [90m15.276s[0m
+Test run [36mscholarchain.spark.GraphAlgorithmsSuite[0m finished: 0 failed, 0 ignored, 13 total [90m15.276s[0m
+01:58:17.045 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:17.045 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:17.046 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:17.046 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:17.046 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:58.478 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:58.479 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:58.479 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:58.480 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+01:58:58.480 WARN  WindowExec - No Partition Defined for Window operation! Moving all data to a single partition, this can cause serious performance degradation.
+Test run [36mscholarchain.spark.PipelineSuite[0m started
+[32mscholarchain.spark.PipelineSuite[0m: finished [90m88.071s[0m
+Test run [36mscholarchain.spark.PipelineSuite[0m finished: 0 failed, 0 ignored, 21 total [90m88.071s[0m
+Test run [36mscholarchain.hadoop.PairGenerationSuite[0m started
+[32mscholarchain.hadoop.PairGenerationSuite[0m: finished [90m0.592s[0m
+Test run [36mscholarchain.hadoop.PairGenerationSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.602s[0m
+Test run [36mscholarchain.hadoop.SourceNormalizerSuite[0m started
+[32mscholarchain.hadoop.SourceNormalizerSuite[0m: finished [90m0.231s[0m
+Test run [36mscholarchain.hadoop.SourceNormalizerSuite[0m finished: 0 failed, 0 ignored, 17 total [90m0.231s[0m
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+Test run [36mscholarchain.hadoop.LocalRepoConfSuite[0m started
+[32mscholarchain.hadoop.LocalRepoConfSuite[0m: finished [90m0.092s[0m
+Test run [36mscholarchain.hadoop.LocalRepoConfSuite[0m finished: 0 failed, 0 ignored, 3 total [90m0.092s[0m
+Test run [36mscholarchain.hadoop.DblpParserSuite[0m started
+[32mscholarchain.hadoop.DblpParserSuite[0m: finished [90m0.295s[0m
+Test run [36mscholarchain.hadoop.DblpParserSuite[0m finished: 0 failed, 0 ignored, 17 total [90m0.296s[0m
+Test run [36mscholarchain.hadoop.BlockingAndFeaturesSuite[0m started
+[32mscholarchain.hadoop.BlockingAndFeaturesSuite[0m: finished [90m0.161s[0m
+Test run [36mscholarchain.hadoop.BlockingAndFeaturesSuite[0m finished: 0 failed, 0 ignored, 13 total [90m0.161s[0m
+Test run [36mscholarchain.hadoop.RejectsSuite[0m started
+[32mscholarchain.hadoop.RejectsSuite[0m: finished [90m0.02s[0m
+Test run [36mscholarchain.hadoop.RejectsSuite[0m finished: 0 failed, 0 ignored, 4 total [90m0.02s[0m
+Test run [36mscholarchain.hadoop.StreamingBlockHeapSuite[0m started
+[32mscholarchain.hadoop.StreamingBlockHeapSuite[0m: finished [90m13.628s[0m
+Test run [36mscholarchain.hadoop.StreamingBlockHeapSuite[0m finished: 0 failed, 0 ignored, 1 total [90m13.628s[0m
+Test run [36mscholarchain.hadoop.DblpCdataSuite[0m started
+[32mscholarchain.hadoop.DblpCdataSuite[0m: finished [90m3.362s[0m
+Test run [36mscholarchain.hadoop.DblpCdataSuite[0m finished: 0 failed, 0 ignored, 9 total [90m3.362s[0m
+Test run [36mscholarchain.hadoop.OutcomeAccountingSuite[0m started
+[32mscholarchain.hadoop.OutcomeAccountingSuite[0m: finished [90m4.422s[0m
+Test run [36mscholarchain.hadoop.OutcomeAccountingSuite[0m finished: 0 failed, 0 ignored, 8 total [90m4.422s[0m
+RUN_ID=run-38883b088042c446c26da0f69f09a3ca
+RUN_ID_SOURCE=derived
+RUN_ROOT=file:/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/lbp-run-out4995196147620810397/run_id=run-38883b088042c446c26da0f69f09a3ca/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+RUN_MANIFEST=file:/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/lbp-run-out4995196147620810397/run_id=run-38883b088042c446c26da0f69f09a3ca/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json
+RUN_INDEX=file:/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/lbp-run-out4995196147620810397/_run-index/label=lbp-suite-001/run_id=run-38883b088042c446c26da0f69f09a3ca/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json
+Test run [36mscholarchain.hadoop.LocalBoundedPipelineSuite[0m started
+[32mscholarchain.hadoop.LocalBoundedPipelineSuite[0m: finished [90m8.651s[0m
+Test run [36mscholarchain.hadoop.LocalBoundedPipelineSuite[0m finished: 0 failed, 0 ignored, 9 total [90m8.651s[0m
+Test run [36mscholarchain.hadoop.PipelineIntegrationSuite[0m started
+[32mscholarchain.hadoop.PipelineIntegrationSuite[0m: finished [90m42.811s[0m
+Test run [36mscholarchain.hadoop.PipelineIntegrationSuite[0m finished: 0 failed, 0 ignored, 23 total [90m42.811s[0m
+Test run [36mscholarchain.hadoop.IdentifierConsolidationSuite[0m started
+[32mscholarchain.hadoop.IdentifierConsolidationSuite[0m: finished [90m0.002s[0m
+Test run [36mscholarchain.hadoop.IdentifierConsolidationSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.002s[0m
+Test run [36mscholarchain.hadoop.DblpCommentSuite[0m started
+[32mscholarchain.hadoop.DblpCommentSuite[0m: finished [90m5.661s[0m
+Test run [36mscholarchain.hadoop.DblpCommentSuite[0m finished: 0 failed, 0 ignored, 8 total [90m5.661s[0m
+Test run [36mscholarchain.tests.contracts.JsonLibraryContractSuite[0m started
+[32mscholarchain.tests.contracts.JsonLibraryContractSuite[0m: finished [90m0.062s[0m
+Test run [36mscholarchain.tests.contracts.JsonLibraryContractSuite[0m finished: 0 failed, 0 ignored, 3 total [90m0.071s[0m
+Test run [36mscholarchain.tests.contracts.AwsLiveExclusionTripwireSuite[0m started
+[32mscholarchain.tests.contracts.AwsLiveExclusionTripwireSuite[0m: finished [90m0.001s[0m
+Test run [36mscholarchain.tests.contracts.AwsLiveExclusionTripwireSuite[0m finished: 0 failed, 0 ignored, 1 total [90m0.001s[0m
+SLF4J(W): Class path contains multiple SLF4J providers.
+SLF4J(W): Found provider [ch.qos.logback.classic.spi.LogbackServiceProvider@69d0b8ee]
+SLF4J(W): Found provider [org.apache.logging.slf4j.SLF4JServiceProvider@43c7aade]
+SLF4J(W): See https://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J(I): Actual provider is of type [ch.qos.logback.classic.spi.LogbackServiceProvider@69d0b8ee]
+02:00:44.309 WARN  o.a.hadoop.util.NativeCodeLoader - Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+02:00:44.502 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:44.513 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:44.988 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.105 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.121 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.135 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.285 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.299 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:45.307 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:45.568 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.581 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.594 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.634 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.648 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.683 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.743 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.792 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.910 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:45.931 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:45.940 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:46.168 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.181 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.243 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.255 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m: finished [90m2.394s[0m
+Test run [36mscholarchain.tests.adversarial.MissingFieldsAdversarialSuite[0m finished: 0 failed, 0 ignored, 3 total [90m2.401s[0m
+02:00:46.446 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.471 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:46.481 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:46.691 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.791 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.876 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:46.962 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.138 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.155 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:47.166 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:47.386 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.457 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.508 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.560 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.718 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:47.734 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:47.744 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:48.001 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.073 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.107 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.141 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.191 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.225 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.278 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.332 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.420 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.440 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:48.449 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:48.605 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.711 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.722 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.804 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.847 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:48.866 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:48.874 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:49.031 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:49.042 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:49.125 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:49.191 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m: finished [90m2.954s[0m
+Test run [36mscholarchain.tests.adversarial.UnicodeAdversarialSuite[0m finished: 0 failed, 0 ignored, 12 total [90m2.954s[0m
+Test run [36mscholarchain.tests.adversarial.RagRetrievalAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.RagRetrievalAdversarialSuite[0m: finished [90m0.282s[0m
+Test run [36mscholarchain.tests.adversarial.RagRetrievalAdversarialSuite[0m finished: 0 failed, 0 ignored, 17 total [90m0.282s[0m
+Test run [36mscholarchain.tests.adversarial.TeamAndBlockingAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.TeamAndBlockingAdversarialSuite[0m: finished [90m0.262s[0m
+Test run [36mscholarchain.tests.adversarial.TeamAndBlockingAdversarialSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.262s[0m
+02:00:49.907 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:49.935 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:49.944 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:50.134 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:50.239 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:50.354 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:50.464 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:50.570 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:50.588 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:50.597 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:51.091 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:51.206 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:51.322 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:51.443 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:51.583 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:51.602 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:51.611 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:51.930 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.038 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.158 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.264 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.411 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.430 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:52.439 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:52.623 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.725 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.836 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:52.945 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:53.070 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:53.089 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:53.097 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:53.538 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:53.653 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:53.769 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:53.876 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.019 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.038 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:54.046 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:54.345 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.452 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.571 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.686 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.880 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:54.901 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:54.910 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:55.078 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.089 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.206 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.218 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.259 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.280 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:55.289 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:55.443 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.454 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.464 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.577 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.639 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.658 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:55.670 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:55.829 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.934 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.946 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:55.957 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.014 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.028 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:56.037 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:56.174 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.237 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.270 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.281 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.379 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.399 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:56.408 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:56.590 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.699 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.711 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.724 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.768 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.783 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:56.793 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:56.924 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:56.988 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.022 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.032 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.170 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.190 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:57.199 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:57.470 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.482 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.494 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.538 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.677 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.697 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:57.706 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:57.986 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:57.998 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.010 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.053 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.191 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.209 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:58.218 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:58.483 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.497 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.509 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.557 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m: finished [90m8.752s[0m
+Test run [36mscholarchain.tests.adversarial.DuplicateIdsAdversarialSuite[0m finished: 0 failed, 0 ignored, 5 total [90m8.752s[0m
+02:00:58.659 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.684 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:58.693 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:58.891 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:58.992 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.082 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.176 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.266 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.286 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:59.294 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:59.446 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.553 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.564 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.575 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.694 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:00:59.721 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:00:59.730 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:00:59.972 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.077 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.090 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.101 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.157 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.178 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:00.186 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:00.378 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.389 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.495 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.507 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.594 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.619 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:00.629 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:00.897 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.910 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:00.922 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.025 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.166 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.185 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:01.194 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:01.414 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.515 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.599 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.683 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.809 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:01.828 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:01.837 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:06.158 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:06.324 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:06.470 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:06.608 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:06.929 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:06.955 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:06.964 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:08.743 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:08.867 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:08.968 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:09.072 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:09.269 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:09.288 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:09.298 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:10.320 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:10.431 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:10.521 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:10.613 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:10.802 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:10.822 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:10.831 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:11.609 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:11.716 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:11.804 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:11.893 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:12.016 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:12.038 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:12.047 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:12.804 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:12.908 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:13.005 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:13.095 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:13.259 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:13.278 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:13.287 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:14.045 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:14.154 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:14.240 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:14.330 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:14.496 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:14.515 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:14.524 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:15.328 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:15.436 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:15.523 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:15.620 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:15.774 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:15.793 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:15.802 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:16.395 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:16.503 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:16.594 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:16.686 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:16.851 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:16.870 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:16.879 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:17.340 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:17.450 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:17.547 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:17.651 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:17.815 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:17.841 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:17.853 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:18.313 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:18.414 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:18.506 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:18.599 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:18.722 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:18.741 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:18.749 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:19.187 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:19.289 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:19.372 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:19.463 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:19.597 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:19.616 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:19.625 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:20.053 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:20.152 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:20.238 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:20.319 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:20.437 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:20.456 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:20.464 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:20.877 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:20.980 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.059 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.142 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.263 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.284 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:21.294 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:21.712 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.814 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.899 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:21.990 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:22.158 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:22.180 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:22.191 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:22.635 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:22.733 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:22.820 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:22.918 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.058 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.081 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:23.090 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:23.518 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.620 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.705 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.788 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.963 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:23.983 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:23.991 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:24.175 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.185 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.289 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.302 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.448 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.467 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:24.477 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:24.677 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.688 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.800 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.813 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.942 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:24.961 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:24.970 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:25.150 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.161 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.263 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.275 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.421 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.442 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:25.452 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:25.688 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.700 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.712 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.724 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m: finished [90m27.109s[0m
+Test run [36mscholarchain.tests.adversarial.DblpXmlAdversarialSuite[0m finished: 0 failed, 0 ignored, 8 total [90m27.109s[0m
+02:01:25.821 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:25.838 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:25.846 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:26.091 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.196 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.211 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.311 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.463 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.479 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:26.488 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:26.662 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.672 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.753 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.764 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.908 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:26.922 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:26.931 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:27.159 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.224 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.278 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.333 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.445 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.459 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:27.468 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:27.718 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.791 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.844 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.894 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.946 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:27.999 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.050 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.106 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.218 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.235 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:28.244 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:28.561 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.615 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.649 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.687 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.723 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.758 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.794 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.829 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.934 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:28.947 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:28.956 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:29.357 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.441 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.493 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.561 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.627 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.679 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.745 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:29.813 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:30.314 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:30.335 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:30.348 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:31.920 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:32.293 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:32.615 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:32.877 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:33.380 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:33.401 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:33.410 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:33.652 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:33.764 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:33.777 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:33.876 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.056 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.075 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:34.088 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:34.316 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.330 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.429 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.444 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.692 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:34.719 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:34.734 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:35.028 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.100 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.156 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.215 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.353 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.369 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:35.380 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:35.653 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.725 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.777 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.828 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.880 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.932 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:35.991 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.048 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.157 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.170 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:36.178 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:36.477 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.521 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.556 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.590 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.622 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.663 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.700 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.737 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.886 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:36.904 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:36.915 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:37.352 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.437 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.488 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.557 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.629 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.681 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.748 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:37.813 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:38.197 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:38.214 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:38.224 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:39.542 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:39.795 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:40.074 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:40.346 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:40.902 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:40.923 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:40.933 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:41.358 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:41.461 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:41.476 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:41.576 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:41.725 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:41.740 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:41.749 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:41.955 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:41.967 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.046 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.058 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.221 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.236 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:42.247 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:42.509 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.583 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.646 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.706 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.835 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:42.851 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:42.861 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:43.123 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.186 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.236 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.286 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.336 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.391 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.447 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.511 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.625 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.640 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:43.650 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:43.956 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:43.998 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.033 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.068 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.101 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.135 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.170 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.203 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.286 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.299 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:44.308 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:44.696 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.777 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.837 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.911 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:44.986 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:45.045 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:45.122 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:45.206 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:45.777 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:45.799 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:45.813 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:47.318 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:47.604 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:47.971 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:48.348 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m: finished [90m23.133s[0m
+Test run [36mscholarchain.tests.adversarial.DeterminismAdversarialSuite[0m finished: 0 failed, 0 ignored, 3 total [90m23.133s[0m
+02:01:48.908 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:48.933 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:48.942 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:49.189 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:49.299 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:49.392 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:49.406 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.DblpMarkupAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.DblpMarkupAdversarialSuite[0m: finished [90m0.681s[0m
+Test run [36mscholarchain.tests.adversarial.DblpMarkupAdversarialSuite[0m finished: 0 failed, 0 ignored, 8 total [90m0.681s[0m
+Test run [36mscholarchain.tests.adversarial.RagModelOutputAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.RagModelOutputAdversarialSuite[0m: finished [90m0.079s[0m
+Test run [36mscholarchain.tests.adversarial.RagModelOutputAdversarialSuite[0m finished: 0 failed, 0 ignored, 16 total [90m0.079s[0m
+02:01:49.729 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:49.747 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:01:49.756 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:01:54.820 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:55.113 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:55.372 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:55.644 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:55.883 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:56.170 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:56.476 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:01:56.754 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:01.335 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:01.366 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:02:01.375 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:02:06.343 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:06.621 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:06.864 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:07.138 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:07.385 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:07.646 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:07.891 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:02:08.135 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+Test run [36mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m: finished [90m19.019s[0m
+Test run [36mscholarchain.tests.adversarial.GiantTeamAdversarialSuite[0m finished: 0 failed, 0 ignored, 5 total [90m19.019s[0m
+Test run [36mscholarchain.tests.adversarial.TestSourceHygieneSuite[0m started
+[32mscholarchain.tests.adversarial.TestSourceHygieneSuite[0m: finished [90m0.099s[0m
+Test run [36mscholarchain.tests.adversarial.TestSourceHygieneSuite[0m finished: 0 failed, 0 ignored, 7 total [90m0.099s[0m
+Test run [36mscholarchain.tests.adversarial.AdversarialLocalConfSuite[0m started
+[32mscholarchain.tests.adversarial.AdversarialLocalConfSuite[0m: finished [90m0.011s[0m
+Test run [36mscholarchain.tests.adversarial.AdversarialLocalConfSuite[0m finished: 0 failed, 0 ignored, 2 total [90m0.011s[0m
+Test run [36mscholarchain.tests.adversarial.GraphKnownCasesAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.GraphKnownCasesAdversarialSuite[0m: finished [90m14.264s[0m
+Test run [36mscholarchain.tests.adversarial.GraphKnownCasesAdversarialSuite[0m finished: 0 failed, 0 ignored, 10 total [90m14.265s[0m
+Test run [36mscholarchain.tests.adversarial.NameFoldDriftAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.NameFoldDriftAdversarialSuite[0m: finished [90m1.607s[0m
+Test run [36mscholarchain.tests.adversarial.NameFoldDriftAdversarialSuite[0m finished: 0 failed, 0 ignored, 3 total [90m1.607s[0m
+Test run [36mscholarchain.tests.adversarial.MatchPolicyAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.MatchPolicyAdversarialSuite[0m: finished [90m0.079s[0m
+Test run [36mscholarchain.tests.adversarial.MatchPolicyAdversarialSuite[0m finished: 0 failed, 0 ignored, 11 total [90m0.079s[0m
+02:02:51.753 WARN  o.a.spark.scheduler.DAGScheduler - Broadcasting large task binary with size 1616.3 KiB
+02:02:52.615 WARN  o.a.spark.scheduler.DAGScheduler - Broadcasting large task binary with size 1616.6 KiB
+02:02:59.114 WARN  o.a.spark.scheduler.DAGScheduler - Broadcasting large task binary with size 1616.6 KiB
+Test run [36mscholarchain.tests.adversarial.ResolvedGraphAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.ResolvedGraphAdversarialSuite[0m: finished [90m36.167s[0m
+Test run [36mscholarchain.tests.adversarial.ResolvedGraphAdversarialSuite[0m finished: 0 failed, 0 ignored, 11 total [90m36.167s[0m
+02:03:01.016 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.040 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:03:01.052 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:03:01.237 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.283 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.340 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.394 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.429 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.461 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.495 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.527 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.608 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.625 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:03:01.637 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:03:01.906 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:01.961 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.020 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.070 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.105 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.140 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.174 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.204 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.303 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.322 WARN  o.a.h.mapreduce.JobResourceUploader - Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+02:03:02.330 WARN  o.a.h.mapreduce.JobResourceUploader - No job jar file set.  User classes may not be found. See Job or Job#setJar(String).
+02:03:02.498 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.509 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.519 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.530 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.540 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.550 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.561 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.572 WARN  o.a.h.m.impl.MetricsSystemImpl - JobTracker metrics system already initialized!
+02:03:02.583 WARN  o.a.hadoop.mapred.LocalJobRunner - job_local624749343_0076
+java.lang.Exception: java.lang.IllegalStateException: UNSUPPORTED_OVERSIZE_POLICY: oversize-block policy TRUNCATE is not supported by entity resolution; it is deferred to match-policy review (rulings-04 item 4). Configure SPLIT.
+	at org.apache.hadoop.mapred.LocalJobRunner$Job.runTasks(LocalJobRunner.java:492)
+	at org.apache.hadoop.mapred.LocalJobRunner$Job.run(LocalJobRunner.java:559)
+Caused by: java.lang.IllegalStateException: UNSUPPORTED_OVERSIZE_POLICY: oversize-block policy TRUNCATE is not supported by entity resolution; it is deferred to match-policy review (rulings-04 item 4). Configure SPLIT.
+	at scholarchain.hadoop.jobs.BlockingReducer.setup$$anonfun$1(DownstreamJobs.scala:275)
+	at scala.util.Either$LeftProjection.foreach(Either.scala:557)
+	at scholarchain.hadoop.jobs.BlockingReducer.setup(DownstreamJobs.scala:275)
+	at org.apache.hadoop.mapreduce.Reducer.run(Reducer.java:168)
+	at org.apache.hadoop.mapred.ReduceTask.runNewReducer(ReduceTask.java:628)
+	at org.apache.hadoop.mapred.ReduceTask.run(ReduceTask.java:390)
+	at org.apache.hadoop.mapred.LocalJobRunner$Job$ReduceTaskRunnable.run(LocalJobRunner.java:347)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+Test run [36mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m: finished [90m1.636s[0m
+Test run [36mscholarchain.tests.adversarial.CommonNameBlockingAdversarialSuite[0m finished: 0 failed, 0 ignored, 4 total [90m1.636s[0m
+Test run [36mscholarchain.tests.adversarial.StorageFailureAdversarialSuite[0m started
+[32mscholarchain.tests.adversarial.StorageFailureAdversarialSuite[0m: finished [90m0.245s[0m
+Test run [36mscholarchain.tests.adversarial.StorageFailureAdversarialSuite[0m finished: 0 failed, 0 ignored, 20 total [90m0.245s[0m
+[info] Passed: Total 57, Failed 0, Errors 0, Passed 57
+[info] Passed: Total 127, Failed 0, Errors 0, Passed 127
+[info] Passed: Total 4, Failed 0, Errors 0, Passed 4
+[info] Passed: Total 153, Failed 0, Errors 0, Passed 153
+[info] markTestRun: updated /Users/zaidhaidry/ScholarChain/.claude/.last-test-run
+[success] Total time: 346 s (0:05:46.0), completed Nov 20, 2026, 2:03:03 AM

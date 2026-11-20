@@ -33,7 +33,7 @@ class DecisionExportSuite extends munit.FunSuite:
 
   // A band that covers every usable score, so every probabilistic pair is LLM-eligible. The exact
   // and evidence rules still decide first.
-  private val Wide = EntityResolutionConfig("er-v3", 0.999999, 0.0, 0.000001, 0.999999, 0, None)
+  private val Wide = EntityResolutionConfig("er-v4", 0.999999, 0.0, 0.000001, 0.999999, 0, None)
 
   private val RunId   = RunRootFixture.RunIdV
   private val Model   = "model-synthetic-1"
@@ -269,10 +269,10 @@ class DecisionExportSuite extends munit.FunSuite:
       val ea = ds(exactAccept.candidateId)
       assertEquals((ea.modelVersion, ea.provenance.contentHash), (None, None))
 
-      // Provenance of every decision: input run, candidate snapshot, er-v3, candidate ID.
+      // Provenance of every decision: input run, candidate snapshot, er-v4, candidate ID.
       ds.foreach { (id, d) =>
         assertEquals(d.provenance.runId, RunId)
-        assertEquals(d.provenance.policyVersion, Some("er-v3"))
+        assertEquals(d.provenance.policyVersion, Some("er-v4"))
         assertEquals(d.provenance.sourceRecordId, id)
         assertEquals(d.provenance.snapshot, "crossref-2026-11-12_dblp-2026-11-01")
         assertEquals(d.decidedAt, At)
@@ -384,7 +384,7 @@ class DecisionExportSuite extends munit.FunSuite:
       val m            = ujson.read(Files.readAllBytes(out.resolve(DecisionExport.ManifestFile)))
       def sha(p: Path) = StableHash.contentHash(Files.readAllBytes(p))
 
-      assertEquals(m("policyVersion").str, "er-v3")
+      assertEquals(m("policyVersion").str, "er-v4")
       assertEquals(m("input")("runId").str, RunId)
       assertEquals(m("input")("runRoot").str, "fixture-run-root")
       assertEquals(m("input")("runManifestSha256").str, sha(root.resolve("_run-manifest.json")))

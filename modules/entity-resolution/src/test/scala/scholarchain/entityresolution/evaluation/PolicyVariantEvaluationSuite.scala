@@ -116,7 +116,7 @@ class PolicyVariantEvaluationSuite extends munit.FunSuite:
       assertEquals(outcomes(dflt), outcomes(frozen))
       val same = ok(Predictions.redecide(gold, root, Cfg, Ctx, PolicyVariant.Standard))
       assertEquals(same, dflt)
-      assertEquals(dflt.policyVersion, "er-v3")
+      assertEquals(dflt.policyVersion, "er-v4")
 
       val v2 = ok(Predictions.redecide(gold, root, Cfg, Ctx, V2))
       assertEquals(v2.policyVersion, "er-v2")
@@ -131,22 +131,22 @@ class PolicyVariantEvaluationSuite extends munit.FunSuite:
       val s = ok(Predictions.eligibilityShift(gold, root, Cfg, Ctx, V2))
       assertEquals(s.rows, gold.rows.count(_.split == Split.Test))
       assertEquals(s.after - s.before, s.newlyEligible - s.noLongerEligible)
-      assertEquals((s.baseline, s.variant), ("er-v3", "er-v2"))
+      assertEquals((s.baseline, s.variant), ("er-v4", "er-v2"))
       val none = ok(Predictions.eligibilityShift(gold, root, Cfg, Ctx, PolicyVariant.Standard))
       assertEquals((none.newlyEligible, none.noLongerEligible), (0, 0))
     finally RunRootFixture.deleteTree(root)
   }
 
-  test("production paths decide under er-v3 only: queue generation and adjudication runs") {
+  test("production paths decide under er-v4 only: queue generation and adjudication runs") {
     val root = RunRootFixture.create()
     try
       val g    = ok(ReviewQueueMain.generate(root, Cfg))
       val prov = ujson.read(g.provenance)
-      assertEquals(prov("policyVersion").str, "er-v3")
-      assertEquals(prov("scoringPolicyVersion").str, "er-v3")
+      assertEquals(prov("policyVersion").str, "er-v4")
+      assertEquals(prov("scoringPolicyVersion").str, "er-v4")
       val found = ok(AdjudicationMain.eligible(root, Cfg, Ctx))
-      assert(found.decisions.forall(_.decision.provenance.policyVersion.contains("er-v3")))
-      assert(found.requests.values.forall(_.policyVersion == "er-v3"))
+      assert(found.decisions.forall(_.decision.provenance.policyVersion.contains("er-v4")))
+      assert(found.requests.values.forall(_.policyVersion == "er-v4"))
       // Neither can be made to decide under er-v2 through the configuration.
       val old = Cfg.copy(policyVersion = "er-v2")
       assert(ReviewQueueMain.generate(root, old).isLeft)

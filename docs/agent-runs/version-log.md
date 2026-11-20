@@ -10,3 +10,4 @@
 | 2026-11-17 | all | sbt | runner 2.0.12; build sbt 1.13.1 |
 | 2026-11-17 | all | Scala | 3.3.7 |
 | 2026-11-11 | Phase 2 | Docker | Docker Desktop 29.4.0 (arm64) |
+| 2026-11-19 | before Phase 11 | AWS CLI | 2.41.1 (Python 3.15.2, Darwin arm64); entry reformatted into the table by the orchestrator in Phase 11 (finding B05-13) |

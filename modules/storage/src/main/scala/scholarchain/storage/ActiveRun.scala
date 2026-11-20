@@ -28,6 +28,58 @@ object RunTarget:
   val Neptune: RunTarget                        = RunTarget("neptune")
   def vectorIndex(indexName: String): RunTarget = RunTarget(s"s3-vectors/$indexName")
 
+  /**
+   * The vector manifest as a whole (Phase 11, ruling 3): a load-state target only, with no pointer
+   * of its own. It is COMPLETE for a run when every index of the run's `S3_VECTORS` manifest loaded
+   * cleanly and the vectors loaded equal `expectedCounts.s3Vectors`.
+   */
+  val VectorManifest: RunTarget = RunTarget("s3-vectors")
+
+/**
+ * The run a store serves right now: its pointer's run, with the pointer and load-state revisions
+ * that were read (Phase 11). Two equal values read at two moments mean no load and no pointer move
+ * touched the store in between.
+ */
+final case class ServedRun(
+    target: RunTarget,
+    runId: String,
+    pointerRevision: Long,
+    stateRevision: Long
+)
+
+/**
+ * The served run of each store, for the services readiness check (Phase 11, ruling 3, work order
+ * 27): `Right(runId)` when the store serves a COMPLETE run, else the typed fail-closed error
+ * (`NoActiveRun`, `RunNotComplete`).
+ */
+final case class ActiveRunIds(
+    graph: Either[StorageError, String],
+    dynamoDb: Either[StorageError, String],
+    vectorManifest: Either[StorageError, String],
+    vectorIndexes: Vector[(String, Either[StorageError, String])]
+):
+  /** Every store with its target ID, graph first. */
+  def all: Vector[(String, Either[StorageError, String])] =
+    Vector(
+      RunTarget.Neptune.id        -> graph,
+      RunTarget.DynamoDb.id       -> dynamoDb,
+      RunTarget.VectorManifest.id -> vectorManifest
+    ) ++ vectorIndexes.map((i, r) => RunTarget.vectorIndex(i).id -> r)
+
+  /**
+   * The one run every store serves, or the first store's fail-closed error, or
+   * `StorageError.RunMismatch` naming each store's run when they disagree.
+   */
+  def agreed: Either[StorageError, String] =
+    all.collectFirst { case (_, Left(e)) => e } match
+      case Some(e) => Left(e)
+      case None    =>
+        val runs = all.collect { case (t, Right(r)) => t -> r }
+        runs.map(_._2).distinct match
+          case Vector(r) => Right(r)
+          case _         =>
+            Left(StorageError.RunMismatch(runs.map((t, r) => s"$t serves $r").mkString(", ")))
+
 /**
  * The run a read is scoped to. Only [[ActiveRunPointers.scope]] creates one outside tests (the
  * constructor is private to `storage`), so code in `rag` or `services` cannot widen a read to
@@ -171,7 +223,15 @@ enum PointerOutcome:
  *   - [[scope]] is what every run-scoped reader calls; with no pointer it fails closed with
  *     `StorageError.NoActiveRun`.
  *
- * '''Cost.''' [[scope]] is one strongly consistent `GetItem` of a small item (1 RCU) per read call.
+ * '''COMPLETE runs only''' (Phase 11, human rulings 3 and 4). A pointer moves ([[advance]],
+ * [[rollback]]) only to a run whose load state ([[LoadStates]]) is COMPLETE for that run and
+ * manifest. [[scope]] serves the pointer's run only while the store's load state is still COMPLETE
+ * for it: while another run's load is in flight, after one failed part-way, or when the state is
+ * missing, it fails closed with `StorageError.RunNotComplete` and the read returns no data.
+ *
+ * '''Cost.''' [[scope]] is two strongly consistent `GetItem`s of small items (the pointer and the
+ * load state, 1 RCU each) per read call; a composed read ([[CollaborationReads]]) resolves its runs
+ * once before and once after its reads.
  */
 final class ActiveRunPointers(
     store: KeyValueStore,
@@ -179,6 +239,9 @@ final class ActiveRunPointers(
     retrier: Retrier,
     clock: Clock
 ):
+  /** The load states of the same table (Phase 11). */
+  val states: LoadStates = LoadStates(store, names, retrier, clock)
+
   private val support = TableSupport(store, retrier)
   private def table   = support.physical(names, RuntimeTableSpecs.ArtifactRegistry)
   val Active: String  = "ACTIVE"
@@ -239,11 +302,103 @@ final class ActiveRunPointers(
       )
     yield out
 
-  /** The scope of every run-scoped read of `t`; fails closed when no run is active. */
+  /**
+   * The run `t` serves: its pointer's run, when the load state of `t` is COMPLETE for it. Fails
+   * closed with `NoActiveRun` (no pointer) or `RunNotComplete` (any other load state). The vector
+   * manifest target has no pointer: it serves the run its load state records as COMPLETE.
+   */
+  def served(t: RunTarget): Either[StorageError, ServedRun] =
+    def notComplete(active: Option[String], s: Option[LoadState]) =
+      StorageError.RunNotComplete(t.id, active, s.map(_.runId), s.map(_.status.wire))
+    if t == RunTarget.VectorManifest then
+      states.get(t).flatMap {
+        case Some(s) if s.status == LoadRunStatus.Complete =>
+          Right(ServedRun(t, s.runId, 0L, s.revision))
+        case None  => Left(StorageError.NoActiveRun(t.id))
+        case other => Left(notComplete(None, other))
+      }
+    else
+      active(t).flatMap {
+        case None    => Left(StorageError.NoActiveRun(t.id))
+        case Some(a) =>
+          states.get(t).flatMap {
+            case Some(s) if s.completeFor(a.runId) =>
+              Right(ServedRun(t, a.runId, a.revision, s.revision))
+            case other => Left(notComplete(Some(a.runId), other))
+          }
+      }
+
+  /** The scope of every run-scoped read of `t`; fails closed unless `t` serves a COMPLETE run. */
   def scope(t: RunTarget): Either[StorageError, RunScope] =
-    active(t).flatMap {
-      case Some(a) => Right(RunScope(t, a.runId))
-      case None    => Left(StorageError.NoActiveRun(t.id))
+    served(t).map(s => RunScope(t, s.runId))
+
+  /** A scope of `t` pinned to a run that [[served]] returned (composed reads only). */
+  private[storage] def scopeOf(s: ServedRun): RunScope = RunScope(s.target, s.runId)
+
+  /**
+   * One single-store read of `t` (B35b-2, work order 36): resolves the served run, runs `read` in
+   * its scope, and returns the result only when `t` still serves that run at the same pointer and
+   * load-state revisions afterwards. A load that began (or a pointer that moved) between the check
+   * and the read fails the call closed (`RunNotComplete`, or `RunMismatch` when the store serves
+   * another state), so the read never returns a short or empty result taken while another run's
+   * load rewrote the store. Cost: the served run is resolved twice (four small `GetItem`s).
+   */
+  private[storage] def readServed[A](t: RunTarget)(
+      read: RunScope => Either[StorageError, A]
+  ): Either[StorageError, A] =
+    for
+      before <- served(t)
+      out    <- read(scopeOf(before))
+      after  <- served(t)
+      _      <- Either.cond(
+        after == before,
+        (),
+        StorageError.RunMismatch(
+          s"${t.id}: the served run changed during the read: $before, then $after"
+        )
+      )
+    yield out
+
+  /**
+   * The served run of every store (graph, DynamoDB, the vector manifest, and each index named in
+   * `vectorIndexes`), each as `Right(runId)` or its fail-closed error. For the services readiness
+   * check (work order 27): ready exactly when [[ActiveRunIds.agreed]] is `Right`.
+   */
+  def activeRunIds(vectorIndexes: Vector[String]): Either[StorageError, ActiveRunIds] =
+    def one(t: RunTarget): Either[StorageError, Either[StorageError, String]] =
+      served(t) match
+        case Right(s)                             => Right(Right(s.runId))
+        case Left(e) if e.failClosedCode.nonEmpty => Right(Left(e))
+        case Left(e)                              => Left(e) // a store error, not a serving state
+    for
+      g   <- one(RunTarget.Neptune)
+      d   <- one(RunTarget.DynamoDb)
+      v   <- one(RunTarget.VectorManifest)
+      ixs <- vectorIndexes
+        .foldLeft[Either[StorageError, Vector[(String, Either[StorageError, String])]]](
+          Right(Vector.empty)
+        )((acc, i) => acc.flatMap(v => one(RunTarget.vectorIndex(i)).map(r => v :+ (i -> r))))
+    yield ActiveRunIds(g, d, v, ixs)
+
+  /**
+   * The one COMPLETE run all stores serve, or a typed fail-closed error ([[ActiveRunIds.agreed]]).
+   */
+  def agreedRun(vectorIndexes: Vector[String]): Either[StorageError, String] =
+    activeRunIds(vectorIndexes).flatMap(_.agreed)
+
+  /**
+   * Why the load state of `t` does not let the pointer move to `runId`. Only the run is compared: a
+   * manifest of the same run that differs from the active one is the [[advance]] conflict rule.
+   */
+  private def stateProblems(t: RunTarget, runId: String): Either[StorageError, Vector[String]] =
+    states.get(t).map {
+      case Some(s) if s.completeFor(runId) => Vector.empty
+      case Some(s)                         =>
+        Vector(
+          s"load state of ${t.id} is ${s.status.wire} for run ${s.runId} (manifest " +
+            s"${s.loadManifestId}), not COMPLETE for run $runId"
+        )
+      case None => Vector(s"no load state of ${t.id} is recorded; run $runId is not COMPLETE")
     }
 
   /**
@@ -285,8 +440,10 @@ final class ActiveRunPointers(
         (),
         StorageError.Invalid("a run candidate needs a manifest ID and at least one completed load")
       )
-      problems <- unverified(c.runId, c.completions)
-      out      <-
+      loads <- unverified(c.runId, c.completions)
+      state <- stateProblems(t, c.runId)
+      problems = loads ++ state
+      out <-
         if problems.nonEmpty then
           Right(
             PointerOutcome.NotMoved(s"run ${c.runId} is not verified: ${problems.mkString("; ")}")
@@ -372,7 +529,10 @@ final class ActiveRunPointers(
               yield (lm, lh, cs)).left
                 .map(StorageError.Invalid(_))
                 .flatMap { (lm, lh, cs) =>
-                  unverified(runId, cs).flatMap { problems =>
+                  (for
+                    loads <- unverified(runId, cs)
+                    state <- stateProblems(t, runId)
+                  yield loads ++ state).flatMap { problems =>
                     if problems.nonEmpty then
                       Right(
                         PointerOutcome.NotMoved(

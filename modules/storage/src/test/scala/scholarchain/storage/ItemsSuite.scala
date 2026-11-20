@@ -143,6 +143,35 @@ class ItemsSuite extends munit.FunSuite:
     assert(AwsErrors.s3(timeout, "b", "k", isPut = true).isInstanceOf[StorageError.Timeout])
   }
 
+  test("Neptune: only a failure to connect is retryable; once sent, a client failure is final") {
+    import software.amazon.awssdk.core.exception.{
+      ApiCallAttemptTimeoutException,
+      ApiCallTimeoutException,
+      SdkClientException
+    }
+    def client(cause: Throwable) = SdkClientException.create("x", cause)
+    // the request may have reached Neptune: one query-timeout bound, no retry (B03-9)
+    val finals = Vector(
+      ApiCallTimeoutException.create(30000L),
+      ApiCallAttemptTimeoutException.create(30000L),
+      client(new java.io.IOException("Connection reset")),
+      client(new java.net.SocketTimeoutException("Read timed out")),
+      client(new java.net.SocketException("Connection reset"))
+    )
+    finals.foreach { e =>
+      val got = AwsErrors.neptune(e)
+      assert(!got.retryable, s"$e was classified as retryable $got")
+      assert(got.isInstanceOf[StorageError.Unexpected], got)
+    }
+    // the request provably never reached Neptune: retryable
+    val neverSent = Vector(
+      client(new java.net.ConnectException("Connection refused")),
+      client(new java.net.UnknownHostException("neptune.invalid")),
+      client(new java.net.NoRouteToHostException("no route"))
+    )
+    neverSent.foreach(e => assert(AwsErrors.neptune(e).retryable, e))
+  }
+
   // ---- The fake's DynamoDB semantics ---------------------------------------------------------
 
   private val schema = KeySchema("pk", KeyType.S, Some("sk" -> KeyType.N))

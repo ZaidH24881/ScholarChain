@@ -33,10 +33,35 @@ object ScoringPolicy:
   /**
    * Must equal the configured `entity-resolution.policy-version` (core). `er-v2` changed the match
    * rules only ([[MatchPolicy]]). `er-v3` (Phase 5 rulings-22) is homonym-free: the
-   * `name.homonym_conflict` term leaves the score, and nothing else changes. Every other weight
+   * `name.homonym_conflict` term leaves the score, and nothing else changes. `er-v4` (Phase 11
+   * human rulings 1 and 2, 2026-11-20) adds the generic-title rule ([[MatchPolicy]]) and the
+   * coauthor-collision gate ([[CoauthorCollisionUncorroborated]]); no weight changes. Every weight
    * below is the `er-v1` value.
    */
-  val Version: String = "er-v3"
+  val Version: String = "er-v4"
+
+  /** The policy before `er-v4`. It is not reproduced by a variant; see `POLICY-AMENDMENTS.md`. */
+  val ErV3Version: String = "er-v3"
+
+  /**
+   * Score gate of `er-v4` (Phase 11 human ruling 2). Every coauthor identity in `rft-v2` is a
+   * `surname|firstInitial` key, so a shared coauthor is only a name collision: weak evidence. When
+   * the pair has no independent signal ([[IndependentSignals]]: a shared affiliation, the same
+   * venue, or a shared researcher ID), the coauthor terms (`context.shared_coauthor_count` and
+   * `context.coauthor_jaccard`) contribute nothing, so a collision on its own can never push a pair
+   * over any threshold. The terms stay in [[Score.terms]] with weight 0, and the gate is named in
+   * the decision's `rulesFired` ([[MatchPolicy]]). Not applied by the `er-v2` reproduction.
+   */
+  val CoauthorCollisionUncorroborated: String = "COAUTHOR_COLLISION_UNCORROBORATED"
+
+  /**
+   * The independent signals that let the coauthor terms count (ruling 2): a shared affiliation ID,
+   * the same venue, or a shared researcher ID (ORCID or OpenAlex). A shared researcher ID already
+   * decides the pair on the exact-ID path; it is listed so the score stays consistent. `rft-v2` has
+   * no resolved coauthor ID and no topic feature, so neither can be a signal here.
+   */
+  val IndependentSignals: Vector[String] =
+    Vector(R.SharedAffiliationCount, R.SameVenue, R.SharedResearcherIds)
 
   /** The policy before `er-v3`; reproducible only through the `ErV2` [[PolicyVariant]]. */
   val ErV2Version: String = "er-v2"
@@ -131,23 +156,35 @@ object ScoringPolicy:
    * score term.
    */
   def researcher(f: Map[String, Double], supplementary: Map[String, Double]): Score =
-    researcherWith(ResearcherNameWeights, f, supplementary)
+    researcherWith(ResearcherNameWeights, f, supplementary, collisionGate = true)
+
+  /**
+   * Whether the `er-v4` coauthor-collision gate applies: the pair shares at least one coauthor key
+   * (always a `surname|firstInitial` collision in `rft-v2`) and has none of the
+   * [[IndependentSignals]].
+   */
+  def collisionGated(f: Map[String, Double]): Boolean =
+    get(f, R.SharedCoauthorCount) > 0.0 && !IndependentSignals.exists(get(f, _) > 0.0)
 
   private def researcherWith(
       nameWeights: Vector[(String, Double)],
       f: Map[String, Double],
-      supplementary: Map[String, Double]
+      supplementary: Map[String, Double],
+      collisionGate: Boolean
   ): Score =
     val names =
       if get(f, R.NamesPresent) > 0.0 then nameWeights.map((n, w) => term(n, get(f, n), w))
       else Vector.empty
+    val gated                           = collisionGate && collisionGated(f)
+    val (coauthorWeight, jaccardWeight) =
+      if gated then (0.0, 0.0) else (SharedCoauthorWeight, CoauthorJaccardWeight)
     val context = Vector(
       term(
         R.SharedCoauthorCount,
         math.min(get(f, R.SharedCoauthorCount), CoauthorCap),
-        SharedCoauthorWeight
+        coauthorWeight
       ),
-      term(R.CoauthorJaccard, get(f, R.CoauthorJaccard), CoauthorJaccardWeight),
+      term(R.CoauthorJaccard, get(f, R.CoauthorJaccard), jaccardWeight),
       term(
         R.SharedAffiliationCount,
         math.min(get(f, R.SharedAffiliationCount), AffiliationCap),
@@ -209,5 +246,5 @@ object ScoringPolicy:
   ): Score =
     entityType match
       case MatchEntityType.AuthorMention =>
-        researcherWith(ErV2ResearcherNameWeights, f, supplementary)
+        researcherWith(ErV2ResearcherNameWeights, f, supplementary, collisionGate = false)
       case MatchEntityType.Work => work(f, supplementary)

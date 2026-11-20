@@ -56,6 +56,25 @@ done
 sc_require_cmd curl
 sc_require_int_range "--max-records" "$MAX_RECORDS" 1 50
 [ -n "$DOIS$AUTHORS" ] || sc_die "give at least one --doi or --author" 2
+
+# Strict OpenAlex author ID check (B02-6): exactly "A" followed by one or more ASCII
+# digits, nothing else. "/", "..", and any other prefix or suffix are refused here,
+# before any network call, so an ID never reaches a URL or a file path unchecked.
+oa_check_author() {
+  local id="$1" digits
+  digits="${id#A}"
+  if [ "$digits" = "$id" ] || [ -z "$digits" ]; then
+    sc_die "author ID must be A followed by digits only, got: $id" 2
+  fi
+  case "$digits" in
+    *[!0123456789]*) sc_die "author ID must be A followed by digits only, got: $id" 2 ;;
+  esac
+}
+set -f
+for a in $AUTHORS; do
+  oa_check_author "$a"
+done
+set +f
 if [ -z "${OPENALEX_API_KEY:-}" ]; then
   sc_die "OPENALEX_API_KEY is not set. The human sets it in their own shell from the AWS Secrets Manager secret; this script never reads the secret itself" 2
 fi
@@ -86,19 +105,19 @@ for doi in $DOIS; do
 done
 
 count=0
+set -f
 for a in $AUTHORS; do
   count=$((count + 1))
   if [ "$count" -gt "$MAX_RECORDS" ]; then
     sc_log "max records ($MAX_RECORDS) reached; skipping remaining authors"
     break
   fi
-  case "$a" in
-    A[0-9]*) ;;
-    *) sc_die "author ID must look like A<digits>, got: $a" 2 ;;
-  esac
+  # Defence in depth: the same strict check runs again right before use.
+  oa_check_author "$a"
   oa_get "$API/authors/$a" "$OUT/authors/$a.json"
   sleep 1
 done
+set +f
 
 printf '%s\n' "$RETRIEVED_ON" > "$OUT/retrieved_on.txt"
 sc_log "bounded mode complete (retrieved_on=$RETRIEVED_ON)"

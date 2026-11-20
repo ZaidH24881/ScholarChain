@@ -38,7 +38,9 @@
 #      overwrites S3 data, and every upload is a conditional put that fails if the key exists;
 #   4. uploads the job jar and the bounded committed samples to the label-based staging prefix;
 #   5. creates ONE transient EMR cluster (1 primary + at most HARD_MAX_CORE_INSTANCES core
-#      nodes), named and tagged by the label and the Git SHA, with --auto-terminate and two
+#      nodes), named and tagged by the label and the Git SHA, with --auto-terminate, an idle
+#      auto-termination policy (--auto-termination-policy IdleTimeout=<bounded seconds>, so a
+#      cluster terminates even if this script dies before its steps run), and two
 #      command-runner.jar steps, both ActionOnFailure=TERMINATE_CLUSTER:
 #        a. copy the job jar to the primary node (hadoop fs -copyToLocal);
 #        b. hadoop jar <job jar> scholarchain.hadoop.HadoopPipelineMain --run-id <label> ...
@@ -59,6 +61,18 @@
 # config lives outside the repository, by default at
 # ${XDG_CONFIG_HOME:-$HOME/.config}/scholarchain/bounded-pipeline.<env>.conf, so account and
 # resource names never sit in the tree; --execute refuses a --config file inside the repository.
+#
+# Region and credentials (docs/spec/aws-account-setup.md). The account's home Region is us-east-2
+# and AWS denies Regional services elsewhere, so SC_AWS_REGION defaults to us-east-2 and the
+# configuration step refuses any other value, before any AWS call or upload. Every AWS CLI call
+# passes --profile scholarchain explicitly (temporary credentials from
+# `aws login --profile scholarchain`). The script refuses an AWS_PROFILE or AWS_DEFAULT_PROFILE
+# other than scholarchain, and --execute refuses static credentials in the environment
+# (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN): no long-term keys are used.
+#
+# Cost (docs/spec/aws-account-setup.md: $24/month spend limit; the project pauses at the limit).
+# The estimate covers EC2 + EMR instance-hours, an EBS allowance per instance-hour, and a fixed
+# per-run allowance for S3 storage and requests and for EMR logs in S3; see HARD_MAX_COST_CAP_USD.
 #
 # Exit codes: 0 success (dry run printed, or execution proved), 1 runtime failure,
 # 2 usage error, 3 stage not implemented, 4 refused precondition or invalid configuration.
@@ -83,17 +97,42 @@ readonly HARD_MAX_CORE_INSTANCES=2
 readonly HARD_MAX_STEP_TIMEOUT_SECONDS=7200
 readonly HARD_MAX_RUNTIME_SECONDS=10800
 readonly HARD_MAX_INPUT_BYTES=1048576   # datasets/dataset-manifest.yaml sample_budget_bytes
-readonly HARD_MAX_COST_CAP_USD=25
+# Cost cap per run. The account spend limit is 24 USD per month and the project pauses at the
+# limit (docs/spec/aws-account-setup.md). 8 USD is one third of the limit: one run alone stays
+# below the 50% (12 USD) notification, and at least 16 USD of the month remains for the
+# standing services (S3, DynamoDB, S3 Vectors, Neptune, ECS), S3 and log storage, and a rerun.
+# The worst case under the other hard bounds (3 instances x 4 billed hours, see MAX_HOURS, at an
+# assumed ~0.25 USD per instance-hour EC2 + EMR for the allowed xlarge types, plus the EBS and
+# S3/log allowances below) is 3 x 4 x (0.25 + 0.02) + 1.00 = 4.24 USD, so 8 USD also leaves room
+# for a higher human-supplied rate. Raising this value needs human approval.
+readonly HARD_MAX_COST_CAP_USD=8
+# Allowances added to the estimate. Configuration may raise them, never lower them.
+# EBS: up to 128 GiB of volumes per instance at <= 0.10 USD per GB-month (gp2; gp3 is cheaper)
+# over 730 h is ~0.0175 USD per instance-hour, rounded up to 0.02.
+readonly MIN_EBS_USD_PER_INSTANCE_HOUR=0.02
+# S3 and logs: the staged jar and inputs, job outputs, and EMR logs in S3 (each run well under
+# 5 GB; ~0.023 USD per GB-month for a month is ~0.12 USD), plus PUT/GET/LIST requests (a few
+# thousand at ~0.005 USD per 1000), rounded up to 1 USD per run.
+readonly MIN_S3_LOGS_USD_PER_RUN=1.00
+# Idle auto-termination policy (EMR --auto-termination-policy IdleTimeout, seconds).
+readonly MIN_IDLE_TIMEOUT_SECONDS=300
+readonly HARD_MAX_IDLE_TIMEOUT_SECONDS=3600
 readonly FETCH_STEP_TIMEOUT_SECONDS=600
 readonly KILL_AFTER_SECONDS=120
 readonly MIN_POLL_SECONDS=15
 readonly MAX_POLL_SECONDS=300
 # Small general-purpose instance types only.
 readonly -a ALLOWED_INSTANCE_TYPES=(m7g.xlarge m6g.xlarge m7i.xlarge m6i.xlarge m5.xlarge)
+# Home Region and credential profile (docs/spec/aws-account-setup.md). AWS denies Regional
+# services outside the home Region, so no other Region is accepted.
+readonly DEFAULT_AWS_REGION=us-east-2
+readonly -a ALLOWED_AWS_REGIONS=(us-east-2)
+readonly DEFAULT_AWS_PROFILE=scholarchain
+readonly -a ALLOWED_AWS_PROFILES=(scholarchain)
 
 # Keys accepted from the environment config file.
 readonly -a ENV_KEYS=(
-  SC_AWS_ACCOUNT_ID SC_AWS_REGION
+  SC_AWS_ACCOUNT_ID SC_AWS_REGION SC_AWS_PROFILE
   SC_PIPELINE_BUCKET SC_PIPELINE_PREFIX
   SC_EMR_RELEASE_LABEL SC_EMR_APPLICATIONS SC_JOB_URI_SCHEME
   SC_EMR_PRIMARY_INSTANCE_TYPE SC_EMR_CORE_INSTANCE_TYPE SC_EMR_CORE_INSTANCE_COUNT
@@ -102,7 +141,9 @@ readonly -a ENV_KEYS=(
   SC_EMR_STEP_TIMEOUT_SECONDS SC_EMR_MAX_RUNTIME_SECONDS SC_POLL_INTERVAL_SECONDS
   SC_EMR_LOCAL_JAR_DIR SC_USER_CLASSPATH_FIRST
   SC_S3_KMS_KEY_ARN
+  SC_EMR_IDLE_TIMEOUT_SECONDS
   SC_COST_USD_PER_INSTANCE_HOUR SC_COST_CAP_USD
+  SC_COST_EBS_USD_PER_INSTANCE_HOUR SC_COST_S3_LOGS_USD_PER_RUN
   SC_PROJECT_TAG SC_HADOOP_JAR
 )
 # Keys accepted from the inputs config file.
@@ -219,19 +260,23 @@ print_cmd() {
 
 mode_label() { if [[ "$EXECUTE" == true ]]; then printf 'AWS'; else printf 'DRY-RUN'; fi; }
 
+# Every AWS CLI call goes through awsp, which passes the validated profile explicitly
+# (SC_AWS_PROFILE is checked in step 02, before any AWS call).
+awsp() { aws --profile "$SC_AWS_PROFILE" "$@"; }
+
 # Print an AWS command; run it only in execute mode. Output is shown, never hidden.
 aws_run() {
-  print_cmd "$(mode_label)" aws "$@"
-  if [[ "$EXECUTE" == true ]]; then aws "$@"; fi
+  print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" "$@"
+  if [[ "$EXECUTE" == true ]]; then awsp "$@"; fi
 }
 
 # Print an AWS command; in execute mode run it and store its output in the named variable.
 aws_capture() {
   local __var="$1" __out
   shift
-  print_cmd "$(mode_label)" aws "$@"
+  print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" "$@"
   if [[ "$EXECUTE" == true ]]; then
-    __out="$(aws "$@")"
+    __out="$(awsp "$@")"
     printf -v "$__var" '%s' "$__out"
     printf '%s RESULT %s\n' "$MARK" "$__out"
   else
@@ -435,6 +480,11 @@ load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
 : "${SC_EMR_SECURITY_CONFIGURATION:=}"
 : "${SC_S3_KMS_KEY_ARN:=}"
 : "${SC_HADOOP_JAR:=}"
+: "${SC_AWS_REGION:=$DEFAULT_AWS_REGION}"
+: "${SC_AWS_PROFILE:=$DEFAULT_AWS_PROFILE}"
+: "${SC_EMR_IDLE_TIMEOUT_SECONDS:=900}"
+: "${SC_COST_EBS_USD_PER_INSTANCE_HOUR:=$MIN_EBS_USD_PER_INSTANCE_HOUR}"
+: "${SC_COST_S3_LOGS_USD_PER_RUN:=$MIN_S3_LOGS_USD_PER_RUN}"
 if [[ -n "$UCF_ARG" ]]; then SC_USER_CLASSPATH_FIRST="$UCF_ARG"; fi
 
 # Release-dependent defaults. emr-spark-8.0.0 lists no selectable "Hadoop" application and has
@@ -452,7 +502,27 @@ else
 fi
 
 check SC_AWS_ACCOUNT_ID "$ACCOUNT_RE"
-check SC_AWS_REGION "$REGION_RE"
+# Region and profile are never placeholders: both have approved defaults, and any other value is
+# refused here, before any AWS call or upload, in dry run and execute mode alike.
+[[ "$SC_AWS_REGION" =~ $REGION_RE ]] || die 4 "SC_AWS_REGION has an invalid value: $SC_AWS_REGION"
+is_member "$SC_AWS_REGION" "${ALLOWED_AWS_REGIONS[@]}" \
+  || die 4 "SC_AWS_REGION=$SC_AWS_REGION is refused; the account's home Region is ${DEFAULT_AWS_REGION} (allowed: ${ALLOWED_AWS_REGIONS[*]}; docs/spec/aws-account-setup.md)"
+is_member "$SC_AWS_PROFILE" "${ALLOWED_AWS_PROFILES[@]}" \
+  || die 4 "SC_AWS_PROFILE=$SC_AWS_PROFILE is refused; use the ${DEFAULT_AWS_PROFILE} profile (aws login --profile ${DEFAULT_AWS_PROFILE})"
+for var in AWS_PROFILE AWS_DEFAULT_PROFILE; do
+  if [[ -n "${!var:-}" && "${!var}" != "$SC_AWS_PROFILE" ]]; then
+    die 4 "$var=${!var} conflicts with SC_AWS_PROFILE=$SC_AWS_PROFILE; unset it or set it to $SC_AWS_PROFILE"
+  fi
+done
+for var in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
+  if [[ -n "${!var:-}" ]]; then
+    if [[ "$EXECUTE" == true ]]; then
+      die 4 "$var is set in the environment; unset static credentials and use aws login --profile $SC_AWS_PROFILE"
+    fi
+    warn "$var is set in the environment; --execute would refuse (only the $SC_AWS_PROFILE login profile is used)"
+  fi
+done
+log "aws profile=$SC_AWS_PROFILE region=$SC_AWS_REGION"
 check SC_PIPELINE_BUCKET "$BUCKET_RE"
 check SC_PIPELINE_PREFIX "$PREFIX_RE"
 check SC_EMR_APPLICATIONS "$APPS_RE"
@@ -473,6 +543,9 @@ check SC_USER_CLASSPATH_FIRST "$BOOL_RE"
 check SC_S3_KMS_KEY_ARN "$KMS_RE" optional
 check SC_COST_USD_PER_INSTANCE_HOUR "$DECIMAL_RE"
 check SC_COST_CAP_USD "$DECIMAL_RE"
+check SC_EMR_IDLE_TIMEOUT_SECONDS "$INT_RE"
+check SC_COST_EBS_USD_PER_INSTANCE_HOUR "$DECIMAL_RE"
+check SC_COST_S3_LOGS_USD_PER_RUN "$DECIMAL_RE"
 check SC_PROJECT_TAG "$TAG_RE"
 check SC_HADOOP_JAR "$PATH_RE" optional
 for key in SC_SNAPSHOT_DBLP SC_SNAPSHOT_OPENALEX SC_SNAPSHOT_CROSSREF SC_SNAPSHOT_ORCID; do
@@ -489,6 +562,20 @@ check_int_range SC_EMR_CORE_INSTANCE_COUNT 1 "$HARD_MAX_CORE_INSTANCES"
 check_int_range SC_EMR_STEP_TIMEOUT_SECONDS 300 "$HARD_MAX_STEP_TIMEOUT_SECONDS"
 check_int_range SC_EMR_MAX_RUNTIME_SECONDS 900 "$HARD_MAX_RUNTIME_SECONDS"
 check_int_range SC_POLL_INTERVAL_SECONDS "$MIN_POLL_SECONDS" "$MAX_POLL_SECONDS"
+check_int_range SC_EMR_IDLE_TIMEOUT_SECONDS "$MIN_IDLE_TIMEOUT_SECONDS" "$HARD_MAX_IDLE_TIMEOUT_SECONDS"
+for pair in "SC_COST_EBS_USD_PER_INSTANCE_HOUR:$MIN_EBS_USD_PER_INSTANCE_HOUR" \
+  "SC_COST_S3_LOGS_USD_PER_RUN:$MIN_S3_LOGS_USD_PER_RUN"; do
+  key="${pair%%:*}"
+  floor="${pair#*:}"
+  if is_placeholder "$key"; then die 4 "$key must be a number, not a placeholder"; fi
+  if awk -v v="${!key}" -v f="$floor" 'BEGIN { exit !(v < f) }'; then
+    die 4 "$key=${!key} is below the enforced minimum allowance of $floor USD"
+  fi
+done
+if [[ -n "$SC_S3_KMS_KEY_ARN" ]] && ! is_placeholder SC_S3_KMS_KEY_ARN; then
+  [[ "$SC_S3_KMS_KEY_ARN" == *":kms:${SC_AWS_REGION}:"* ]] \
+    || die 4 "SC_S3_KMS_KEY_ARN must be a key in ${SC_AWS_REGION}, was $SC_S3_KMS_KEY_ARN"
+fi
 if (( SC_EMR_MAX_RUNTIME_SECONDS <= SC_EMR_STEP_TIMEOUT_SECONDS + FETCH_STEP_TIMEOUT_SECONDS )); then
   die 4 "SC_EMR_MAX_RUNTIME_SECONDS must exceed SC_EMR_STEP_TIMEOUT_SECONDS + $FETCH_STEP_TIMEOUT_SECONDS (provisioning margin)"
 fi
@@ -685,12 +772,15 @@ fi
 # ---------------------------------------------------------------------------
 step "06 approval-checklist"
 TOTAL_INSTANCES=$((PRIMARY_INSTANCE_COUNT + SC_EMR_CORE_INSTANCE_COUNT))
-MAX_HOURS=$(( (SC_EMR_MAX_RUNTIME_SECONDS + 3599) / 3600 ))
+# Billed hours: the maximum runtime plus the idle timeout (a cluster whose steps never run, or
+# whose poller died, lives at most until the idle policy ends it), rounded up to whole hours.
+MAX_HOURS=$(( (SC_EMR_MAX_RUNTIME_SECONDS + SC_EMR_IDLE_TIMEOUT_SECONDS + 3599) / 3600 ))
 if is_placeholder SC_COST_USD_PER_INSTANCE_HOUR || is_placeholder SC_COST_CAP_USD; then
   COST_BOUND="unknown (placeholder rate or cap)"
 else
   COST_BOUND="$(awk -v n="$TOTAL_INSTANCES" -v h="$MAX_HOURS" -v r="$SC_COST_USD_PER_INSTANCE_HOUR" \
-    'BEGIN { printf "%.2f", n * h * r }')"
+    -v e="$SC_COST_EBS_USD_PER_INSTANCE_HOUR" -v s="$SC_COST_S3_LOGS_USD_PER_RUN" \
+    'BEGIN { printf "%.2f", n * h * (r + e) + s }')"
   if awk -v e="$COST_BOUND" -v c="$SC_COST_CAP_USD" 'BEGIN { exit !(e > c) }'; then
     die 4 "estimated cost bound $COST_BOUND USD exceeds SC_COST_CAP_USD=$SC_COST_CAP_USD"
   fi
@@ -699,14 +789,15 @@ cat <<EOF
 ${MARK} ===== HUMAN APPROVAL CHECKLIST =====
 ${MARK}   environment           : ${ENV_NAME}
 ${MARK}   account               : ${SC_AWS_ACCOUNT_ID}
-${MARK}   region                : ${SC_AWS_REGION}
+${MARK}   region                : ${SC_AWS_REGION} (allowed: ${ALLOWED_AWS_REGIONS[*]})
+${MARK}   aws profile           : ${SC_AWS_PROFILE} (temporary aws login credentials; no static keys)
 ${MARK}   EMR release label     : ${SC_EMR_RELEASE_LABEL} (applications: ${SC_EMR_APPLICATIONS}; job URI scheme: ${SC_JOB_URI_SCHEME})
 ${MARK}   instances             : primary ${PRIMARY_INSTANCE_COUNT} x ${SC_EMR_PRIMARY_INSTANCE_TYPE}, core ${SC_EMR_CORE_INSTANCE_COUNT} x ${SC_EMR_CORE_INSTANCE_TYPE} (hard maximum: 1 primary + ${HARD_MAX_CORE_INSTANCES} core)
 ${MARK}   step timeout          : ${SC_EMR_STEP_TIMEOUT_SECONDS} s (hard maximum ${HARD_MAX_STEP_TIMEOUT_SECONDS} s), jar fetch ${FETCH_STEP_TIMEOUT_SECONDS} s
 ${MARK}   maximum runtime       : ${SC_EMR_MAX_RUNTIME_SECONDS} s (hard maximum ${HARD_MAX_RUNTIME_SECONDS} s); then this run's cluster is terminated
-${MARK}   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step
-${MARK}   estimated cost bound  : ${COST_BOUND} USD = ${TOTAL_INSTANCES} instances x ${MAX_HOURS} h x ${SC_COST_USD_PER_INSTANCE_HOUR} USD per instance-hour (EC2 + EMR rate supplied by the human; S3, EBS, logs excluded)
-${MARK}   cost cap              : ${SC_COST_CAP_USD} USD (hard cap ${HARD_MAX_COST_CAP_USD} USD)
+${MARK}   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step; idle auto-termination after ${SC_EMR_IDLE_TIMEOUT_SECONDS} s (hard maximum ${HARD_MAX_IDLE_TIMEOUT_SECONDS} s)
+${MARK}   estimated cost bound  : ${COST_BOUND} USD = ${TOTAL_INSTANCES} instances x ${MAX_HOURS} h x (${SC_COST_USD_PER_INSTANCE_HOUR} EC2 + EMR rate supplied by the human + ${SC_COST_EBS_USD_PER_INSTANCE_HOUR} EBS allowance) USD per instance-hour + ${SC_COST_S3_LOGS_USD_PER_RUN} USD S3 and log allowance; hours = maximum runtime + idle timeout, rounded up
+${MARK}   cost cap              : ${SC_COST_CAP_USD} USD (hard cap ${HARD_MAX_COST_CAP_USD} USD; account spend limit 24 USD per month)
 ${MARK}   subnet / roles        : ${SC_EMR_SUBNET_ID} / service ${SC_EMR_SERVICE_ROLE} / instance profile ${SC_EMR_INSTANCE_PROFILE}
 ${MARK}   log URI               : ${LOG_URI}
 ${MARK}   run label             : ${RUN_LABEL} (passed to the job as --run-id; cluster name and tags use it)
@@ -832,6 +923,7 @@ aws_capture CLUSTER_ID emr create-cluster --region "$SC_AWS_REGION" \
   --log-uri "$LOG_URI" \
   ${SECURITY_ARGS[@]+"${SECURITY_ARGS[@]}"} \
   --auto-terminate \
+  --auto-termination-policy "IdleTimeout=${SC_EMR_IDLE_TIMEOUT_SECONDS}" \
   --step-concurrency-level 1 \
   --steps "$STEPS_REF" \
   --tags "${TAG_ARGS[@]}" \
@@ -857,7 +949,7 @@ TIMED_OUT=false
 if [[ "$EXECUTE" == true ]]; then
   DEADLINE=$((CLUSTER_START + SC_EMR_MAX_RUNTIME_SECONDS))
   while :; do
-    STEP_STATE="$(aws emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
+    STEP_STATE="$(awsp emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
       --step-id "$RUN_STEP_ID" --query Step.Status.State --output text)"
     log "POLL step=$RUN_STEP_ID state=$STEP_STATE elapsed=$(( $(date +%s) - CLUSTER_START ))s"
     case "$STEP_STATE" in
@@ -872,7 +964,7 @@ if [[ "$EXECUTE" == true ]]; then
     sleep "$SC_POLL_INTERVAL_SECONDS"
   done
 else
-  print_cmd DRY-RUN aws emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
+  print_cmd DRY-RUN aws --profile "$SC_AWS_PROFILE" emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
     --step-id "$RUN_STEP_ID" --query Step.Status.State --output text
   log "dry run: would poll every ${SC_POLL_INTERVAL_SECONDS}s for at most ${SC_EMR_MAX_RUNTIME_SECONDS}s, then terminate only cluster <dry-run>"
 fi
@@ -890,10 +982,10 @@ STEP_LOG_URI="${LOG_URI}${CLUSTER_ID}/steps/${RUN_STEP_ID}/"
 log "step logs=${STEP_LOG_URI} (stdout.gz holds the pipeline summary with job counters; logs can lag by minutes)"
 STEP_STDOUT=""
 for f in stdout.gz stderr.gz; do
-  print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" -
+  print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" -
   if [[ "$EXECUTE" == true ]]; then
     # Captured (for the RUN_ID= fallback below) and then printed in full; never hidden.
-    if LOG_TEXT="$(aws s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" - | gzip -dc)"; then
+    if LOG_TEXT="$(awsp s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" - | gzip -dc)"; then
       printf '%s\n' "$LOG_TEXT"
       if [[ "$f" == stdout.gz ]]; then STEP_STDOUT="$LOG_TEXT"; fi
     else
@@ -925,8 +1017,8 @@ if [[ "$EXECUTE" == true ]]; then
     if [[ "$INDEX_REST" != "${FOUND_RUN_ID}/dataset_snapshot=${SNAPSHOT_TAG}.json" || ! "$FOUND_RUN_ID" =~ $RUN_ID_RE ]]; then
       die 1 "unexpected label index entry s3://${B}/${INDEX_KEY} (expected ${INDEX_LABEL_KEY}/run_id=run-<32 hex>/dataset_snapshot=${SNAPSHOT_TAG}.json)"
     fi
-    print_cmd AWS aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -
-    INDEX_BODY="$(aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -)"
+    print_cmd AWS aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -
+    INDEX_BODY="$(awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -)"
     printf '%s\n' "$INDEX_BODY"
     [[ "$INDEX_BODY" == *"$FOUND_RUN_ID"* ]] \
       || die 1 "label index entry s3://${B}/${INDEX_KEY} does not name run ID $FOUND_RUN_ID"
@@ -946,16 +1038,16 @@ if [[ "$EXECUTE" == true ]]; then
   log "RESULT run-id ${RUN_ID}"
   log "RESULT run-label ${RUN_LABEL} run-id-source ${RUN_ID_SOURCE} run-id-from ${RUN_ID_FROM} run-prefix s3://${B}/${RUN_KEY}/"
 else
-  print_cmd DRY-RUN aws s3 cp --region "$SC_AWS_REGION" \
+  print_cmd DRY-RUN aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" \
     "s3://${B}/${INDEX_LABEL_KEY}/run_id=${RUN_ID}/dataset_snapshot=${SNAPSHOT_TAG}.json" -
   log "dry run: would print RESULT run-id <id> from the single label index entry and use it for the checks below"
 fi
 
 MANIFEST_OK=false
 MANIFEST_COMMIT_MATCH=false
-print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -
+print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -
 if [[ "$EXECUTE" == true ]]; then
-  if MANIFEST_BODY="$(aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -)"; then
+  if MANIFEST_BODY="$(awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -)"; then
     printf '%s\n' "$MANIFEST_BODY"
     MANIFEST_OK=true
     if [[ "$MANIFEST_BODY" == *"$GIT_SHORT"* ]]; then
@@ -969,9 +1061,9 @@ if [[ "$EXECUTE" == true ]]; then
 fi
 
 SUMMARY_OK=false
-print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -
+print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -
 if [[ "$EXECUTE" == true ]]; then
-  if aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -; then
+  if awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -; then
     SUMMARY_OK=true
   else
     warn "_run-summary.json not found under s3://${B}/${RUN_KEY}/"

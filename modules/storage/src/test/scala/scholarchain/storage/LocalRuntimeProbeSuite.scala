@@ -22,7 +22,7 @@ class LocalRuntimeProbeSuite extends munit.FunSuite:
 
   private def settings = LocalRuntimeSettings(
     StorageSettings(
-      AwsClientSettings("us-east-1", None, 10000, 10000, 10000, 10000),
+      AwsClientSettings("us-east-2", None, 10000, 10000, 10000, 10000),
       S3Settings(
         S3Location("local-raw", "raw/"),
         S3Location("local-curated", "curated/"),
@@ -40,7 +40,7 @@ class LocalRuntimeProbeSuite extends munit.FunSuite:
       endpoint = "graph.local",
       port = 8182,
       queryTimeoutMillis = 5000,
-      region = "us-east-1",
+      region = "us-east-2",
       loaderRoleArn = "arn:aws:iam::000000000000:role/local-neptune-load",
       failOnError = true,
       parallelism = LoadParallelism.Medium,

@@ -86,6 +86,27 @@ enum StorageError:
    */
   case OutOfBounds(parameter: String, detail: String)
 
+  /**
+   * A run-scoped read found an active run whose store is not COMPLETE for it (Phase 11, human
+   * rulings 3 and 4): a load of another run is in flight or failed part-way, or the active run's
+   * own load never reached its expected count. The store's rows may be partly rewritten, so the
+   * read fails closed and returns no data. `activeRunId` is the pointer's run (when there is one),
+   * `loadRunId` and `status` the store's recorded load state ([[LoadStates]]; `None` when no state
+   * was ever recorded). Final; the services map it to 503 with code [[failClosedCode]].
+   */
+  case RunNotComplete(
+      target: String,
+      activeRunId: Option[String],
+      loadRunId: Option[String],
+      status: Option[String]
+  )
+
+  /**
+   * A composed read would combine stores that serve different runs, or the agreed run changed while
+   * the read ran (Phase 11, human ruling 3). Nothing is returned. Final; 503.
+   */
+  case RunMismatch(detail: String)
+
   def retryable: Boolean = this match
     case _: Throttled | _: ServerError | _: Timeout | _: TransientConflict | _: Unprocessed => true
     case _                                                                                  => false
@@ -113,6 +134,26 @@ enum StorageError:
     case ErOutputMismatch(d) => s"the entity-resolution output does not match the Spark run: $d"
     case Unavailable(w, d)   => s"$w is unavailable: $d"
     case OutOfBounds(p, d)   => s"$p is out of bounds: $d"
+    case RunNotComplete(t, a, l, s) =>
+      s"$t is not COMPLETE for the active run ${a.getOrElse("(none)")}: its load state is " +
+        s"${s.getOrElse("(none)")} for run ${l.getOrElse("(none)")}; reads fail closed"
+    case RunMismatch(d) => s"stores do not serve one agreed COMPLETE run: $d; reads fail closed"
+
+  /**
+   * The stable code of a fail-closed serving error (Phase 11, ruling 4), for the services to return
+   * with HTTP 503: `NO_ACTIVE_RUN`, `RUN_NOT_COMPLETE`, or `RUN_MISMATCH`. `None` for every other
+   * error.
+   */
+  def failClosedCode: Option[String] = this match
+    case _: NoActiveRun    => Some(StorageError.NoActiveRunCode)
+    case _: RunNotComplete => Some(StorageError.RunNotCompleteCode)
+    case _: RunMismatch    => Some(StorageError.RunMismatchCode)
+    case _                 => None
+
+object StorageError:
+  val NoActiveRunCode: String    = "NO_ACTIVE_RUN"
+  val RunNotCompleteCode: String = "RUN_NOT_COMPLETE"
+  val RunMismatchCode: String    = "RUN_MISMATCH"
 
 /**
  * Error classification per service, from `docs/agent-runs/phase-07/service-limits.md` and the work

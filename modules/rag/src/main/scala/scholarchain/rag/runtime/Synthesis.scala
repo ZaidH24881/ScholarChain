@@ -4,7 +4,7 @@ import scholarchain.core.*
 import scholarchain.rag.context.{ContextCandidate, SemanticContextBuilder}
 
 // ---------------------------------------------------------------------------------------------
-// Stage 8, AnswerSynthesisAgent (LLM). Prompt answer-synthesis-v2 and schema
+// Stage 8, AnswerSynthesisAgent (LLM). Prompt answer-synthesis-v3 and schema
 // answer-synthesis-output-v2: typed claims, each with its kind, cited evidence IDs, and the
 // structured values it asserts, every quantity with explicit anchors (researcherId,
 // otherResearcherId, windowName). The question and every retrieved text sit in delimited
@@ -73,7 +73,8 @@ object SynthesisParser:
 
   private def quantity(q: ujson.Value): Either[String, ClaimQuantity] =
     val o = q.obj
-    QuantityField.fromWire(o("field").str).toRight(s"unknown field ${o("field")}").map { f =>
+    // Fixed error text (B04b-7): a value the model chose is never echoed into a retry note.
+    QuantityField.fromWire(o("field").str).toRight("a quantity field is not allowlisted").map { f =>
       val change = o.get("isChange").flatMap(_.boolOpt).getOrElse(false)
       val value  = BigDecimal.decimal(o("value").num)
       val r      = optStr(o, "researcherId")
@@ -102,7 +103,7 @@ object SynthesisParser:
     val o  = c.obj
     val vo = o("values").obj
     for
-      kind <- ClaimKind.fromWire(o("kind").str).toRight(s"unknown kind ${o("kind")}")
+      kind <- ClaimKind.fromWire(o("kind").str).toRight("a claim kind is not allowlisted")
       qs   <- arr(vo, "quantities").foldLeft(noQuantities)(addQuantity)
     yield
       val ev   = strs(o.get("evidenceIds")).distinct
@@ -229,7 +230,7 @@ final class LlmAnswerSynthesizer(
     yield out
 
   private def malformed(n: Int, e: String): AbstainReason =
-    AbstainReason.MalformedModelOutput(s"$n attempts; last: $e")
+    AbstainReason.MalformedModelOutput(ModelStage.Synthesis, s"$n attempts; last: $e")
 
   private def attempt(in: SynthesisInput, sys: String, errs: Vector[String]) =
     request(in, sys, errs.lastOption).left.map(AbstainReason.RetrievalFailed(_)).flatMap { req =>
@@ -248,7 +249,9 @@ final class LlmAnswerSynthesizer(
               if n < cfg.llm.maxOutputAttempts then go(sys, n + 1, errs :+ e)
               else SynthesisResult(Left(malformed(n, e)), errs :+ e)
     system match
-      case Left(e)    => SynthesisResult(Left(AbstainReason.MalformedModelOutput(e)), Vector(e))
+      case Left(e) =>
+        val why = AbstainReason.MalformedModelOutput(ModelStage.Synthesis, e)
+        SynthesisResult(Left(why), Vector(e))
       case Right(sys) => go(sys, 1, Vector.empty)
 
 // Gold-template claims (benchmark `--gold-plans`, no LLM): one claim per graph fact with the exact

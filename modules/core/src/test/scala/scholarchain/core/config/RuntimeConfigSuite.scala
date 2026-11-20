@@ -11,7 +11,7 @@ class RuntimeConfigSuite extends munit.FunSuite:
 
   private val required: Map[String, String] = Map(
     "SCHOLARCHAIN_ENVIRONMENT"           -> "dev",
-    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-1",
+    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-2",
     "SCHOLARCHAIN_AWS_ACCOUNT_ID"        -> "000000000000",
     "SCHOLARCHAIN_RAW_BUCKET"            -> "example-raw",
     "SCHOLARCHAIN_CURATED_BUCKET"        -> "example-curated",
@@ -93,9 +93,9 @@ class RuntimeConfigSuite extends munit.FunSuite:
   test("services section: packaged defaults load") {
     val s = loaded(runtimeRequired).services
     assertEquals(s.role, ServiceRole.All)
-    assertEquals(s.http, HttpConfig("0.0.0.0", 8080, 65536L, 16))
+    assertEquals(s.http, HttpConfig("0.0.0.0", 8080, 65536L, 16, 10000L))
     assertEquals(s.auth, AuthConfig("X-Api-Key", "SCHOLARCHAIN_API_KEY", None, 300000L))
-    assertEquals(s.query, QueryServiceConfig(1000, 100, 2, 3600L, 86400L))
+    assertEquals(s.query, QueryServiceConfig(1000, 100, 2, 3600L, 86400L, 100))
     assertEquals(
       s.graph,
       GraphServiceConfig(4, 20, 100, 5000L, Vector(EdgeType.CoauthoredWith, EdgeType.Authored))
@@ -117,11 +117,16 @@ class RuntimeConfigSuite extends munit.FunSuite:
     assertEquals(ConfigLoader.load(malformed), Right(core))
   }
 
-  test("every Phase 10 key is accounted for: 41 + 2 Phase 7/8 keys, 4 + 1 read keys, 26 services") {
+  test(
+    "every runtime key is accounted for: 41 + 2 Phase 7/8 keys, 4 + 1 read keys, 26 + 2 services"
+  ) {
     val keys = ConfigLoader.RuntimeKeys
     assertEquals(keys.distinct.size, keys.size)
-    assertEquals(keys.size, 74)
-    assertEquals(keys.count(_.startsWith("services.")), 26)
+    assertEquals(keys.size, 76)
+    assertEquals(keys.count(_.startsWith("services.")), 28)
+    // Phase 11 work order 23 (ruling 10b and 10c).
+    assert(keys.contains("services.query.max-records"))
+    assert(keys.contains("services.http.read-timeout-ms"))
     val phase9 = Vector(
       "retrieval.max-path-results",
       "retrieval.analytics-max-query-pages",
@@ -252,7 +257,7 @@ class RuntimeConfigSuite extends munit.FunSuite:
 
   test("services.auth.api-key-secret-arn is optional and only shape-checked; never echoed") {
     assertEquals(loaded(runtimeRequired).services.auth.apiKeySecretArn, None)
-    val arn = "arn:aws:secretsmanager:us-east-1:000000000000:secret:example-api-key"
+    val arn = "arn:aws:secretsmanager:us-east-2:000000000000:secret:example-api-key"
     assertEquals(
       loaded(
         runtimeRequired + ("SCHOLARCHAIN_API_KEY_SECRET_ARN" -> arn)
@@ -547,6 +552,171 @@ class RuntimeConfigSuite extends munit.FunSuite:
     assertEquals(
       errs.map(_.path).toSet,
       Set("storage.logs-bucket", "services.role", "services.http.port")
+    )
+  }
+
+  // ---- Phase 11 work order 23 (human ruling 10) ---------------------------------------------------
+
+  test("ruling 10a: the five storage timeouts load at their upper bounds") {
+    val wide = runtimeRequired + ("SCHOLARCHAIN_SYNC_DEADLINE_MS" -> "200000")
+    val c    = loaded(
+      wide + ("SCHOLARCHAIN_CONFIG_FILE" -> tempConf(
+        """storage.aws {
+          |  api-call-timeout-ms = 300000
+          |  connection-timeout-ms = 300000
+          |  socket-timeout-ms = 300000
+          |}
+          |storage.retry { max-delay-ms = 60000, total-deadline-ms = 3600000 }
+          |""".stripMargin
+      ).toString)
+    )
+    assertEquals(c.storage.aws.apiCallTimeoutMs, 300000L)
+    assertEquals(c.storage.aws.connectionTimeoutMs, 300000L)
+    assertEquals(c.storage.aws.socketTimeoutMs, 300000L)
+    assertEquals(c.storage.retry.maxDelayMs, 60000L)
+    assertEquals(c.storage.retry.totalDeadlineMs, 3600000L)
+    assertEquals(StorageRuntimeConfig.ClientTimeoutMsLimit, 300000L)
+    assertEquals(StorageRuntimeConfig.RetryMaxDelayMsLimit, 60000L)
+    assertEquals(StorageRuntimeConfig.RetryTotalDeadlineMsLimit, 3600000L)
+  }
+
+  test("ruling 10a: a storage timeout above its upper bound fails loading, naming the key") {
+    def wide(body: String): Map[String, String] =
+      withFile(body) + ("SCHOLARCHAIN_SYNC_DEADLINE_MS" -> "200000")
+    assertOnly(
+      wide("storage.aws.api-call-timeout-ms = 300001"),
+      "storage.aws.api-call-timeout-ms",
+      "[1, 300000]"
+    )
+    assertOnly(
+      withFile("storage.aws.connection-timeout-ms = 300001"),
+      "storage.aws.connection-timeout-ms",
+      "[1, 300000]"
+    )
+    assertOnly(
+      withFile("storage.aws.socket-timeout-ms = 300001"),
+      "storage.aws.socket-timeout-ms",
+      "[1, 300000]"
+    )
+    assertOnly(
+      withFile("storage.retry.max-delay-ms = 60001"),
+      "storage.retry.max-delay-ms",
+      "<= 60000"
+    )
+    assertOnly(
+      withFile("storage.retry.total-deadline-ms = 3600001"),
+      "storage.retry.total-deadline-ms",
+      "[1, 3600000]"
+    )
+    // Seven days, the adversarial B02b-10 value, is refused for every one of the five keys.
+    val week = 7L * 24L * 3600L * 1000L
+    Seq(
+      "storage.aws.api-call-timeout-ms",
+      "storage.aws.connection-timeout-ms",
+      "storage.aws.socket-timeout-ms",
+      "storage.retry.max-delay-ms",
+      "storage.retry.total-deadline-ms"
+    ).foreach { k =>
+      assert(errorsOf(wide(s"$k = $week")).exists(_.path == k), k)
+    }
+  }
+
+  test("ruling 10a: api-call-timeout-ms must fit inside the per-query workflow bound") {
+    // Defaults: 15000 x (2 + 1) = 45000.
+    assertEquals(loaded(runtimeRequired).core.operations.workflowBoundMs, 45000L)
+    assertEquals(
+      loaded(withFile("storage.aws.api-call-timeout-ms = 45000")).storage.aws.apiCallTimeoutMs,
+      45000L
+    )
+    assertOnly(
+      withFile("storage.aws.api-call-timeout-ms = 45001"),
+      "storage.aws.api-call-timeout-ms",
+      "[1, 45000]",
+      "operations.max-workflow-retries + 1) = 45000"
+    )
+    // With no workflow retries the bound is the synchronous deadline itself.
+    assertOnly(
+      withFile("storage.aws.api-call-timeout-ms = 15001") +
+        ("SCHOLARCHAIN_MAX_WORKFLOW_RETRIES" -> "0"),
+      "storage.aws.api-call-timeout-ms",
+      "[1, 15000]"
+    )
+  }
+
+  test(
+    "ruling 10a: OperationsConfig.workflowBoundMs is deadline x (retries + 1), without overflow"
+  ) {
+    assertEquals(OperationsConfig(15000, 5000, 2, 8).workflowBoundMs, 45000L)
+    assertEquals(OperationsConfig(15000, 5000, 0, 8).workflowBoundMs, 15000L)
+    assertEquals(
+      OperationsConfig(Int.MaxValue, 1, Int.MaxValue, 1).workflowBoundMs,
+      Int.MaxValue.toLong * (Int.MaxValue.toLong + 1L)
+    )
+  }
+
+  test("ruling 10: requestPathFitErrors checks storage + LLM timeouts against the workflow bound") {
+    val c   = loaded(runtimeRequired)
+    val key = "scholarchain-rag.runtime.llm.request-timeout-ms"
+    assertEquals(RuntimeConfigValidation.requestPathFitErrors(c, 30000L, key), Vector.empty)
+    // 10000 + 35000 = 45000: exactly the bound is accepted.
+    assertEquals(RuntimeConfigValidation.requestPathFitErrors(c, 35000L, key), Vector.empty)
+    Seq(35001L, 60000L, 0L, -1L).foreach { llm =>
+      val errs = RuntimeConfigValidation.requestPathFitErrors(c, llm, key)
+      assertEquals(errs.map(_.path), Vector(key), llm)
+      Seq("storage.aws.api-call-timeout-ms (10000)", "(45000)", s"($llm)").foreach(f =>
+        assert(errs.head.message.contains(f), errs.head.message)
+      )
+    }
+    // loadRuntime itself never runs it: core has no LLM timeout.
+    assert(ConfigLoader.loadRuntime(runtimeRequired).isRight)
+  }
+
+  test("ruling 10b: services.query.max-records defaults to 100, in [1, 1000]") {
+    assertEquals(loaded(runtimeRequired).services.query.maxRecords, 100)
+    Seq(1, 1000).foreach { n =>
+      assertEquals(
+        loaded(withFile(s"services.query.max-records = $n")).services.query.maxRecords,
+        n
+      )
+    }
+    Seq("0", "1001", "-1").foreach { v =>
+      assertOnly(
+        withFile(s"services.query.max-records = $v"),
+        "services.query.max-records",
+        "[1, 1000]"
+      )
+    }
+    assertOnly(
+      withFile("services.query.max-records = 1.5"),
+      "services.query.max-records",
+      "whole number"
+    )
+    assertEquals(ServicesConfig.MaxRecordsLimit, 1000)
+  }
+
+  test(
+    "ruling 10c: services.http.read-timeout-ms defaults to 10000, at most the request deadline"
+  ) {
+    assertEquals(loaded(runtimeRequired).services.http.readTimeoutMs, 10000L)
+    assertEquals(
+      loaded(withFile("services.http.read-timeout-ms = 15000")).services.http.readTimeoutMs,
+      15000L
+    )
+    Seq("0", "15001").foreach { v =>
+      assertOnly(
+        withFile(s"services.http.read-timeout-ms = $v"),
+        "services.http.read-timeout-ms",
+        "[1, operations.synchronous-deadline-ms (15000)]"
+      )
+    }
+    // The bound follows the configured deadline.
+    val longer = withFile("services.http.read-timeout-ms = 20000") +
+      ("SCHOLARCHAIN_SYNC_DEADLINE_MS" -> "20000")
+    assertEquals(loaded(longer).services.http.readTimeoutMs, 20000L)
+    assertOnly(
+      withFile("services.http.read-timeout-ms = 1e4"),
+      "services.http.read-timeout-ms",
+      "whole number"
     )
   }
 

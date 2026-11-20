@@ -311,14 +311,14 @@ class ReviewQueueSuite extends munit.FunSuite:
       assertEquals(prov("labelingFile").str, "review-queue-v4.labeling.tsv")
       assertEquals(prov("splitRuleVersion").str, SplitRule.Version)
       assertEquals(prov("rows").num.toInt, rows.size)
-      assertEquals(prov("policyVersion").str, "er-v3")
-      assertEquals(prov("scoringPolicyVersion").str, "er-v3")
+      assertEquals(prov("policyVersion").str, "er-v4")
+      assertEquals(prov("scoringPolicyVersion").str, "er-v4")
       assertEquals(prov("supersedes").str, "er-review-queue-v3")
       assertEquals(
         prov("lineage").arr.map(_.str).toVector,
         Vector("er-review-queue-v1", "er-review-queue-v2", "er-review-queue-v3")
       )
-      assertEquals(prov("featureSets")("supplementary").str, "sfx-v3")
+      assertEquals(prov("featureSets")("supplementary").str, "sfx-v4")
 
       // Every empty stratum is listed with its reason; the backfill is recorded.
       val listed  = prov("strata").arr.toVector

@@ -1,0 +1,6 @@
+Phase 11 check-07 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 13 (storage-engineer). Output: check-07-output.txt.
+Covers: WO 13 (storage main and tests), on top of WO 01, 07, 09, 10, 11 and 12.
+Result: PASSED. "[success] Total time: 346 s (0:05:46.0), completed Nov 20, 2026, 2:03:03 AM" (limit 480 s). Format, ledger, JDK guard, Test/compile and every test passed.
+Totals: storage 188 (187 passed, 1 skipped, gated probe); core 591; rag 124; 301; services 63; 57; hadoop 127; contracts 4; adversarial 153.
+Sum: 1,608 tests, 1,607 passed, 0 failed, 1 skipped.
+Marker: .claude/.last-test-run reads "2026-11-20T08:03:03.061174Z sbt check: tests passed". `find modules tests build.sbt project prompts -newer .claude/.last-test-run` lists nothing (control rule 11). WO 12 and WO 13 are accepted.

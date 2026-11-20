@@ -118,15 +118,18 @@ class LocalRuntimeSuite extends munit.FunSuite:
     memberships(membership(R1), membership(R2))
   )
 
-  private def dynamoManifest(rm: RunManifest) = manifest(dynamoTables.map(entry(_)), rm)
+  /** The run's expected counts, as Spark writes them into both manifests (load-manifest-v3.1). */
+  private val runCounts = StoreCounts(
+    graphTables.map(_.rows.size.toLong).sum,
+    dynamoTables.map(_.lines.size.toLong).sum,
+    0L
+  )
+
+  private def dynamoManifest(rm: RunManifest) =
+    manifest(dynamoTables.map(entry(_)), rm, LoadTarget.DynamoDb, Some(runCounts))
 
   private def neptuneManifest(rm: RunManifest) =
-    val m = manifest(graphTables.map(_.entry), rm)
-    m.copy(
-      target = LoadTarget.Neptune,
-      manifestId =
-        LoadManifestId.derive(LoadTarget.Neptune, m.provenance.runId, m.runManifestHash, Policy)
-    )
+    manifest(graphTables.map(_.entry), rm, LoadTarget.Neptune, Some(runCounts))
   private val Run = RunId.derive(runManifest)
 
   private def write(root: Path, rel: String, text: String): Unit =
@@ -164,7 +167,7 @@ class LocalRuntimeSuite extends munit.FunSuite:
     endpoint = "graph.cluster.local",
     port = 8182,
     queryTimeoutMillis = 5000,
-    region = "us-east-1",
+    region = "us-east-2",
     loaderRoleArn = "arn:aws:iam::123456789012:role/sc-neptune-load",
     failOnError = true,
     parallelism = LoadParallelism.Medium,
@@ -179,7 +182,7 @@ class LocalRuntimeSuite extends munit.FunSuite:
 
   private val settings = LocalRuntimeSettings(
     StorageSettings(
-      AwsClientSettings("us-east-1", None, 1000, 1000, 1000, 1000),
+      AwsClientSettings("us-east-2", None, 1000, 1000, 1000, 1000),
       s3,
       dynamo(),
       retry

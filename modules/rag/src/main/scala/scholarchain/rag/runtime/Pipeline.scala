@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets
 import scala.collection.mutable.LinkedHashMap
 import scholarchain.core.*
 import scholarchain.rag.context.ContextCandidate
-import scholarchain.storage.{Clock, DistanceMetric, TokenEstimator}
+import scholarchain.storage.{Clock, DistanceMetric, StorageError, TokenEstimator}
 
 // ---------------------------------------------------------------------------------------------
 // The composition entry point: the ten stages in order, returning the answer, the bundle, and
@@ -27,6 +27,28 @@ final case class WorkflowResult(
     auditRef: Option[String],
     auditErrors: Vector[String]
 )
+
+// Why a question produced no workflow result (see `CollaborationWorkflow.run`).
+enum WorkflowFailure:
+  // A store does not serve one agreed COMPLETE run, or stopped serving it during the question
+  // (`StorageError.failClosedCode` is defined): the services answer HTTP 503 with that code.
+  case NotServed(error: StorageError)
+
+  // Any other failure to start the run (a store error that is not a serving state).
+  case Failed(error: StorageError)
+
+  // The fail-closed code of a serving failure; `None` for any other failure.
+  def failClosedCode: Option[String] = this match
+    case NotServed(e) => e.failClosedCode.orElse(Some(StorageError.RunMismatchCode))
+    case Failed(_)    => None
+
+  def message: String = this match
+    case NotServed(e) => s"${failClosedCode.getOrElse("")}: ${e.message}"
+    case Failed(e)    => e.message
+
+object WorkflowFailure:
+  def of(e: StorageError): WorkflowFailure =
+    if e.failClosedCode.isDefined then NotServed(e) else Failed(e)
 
 // What one run recorded for the audit (updated stage by stage).
 final case class Trace(
@@ -93,15 +115,35 @@ final class CollaborationWorkflow(
   def queryIdOf(sessionId: String, question: String): String =
     "q:" + StableHash.idHash("scholarchain/runtime-query/v1", sessionId, question)
 
+  // The run of one question, or why there is none. Fail-closed serving errors (Phase 11 rulings 3
+  // and 4) are typed: `WorkflowFailure.NotServed` carries the storage error whose
+  // `failClosedCode` (`NO_ACTIVE_RUN`, `RUN_NOT_COMPLETE`, `RUN_MISMATCH`) the services return with
+  // HTTP 503. Such a failure is returned whether it is found before the stages (no agreed COMPLETE
+  // run) or by a stage or the final re-check (a store stopped serving the run, or a pointer moved,
+  // while the question ran); the stages' partial results are never returned as an answer. The
+  // audit record of a run that started is still written.
+  def run(
+      question: String,
+      sessionId: String,
+      createdAt: String,
+      adapter: Option[Adapter] = None
+  ): Either[WorkflowFailure, WorkflowResult] =
+    reads.servingRun.left.map(WorkflowFailure.of).flatMap { runId =>
+      val r = Execution(question, sessionId, createdAt, adapter, runId).result
+      r.abstention match
+        case Some(AbstainReason.RunNotServed(e)) => Left(WorkflowFailure.NotServed(e))
+        case _                                   => Right(r)
+    }
+
+  // [[run]] with the failure as text (the Phase 10 signature). A fail-closed failure's text starts
+  // with its code.
   def answer(
       question: String,
       sessionId: String,
       createdAt: String,
       adapter: Option[Adapter] = None
   ): Either[String, WorkflowResult] =
-    reads.graphRunId.left.map(_.message).map { runId =>
-      Execution(question, sessionId, createdAt, adapter, runId).result
-    }
+    run(question, sessionId, createdAt, adapter).left.map(_.message)
 
   // Filters the run cannot apply abstain; they are never ignored silently.
   def filterAbstention(d: PlanDraft): Option[AbstainReason] =
@@ -158,7 +200,7 @@ final class CollaborationWorkflow(
       val version = prompts.planner.version
       val p       = PlanRules.corePlan(d, ids, queryId, runId, reads.snapshot, version, cfg)
       val errs    = PlanRules.planErrors(p, cfg)
-      val bad     = AbstainReason.MalformedModelOutput(errs.take(3).mkString("; "))
+      val bad = AbstainReason.MalformedModelOutput(ModelStage.Planner, errs.take(3).mkString("; "))
       if errs.isEmpty then t = t.copy(plan = Some(p))
       Either.cond(errs.isEmpty, p, bad)
 
@@ -166,7 +208,7 @@ final class CollaborationWorkflow(
       val resolver = ResearcherResolver(reads, cfg.resolver)
       val add      = addResolution(resolver, d.window.window)
       val all      = timed("resolver")(d.names.foldLeft(noResolutions)(add))
-      all.left.map(e => AbstainReason.RetrievalFailed(e.message)).flatMap(accepted)
+      all.left.map(AbstainReason.ofStorage).flatMap(accepted)
 
     private def accepted(rs: Vector[Resolution]): Step[Vector[Candidate]] =
       val bound  = ResolverDisclosures.bound(cfg.resolver)
@@ -181,7 +223,7 @@ final class CollaborationWorkflow(
 
     private def graph(d: PlanDraft, subjects: Vector[Candidate]): Step[Vector[StageOutput]] =
       val outs = timed("graph")(GraphStages(reads, cfg, facts).run(d, subjects))
-      outs.left.map(e => AbstainReason.RetrievalFailed(e.message)).flatMap(found(d, subjects, _))
+      outs.left.map(AbstainReason.ofStorage).flatMap(found(d, subjects, _))
 
     private def found(d: PlanDraft, subjects: Vector[Candidate], os: Vector[StageOutput]) =
       val used    = subjects.map(_.matchedBy.takeWhile(_ != ':')) ++ os.flatMap(_.templates)
@@ -194,11 +236,24 @@ final class CollaborationWorkflow(
     private def semantic(d: PlanDraft, subjects: Vector[Candidate]): Step[SemanticOutput] =
       val ids   = subjects.map(_.researcherId)
       val stage = SemanticStage(reads, vectors, indexName, metric, topK, transform)
-      val out   = timed("semantic")(stage.run(question, d, ids))
+      val out   = timed("semantic")(stage.run(question, d, ids, runId))
       t = t.copy(droppedHits = out.dropped, missing = t.missing ++ out.missing)
       val ok   = needsGraph(d, subjects) || out.items.nonEmpty
       val none = ("no semantic context was retrieved" +: t.missing).mkString("; ")
-      Either.cond(ok, out, AbstainReason.MissingEvidence(none))
+      out.failClosed match
+        case Some(e) => Left(AbstainReason.RunNotServed(e))
+        case None    => Either.cond(ok, out, AbstainReason.MissingEvidence(none))
+
+    // Before any model sees the evidence, and again before the answer is returned, the stores
+    // must still serve the run the question started on (Phase 11 rulings 3 and 4): a pointer that
+    // moved, or a load that began, fails the question closed instead of mixing runs.
+    private def stillServed: Step[Unit] =
+      reads.servingRun match
+        case Left(e)                => Left(AbstainReason.ofStorage(e))
+        case Right(r) if r == runId => Right(())
+        case Right(r)               =>
+          val moved = s"the question started on run $runId, the stores now serve run $r"
+          Left(AbstainReason.RunNotServed(StorageError.RunMismatch(moved)))
 
     private def bundled(
         subjects: Vector[Candidate],
@@ -211,8 +266,10 @@ final class CollaborationWorkflow(
       val snap  = reads.snapshot
       val v     = cfg.workflowVersion
       val built = timed("evidence")(evidence.build(queryId, snap, runId, v, all, sem.items))
+      // Graph facts dropped by the bounds become a deterministic missing-evidence entry (B04b-3):
+      // the synthesizer sees it, a MISSING_EVIDENCE claim may cite it, and the answer states it.
       built.left.map(e => AbstainReason.RetrievalFailed(s"evidence bundle: $e")).map { b =>
-        t = t.copy(built = Some(b))
+        t = t.copy(built = Some(b), missing = t.missing ++ b.droppedGraphNote)
         b
       }
 
@@ -251,9 +308,11 @@ final class CollaborationWorkflow(
         _        <- corePlan(d, subjects.map(_.researcherId))
         outs     <- graph(d, subjects)
         sem      <- semantic(d, subjects)
+        _        <- stillServed
         b        <- bundled(subjects, outs, sem)
         out      <- synthesized(d, subjects, b)
         v        <- verifiedOf(out, b)
+        _        <- stillServed
       yield compose(d, v, b, subjects)
 
     private def abstained(r: AbstainReason): AnswerResponse =

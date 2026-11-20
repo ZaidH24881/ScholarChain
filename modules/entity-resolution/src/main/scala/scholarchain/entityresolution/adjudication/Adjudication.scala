@@ -288,7 +288,8 @@ object Adjudication:
       i: Int,
       req: AdjudicationRequest,
       key: AdjudicationCacheKey,
-      a: Adjudicator
+      a: Adjudicator,
+      onCached: AdjudicationCache => Unit
   ): State =
     AdjudicationPrompt.render(req) match
       case Left(_)       => st.mark(i, d, Reasons.NoRequest)
@@ -298,7 +299,12 @@ object Adjudication:
             // Only a schema-valid reply is cached, so an invalid one is asked again next run.
             val next  = st.put(i, applyReply(d, req, raw, a.modelId))
             val valid = AdjudicationSchema.parse(raw, req).isRight
-            next.copy(cache = if valid then next.cache.put(key, raw) else next.cache)
+            if valid then
+              val cache = next.cache.put(key, raw)
+              // Persist the paid reply before the next call (B02b-7).
+              onCached(cache)
+              next.copy(cache = cache)
+            else next
           case other => st.mark(i, d, reasonOf(other)).count(other)
 
   private def lookup(
@@ -307,14 +313,15 @@ object Adjudication:
       i: Int,
       req: AdjudicationRequest,
       a: Adjudicator,
-      cfg: EntityResolutionConfig
+      cfg: EntityResolutionConfig,
+      onCached: AdjudicationCache => Unit
   ): State =
     val key = cacheKey(req, a.modelId, cfg)
     st.cache.get(key) match
       case Some(raw) =>
         val hit = st.mark(i, applyReply(d, req, raw, a.modelId), Reasons.CacheHit)
         hit.copy(hits = hit.hits + 1)
-      case None => sendOne(st, d, i, req, key, a)
+      case None => sendOne(st, d, i, req, key, a, onCached)
 
   private def step(
       st: State,
@@ -322,12 +329,13 @@ object Adjudication:
       i: Int,
       requestFor: PolicyDecision => Option[AdjudicationRequest],
       limited: Option[Adjudicator],
-      cfg: EntityResolutionConfig
+      cfg: EntityResolutionConfig,
+      onCached: AdjudicationCache => Unit
   ): State =
     (limited, requestFor(d)) match
       case (None, _)            => st.mark(i, d, Reasons.Disabled)
       case (_, None)            => st.mark(i, d, Reasons.NoRequest)
-      case (Some(a), Some(req)) => lookup(st, d, i, req, a, cfg)
+      case (Some(a), Some(req)) => lookup(st, d, i, req, a, cfg, onCached)
 
   private def summary(
       cfg: EntityResolutionConfig,
@@ -361,13 +369,18 @@ object Adjudication:
   /**
    * Adjudicate the eligible decisions. `requestFor` builds the evidence request of a decision
    * (`None` leaves it unresolved). `adjudicator` must use the configured model ID.
+   *
+   * `onCached` receives the whole cache each time a model reply is added to it, before the next
+   * call, so a caller can persist paid replies as the run goes (B02b-7). An exception it throws
+   * stops the run and propagates; no further call is made.
    */
   def run(
       decisions: Vector[PolicyDecision],
       requestFor: PolicyDecision => Option[AdjudicationRequest],
       adjudicator: Option[Adjudicator],
       cache: AdjudicationCache,
-      cfg: EntityResolutionConfig
+      cfg: EntityResolutionConfig,
+      onCached: AdjudicationCache => Unit = _ => ()
   ): Either[String, AdjudicationRun] =
     val active = adjudicator.filter(_ => cfg.llmMaxCalls > 0)
     for
@@ -379,7 +392,7 @@ object Adjudication:
       val order   = ordered(decisions)
       val start   = State(Map.empty, cache, 0, 0, 0, 0, 0, 0)
       val end     = order.foldLeft(start) { case (st, (d, i)) =>
-        step(st, d, i, requestFor, limited, cfg)
+        step(st, d, i, requestFor, limited, cfg, onCached)
       }
       AdjudicationRun(
         decisions.zipWithIndex.map((d, i) => end.out.getOrElse(i, d)),

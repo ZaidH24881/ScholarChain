@@ -347,6 +347,34 @@ class ApiExamplesSuite extends munit.FunSuite:
     assertEquals(Cursor.encode(offset, hash), next)
   }
 
+  // R5-8: the embedded core records go through core's own decoders (`Json.decode` with the core
+  // codecs, which reject unknown keys, missing fields, unknown enum strings, and unsupported
+  // schema versions) and re-encode to the same JSON value. The evidence route's
+  // `supporting.provenance` is the rag supporting-fact shape (no `contentHash`), not core
+  // `Provenance`; it is matched as a whole by the match test only.
+  private def roundTrip[A: upickle.default.ReadWriter](file: String, path: String): A =
+    val v       = valueAt(readJson(file), path)
+    val decoded = scholarchain.core.Json
+      .decode[A](ujson.write(v))
+      .fold(e => fail(s"$file $path does not decode with core's decoder: $e"), identity)
+    assertEquals(ujson.read(scholarchain.core.Json.encode(decoded)), v, s"$file $path")
+    decoded
+
+  test("decode: embedded answer, plan, and provenance examples through core's decoders") {
+    Vector("query-response-sync.json", "job-result-response.json").foreach { f =>
+      val a = roundTrip[scholarchain.core.AnswerResponse](f, "answer")
+      assertEquals(a.queryId, readJson(f)("queryId").str, f)
+    }
+    val plan = roundTrip[scholarchain.core.QueryPlan]("explain-response.json", "plan")
+    assertEquals(plan.queryId, readJson("explain-response.json")("queryId").str)
+    val p = roundTrip[scholarchain.core.Provenance]("evidence-response.json", "provenance")
+    assertEquals(p.sourceRecordId, readJson("evidence-response.json")("sourceUri").str)
+    // the decoders are strict: an added field or a wrong schema version is refused
+    val extra = ujson.read(ujson.write(valueAt(readJson("explain-response.json"), "plan")))
+    extra("reasoning") = "x"
+    assert(scholarchain.core.Json.decode[scholarchain.core.QueryPlan](ujson.write(extra)).isLeft)
+  }
+
   // Inventory: the directory holds exactly the mapped files; the index agrees with the mapping and
   // the route table; every route has an example; no example holds a secret or a configured value.
   test("inventory: exactly the mapped example files, every route covered, no secret or config") {

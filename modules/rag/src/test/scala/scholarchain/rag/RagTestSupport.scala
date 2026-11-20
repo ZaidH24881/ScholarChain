@@ -344,8 +344,12 @@ object RunFixture:
       )
       (s"$sub/part-00000-c000.json" -> body, entry)
     }
-    val m = LoadManifest(
-      RecordKind.LoadManifest.current,
+    // load-manifest-v3.1 (Phase 11, ruling 3): the producing run and the run's expected rows per
+    // serving store. This run root holds only the vector store's manifest, so the graph and
+    // DynamoDB expect no rows.
+    val vectors = parts.map(_._2.rowCount).sum
+    val m       = LoadManifest(
+      LoadManifest.V3_1,
       LoadManifestId.derive(LoadTarget.S3Vectors, runId, rmHash, Policy),
       LoadTarget.S3Vectors,
       rmHash,
@@ -359,8 +363,10 @@ object RunFixture:
         runId,
         Some(Policy),
         None,
-        RecordKind.LoadManifest.current
-      )
+        LoadManifest.V3_1
+      ),
+      Some(runId),
+      Some(StoreCounts(0L, 0L, vectors))
     )
     (parts.map(_._1).toMap, m)
 

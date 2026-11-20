@@ -257,13 +257,29 @@ object Fixtures:
       s3Vectors = None
     )
 
-  def manifest(entries: Vector[LoadManifestEntry], rm: RunManifest = runManifest): LoadManifest =
+  /** The expected counts of a run whose only serving store is `target`, with `rows` rows there. */
+  def countsOnly(target: LoadTarget, rows: Long): StoreCounts = target match
+    case LoadTarget.Neptune   => StoreCounts(rows, 0L, 0L)
+    case LoadTarget.DynamoDb  => StoreCounts(0L, rows, 0L)
+    case LoadTarget.S3Vectors => StoreCounts(0L, 0L, rows)
+    case LoadTarget.S3        => StoreCounts(0L, 0L, 0L)
+
+  /**
+   * A `load-manifest-v3.1` manifest of `target` (Phase 11): `runId` and `expectedCounts` set. With
+   * no `counts`, the run's only serving store is `target`, which expects the entries' rows.
+   */
+  def manifest(
+      entries: Vector[LoadManifestEntry],
+      rm: RunManifest = runManifest,
+      target: LoadTarget = LoadTarget.DynamoDb,
+      counts: Option[StoreCounts] = None
+  ): LoadManifest =
     val runId = RunId.derive(rm)
     val hash  = RunManifestHash.compute(rm)
-    LoadManifest(
-      RecordKind.LoadManifest.current,
-      LoadManifestId.derive(LoadTarget.DynamoDb, runId, hash, Policy),
-      LoadTarget.DynamoDb,
+    new LoadManifest(
+      LoadManifest.V3_1,
+      LoadManifestId.derive(target, runId, hash, Policy),
+      target,
       hash,
       "abc123",
       Vector(NamedYearWindow(WindowNm, Window)),
@@ -275,8 +291,29 @@ object Fixtures:
         runId,
         Some(Policy),
         None,
-        RecordKind.LoadManifest.current
-      )
+        LoadManifest.V3_1
+      ),
+      Some(runId),
+      Some(counts.getOrElse(countsOnly(target, entries.map(_.rowCount).sum)))
+    )
+
+  /** Record a load state directly, as only a test may (production code records it by loading). */
+  def putState(store: KeyValueStore, p: ActiveRunPointers, s: LoadState): Unit =
+    store
+      .put(physical("artifact-registry"), p.states.toItem(s), None)
+      .fold(e => throw IllegalStateException(e.message), identity)
+
+  def completeState(target: RunTarget, runId: String, manifestId: String = "lm:test"): LoadState =
+    LoadState(
+      target,
+      runId,
+      manifestId,
+      LoadRunStatus.Complete,
+      0L,
+      0L,
+      1L,
+      "2026-11-18T00:00:00Z",
+      None
     )
 
   /** A fake store with the runtime tables and the tables of `ts`. */

@@ -898,7 +898,7 @@ class ExportContractSuite extends munit.FunSuite:
         withEntry(
           DynamoManifestRec,
           _.copy(dynamoDb =
-            Some(DynamoDbLoadSpec("arn:aws:dynamodb:us-east-1:0:table/x", "researcherId", None))
+            Some(DynamoDbLoadSpec("arn:aws:dynamodb:us-east-2:0:table/x", "researcherId", None))
           )
         )
       ),

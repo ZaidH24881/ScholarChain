@@ -109,6 +109,12 @@ final class AnalyticsReads(
 ):
   import AnalyticsCodecs as C
 
+  private[storage] def pointers: ActiveRunPointers = reader.pointers
+
+  /** The same reads pinned to one served run, for composed reads ([[CollaborationReads]]). */
+  private[storage] def pinnedTo(scope: RunScope): AnalyticsReads =
+    AnalyticsReads(reader.pinnedTo(scope), settings, indexNames)
+
   private def ranked[A <: Product](
       codec: AnalyticsCodec[A],
       ix: RankIndex,
@@ -311,6 +317,11 @@ final case class NeighbourCommunity(
 /**
  * Reads that join the graph and the analytics tables, each bounded by configuration. Deterministic
  * facts only: every value is copied from a graph row or an exported record.
+ *
+ * '''One run per call''' (Phase 11, human ruling 3, B03-2). Every composed read runs inside
+ * [[withAgreedRun]]: the graph and DynamoDB must serve the same COMPLETE run, every read of the
+ * call is pinned to it, and the call fails closed (`RunMismatch`) if a pointer or load state moved
+ * while it ran. An answer can therefore never join graph rows of one run with records of another.
  */
 final class CollaborationReads(
     graph: GraphReader,
@@ -340,20 +351,75 @@ final class CollaborationReads(
    */
   def neighbourhood(request: NeighbourhoodRequest): Either[StorageError, Option[Neighbourhood]] =
     Neighbourhoods.validate(request, neighbourhoodLimits).flatMap { r =>
-      Neighbourhoods.walk(
-        r,
-        id => graph.researcher(id).map(_.nonEmpty),
-        from =>
-          for
-            got <- graph.neighbourhoodHop(from, r.window, r.edgeTypes, r.fanout)
-            (links, works) = got
-            records <-
-              if links.isEmpty then Right(Map.empty[String, CoauthorEdge])
-              else analytics.coauthorEdges(links.map(_.coauthorEdgeId))
-            ev <- Neighbourhoods.evidenced(from, links, records)
-          yield NeighbourhoodHop(ev, works)
-      )
+      withAgreedRun { (graph, analytics, _) =>
+        Neighbourhoods.walk(
+          r,
+          id => graph.researcher(id).map(_.nonEmpty),
+          from =>
+            for
+              got <- graph.neighbourhoodHop(from, r.window, r.edgeTypes, r.fanout)
+              (links, works) = got
+              records <-
+                if links.isEmpty then Right(Map.empty[String, CoauthorEdge])
+                else analytics.coauthorEdges(links.map(_.coauthorEdgeId))
+              ev <- Neighbourhoods.evidenced(from, links, records)
+            yield NeighbourhoodHop(ev, works)
+        )
+      }
     }
+
+  /**
+   * Runs `f` with the graph and the analytics reads pinned to the one run both stores serve (Phase
+   * 11, human ruling 3, B03-2), and returns its result only when both stores still serve that run,
+   * at the same pointer and load-state revisions, afterwards. Fails closed: `NoActiveRun` or
+   * `RunNotComplete` when a store serves no COMPLETE run, and `RunMismatch` when the graph and
+   * DynamoDB serve different runs or a pointer or load state changed during the call. The runs are
+   * resolved twice per call (four small `GetItem`s each time), not once per read. `f` also receives
+   * the agreed run ID.
+   */
+  def withAgreedRun[A](
+      f: (GraphReader, AnalyticsReads, String) => Either[StorageError, A]
+  ): Either[StorageError, A] =
+    def both: Either[StorageError, (ServedRun, ServedRun)] =
+      for
+        g <- graph.pointers.served(RunTarget.Neptune)
+        d <- analytics.pointers.served(RunTarget.DynamoDb)
+        _ <- Either.cond(
+          g.runId == d.runId,
+          (),
+          StorageError.RunMismatch(s"neptune serves run ${g.runId}, dynamodb serves run ${d.runId}")
+        )
+      yield (g, d)
+    for
+      before <- both
+      (g, d) = before
+      out <- f(
+        graph.pinnedTo(graph.pointers.scopeOf(g)),
+        analytics.pinnedTo(analytics.pointers.scopeOf(d)),
+        g.runId
+      )
+      after <- both
+      _     <- Either.cond(
+        after == before,
+        (),
+        StorageError.RunMismatch(s"the served runs changed during the read: $before, then $after")
+      )
+    yield out
+
+  /** [[withAgreedRun]] for a composed read of the analytics tables only. */
+  private def withAnalyticsRun[A](
+      f: AnalyticsReads => Either[StorageError, A]
+  ): Either[StorageError, A] =
+    for
+      before <- analytics.pointers.served(RunTarget.DynamoDb)
+      out    <- f(analytics.pinnedTo(analytics.pointers.scopeOf(before)))
+      after  <- analytics.pointers.served(RunTarget.DynamoDb)
+      _      <- Either.cond(
+        after == before,
+        (),
+        StorageError.RunMismatch(s"the served run changed during the read: $before, then $after")
+      )
+    yield out
 
   /**
    * At most `limit` simple paths of at most `depth` hops, shortest first, each hop with its
@@ -377,6 +443,21 @@ final class CollaborationReads(
           s"depth $depth x limit $n exceeds retrieval.max-lookups-per-call ${settings.maxLookupsPerCall}"
         )
       )
+      out <- withAgreedRun((graph, analytics, _) =>
+        evidencedPaths(graph, analytics, a, b, w, depth, n)
+      )
+    yield out
+
+  private def evidencedPaths(
+      graph: GraphReader,
+      analytics: AnalyticsReads,
+      a: String,
+      b: String,
+      w: YearWindow,
+      depth: Int,
+      n: Int
+  ): Either[StorageError, Vector[EvidencedPath]] =
+    for
       paths <- graph.shortestPaths(a, b, w, depth, n)
       edges <-
         if paths.isEmpty then Right(Map.empty[String, CoauthorEdge])
@@ -418,19 +499,26 @@ final class CollaborationReads(
       limit: Int
   ): Either[StorageError, Vector[EvidencedLink]] =
     for
-      n     <- Bounds.check("limit", limit, math.min(graphLimit, settings.maxLookupsPerCall))
-      links <- graph.coauthors(researcherId, w, n)
-      edges <-
-        if links.isEmpty then Right(Map.empty[String, CoauthorEdge])
-        else analytics.coauthorEdges(links.map(_.coauthorEdgeId))
-      out <- links.foldLeft[Either[StorageError, Vector[EvidencedLink]]](Right(Vector.empty)) {
-        (acc, l) =>
-          acc.flatMap(v =>
-            edges
-              .get(l.coauthorEdgeId)
-              .toRight(StorageError.Invalid(s"edge ${l.graphEdgeId} has no coauthor-edge record"))
-              .map(e => v :+ EvidencedLink(l, e))
-          )
+      n   <- Bounds.check("limit", limit, math.min(graphLimit, settings.maxLookupsPerCall))
+      out <- withAgreedRun { (graph, analytics, _) =>
+        for
+          links <- graph.coauthors(researcherId, w, n)
+          edges <-
+            if links.isEmpty then Right(Map.empty[String, CoauthorEdge])
+            else analytics.coauthorEdges(links.map(_.coauthorEdgeId))
+          out <- links.foldLeft[Either[StorageError, Vector[EvidencedLink]]](
+            Right(Vector.empty)
+          ) { (acc, l) =>
+            acc.flatMap(v =>
+              edges
+                .get(l.coauthorEdgeId)
+                .toRight(
+                  StorageError.Invalid(s"edge ${l.graphEdgeId} has no coauthor-edge record")
+                )
+                .map(e => v :+ EvidencedLink(l, e))
+            )
+          }
+        yield out
       }
     yield out
 
@@ -444,7 +532,18 @@ final class CollaborationReads(
       limit: Int
   ): Either[StorageError, CrossCommunityView] =
     for
-      n     <- Bounds.check("limit", limit, math.min(graphLimit, settings.maxLookupsPerCall - 1))
+      n   <- Bounds.check("limit", limit, math.min(graphLimit, settings.maxLookupsPerCall - 1))
+      out <- withAgreedRun((graph, analytics, _) => cross(graph, analytics, researcherId, w, n))
+    yield out
+
+  private def cross(
+      graph: GraphReader,
+      analytics: AnalyticsReads,
+      researcherId: String,
+      w: YearWindow,
+      n: Int
+  ): Either[StorageError, CrossCommunityView] =
+    for
       own   <- analytics.membership(researcherId, w)
       links <- graph.coauthors(researcherId, w, n)
       cross <- links.foldLeft[Either[StorageError, Vector[CrossCommunityLink]]](
@@ -476,24 +575,35 @@ final class CollaborationReads(
         limit,
         math.min(graphLimit, (settings.maxLookupsPerCall - 1) / 2)
       )
-      view <- crossCommunityLinks(researcherId, w, n)
-      groups = view.links
-        .groupBy(_.coauthorMembership.communityId)
-        .toVector
-        .sortBy((id, ls) => (-ls.size, id))
-      out <- groups.foldLeft[Either[StorageError, Vector[NeighbourCommunity]]](
-        Right(Vector.empty)
-      ) { case (acc, (id, ls)) =>
-        acc.flatMap(v => analytics.community(id, w).map(r => v :+ NeighbourCommunity(id, ls, r)))
+      out <- withAgreedRun { (graph, analytics, _) =>
+        for
+          view <- cross(graph, analytics, researcherId, w, n)
+          groups = view.links
+            .groupBy(_.coauthorMembership.communityId)
+            .toVector
+            .sortBy((id, ls) => (-ls.size, id))
+          out <- groups.foldLeft[Either[StorageError, Vector[NeighbourCommunity]]](
+            Right(Vector.empty)
+          ) { case (acc, (id, ls)) =>
+            acc.flatMap(v =>
+              analytics.community(id, w).map(r => v :+ NeighbourCommunity(id, ls, r))
+            )
+          }
+        yield (view, out)
       }
-    yield (view, out)
+    yield out
 
-  /** The component of a researcher in a window and its size (metrics row, then component row). */
+  /**
+   * The component of a researcher in a window and its size (metrics row, then component row), both
+   * read in one served `dynamodb` run.
+   */
   def componentOf(
       researcherId: String,
       w: YearWindow
   ): Either[StorageError, Option[(ResearcherMetrics, Option[ComponentRecord])]] =
-    analytics.metrics(researcherId, w).flatMap {
-      case None    => Right(None)
-      case Some(m) => analytics.component(m.componentId, w).map(c => Some((m, c)))
+    withAnalyticsRun { analytics =>
+      analytics.metrics(researcherId, w).flatMap {
+        case None    => Right(None)
+        case Some(m) => analytics.component(m.componentId, w).map(c => Some((m, c)))
+      }
     }

@@ -27,6 +27,11 @@ import scholarchain.storage.{
 // by the graph port's guard). Pages are cut from the storage order with an opaque cursor that
 // names the offset and a hash of the request and the active graph run, so a cursor of another
 // request or of an earlier run is refused.
+//
+// Phase 11 rulings 3 and 4: the routes serve only the agreed COMPLETE run. The neighbourhood
+// resolves the run through `RuntimeReads.servingRun`, and every storage read is scoped to a
+// COMPLETE run; a fail-closed storage error (`NO_ACTIVE_RUN`, `RUN_NOT_COMPLETE`,
+// `RUN_MISMATCH`) becomes 503 with that code (`DownstreamError.of`), never partial data.
 // ---------------------------------------------------------------------------------------------
 
 final case class NeighborQuery(
@@ -221,7 +226,7 @@ final class GraphService(
     val call = (q: NeighborQuery) =>
       guard.call { () =>
         for
-          run <- read(reads.graphRunId)
+          run <- read(reads.servingRun)
           out <- neighbourhood(q)
         yield out.map(_.map(n => (run, n.items.map(itemJson), n.truncated)))
       }

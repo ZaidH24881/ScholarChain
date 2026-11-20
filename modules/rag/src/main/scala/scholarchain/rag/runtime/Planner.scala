@@ -47,12 +47,17 @@ object PlanRules:
 
   private def clamp(v: Int, hi: Int): Int = math.max(1, math.min(v, hi))
 
-  private def window(cfg: RuntimeConfig, n: String): Checked[NamedWindow] =
-    cfg.window(n).toRight(s"window '$n' is not a configured window")
+  // Rule errors are fixed text (B04b-7): they reach the retry note, the audit, and the abstention,
+  // so they name the slot that failed and never a value the model chose.
+  private def window(cfg: RuntimeConfig, n: String, slot: String): Checked[NamedWindow] =
+    cfg.window(n).toRight(s"$slot is not a configured window")
 
-  // The bound the model may lower but never raise, per operation.
-  private def limitBound(op: QueryOperation, r: RetrievalSettings): Int =
+  // The bound the model may lower but never raise, per operation and name count: the bound of the
+  // read the limit is actually passed to (B04b-4). A named COMMUNITY_ANALYSIS or BRIDGE_ANALYSIS
+  // passes it as the neighbour-community count, so its bound is `neighbour-limit`.
+  def limitBound(op: QueryOperation, names: Int, r: RetrievalSettings): Int =
     if op == ShortestPath then r.pathLimit
+    else if op == CommunityAnalysis || (op == BridgeAnalysis && names > 0) then r.neighbourLimit
     else if Set(RankResearchers, BridgeAnalysis, TeamSizeAnalysis).contains(op) then r.rankLimit
     else r.coauthorLimit
 
@@ -70,19 +75,24 @@ object PlanRules:
   private def compareOf(js: ujson.Value, cfg: RuntimeConfig): Checked[Option[NamedWindow]] =
     optStr(js, "compareWindowName") match
       case None    => Right(None)
-      case Some(n) => window(cfg, n).map(Some(_))
+      case Some(n) => window(cfg, n, "compareWindowName").map(Some(_))
 
   private def metricOf(js: ujson.Value): Checked[Option[CollaborationMetric]] =
     js("rankingMetric").strOpt match
       case None    => Right(None)
-      case Some(m) => CollaborationMetric.fromWire(m).map(Some(_))
+      case Some(m) =>
+        CollaborationMetric
+          .fromWire(m)
+          .left
+          .map(_ => "rankingMetric is not allowlisted")
+          .map(Some(_))
 
   private def planned(js: ujson.Value, cfg: RuntimeConfig): Checked[PlanDraft] =
     for
       opWire  <- js("operation").strOpt.toRight("decision PLAN needs an operation")
-      op      <- QueryOperation.fromWire(opWire)
+      op      <- QueryOperation.fromWire(opWire).left.map(_ => "operation is not allowlisted")
       names   <- namesOf(js, op, cfg.resolver.maxNames)
-      w       <- window(cfg, js("windowName").str)
+      w       <- window(cfg, js("windowName").str, "windowName")
       compare <- compareOf(js, cfg)
       metric  <- metricOf(js)
       _       <- check((op == TemporalTrend) == compare.isDefined, "compare window misuse")
@@ -90,7 +100,8 @@ object PlanRules:
       _       <- check(op != RankResearchers || metric.exists(rankable), "rank needs a metric")
     yield
       val params = js("parameters")
-      val limit  = optInt(params, "limit").map(clamp(_, limitBound(op, cfg.retrieval)))
+      val bound  = limitBound(op, names.size, cfg.retrieval)
+      val limit  = optInt(params, "limit").map(clamp(_, bound))
       val depth  = optInt(params, "pathDepth").map(clamp(_, cfg.retrieval.pathDepth))
       PlanDraft(
         op,
@@ -219,7 +230,7 @@ final class LlmQueryPlanner(llm: BudgetedLlm, prompts: PromptSet, cfg: RuntimeCo
     yield d
 
   private def malformed(n: Int, e: String): AbstainReason =
-    AbstainReason.MalformedModelOutput(s"$n attempts; last: $e")
+    AbstainReason.MalformedModelOutput(ModelStage.Planner, s"$n attempts; last: $e")
 
   def plan(question: String): PlannerResult =
     @scala.annotation.tailrec
@@ -233,10 +244,14 @@ final class LlmQueryPlanner(llm: BudgetedLlm, prompts: PromptSet, cfg: RuntimeCo
               if attempt < cfg.llm.maxOutputAttempts then go(sys, attempt + 1, errs :+ e)
               else PlannerResult(Left(malformed(attempt, e)), errs :+ e)
     system match
-      case Left(e)    => PlannerResult(Left(AbstainReason.MalformedModelOutput(e)), Vector(e))
+      case Left(e) =>
+        val why = AbstainReason.MalformedModelOutput(ModelStage.Planner, e)
+        PlannerResult(Left(why), Vector(e))
       case Right(sys) => go(sys, 1, Vector.empty)
 
-// The retry note appended to a request after a rejected output (no model text is echoed).
+// The retry note appended to a request after a rejected output. No model text is echoed (B04b-7):
+// every error it carries is fixed validator or rule text (schema errors name schema paths and
+// keywords, never a key or value the model chose; see [[scholarchain.rag.schema.JsonSchema]]).
 object RetryNote:
   def of(error: String): String =
     val e = UntrustedText.neutralize(error.take(300))

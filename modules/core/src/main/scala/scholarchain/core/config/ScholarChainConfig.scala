@@ -291,7 +291,15 @@ final case class OperationsConfig(
     downstreamTimeoutMs: Int,
     maxWorkflowRetries: Int,
     maxConcurrentLlmCalls: Int
-)
+):
+  /**
+   * The per-query workflow bound, in milliseconds: `synchronousDeadlineMs x (maxWorkflowRetries +
+   * 1)` (45000 with the packaged defaults). This is the "server request timeout" of Phase 11 ruling
+   * 10 (`docs/agent-runs/phase-11/rulings-interpretation-01.md`, I-1): a synchronous request that
+   * passes the deadline returns 504 and its job continues, so one query's work is bounded by this
+   * value. Computed in `Long`, so it never overflows.
+   */
+  def workflowBoundMs: Long = synchronousDeadlineMs.toLong * (maxWorkflowRetries.toLong + 1L)
 
 /**
  * Hadoop MapReduce stage settings (HOCON section `hadoop`).

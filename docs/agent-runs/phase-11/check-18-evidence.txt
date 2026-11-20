@@ -1,0 +1,6 @@
+Phase 11 check-18 (orchestrator record, 2026-11-20). Full sbt check started by the SubagentStop hook after WO 26 (rag-engineer). Output: check-18-output.txt.
+Covers: WO 26 (rag), on top of check-17.
+Result: FAILED, as expected. "[error] Total time: 399 s (0:06:39.0), completed Nov 20, 2026, 6:06:29 AM". Format, ledger, JDK guard and Test/compile all passed.
+Totals: core 623; rag 155 (was 138); storage 203 (202 passed, 1 skipped); 301; services 80; spark 65; contracts 4; hadoop 133; adversarial 190 (178 passed, 12 failed).
+Sum: 1,754 tests, 12 failed, 1 skipped. The only failures are in StorageFailureAdversarialSuite: fixtures without load states and with v3 manifests. These are fixed by WO 32 (test-engineer).
+Marker: not updated.

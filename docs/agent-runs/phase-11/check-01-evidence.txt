@@ -1,0 +1,10 @@
+Phase 11 check-01 (orchestrator record, 2026-11-20): full sbt check, started by the SubagentStop hook after WO 01 (test-engineer), not by the orchestrator.
+Full output: check-01-output.txt (copied from the hook log a0f6d8d095cdbd758.sbt-check.log).
+Covers: WO 01's six new files under tests/adversarial/**. git status shows no other source change since Phase 10 check-04.
+Result: FAILED. "[error] Total time: 308 s (0:05:08.0), completed Nov 20, 2026, 12:18:59 AM" (limit 480 s).
+Format, ledger, JDK guard and Test/compile passed (the [success] lines before the test step).
+Test totals ("Passed"/"Failed" lines, in output order): 118, 301, 591, 185 (184 passed, 1 skipped), 59, 57, 4, 118, and adversarialTests 95 (73 passed, 3 failed, 19 skipped).
+Sum: 1,528 tests, 1,505 passed, 3 failed, 0 errors, 20 skipped. The baseline was 1,480 / 0 / 1; adversarial grew from 47 to 95 tests.
+Failed suites: DblpMarkupAdversarialSuite (CDATA phantom record, production defect, hadoop-engineer); GraphKnownCasesAdversarialSuite and ResolvedGraphAdversarialSuite (Jackson test-classpath conflict, build-engineer; 19 tests skipped behind it).
+Marker .claude/.last-test-run not updated (still 2026-11-19 07:19:37Z), as expected for a failing run.
+Concurrency: test-engineer reported a background adversarialTests/test during its work. The hook's lock and process check passed when this run started, so this run itself is taken as having been alone.

@@ -482,7 +482,13 @@ final class GraphStages(reads: RuntimeReads, cfg: RuntimeConfig, facts: FactBuil
       case SemanticContext     => semanticMetrics(a, w, ns)
       case RankResearchers     => Right(Vector.empty)
 
-  private def rankLimit(limit: Option[Int]): Int = limit.getOrElse(r.rankLimit)
+  // A plan limit may only lower a configured bound, never raise it (B04b-4). The planner already
+  // clamps; this is the stage's own guard, so a draft built elsewhere (gold plans, tests) is bound
+  // the same way.
+  private def lowered(limit: Option[Int], bound: Int): Int =
+    limit.fold(bound)(l => math.max(1, math.min(l, bound)))
+
+  private def rankLimit(limit: Option[Int]): Int = lowered(limit, r.rankLimit)
 
   private def rank(m: CollaborationMetric, w: NamedWindow, limit: Option[Int]) =
     if m == CollaborationMetric.BridgeScore then rankBridges(w, limit)
@@ -558,7 +564,7 @@ final class GraphStages(reads: RuntimeReads, cfg: RuntimeConfig, facts: FactBuil
     val w = d.window
     for
       m  <- reads.metrics(id, w.window)
-      ls <- reads.directCoauthors(id, w.window, d.limit.getOrElse(r.coauthorLimit))
+      ls <- reads.directCoauthors(id, w.window, lowered(d.limit, r.coauthorLimit))
     yield
       val all     = ns ++ linkNames(ls.map(_.link)).filterNot((k, _) => ns.contains(k))
       val metrics = m.toVector.map(facts.metric(_, 0, None, all))
@@ -578,8 +584,8 @@ final class GraphStages(reads: RuntimeReads, cfg: RuntimeConfig, facts: FactBuil
 
   private def paths(a: String, b: String, d: PlanDraft, ns: Names): Outs =
     val w     = d.window.window
-    val depth = d.pathDepth.getOrElse(r.pathDepth)
-    reads.shortestPaths(a, b, w, depth, d.limit.getOrElse(r.pathLimit)).map { ps =>
+    val depth = lowered(d.pathDepth, r.pathDepth)
+    reads.shortestPaths(a, b, w, depth, lowered(d.limit, r.pathLimit)).map { ps =>
       val found = ps.zipWithIndex.map((p, i) => facts.path(p, w, i, ns))
       val fs    = if ps.isEmpty then Vector(facts.noPath(a, b, w, depth, ns)) else found
       Vector(out("paths", fs, Vector.empty, GraphTemplates.BoundedPath))
@@ -625,7 +631,7 @@ final class GraphStages(reads: RuntimeReads, cfg: RuntimeConfig, facts: FactBuil
 
   private def community(id: String, d: PlanDraft, ns: Names): Outs =
     val w     = d.window
-    val limit = d.limit.getOrElse(r.neighbourLimit)
+    val limit = lowered(d.limit, r.neighbourLimit)
     for
       mem <- reads.membership(id, w.window)
       rec <- communityRecord(mem, w.window)

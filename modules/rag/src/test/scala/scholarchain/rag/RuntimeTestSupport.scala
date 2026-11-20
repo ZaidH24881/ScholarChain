@@ -35,11 +35,15 @@ object RuntimeTestSupport:
       t: MessagesTransport,
       time: FakeTime,
       maxCalls: Int = 20,
-      budget: BigDecimal = BigDecimal(1)
+      budget: BigDecimal = BigDecimal(1),
+      cap: Option[ProcessSpendCap] = None
   ): BudgetedLlm =
     val prices = LlmPrices(cfg.llm.inputUsdPerMtok, cfg.llm.outputUsdPerMtok)
     val tries  = cfg.llm.maxTransportAttempts
-    BudgetedLlm(t, prices, maxCalls, budget, estimator, tries, 1000, 8000, time, time)
+    // each test client gets its own process cap unless the test shares one, so no test draws on
+    // the JVM-wide instance
+    val processCap = cap.getOrElse(ProcessSpendCap.of(cfg.llm, _ => ()))
+    BudgetedLlm(t, prices, maxCalls, budget, estimator, tries, 1000, 8000, time, time, processCap)
 
   def planJson(
       op: String,

@@ -21,6 +21,7 @@ import scholarchain.core.{
   RunManifest,
   RunManifestHash,
   StableHash,
+  StoreCounts,
   TableContentHash,
   Validation
 }
@@ -41,9 +42,29 @@ class PipelineSuite extends SparkTestSession:
   private lazy val spec    = GraphFixture.spec(written._1, written._2, root)
   private lazy val outcome = SparkGraphJob.run(spark, spec)
 
+  /**
+   * B03-1 and B03b-2 (Phase 11, ruling 3): the fixture with a component iteration cap of 1. The
+   * fixture has edges, so the first round changes labels and the cap is reached. The run must fail
+   * with `RunNotLoadable` after writing its summary, and write no load manifest.
+   */
+  private lazy val capped: Either[Throwable, SparkGraphJob.Outcome] =
+    try
+      Right(
+        SparkGraphJob.run(
+          spark,
+          spec.copy(
+            outputRoot = root.resolve("capped-out").toString,
+            checkpointDir = root.resolve("capped-ckpt").toString,
+            componentMaxIterations = 1
+          )
+        )
+      )
+    catch case scala.util.control.NonFatal(e) => Left(e)
+
   override def beforeAll(): Unit =
     super.beforeAll()
-    val _ = outcome // build the shared fixture pipeline once, before any test runs
+    // Build the shared fixture pipeline once, before any test runs, then the capped run (B03-1).
+    val _ = (outcome, capped)
 
   override def afterAll(): Unit =
     try tables.values.foreach(_.unpersist())
@@ -869,6 +890,42 @@ class PipelineSuite extends SparkTestSession:
         assertEquals(e.fileCount, files.toLong, e.tableName)
       }
     }
+    // Ruling 3 (B03-1): load-manifest-v3.1 with the run ID and the run's expected rows per serving
+    // store, recounted here from the manifests' own entries, identical in all four manifests.
+    val all                       = LoadTarget.all.map(manifestOf)
+    def rows(t: LoadTarget): Long = manifestOf(t).entries.map(_.rowCount).sum
+    val expected                  =
+      StoreCounts(rows(LoadTarget.Neptune), rows(LoadTarget.DynamoDb), rows(LoadTarget.S3Vectors))
+    all.foreach { m =>
+      assertEquals(m.schemaVersion, LoadManifest.V3_1, m.target.wire)
+      assertEquals(m.runId, Some(outcome.runId), m.target.wire)
+      assertEquals(m.expectedCounts, Some(expected), m.target.wire)
+    }
+    assert(
+      expected.neptune > 0 && expected.dynamoDb > 0 && expected.s3Vectors > 0,
+      expected.toString
+    )
+    assertEquals(LoadManifest.runSetErrors(all), Vector.empty)
+    // The S3 Vectors count is one vector per semantic summary.
+    assertEquals(expected.s3Vectors, table("semantic/summaries").count())
+    val ex = outcome.summary("export")("expectedCounts")
+    assertEquals(
+      (ex("neptune").num.toLong, ex("dynamoDb").num.toLong, ex("s3Vectors").num.toLong),
+      (expected.neptune, expected.dynamoDb, expected.s3Vectors)
+    )
+    // The summary records the load decision, and was written no later than any manifest.
+    val load = outcome.summary("load")
+    assert(load("loadable").bool)
+    assertEquals(
+      load("manifests").arr.map(_.str).toVector,
+      LoadTarget.all.map(t => s"${Export.ExportDir}/${ExportJob.manifestPath(t)}")
+    )
+    val summaryTime =
+      Files.getLastModifiedTime(JPath.of(outcome.runRoot, SparkGraphJob.SummaryFile)).toMillis
+    LoadTarget.all.foreach { t =>
+      val p = JPath.of(exportRoot, ExportJob.manifestPath(t))
+      assert(Files.getLastModifiedTime(p).toMillis >= summaryTime, t.wire)
+    }
     assertEquals(
       manifestOf(LoadTarget.S3Vectors).entries.map(_.s3Vectors.get.summaryKind.wire).sorted,
       Vector("COLLABORATION_PATH", "COMMUNITY", "RESEARCHER_PROFILE", "TOPIC", "WORK")
@@ -1182,4 +1239,127 @@ class PipelineSuite extends SparkTestSession:
         .arr
         .forall(t => t("files").num >= 1.0 || t("rows").num == 0.0)
     )
+  }
+
+  // ---- Phase 11, work order 24 -----------------------------------------------------------------
+
+  test("B03-1, B03b-2: a run that reaches the component cap writes its summary and no manifest") {
+    val e = capped match
+      case Left(n: SparkGraphJob.RunNotLoadable) => n
+      case other                                 => fail(s"expected RunNotLoadable, got $other")
+    val o = e.outcome
+    assert(e.getMessage.contains("COMPONENTS_NOT_CONVERGED"), e.getMessage)
+    assert(e.getMessage.contains("no load manifest was written"), e.getMessage)
+    // The summary is on disk and says why the run is not loadable.
+    val onDisk =
+      ujson.read(Files.readString(JPath.of(o.runRoot, SparkGraphJob.SummaryFile)))
+    assertEquals(onDisk("runId").str, o.runId)
+    assertEquals(onDisk("invariantFailureCount"), o.summary("invariantFailureCount"))
+    assert(onDisk("invariantFailureCount").num >= 1.0)
+    assert(
+      onDisk("invariantFailures").arr.exists(_("code").str == "COMPONENTS_NOT_CONVERGED"),
+      ujson.write(onDisk("invariantFailures"))
+    )
+    assertEquals(onDisk("components")("converged").bool, false)
+    assertEquals(onDisk("components")("iterations").num, 1.0)
+    assertEquals(onDisk("load")("loadable").bool, false)
+    assertEquals(onDisk("load")("manifests").arr.size, 0)
+    // No load manifest of any target exists, while the write-once export tables stay.
+    val manifestDir = JPath.of(o.runRoot, Export.ExportDir, ExportJob.ManifestDir)
+    LoadTarget.all.foreach(t =>
+      assert(
+        !Files.exists(JPath.of(o.runRoot, Export.ExportDir, ExportJob.manifestPath(t))),
+        t.wire
+      )
+    )
+    assert(
+      !Files.exists(manifestDir) || Files.list(manifestDir).iterator().asScala.isEmpty,
+      manifestDir.toString
+    )
+    assert(Files.isDirectory(JPath.of(o.runRoot, Export.ExportDir, "parquet", "paths")))
+    // Its checkpoint attempt directory is removed on the failure path too.
+    val ck = onDisk("checkpoints")
+    assert(ck("removed").bool, ujson.write(ck))
+    assert(!Files.exists(JPath.of(java.net.URI.create(ck("attemptDir").str))), ck("attemptDir").str)
+  }
+
+  test("B03-12: the run removes its own checkpoint attempt directory and records it") {
+    val ck = outcome.summary("checkpoints")
+    assert(ck("removed").bool, ujson.write(ck))
+    assertEquals(ck("error"), ujson.Null)
+    val attempt = JPath.of(java.net.URI.create(ck("attemptDir").str))
+    val runCkpt = JPath.of(spec.checkpointDir, outcome.runId)
+    assertEquals(attempt.getParent, runCkpt)
+    assert(!Files.exists(attempt), attempt.toString)
+    // Write-once outputs are untouched: the run directory still has every table and the summary.
+    assert(Files.exists(JPath.of(outcome.runRoot, SparkGraphJob.SummaryFile)))
+    assert(Files.isDirectory(JPath.of(outcome.runRoot, "graph", "components")))
+  }
+
+  test(
+    "B03b-3: job 10 has no unpartitioned window, and WORK and TOPIC pick the window form's rows"
+  ) {
+    import org.apache.spark.sql.execution.window.WindowExec
+    import org.apache.spark.sql.expressions.Window
+    val ctx = RunContext(
+      outcome.runId,
+      "fixture",
+      outcome.summary("recordPolicyVersion").str,
+      RunSpec.expanded(spec)
+    )
+    val (paths, hops) = Export.paths(table("paths/path-results"), table("paths/path-hops"), ctx)
+    val built         = SemanticSummaries.build(
+      SemanticSummaries.Inputs(
+        table("metrics/researcher-metrics"),
+        table("canonical/researchers"),
+        table("canonical/works"),
+        table("canonical/authored"),
+        table("canonical/publication-teams"),
+        table("communities/communities"),
+        paths,
+        hops,
+        table("canonical/venues"),
+        table("canonical/topics"),
+        table("canonical/work-topics")
+      ),
+      spec.summaries,
+      ctx
+    )
+    val windows = built.queryExecution.sparkPlan.collect { case w: WindowExec => w }
+    assert(windows.nonEmpty) // the per-window rankings stay
+    assert(windows.forall(_.partitionSpec.nonEmpty), windows.mkString("\n"))
+    // The written WORK and TOPIC selections equal the replaced row_number form over the same rows.
+    def reference(df: DataFrame, k: Int, order: Seq[org.apache.spark.sql.Column], id: String) =
+      df.withColumn("__rank", F.row_number().over(Window.orderBy(order*)))
+        .filter(F.col("__rank") <= k)
+        .select(id)
+        .collect()
+        .map(_.getString(0))
+        .toSet
+    val workRef = reference(
+      table("canonical/publication-teams")
+        .select("workId", "teamSize")
+        .join(table("canonical/works").select("workId", "year"), Seq("workId")),
+      spec.summaries.workLimit,
+      SemanticSummaries.WorkOrder,
+      "workId"
+    )
+    val topicStats = table("canonical/work-topics")
+      .select("workId", "topicId")
+      .distinct()
+      .groupBy("topicId")
+      .agg(F.count_distinct(F.col("workId")).as("linkedWorks"))
+      .join(table("canonical/topics").select("topicId"), Seq("topicId"))
+    val topicRef =
+      reference(topicStats, spec.summaries.topicLimit, SemanticSummaries.TopicOrder, "topicId")
+    def subjects(kind: String): Set[String] =
+      table("semantic/summaries")
+        .filter(F.col("summaryKind") === kind)
+        .select(F.col("subjectIds").getItem(0))
+        .collect()
+        .map(_.getString(0))
+        .toSet
+    assertEquals(subjects("WORK"), workRef)
+    assertEquals(subjects("TOPIC"), topicRef)
+    assertEquals(workRef.size, 3)
   }

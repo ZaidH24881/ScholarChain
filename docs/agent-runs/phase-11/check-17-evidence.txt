@@ -1,0 +1,25 @@
+Phase 11 check-17 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 25 (storage-engineer, re-issue). Output: check-17-output.txt.
+Covers WO 25 (storage main, tests and contract doc), on top of check-16.
+Result: FAILED, as expected. "[error] Total time: 409 s (0:06:49.0), completed Nov 20, 2026, 5:44:30 AM". Format, ledger, JDK guard and Test/compile passed.
+
+Totals:
+| Project | Tests | Passed | Failed | Skipped |
+|---|---|---|---|---|
+| core | 623 | 623 | 0 | 0 |
+| (unnamed) | 301 | 301 | 0 | 0 |
+| storage (was 188) | 203 | 202 | 0 | 1 |
+| services | 80 | 80 | 0 | 0 |
+| spark | 65 | 65 | 0 | 0 |
+| contracts | 4 | 4 | 0 | 0 |
+| hadoop | 133 | 133 | 0 | 0 |
+| rag | 138 | 130 | 8 | 0 |
+| adversarial | 190 | 178 | 12 | 0 |
+
+Sum: 1,737 tests, 20 failed, 1 skipped.
+
+Remaining failures:
+- rag (8): v3 fixtures without load states. Owner rag-engineer, WO 26.
+- adversarial StorageFailure (12): the same fixture cause. Owner test-engineer, WO 32.
+All 90 storage failures from check-16 are fixed.
+
+Marker: not updated.

@@ -38,12 +38,14 @@ import scholarchain.core.Validator.given
  *
  * '''Manifests.''' `NEPTUNE` (the CSV tables), `DYNAMODB` (keyed tables with logical table names
  * and keys), `S3_VECTORS` (one semantic-summary table per kind), `S3` (every Parquet contract
- * table). The manifests are `load-manifest-v3`: each entry has row and file counts, the byte-level
- * `fileContentHash` (`TableContentHash` of the data files, process-specific for Parquet), the
- * `logicalContentHash` of its rows with `logicalHashVersion = logical-table-v1` ([[LogicalHash]];
- * equal across runs of the same run manifest), and a path relative to the export root; each
- * manifest carries the run-manifest hash and is validated with the core validator before it is
- * written (an error fails the run).
+ * table). The manifests are `load-manifest-v3.1` (with the run ID and the run's expected rows per
+ * serving store; written only for a run without invariant failures, after the run summary, see
+ * [[ExportJob]]): each entry has row and file counts, the byte-level `fileContentHash`
+ * (`TableContentHash` of the data files, process-specific for Parquet), the `logicalContentHash` of
+ * its rows with `logicalHashVersion = logical-table-v1` ([[LogicalHash]]; equal across runs of the
+ * same run manifest), and a path relative to the export root; each manifest carries the
+ * run-manifest hash and is validated with the core validator before it is written (an error is an
+ * invariant failure, so no manifest is written).
  *
  * '''Loader-ready JSON Lines (Phase 7, work order 03).''' The storage loaders read plain files
  * without Parquet or Spark, so every `DYNAMODB` and `S3_VECTORS` entry points at a JSON Lines copy
@@ -780,15 +782,20 @@ object Export:
       edges(EdgeType.HasTopic, ("score", "Double", prop("score").cast("double")))
     )
 
-  /** The load manifest of one target. */
+  /**
+   * The `load-manifest-v3.1` manifest of one target: `runId` is the run, and `expectedCounts` the
+   * run's expected rows per serving store ([[ExportJob.expectedCounts]]), the same in every
+   * manifest of the run.
+   */
   def manifest(
       target: LoadTarget,
       entries: Vector[LoadManifestEntry],
       runManifestHash: String,
-      ctx: RunContext
+      ctx: RunContext,
+      expectedCounts: StoreCounts
   ): LoadManifest =
-    LoadManifest(
-      schemaVersion = RecordKind.LoadManifest.current,
+    new LoadManifest(
+      schemaVersion = LoadManifest.V3_1,
       manifestId =
         LoadManifestId.derive(target, ctx.runId, runManifestHash, ctx.recordPolicyVersion),
       target = target,
@@ -803,8 +810,10 @@ object Export:
         ctx.runId,
         Some(ctx.recordPolicyVersion),
         None,
-        RecordKind.LoadManifest.current
-      )
+        LoadManifest.V3_1
+      ),
+      runId = Some(ctx.runId),
+      expectedCounts = Some(expectedCounts)
     )
 
   /**

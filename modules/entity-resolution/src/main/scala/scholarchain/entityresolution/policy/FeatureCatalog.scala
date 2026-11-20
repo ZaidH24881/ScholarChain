@@ -24,7 +24,7 @@ final case class FeatureSpec(
  * The documented feature sets the policy reads, and their validation. Every feature in a candidate
  * must be listed here and lie in its range, or the policy refuses the candidate instead of scoring
  * garbage. The `rft-v2` and `wft-v2` features are computed by `ResearcherFeatures` and
- * `WorkFeatures` (the Hadoop stage writes them); the supplementary `sfx-v3` features are computed
+ * `WorkFeatures` (the Hadoop stage writes them); the supplementary `sfx-v4` features are computed
  * by [[SupplementaryFeatures]] at decision time.
  *
  * Missing-value convention of `rft-v2` and `wft-v2`: a comparison that needs a value on both sides
@@ -158,6 +158,16 @@ object FeatureCatalog:
       SupplementaryFeatures.DistinctPositions,
       "the two mentions' author positions differ (rule evidence, no score term)",
       "absent key unless both mentions were read with valid positions; absent is no evidence"
+    ),
+    ind(
+      SupplementaryFeatures.GenericTitle,
+      "either work title is a listed generic or boilerplate title (rule evidence, no score term)",
+      "absent key unless both work records were read; absent means generic is not ruled out"
+    ),
+    ind(
+      SupplementaryFeatures.SourceKeyEqual,
+      "both work records come from one dataset with the same source record key (rule evidence)",
+      "absent key unless both work records were read; absent is no evidence"
     )
   ).sortBy(_.name)
 

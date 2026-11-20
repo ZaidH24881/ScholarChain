@@ -11,13 +11,37 @@ final case class ScannedRecord(
 )
 
 /**
- * An XML comment longer than the configured comment window. The task fails instead of guessing
- * where the comment ends, so a record inside an overlong comment is never emitted.
+ * A section whose content is never markup (XML 1.0): a comment or a CDATA section. The scanner
+ * skips both, so record-like text inside them never starts or cuts a record.
  */
-final class DblpCommentTooLongException(openedAt: Long, window: Int)
-    extends java.io.IOException(
-      s"XML comment opened at byte $openedAt is longer than the comment window of $window bytes " +
+enum SkippedSection(val opener: String, val closer: String, val label: String):
+  case Comment extends SkippedSection("<!--", "-->", "XML comment")
+  case Cdata   extends SkippedSection("<![CDATA[", "]]>", "CDATA section")
+
+/** A skipped section that begins at byte `at`. */
+final case class OpenSection(at: Long, kind: SkippedSection)
+
+/**
+ * An XML comment or CDATA section longer than the configured comment window. The task fails instead
+ * of guessing where the section ends, so a record inside an overlong section is never emitted.
+ */
+final class DblpCommentTooLongException(
+    openedAt: Long,
+    window: Int,
+    section: String = SkippedSection.Comment.label
+) extends java.io.IOException(
+      s"$section opened at byte $openedAt is longer than the comment window of $window bytes " +
         s"(${DblpRecordScanner.CommentWindowKey}); the task fails rather than emit a record from inside it"
+    )
+
+/**
+ * The bounded look-back could not decide whether a split start lies inside a comment or a CDATA
+ * section (see [[SectionLookback.openSectionAt]]). The task fails instead of guessing.
+ */
+final class DblpSectionLookbackAmbiguousException(start: Long, window: Int)
+    extends java.io.IOException(
+      s"cannot decide from the $window-byte look-back whether split start $start lies inside an XML " +
+        s"comment or CDATA section (${DblpRecordScanner.CommentWindowKey}); the task fails rather than guess"
     )
 
 /**
@@ -31,18 +55,23 @@ final class DblpCommentTooLongException(openedAt: Long, window: Int)
  * one split, completely.
  *
  * A start tag is `<` + a record element name (all names in `recordTypes`) + white space or `>`.
- * DBLP escapes `<` in text, so this pattern occurs only as markup. A record ends at the first
- * `</name>` of its own type. A record that reaches another record's start tag or the end of the
- * input before its end tag is reported with `terminated = false`, so the parser rejects it instead
- * of swallowing the records that follow.
+ * Outside comments and CDATA sections, DBLP escapes `<` in text, so this pattern occurs only as
+ * markup. A record ends at the first `</name>` of its own type, written exactly so: an end tag with
+ * white space before its `>` (for example `</article >`, which is well-formed XML) is not seen as
+ * the end marker. A record that reaches another record's start tag or the end of the input before
+ * its end marker is reported with `terminated = false` and holds every byte read up to that point,
+ * so it never swallows the records that follow. The parser judges those bytes as XML: a record
+ * closed by an end tag with white space is complete and accepted, and a truncated record is
+ * rejected.
  *
- * XML comments are ignored entirely: outside a record they are skipped, and inside a record they
- * are copied verbatim (the parser drops them), so record-like text in a comment never starts or
- * cuts a record, even when the comment crosses the split end. A split that starts inside a comment
- * is opened with `openCommentAt` (see [[DblpSplitScanner]]) and first skips to the comment's end.
- * Every comment is at most `commentWindow` bytes long, from its `<` through its `>`; a longer one
- * fails the task with [[DblpCommentTooLongException]]. That bound is what makes the bounded
- * look-back of [[DblpSplitScanner]] exact.
+ * XML comments and CDATA sections ([[SkippedSection]]) are ignored entirely: outside a record they
+ * are skipped, and inside a record they are copied verbatim (the parser drops comments and reads
+ * CDATA as literal text), so record-like text in them never starts or cuts a record, even when the
+ * section crosses the split end. A split that starts inside such a section is opened with
+ * `openSection` (see [[DblpSplitScanner]]) and first skips to the section's end. Every section is
+ * at most `commentWindow` bytes long, from its `<` through its `>`; a longer one fails the task
+ * with [[DblpCommentTooLongException]]. That bound is what makes the bounded look-back of
+ * [[DblpSplitScanner]] exact.
  *
  * Works byte by byte on ASCII markup, so it is correct for ISO-8859-1 (the DBLP dump) and UTF-8.
  *
@@ -53,10 +82,11 @@ final class DblpCommentTooLongException(openedAt: Long, window: Int)
  * @param end
  *   exclusive end of the split; `Long.MaxValue` for an unsplit (for example compressed) input
  * @param commentWindow
- *   the maximum comment length in bytes (job setting [[DblpRecordScanner.CommentWindowKey]])
- * @param openCommentAt
- *   when the split starts inside a comment: the offset of that comment's `<!--`, which must be
- *   `start - 4` (the scanner then starts right after the opener)
+ *   the maximum comment or CDATA section length in bytes (job setting
+ *   [[DblpRecordScanner.CommentWindowKey]])
+ * @param openSection
+ *   when the split starts inside a comment or CDATA section: that section, whose opener must end at
+ *   `start` (the scanner then starts right after the opener)
  */
 final class DblpRecordScanner(
     in: InputStream,
@@ -64,18 +94,18 @@ final class DblpRecordScanner(
     end: Long,
     recordTypes: Set[String],
     commentWindow: Int = DblpRecordScanner.DefaultCommentWindow,
-    openCommentAt: Option[Long] = None
+    openSection: Option[OpenSection] = None
 ):
   require(
-    openCommentAt.forall(_ + 4 == start),
-    s"a scanner opened inside a comment starts right after its opener: $openCommentAt, $start"
+    openSection.forall(s => s.at + s.kind.opener.length == start),
+    s"a scanner opened inside a section starts right after its opener: $openSection, $start"
   )
   private val maxName  = recordTypes.map(_.length).maxOption.getOrElse(0)
   private var pos      = start
   private var pushback = -1
   private var pending: Option[(Long, String, Byte)] = None
   private var finished                              = false
-  private var initialComment                        = openCommentAt
+  private var initialSection                        = openSection
 
   /** Bytes consumed so far (for progress reporting). */
   def position: Long = pos
@@ -114,23 +144,68 @@ final class DblpRecordScanner(
     recordTypes.contains(name) && (isSpace(terminator) || terminator == '>')
 
   /**
-   * Called right after the `<!--` that begins at `openedAt` was read: read through the closing
-   * `-->`, appending every byte to `copy` when given. Returns false when the input ends first.
-   * Fails when the comment grows beyond `commentWindow` bytes.
+   * Called right after the opener of a `kind` section that begins at `openedAt` was read: read
+   * through its closer, appending every byte to `copy` when given. Returns false when the input
+   * ends first. Fails when the section grows beyond `commentWindow` bytes.
    */
-  private def skipComment(openedAt: Long, copy: Option[ByteBuffer]): Boolean =
-    var dashes = 0
+  private def skipSection(
+      kind: SkippedSection,
+      openedAt: Long,
+      copy: Option[ByteBuffer]
+  ): Boolean =
+    val c      = kind.closer.charAt(0).toInt
+    var run    = 0
     var result = Option.empty[Boolean]
     while result.isEmpty do
       val b = read()
       if b < 0 then result = Some(false)
       else
         if pos - openedAt > commentWindow then
-          throw new DblpCommentTooLongException(openedAt, commentWindow)
+          throw new DblpCommentTooLongException(openedAt, commentWindow, kind.label)
         copy.foreach(_.add(b.toByte))
-        if b == '>' && dashes >= 2 then result = Some(true)
-        else dashes = if b == '-' then dashes + 1 else 0
+        if b == '>' && run >= 2 then result = Some(true)
+        else run = if b == c then run + 1 else 0
     result.get
+
+  /**
+   * Read the bytes of `rest`. Returns 1 when they all match (they are appended to `copy`), 0 on a
+   * mismatch (the mismatching byte is pushed back, the matched ones are appended), and -1 at the
+   * end of input.
+   */
+  private def readLiteral(rest: String, copy: Option[ByteBuffer]): Int =
+    var i = 0
+    var r = 2
+    while r == 2 do
+      if i == rest.length then r = 1
+      else
+        val b = read()
+        if b < 0 then r = -1
+        else if b != rest.charAt(i) then
+          unread(b)
+          r = 0
+        else
+          copy.foreach(_.add(b.toByte))
+          i += 1
+    r
+
+  /**
+   * Called after the `<!` that begins at `at`, with `d1` the byte after it: when they open a
+   * comment or CDATA section, read the rest of its opener and skip the section; otherwise push `d1`
+   * back. Bytes read are appended to `copy` when given. Returns false when the input ends first.
+   */
+  private def afterBang(at: Long, d1: Int, copy: Option[ByteBuffer]): Boolean =
+    if d1 < 0 then false
+    else
+      SkippedSection.values.find(_.opener.charAt(2) == d1) match
+        case Some(kind) =>
+          copy.foreach(_.add(d1.toByte))
+          readLiteral(kind.opener.drop(3), copy) match
+            case 1 => skipSection(kind, at, copy)
+            case 0 => true
+            case _ => false
+        case None =>
+          unread(d1)
+          true
 
   /** Find the next start tag that begins before `end`. */
   private def findStart(): Option[(Long, String, Byte)] =
@@ -141,9 +216,9 @@ final class DblpRecordScanner(
       case None =>
         var result: Option[(Long, String, Byte)] = None
         var done                                 = false
-        initialComment.foreach { o =>
-          initialComment = None
-          if !skipComment(o, None) then done = true
+        initialSection.foreach { s =>
+          initialSection = None
+          if !skipSection(s.kind, s.at, None) then done = true
         }
         while !done do
           val b = read()
@@ -154,12 +229,7 @@ final class DblpRecordScanner(
             else
               val next = read()
               if next == '!' then
-                val d1 = read()
-                val d2 = if d1 == '-' then read() else -1
-                if d1 == '-' && d2 == '-' then
-                  if !skipComment(at, None) then done = true
-                else if d2 >= 0 then unread(d2)
-                else if d1 >= 0 && d1 != '-' then unread(d1)
+                if !afterBang(at, read(), None) then done = true
               else
                 if next >= 0 then unread(next)
                 val (name, term) = readName()
@@ -194,19 +264,10 @@ final class DblpRecordScanner(
               buf.add('<'.toByte)
               val b2 = read()
               if b2 == '!' then
-                // A comment inside the record is copied verbatim; nothing in it is markup.
+                // A comment or CDATA section inside the record is copied verbatim; nothing in it is
+                // markup, so it never starts another record or ends this one.
                 buf.add('!'.toByte)
-                val d1 = read()
-                if d1 == '-' then
-                  buf.add('-'.toByte)
-                  val d2 = read()
-                  if d2 == '-' then
-                    buf.add('-'.toByte)
-                    if !skipComment(at, Some(buf)) then stop = true
-                  else if d2 >= 0 then unread(d2)
-                  else stop = true
-                else if d1 >= 0 then unread(d1)
-                else stop = true
+                if !afterBang(at, read(), Some(buf)) then stop = true
               else
                 if b2 >= 0 then unread(b2)
                 val (n, t) = readName()
@@ -230,9 +291,10 @@ final class DblpRecordScanner(
 object DblpRecordScanner:
   /**
    * Job setting: the comment window in bytes. It bounds the look-back of a split that may start
-   * inside a comment, and it is the maximum length of any XML comment in DBLP input (longer
-   * comments fail the task). A hadoop-module job setting, not a core configuration contract; set it
-   * with `-D scholarchain.hadoop.dblp.comment-window-bytes=<n>` on the job configuration.
+   * inside a comment or CDATA section, and it is the maximum length of any XML comment or CDATA
+   * section in DBLP input (longer ones fail the task). A hadoop-module job setting, not a core
+   * configuration contract; set it with `-D scholarchain.hadoop.dblp.comment-window-bytes=<n>` on
+   * the job configuration.
    */
   val CommentWindowKey: String = "scholarchain.hadoop.dblp.comment-window-bytes"
 
@@ -253,15 +315,14 @@ object DblpRecordScanner:
     w
 
 /**
- * Opens the scanner of one split of an uncompressed file, with the bounded comment look-back.
+ * Opens the scanner of one split of an uncompressed file, with the bounded section look-back.
  *
- * A split that starts at offset 0 starts outside any comment. Any other split reads the window
- * `[max(0, start - commentWindow), start + 3)` and looks for the nearest comment boundary before
- * `start` ([[CommentLookback.openCommentAt]]). When `start` lies inside a comment (including inside
- * its `<!--` opener or its `-->` closer), the scanner starts right after that comment's opener and
- * skips to its end. When the window holds no boundary, `start` is outside every comment of at most
- * `commentWindow` bytes; a longer comment fails the task whose scanner reads its opener, so the job
- * fails and the reducers, which alone write J01 records, never run.
+ * A split that starts at offset 0 starts outside any section. Any other split reads the window
+ * `[max(0, start - commentWindow), min(fileLength, start + commentWindow))` and decides whether
+ * `start` lies inside a comment or CDATA section ([[SectionLookback.openSectionAt]]). When it does
+ * (including inside the section's opener or closer), the scanner starts right after that section's
+ * opener and skips to its end. A section longer than `commentWindow` fails the task whose scanner
+ * reads its opener, so the job fails and the reducers, which alone write J01 records, never run.
  *
  * Compressed input is never split, so this path applies only to uncompressed input.
  */
@@ -278,49 +339,135 @@ object DblpSplitScanner:
     if start <= 0L then new DblpRecordScanner(streamAt(0L), 0L, end, recordTypes, commentWindow)
     else
       val from   = math.max(0L, start - commentWindow)
-      val until  = math.min(fileLength, start + 3L)
+      val until  = math.min(fileLength, start + commentWindow)
       val window =
         if until > from then readRange(from, (until - from).toInt) else Array.emptyByteArray
-      CommentLookback.openCommentAt(window, from, start) match
-        case Some(o) =>
-          new DblpRecordScanner(streamAt(o + 4), o + 4, end, recordTypes, commentWindow, Some(o))
+      SectionLookback.openSectionAt(window, from, start, commentWindow) match
+        case Some(s) =>
+          val after = s.at + s.kind.opener.length
+          new DblpRecordScanner(streamAt(after), after, end, recordTypes, commentWindow, Some(s))
         case None =>
           new DblpRecordScanner(streamAt(start), start, end, recordTypes, commentWindow)
 
-/** Finds whether a split start lies inside an XML comment, from the bytes before it. */
-object CommentLookback:
-  private val Opener = "<!--".getBytes("US-ASCII")
-  private val Closer = "-->".getBytes("US-ASCII")
+/**
+ * Finds whether a split start lies inside an XML comment or CDATA section, from the bytes before
+ * it.
+ */
+object SectionLookback:
+  private val kinds   = SkippedSection.values.toVector
+  private val openers = kinds.map(_.opener.getBytes("US-ASCII"))
+  private val closers = kinds.map(_.closer.getBytes("US-ASCII"))
+
+  private enum Outcome:
+    case Outside
+    case Inside(section: OpenSection)
+    case Impossible
 
   private def at(bytes: Array[Byte], i: Int, pattern: Array[Byte]): Boolean =
     i >= 0 && i + pattern.length <= bytes.length &&
       java.util.Arrays.equals(bytes, i, i + pattern.length, pattern, 0, pattern.length)
 
   /**
-   * The offset of the `<!--` of the comment that contains `start`, if any.
+   * The section that contains `start`, if any.
+   *
+   * The window is read forward from its first byte, once for every state that byte can be in:
+   * outside any section, and (when the window does not begin at the file start) inside a comment or
+   * a CDATA section opened before the window. A reading is dropped when it needs a section longer
+   * than `commentWindow` bytes, which the scanner never allows: a section opened before the window
+   * that still holds `start`, or a section that holds `start` and has no closer within
+   * `commentWindow` bytes of its opener (unless the input ends first). The true state is one of the
+   * readings that remain whenever every section is within the bound (a longer one fails the task
+   * that reads its opener). When the remaining readings agree, the answer is exact. When they
+   * disagree, the look-back fails with [[DblpSectionLookbackAmbiguousException]] instead of
+   * guessing; that needs a section that holds the window start and contains the opener of a section
+   * of the other kind.
    *
    * @param window
-   *   the bytes `[windowStart, windowStart + window.length)`, which must cover up to `start + 3`
-   *   when the input is that long, so an opener that straddles `start` is seen
+   *   the bytes `[windowStart, windowStart + window.length)`; `windowStart` is `start -
+   *   commentWindow` or the file start, and the window covers up to `start + commentWindow` or the
+   *   end of the input
+   * @param commentWindow
+   *   the section length bound
    * @return
-   *   the opener when the nearest opener before `start` is not closed by a `-->` that ends at or
-   *   before `start`; `None` otherwise, including when the window holds no opener
+   *   the section when its opener begins before `start` and its closer does not end at or before
+   *   `start`; `None` otherwise
    */
-  def openCommentAt(window: Array[Byte], windowStart: Long, start: Long): Option[Long] =
-    val s      = (start - windowStart).toInt
-    var opener = -1
-    var i      = math.min(s - 1, window.length - Opener.length)
-    while opener < 0 && i >= 0 do
-      if at(window, i, Opener) then opener = i
-      i -= 1
-    if opener < 0 then None
-    else
-      var closed = false
-      var j      = opener + Opener.length
-      while !closed && j + Closer.length <= s do
-        if at(window, j, Closer) then closed = true
-        j += 1
-      if closed then None else Some(windowStart + opener)
+  def openSectionAt(
+      window: Array[Byte],
+      windowStart: Long,
+      start: Long,
+      commentWindow: Int = DblpRecordScanner.DefaultCommentWindow
+  ): Option[OpenSection] =
+    val s       = (start - windowStart).toInt
+    val initial =
+      if windowStart <= 0L then Vector(None)
+      else None +: kinds.indices.map(k => Some((k, -1))).toVector
+    val outcomes =
+      initial.map(trace(window, windowStart, s, commentWindow, _)).filter(_ != Outcome.Impossible)
+    outcomes.distinct match
+      case Vector(Outcome.Inside(section)) => Some(section)
+      case Vector() | Vector(_)            => None
+      case _                               =>
+        throw new DblpSectionLookbackAmbiguousException(start, commentWindow)
+
+  /**
+   * Reads the window from its first byte in state `init`: `None` outside, or the kind index and the
+   * opener's index in the window (-1 when opened before the window).
+   */
+  private def trace(
+      w: Array[Byte],
+      ws: Long,
+      s: Int,
+      bound: Int,
+      init: Option[(Int, Int)]
+  ): Outcome =
+    var state  = init
+    var i      = 0
+    var result = Option.empty[Outcome]
+    while result.isEmpty do
+      state match
+        case None =>
+          if i >= s then result = Some(Outcome.Outside)
+          else
+            val k = openers.indexWhere(o => at(w, i, o))
+            if k >= 0 then
+              state = Some((k, i))
+              i += openers(k).length
+            else i += 1
+        case Some((k, o)) =>
+          val c = closers(k)
+          if i + c.length > s then
+            result = Some(
+              if o < 0 then Outcome.Impossible
+              else if closesInBound(w, i, o, c, bound) then
+                Outcome.Inside(OpenSection(ws + o, kinds(k)))
+              else Outcome.Impossible
+            )
+          else if at(w, i, c) then
+            state = None
+            i += c.length
+          else i += 1
+    result.get
+
+  /**
+   * Whether the section opened at window index `o` has its closer `c` at or after `from` and ends
+   * within `bound` bytes of its opener, or the input ends before the bound is reached (an unclosed
+   * section at the end of the input hides the rest of it).
+   */
+  private def closesInBound(
+      w: Array[Byte],
+      from: Int,
+      o: Int,
+      c: Array[Byte],
+      bound: Int
+  ): Boolean =
+    val last  = math.min(w.length, o.toLong + bound).toInt - c.length
+    var j     = from
+    var found = false
+    while !found && j <= last do
+      if at(w, j, c) then found = true
+      j += 1
+    found || w.length < o.toLong + bound
 
 /** Minimal growable byte buffer with tail comparison. */
 private final class ByteBuffer:

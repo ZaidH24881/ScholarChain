@@ -1,6 +1,6 @@
 package scholarchain.core
 
-import upickle.default.{ReadWriter, macroRW}
+import upickle.default.{ReadWriter, macroRW, read, readwriter, writeJs}
 import upickle.implicits.allowUnknownKeys
 import Checks.*
 import ExportChecks.*
@@ -20,7 +20,58 @@ import ExportChecks.*
 // accepted: DynamoDB keys and S3 Vectors fields must name [[LoadableAttributes]] (never a struct
 // such as `window`), every `DYNAMODB` and `S3_VECTORS` entry is loader-ready JSON Lines, and every
 // manifest window has a [[WindowKey]].
+//
+// Phase 11 (work order 23, human ruling 3): `load-manifest-v3.1` is an additive minor version. It
+// adds two top-level fields after `provenance`: `runId` (the producing run, equal to
+// `provenance.runId`) and `expectedCounts` ([[StoreCounts]], the run's expected rows per serving
+// store, identical in every manifest of the run). A loader marks a run COMPLETE
+// ([[LoadRunStatus]]) only when every store's loaded count equals its expected count. v3 documents
+// still decode and validate unchanged: the two keys are absent from the JSON and decode to `None`.
+// In v3.1 both keys are required. `LoadManifest.runSetErrors` checks the manifests of one run
+// against each other.
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * Row counts of one producing run per serving store: the graph (`NEPTUNE`), `DYNAMODB`, and the
+ * vector store (`S3_VECTORS`). Ordinary `S3` exports are not a serving store and have no count.
+ *
+ * In a `load-manifest-v3.1` manifest these are the '''expected''' counts: for each store, the sum
+ * of `rowCount` over the entries of that store's manifest of the same run. Every manifest of the
+ * run carries the same value, so any one of them tells a loader what every store must hold. A
+ * loader compares them with the counts it actually loaded ([[mismatches]],
+ * [[LoadRunStatus.afterLoad]]).
+ *
+ * @param neptune
+ *   rows (nodes plus edges) loaded into the graph, >= 0
+ * @param dynamoDb
+ *   items loaded into DynamoDB, >= 0
+ * @param s3Vectors
+ *   vectors loaded into S3 Vectors (one per [[SemanticSummary]] row), >= 0
+ */
+@allowUnknownKeys(false)
+final case class StoreCounts(neptune: Long, dynamoDb: Long, s3Vectors: Long):
+  /** The count of `target`; `None` for `S3`, which is not a serving store. */
+  def forTarget(target: LoadTarget): Option[Long] = target match
+    case LoadTarget.Neptune   => Some(neptune)
+    case LoadTarget.DynamoDb  => Some(dynamoDb)
+    case LoadTarget.S3Vectors => Some(s3Vectors)
+    case LoadTarget.S3        => None
+
+  /** The serving stores whose count differs between this (expected) and `loaded`, in order. */
+  def mismatches(loaded: StoreCounts): Vector[LoadTarget] =
+    StoreCounts.ServingStores.filter(t => forTarget(t) != loaded.forTarget(t))
+
+object StoreCounts:
+  given ReadWriter[StoreCounts] = macroRW
+
+  /** The stores a run must load before it is COMPLETE, in wire order. */
+  val ServingStores: Vector[LoadTarget] =
+    Vector(LoadTarget.Neptune, LoadTarget.DynamoDb, LoadTarget.S3Vectors)
+
+  given Validator[StoreCounts] = (c, p) =>
+    Checks.nonNegative(Checks.at(p, "neptune"), c.neptune) ++
+      Checks.nonNegative(Checks.at(p, "dynamoDb"), c.dynamoDb) ++
+      Checks.nonNegative(Checks.at(p, "s3Vectors"), c.s3Vectors)
 
 /**
  * A graph window by name. `name` is the window's configured name and the value of the `windowName`
@@ -203,6 +254,18 @@ object LoadManifestEntry:
  *   `sourceDataset` is `SCHOLARCHAIN`; `sourceRecordId` names the producing run manifest (for
  *   example its relative path); `runId` is the producing run (`RunId.derive` of its manifest);
  *   `policyVersion` (required) is the record policy version of every exported row
+ * @param runId
+ *   `load-manifest-v3.1` only (required there, `None` and absent from the JSON in v3): the
+ *   producing run, equal to `provenance.runId`. It is the run ID that loaders record per store and
+ *   that the services compare across stores before serving.
+ * @param expectedCounts
+ *   `load-manifest-v3.1` only (required there, `None` and absent from the JSON in v3): the run's
+ *   expected rows per serving store, identical in every manifest of the run; the count of this
+ *   manifest's own target (unless it is `S3`) equals the sum of its entries' `rowCount`
+ *
+ * Construct a v3.1 manifest with all ten fields. The eight-argument `LoadManifest.apply` builds the
+ * v3 shape (both new fields `None`) and is kept so that existing positional callers compile; a v3.1
+ * manifest built with it fails validation until both fields are set.
  */
 @allowUnknownKeys(false)
 final case class LoadManifest(
@@ -213,11 +276,81 @@ final case class LoadManifest(
     codeVersion: String,
     windows: Vector[NamedYearWindow],
     entries: Vector[LoadManifestEntry],
-    provenance: Provenance
+    provenance: Provenance,
+    runId: Option[String],
+    expectedCounts: Option[StoreCounts]
 ) extends Versioned
 
 object LoadManifest:
-  given ReadWriter[LoadManifest] = JsonSupport.versioned(RecordKind.LoadManifest, macroRW)
+  /** The original version, without `runId` and `expectedCounts`. Still decoded and validated. */
+  val V3: String = "load-manifest-v3"
+
+  /** The additive minor version (Phase 11, ruling 3); `RecordKind.LoadManifest.current`. */
+  val V3_1: String = "load-manifest-v3.1"
+
+  /** The top-level keys that v3.1 adds; required in v3.1 and absent in v3. */
+  val V3_1Fields: Vector[String] = Vector("runId", "expectedCounts")
+
+  /** The v3 shape: both v3.1 fields `None`. Kept for source compatibility of positional callers. */
+  def apply(
+      schemaVersion: String,
+      manifestId: String,
+      target: LoadTarget,
+      runManifestHash: String,
+      codeVersion: String,
+      windows: Vector[NamedYearWindow],
+      entries: Vector[LoadManifestEntry],
+      provenance: Provenance
+  ): LoadManifest =
+    new LoadManifest(
+      schemaVersion,
+      manifestId,
+      target,
+      runManifestHash,
+      codeVersion,
+      windows,
+      entries,
+      provenance,
+      None,
+      None
+    )
+
+  private val derived: ReadWriter[LoadManifest] = macroRW
+
+  /**
+   * Version-aware codec. Writing a v3 manifest whose new fields are `None` omits both keys, so the
+   * output is the v3 wire shape; every other manifest is written with every key (a `None` as
+   * `null`). Reading checks the version first: an unsupported version fails; a v3 document must not
+   * contain either new key (unknown keys fail, as in every record) and decodes them as `None`; a
+   * v3.1 document must contain both keys.
+   */
+  given ReadWriter[LoadManifest] = readwriter[ujson.Value].bimap[LoadManifest](
+    m =>
+      val js = writeJs(m)(using derived)
+      if m.schemaVersion == V3 && m.runId.isEmpty && m.expectedCounts.isEmpty then
+        V3_1Fields.foreach(k => js.obj.remove(k))
+      js
+    ,
+    js =>
+      val obj     = js.obj
+      val version = obj.get("schemaVersion").flatMap(_.strOpt)
+      version match
+        case Some(v) if !RecordKind.LoadManifest.isSupported(v) =>
+          throw upickle.core.Abort(
+            s"unsupported schemaVersion '$v' for ${RecordKind.LoadManifest}; supported: " +
+              RecordKind.LoadManifest.supported.toSeq.sorted.mkString(", ")
+          )
+        case Some(V3) =>
+          val present = V3_1Fields.filter(obj.contains)
+          if present.nonEmpty then
+            throw upickle.core.Abort(
+              s"unknown key(s) ${present.mkString(", ")} in a $V3 load manifest; they belong to $V3_1"
+            )
+          read[LoadManifest](ujson.Obj.from(obj.toSeq ++ V3_1Fields.map(_ -> ujson.Null)))(using
+            derived
+          )
+        case _ => read[LoadManifest](js)(using derived)
+  )
 
   private val WindowName   = "^[a-z0-9][a-z0-9-]*$".r
   private val TableName    = "^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*$".r
@@ -402,6 +535,109 @@ object LoadManifest:
       presence("s3Vectors", e.s3Vectors.isDefined, LoadTarget.S3Vectors) ++
       neptuneErrs ++ dynamoErrs ++ vectorErrs
 
+  /**
+   * The v3.1 fields. In v3 both must be `None`. In v3.1 both are required: `runId` is non-blank and
+   * equals `provenance.runId`; every count is >= 0; and the count of the manifest's own serving
+   * store equals the sum of its entries' `rowCount`.
+   */
+  private def runFieldErrors(m: LoadManifest, p: String): Errs =
+    def absent(field: String, present: Boolean): Errs =
+      check(
+        !present,
+        at(p, field),
+        ValidationCode.SchemaVersionMismatch,
+        s"$field is not part of $V3; it needs schemaVersion $V3_1"
+      )
+    def required(field: String): Errs =
+      Vector(
+        ValidationError(
+          at(p, field),
+          ValidationCode.SchemaVersionMismatch,
+          s"$field is required in $V3_1"
+        )
+      )
+    m.schemaVersion match
+      case V3 =>
+        absent("runId", m.runId.isDefined) ++ absent("expectedCounts", m.expectedCounts.isDefined)
+      case V3_1 =>
+        val runIdErrs = m.runId match
+          case None    => required("runId")
+          case Some(r) =>
+            nonBlank(at(p, "runId"), r) ++
+              consistent(
+                r == m.provenance.runId,
+                at(p, "runId"),
+                s"runId '$r' must equal provenance.runId '${m.provenance.runId}'"
+              )
+        val countErrs = m.expectedCounts match
+          case None    => required("expectedCounts")
+          case Some(c) =>
+            val rows = m.entries.iterator.map(_.rowCount).sum
+            summon[Validator[StoreCounts]].errors(c, at(p, "expectedCounts")) ++
+              c.forTarget(m.target)
+                .fold(ok)(n =>
+                  consistent(
+                    n == rows,
+                    at(p, s"expectedCounts.${countField(m.target)}"),
+                    s"the expected ${m.target.wire} count $n must equal the sum of this " +
+                      s"manifest's entry rowCount values, $rows"
+                  )
+                )
+        runIdErrs ++ countErrs
+      case _ => ok // reported by `schema`
+
+  private def countField(t: LoadTarget): String = t match
+    case LoadTarget.Neptune   => "neptune"
+    case LoadTarget.DynamoDb  => "dynamoDb"
+    case LoadTarget.S3Vectors => "s3Vectors"
+    case LoadTarget.S3        => "s3"
+
+  /**
+   * Cross-manifest rules for the complete manifest set of one producing run (each manifest is
+   * validated on its own by the `Validator`): the set is non-empty; every manifest is
+   * `load-manifest-v3.1`; targets are distinct; every manifest has the same `runId`,
+   * `runManifestHash`, and `expectedCounts` as the first; and every serving store whose expected
+   * count is above 0 has its manifest in the set. Paths are `manifests[i].<field>`.
+   */
+  def runSetErrors(manifests: Seq[LoadManifest]): Errs =
+    val ms = manifests.toVector
+    if ms.isEmpty then nonEmpty("manifests", ms)
+    else
+      val first = ms.head
+      val each  = ms.zipWithIndex.flatMap { (m, i) =>
+        val mp = s"manifests[$i]"
+        check(
+          m.schemaVersion == V3_1,
+          at(mp, "schemaVersion"),
+          ValidationCode.UnsupportedSchemaVersion,
+          s"a run set needs $V3_1 manifests, was '${m.schemaVersion}'"
+        ) ++
+          consistent(m.runId == first.runId, at(mp, "runId"), "runId differs from manifests[0]") ++
+          consistent(
+            m.runManifestHash == first.runManifestHash,
+            at(mp, "runManifestHash"),
+            "runManifestHash differs from manifests[0]"
+          ) ++
+          consistent(
+            m.expectedCounts == first.expectedCounts,
+            at(mp, "expectedCounts"),
+            "expectedCounts differs from manifests[0]"
+          )
+      }
+      val targets = ms.map(_.target)
+      val missing = first.expectedCounts.fold(Vector.empty[LoadTarget])(c =>
+        StoreCounts.ServingStores.filter(t => c.forTarget(t).exists(_ > 0) && !targets.contains(t))
+      )
+      each ++ distinct("manifests.target", targets) ++
+        missing.flatMap(t =>
+          consistent(
+            false,
+            "manifests.target",
+            s"the run expects ${first.expectedCounts.flatMap(_.forTarget(t)).getOrElse(0L)} " +
+              s"${t.wire} rows but has no ${t.wire} manifest"
+          )
+        )
+
   given Validator[LoadManifest] = (m, p) =>
     val windowErrs = m.windows.zipWithIndex.flatMap { (w, i) =>
       val yearsInRange = Seq(w.window.startYear, w.window.endYear).forall(y =>
@@ -419,7 +655,7 @@ object LoadManifest:
     }
     val entryErrs =
       m.entries.zipWithIndex.flatMap((e, i) => entryErrors(m.target, e, at(p, s"entries[$i]")))
-    schema(p, RecordKind.LoadManifest, m.schemaVersion) ++
+    schema(p, RecordKind.LoadManifest, m.schemaVersion) ++ runFieldErrors(m, p) ++
       provenance(p, m.provenance, m.schemaVersion, requirePolicy = true) ++
       consistent(
         m.provenance.sourceDataset == SourceType.ScholarChain,

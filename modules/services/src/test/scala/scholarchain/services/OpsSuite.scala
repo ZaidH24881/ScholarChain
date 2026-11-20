@@ -20,10 +20,14 @@ class OpsSuite extends munit.FunSuite:
       h.reads.fault = n => Option.when(n == "graphRunId")(StorageError.NoActiveRun("neptune"))
       val unready = h.app.handle(request("GET", "/readyz", key = None))
       assertEquals(unready.status, 503)
-      assertEquals(json(unready)("checks")("runtime").str, "failing")
+      assertEquals(json(unready)("checks")("run").str, "failing")
+      assertEquals(json(unready)("checks")("runtime").str, "ok")
       assertEquals(h.app.handle(request("GET", "/healthz", key = None)).status, 200)
       // neither exposes configuration or secrets: only fixed check names and states
-      assertEquals(json(unready)("checks").obj.keySet.toSet, Set("auth", "runtime", "circuits"))
+      assertEquals(
+        json(unready)("checks").obj.keySet.toSet,
+        Set("auth", "runtime", "run", "circuits")
+      )
       assert(!unready.body.contains("neptune") && !unready.body.contains(ApiKeyValue))
     finally h.close()
   }

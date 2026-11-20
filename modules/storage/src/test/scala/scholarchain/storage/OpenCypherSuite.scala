@@ -156,6 +156,7 @@ class OpenCypherSuite extends munit.FunSuite:
       None
     )
     assert(store.put(physical("artifact-registry"), p.toItem(a, p.Active), None).isRight)
+    putState(store, p, completeState(RunTarget.Neptune, a.runId, "lm:test"))
     p
 
   test("the reader decodes rows under the prompt's names and fails on a bad row or a port error") {

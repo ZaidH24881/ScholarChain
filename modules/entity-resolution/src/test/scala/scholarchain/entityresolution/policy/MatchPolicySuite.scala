@@ -159,7 +159,10 @@ class MatchPolicySuite extends munit.FunSuite:
       W.FirstAuthorSurname   -> 1.0,
       W.YearPresent          -> 1.0
     )
-    val c = decide(work(identical ++ Map(W.DoiPresent -> 1.0, W.DoiConflict -> 1.0)))
+    // er-v4: the title rule needs the generic-title indicator present and 0 (ruling 1).
+    val notGeneric = Map(SupplementaryFeatures.GenericTitle -> 0.0)
+    val c          =
+      decide(work(identical ++ Map(W.DoiPresent -> 1.0, W.DoiConflict -> 1.0)), supp = notGeneric)
     assertEquals(c.outcome, MatchOutcome.Rejected)
     assertEquals(c.path, MatchPath.ExactId)
     assert(c.decision.reasonCodes.contains("DOI_DISAGREEMENT"), c.decision.reasonCodes.toString)
@@ -176,7 +179,8 @@ class MatchPolicySuite extends munit.FunSuite:
           W.ArxivPresent -> 1.0,
           W.ArxivEqual   -> 1.0
         )
-      )
+      ),
+      supp = notGeneric
     )
     assertEquals(contradiction.outcome, MatchOutcome.Conflict)
     val r = decide(
@@ -184,7 +188,7 @@ class MatchPolicySuite extends munit.FunSuite:
     )
     assertEquals(r.outcome, MatchOutcome.Rejected)
     assertEquals(r.path, MatchPath.ExactId)
-    val det = decide(work(identical))
+    val det = decide(work(identical), supp = notGeneric)
     assertEquals(det.outcome, MatchOutcome.Accepted)
     assertEquals(det.path, MatchPath.DeterministicBibliographic)
   }
@@ -224,7 +228,7 @@ class MatchPolicySuite extends munit.FunSuite:
     cases.foreach { c =>
       val d = decide(c)
       assertEquals(Validation.validate(d.decision), Right(d.decision))
-      assertEquals(d.decision.provenance.policyVersion, Some("er-v3"))
+      assertEquals(d.decision.provenance.policyVersion, Some("er-v4"))
       assertEquals(d.decision.provenance.sourceRecordId, c.candidateId)
       assertEquals(d.decision.provenance.runId, Ctx.runId)
       assertEquals(d.decision.sourceId, c.leftId)

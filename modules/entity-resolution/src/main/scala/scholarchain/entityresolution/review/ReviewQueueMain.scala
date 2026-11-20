@@ -208,7 +208,11 @@ object ReviewQueueMain:
               None
             )
           case _ => Map.empty
-      case MatchEntityType.Work => SupplementaryFeatures.works(c.leftSource, c.rightSource, None)
+      case MatchEntityType.Work =>
+        // Both records read: the generic-title and source-key indicators (`sfx-v4`, ruling 1).
+        (in.works.get((c.leftSource, c.leftId)), in.works.get((c.rightSource, c.rightId))) match
+          case (Some(a), Some(b)) => SupplementaryFeatures.workRecords(a, b, None)
+          case _                  => SupplementaryFeatures.works(c.leftSource, c.rightSource, None)
 
   def evidence(c: MatchCandidate, in: Inputs): Either[String, (SideEvidence, SideEvidence)] =
     c.entityType match
@@ -510,6 +514,16 @@ object ReviewQueueMain:
           "homonym" -> ("er-v3 is homonym-free: DBLP_HOMONYM_DISTINCT and DBLP_PERSON_KEY_EQUAL " +
             "removed; name.homonym_* features neither read nor scored; frozen queue v4 was " +
             "generated under er-v2")
+        ),
+        ujson.Obj(
+          "ruling"       -> "Phase 11 human ruling 1 (er-v4)",
+          "genericTitle" -> ("generic titles (gtl-v1) never merge on title evidence: only DOI " +
+            "equality or venue + year + source-key agreement; otherwise GENERIC_TITLE_NO_MERGE")
+        ),
+        ujson.Obj(
+          "ruling"   -> "Phase 11 human ruling 2 (er-v4)",
+          "coauthor" -> ("a surname|initial coauthor collision adds no score without an " +
+            "independent signal: COAUTHOR_COLLISION_UNCORROBORATED")
         )
       ),
       "featureSets" -> ujson.Obj(

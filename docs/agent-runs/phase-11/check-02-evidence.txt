@@ -1,0 +1,13 @@
+Phase 11 check-02 (orchestrator record, 2026-11-20). A full sbt check started by the SubagentStop hook after WO 09 (build-engineer). Output: check-02-output.txt.
+Covers: WO 09 (build.sbt, project/Versions.scala), on top of WO 01's tests.
+Result: FAILED. "[error] Total time: 356 s (0:05:56.0), completed Nov 20, 2026, 12:35:49 AM" (limit 480 s). The format, ledger, JDK-guard and Test/compile steps passed.
+Test totals (one "Passed"/"Failed" line per test project): core 591; 301; storage 185 (184 passed, 1 skipped); 118; 57; 118; contracts 4; services 59 (58 passed, 1 failed); adversarial 95 (94 passed, 1 failed).
+The log prints the summary block twice; each project is counted once here.
+Sum: 1,528 tests, 1,525 passed, 2 failed, 1 skipped.
+Failures:
+1. DblpMarkupAdversarialSuite: the CDATA phantom record (WO 01 failure 1, hadoop-engineer). Expected; not yet repaired.
+2. services LifecycleSuite, "full query-to-evidence lifecycle", LifecycleSuite.scala:85. GET /v2/query expected 404, obtained 400. The request directly before it is the oversized-body POST (413), sent on the same client connection. NEW: this test passed in every Phase 10 check and in check-01 (Undertow 2.3.18).
+Rerun: the orchestrator ran `sbt -batch services/test` alone afterwards: Passed: Total 59, Failed 0 (log in the session scratchpad, services-test-1.log). So the failure is intermittent and depends on load.
+Orchestrator hypothesis, not verified: after an early 413 that does not read the body, Undertow 2.3.27 keeps the connection open where 2.3.18 closed it. The unread body bytes are then parsed as the next request, which gives the 400. If that is right, this is a request-desync defect in production that the WO 09 Undertow override introduced. Routed to service-engineer (WO 10).
+Marker .claude/.last-test-run: not updated.
+Refusal during the diagnosis: orchestrator-refusals.md item 1 (known false positive, not retried).

@@ -157,6 +157,26 @@ lazy val awsSdkSecretsManager =
 // only (phase-10 rulings-01, item 4). Its uPickle unifies on Versions.upickle.
 lazy val cask = "com.lihaoyi" %% "cask" % Versions.cask
 
+// Undertow override for every project whose classpath carries Cask (services and
+// the cross-module test projects): 2.3.18.Final -> Versions.undertow, same 2.3.x
+// line (phase-11 dependency-review.md). An override, not a direct dependency.
+lazy val undertowOverride = Seq("io.undertow" % "undertow-core" % Versions.undertow)
+
+// Jackson alignment for the cross-module test projects only. Spark 4.0.2's
+// jackson-module-scala_2.13 2.18.2 refuses jackson-databind outside [2.18, 2.19),
+// while the Anthropic SDK (compile scope in entityResolution) brings 2.19.4.
+// The whole family is pinned to Spark's Versions.sparkJackson there. Module
+// classpaths and job jars are unchanged.
+lazy val sparkJacksonOverrides = Seq(
+  "com.fasterxml.jackson.core"     % "jackson-annotations"       % Versions.sparkJackson,
+  "com.fasterxml.jackson.core"     % "jackson-core"              % Versions.sparkJackson,
+  "com.fasterxml.jackson.core"     % "jackson-databind"          % Versions.sparkJackson,
+  "com.fasterxml.jackson.datatype" % "jackson-datatype-jdk8"     % Versions.sparkJackson,
+  "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310"   % Versions.sparkJackson,
+  "com.fasterxml.jackson.module"   % "jackson-module-kotlin"     % Versions.sparkJackson,
+  "com.fasterxml.jackson.module"   % "jackson-module-scala_2.13" % Versions.sparkJackson
+)
+
 // Hadoop: Java-only artifacts, no Scala binary suffix. Supplied by EMR.
 lazy val hadoopProvided = Seq(
   "org.apache.hadoop" % "hadoop-client-api"     % Versions.hadoop % Provided,
@@ -458,6 +478,7 @@ lazy val services = (project in file("modules/services"))
   .settings(
     name := "scholarchain-services",
     libraryDependencies ++= Seq(slf4j, logback, cask, awsSdkSecretsManager),
+    dependencyOverrides ++= undertowOverride,
     // One image; the service role is chosen at runtime by services.role
     // (SCHOLARCHAIN_SERVICE_ROLE). Source: service-engineer.
     Compile / mainClass        := Some("scholarchain.services.Main"),
@@ -486,7 +507,10 @@ def crossModuleTestProject(id: String, dir: String): Project =
       name := s"scholarchain-tests-$dir",
       // Provided Hadoop/Spark APIs must be visible to cross-module tests.
       libraryDependencies ++= (hadoopProvided ++ sparkProvided)
-        .map(_.withConfigurations(Some("test")))
+        .map(_.withConfigurations(Some("test"))),
+      // These projects have no production artifact, so both overrides affect
+      // test classpaths only.
+      dependencyOverrides ++= sparkJacksonOverrides ++ undertowOverride
     )
 
 lazy val contractTests    = crossModuleTestProject("contractTests", "contracts")

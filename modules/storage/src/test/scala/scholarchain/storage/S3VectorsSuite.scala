@@ -72,12 +72,7 @@ class S3VectorsSuite extends munit.FunSuite:
         )
       )
     )
-    val m = manifest(Vector(e), rm)
-    m.copy(
-      target = LoadTarget.S3Vectors,
-      manifestId =
-        LoadManifestId.derive(LoadTarget.S3Vectors, m.provenance.runId, m.runManifestHash, Policy)
-    )
+    manifest(Vector(e), rm, LoadTarget.S3Vectors)
 
   private val Indexes = VectorIndexes(
     "researcher-profile-v1",
@@ -780,6 +775,201 @@ class S3VectorsSuite extends munit.FunSuite:
     assertEquals(
       got.find(_.key == three(1).summaryId).map(_.metadata.contentHash),
       Some(three(1).contentHash)
+    )
+  }
+
+  test(
+    "ruling 4: a vector load that fails part-way makes search fail closed; states and searchInRun"
+  ) {
+    val env = Env()
+    val r1  = env.load(three)
+    assertEquals(
+      r1.loadState.map(s => (s.status, s.loadedCount)),
+      Some((LoadRunStatus.Complete, 3L))
+    )
+    // run 2 adds R4; only R4's text was embedded, so R2's new text has no cached embedding
+    val r4   = profile("openalex:A4", "Barbara wrote 4.", Run2)
+    val all2 = run2 :+ r4
+    val rm3  = runManifest.copy(nonce = "nonce-embed")
+    env.runner
+      .run(
+        vectorManifest(Vector(r4), rm3),
+        InMemoryExportFiles(files(Vector(Json.encode(r4)))),
+        EmbeddingRunRequest("abc123", 1, "embed-2")
+      )
+      .fold(e => fail(e.message), identity)
+    val res = env.loader
+      .load(vectorManifest(all2, rm2), InMemoryExportFiles(files(all2.map(Json.encode(_)))))
+      .fold(e => fail(e.message), identity)
+    val ix = res.indexes.head
+    assertEquals(ix.outcome, IndexOutcome.Partial(1), ix.toString)
+    assert(env.keys.contains(r4.summaryId)) // written before the reject: a partial load
+    assertEquals(ix.loadState.map(s => (s.runId, s.status)), Some(Run2 -> LoadRunStatus.Incomplete))
+    assertEquals(
+      res.loadState.map(s => (s.runId, s.status)),
+      Some(Run2 -> LoadRunStatus.Incomplete)
+    )
+    assertEquals(env.pointers.active(IndexTarget).map(_.map(_.runId)), Right(Some(Run1)))
+    val q = env.embedder.vectorOf("Grace wrote 2.")
+    assertEquals(
+      env.search.search(SummaryKind.ResearcherProfile, q, 10, None),
+      Left(
+        StorageError.RunNotComplete(IndexTarget.id, Some(Run1), Some(Run2), Some("INCOMPLETE"))
+      )
+    )
+    assertEquals(
+      env.pointers.served(RunTarget.VectorManifest).left.map(_.failClosedCode),
+      Left(Some("RUN_NOT_COMPLETE"))
+    )
+    // the complete run 2 load: index and manifest COMPLETE at the expected count, pointer moved
+    val done = env.load(all2, rm2)
+    assertEquals(done.outcome, IndexOutcome.Loaded, done.toString)
+    assert(done.pointer.isInstanceOf[PointerOutcome.Advanced], done.pointer.toString)
+    assertEquals(
+      env.pointers.states.get(RunTarget.VectorManifest).map(_.map(s => (s.status, s.loadedCount))),
+      Right(Some((LoadRunStatus.Complete, 3L)))
+    )
+    assertEquals(env.pointers.served(RunTarget.VectorManifest).map(_.runId), Right(Run2))
+    assertEquals(
+      env.search.searchInRun(Run2, SummaryKind.ResearcherProfile, q, 10, None).map(_.size),
+      Right(3)
+    )
+    val other = env.search.searchInRun(Run1, SummaryKind.ResearcherProfile, q, 10, None)
+    assert(other.left.exists(_.isInstanceOf[StorageError.RunMismatch]), other.toString)
+  }
+
+  test(
+    "work order 34: a new-model reload with nothing embedded writes nothing and leaves run 1 COMPLETE and served"
+  ) {
+    val env = Env()
+    assertEquals(env.load(three).outcome, IndexOutcome.Loaded)
+    val indexBefore    = env.pointers.states.get(IndexTarget)
+    val manifestBefore = env.pointers.states.get(RunTarget.VectorManifest)
+    assertEquals(
+      indexBefore.map(_.map(s => (s.runId, s.status))),
+      Right(Some(Run1 -> LoadRunStatus.Complete))
+    )
+    val puts    = env.vectors.putSizes
+    val objects = env.objects.keys
+    // run 2 under a v2 model, but the v2 embedding work never ran: every stored key has another
+    // model, and none has a v2 vector in the cache
+    val again = three.map(s => s.copy(provenance = s.provenance.copy(runId = Run2)))
+    val alt   = env.WithModel(vset.copy(embeddingModelVersion = "v2"), "unused")
+    val res   = alt.loader
+      .load(vectorManifest(again, rm2), InMemoryExportFiles(files(again.map(Json.encode(_)))))
+      .fold(e => fail(e.message), identity)
+    val ix = res.indexes.head
+    assertEquals(ix.outcome, IndexOutcome.Partial(3), ix.toString)
+    assert(ix.rejects.forall(_.reason == VectorRejectReason.NotEmbedded), ix.rejects.toString)
+    // nothing was written: no vector, no document, no replacement log, no CURRENT, no pointer move
+    assertEquals((ix.vectorsWritten, ix.putCalls), (0L, 0))
+    assertEquals((ix.replacements, ix.replacementLog), (Vector.empty, None))
+    assertEquals(env.vectors.putSizes, puts)
+    assertEquals(env.objects.keys, objects)
+    assertEquals(
+      env.registry.current("researcher-profile-v1").map(_.map(_.runId)),
+      Right(Some(Run1))
+    )
+    assert(ix.pointer.isInstanceOf[PointerOutcome.NotMoved], ix.pointer.toString)
+    // ... so the load states are untouched: no LOADING, no INCOMPLETE
+    assertEquals((ix.loadState, res.loadState, res.loadStateError), (None, None, None))
+    assertEquals(env.pointers.states.get(IndexTarget), indexBefore)
+    assertEquals(env.pointers.states.get(RunTarget.VectorManifest), manifestBefore)
+    // run 1 is still served; the v2 search sees v1 vectors and fails closed on the model
+    assertEquals(hits(env).map(_.metadata.runId).distinct, Vector(Run1))
+    val q = env.embedder.vectorOf("Grace wrote 2.")
+    assert(
+      alt.search
+        .search(SummaryKind.ResearcherProfile, q, 10, None)
+        .left
+        .exists(_.isInstanceOf[StorageError.EmbeddingModelMismatch])
+    )
+  }
+
+  test(
+    "B35b-1: after a partial R2 re-stamp, an R1 reload re-stamps the index before COMPLETE; every R1 vector is found"
+  ) {
+    val env = Env()
+    assertEquals(env.load(three).loadState.map(_.status), Some(LoadRunStatus.Complete))
+    // run 2 has the same texts: every vector is re-stamped in pass 3, where PutVectors refuses
+    // one key, so two vectors carry run 2 while CURRENT still records run 1
+    val again = three.map(s => s.copy(provenance = s.provenance.copy(runId = Run2)))
+    env.vectors.rejectKeys = Set(three(2).summaryId)
+    val r2 = env.load(again, rm2)
+    env.vectors.rejectKeys = Set.empty
+    assertEquals(r2.outcome, IndexOutcome.Partial(1), r2.toString)
+    assertEquals(r2.loadState.map(s => (s.runId, s.status)), Some(Run2 -> LoadRunStatus.Incomplete))
+    assertEquals(
+      env.registry.current("researcher-profile-v1").map(_.map(_.runId)),
+      Right(Some(Run1))
+    )
+    assertEquals(
+      env.keys
+        .flatMap(k => env.stored(k).flatMap(_._2.get("runId")))
+        .count(_ == MetaValue.Str(Run2)),
+      2
+    )
+    // the operator reloads run 1: the index must not be skipped on its CURRENT alone
+    val back = env.load(three)
+    assertEquals(back.outcome, IndexOutcome.Loaded, back.toString)
+    assertEquals((back.vectorsRestamped, back.vectorsFromCache), (2L, 0L))
+    assertEquals(
+      back.loadState.map(s => (s.runId, s.status, s.loadedCount)),
+      Some((Run1, LoadRunStatus.Complete, 3L))
+    )
+    assertEquals(
+      env.pointers.states.get(RunTarget.VectorManifest).map(_.map(s => (s.runId, s.status))),
+      Right(Some(Run1 -> LoadRunStatus.Complete))
+    )
+    // every run 1 vector is found again under run 1
+    val got = hits(env)
+    assertEquals(got.map(_.key).toSet, three.map(_.summaryId).toSet)
+    assert(got.forall(_.metadata.runId == Run1), got.toString)
+    // now COMPLETE for run 1: a further reload skips the index and writes nothing
+    val puts  = env.vectors.putSizes
+    val state = env.pointers.states.get(IndexTarget)
+    assert(env.load(three).outcome.isInstanceOf[IndexOutcome.Skipped])
+    assertEquals(env.vectors.putSizes, puts)
+    assertEquals(env.pointers.states.get(IndexTarget), state)
+  }
+
+  /** A reader that runs `hook` once, just before the first `QueryVectors`. */
+  private final class HookedQueries(inner: InMemoryVectorStore) extends VectorReader:
+    var hook: Option[() => Unit]                = None
+    def getIndex(bucket: String, index: String) = inner.getIndex(bucket, index)
+    def getVectors(
+        bucket: String,
+        index: String,
+        keys: Vector[String],
+        returnData: Boolean,
+        returnMetadata: Boolean
+    ) = inner.getVectors(bucket, index, keys, returnData, returnMetadata)
+    def queryVectors(
+        bucket: String,
+        index: String,
+        vector: Vector[Float],
+        topK: Int,
+        filter: Option[ujson.Value],
+        returnMetadata: Boolean
+    ) =
+      val h = hook
+      hook = None
+      h.foreach(_())
+      inner.queryVectors(bucket, index, vector, topK, filter, returnMetadata)
+
+  test(
+    "B35b-2: a vector load that begins between the state check and the query fails search closed"
+  ) {
+    val env = Env()
+    env.load(three)
+    val hooked = HookedQueries(env.vectors)
+    val search = VectorSearch(hooked, vset, env.pointers, env.r)
+    val q      = env.embedder.vectorOf("Grace wrote 2.")
+    hooked.hook =
+      Some(() => assert(env.pointers.states.begin(IndexTarget, Run2, "lm:x", 3L).isRight))
+    assertEquals(
+      search.search(SummaryKind.ResearcherProfile, q, 10, None),
+      Left(StorageError.RunNotComplete(IndexTarget.id, Some(Run1), Some(Run2), Some("LOADING")))
     )
   }
 

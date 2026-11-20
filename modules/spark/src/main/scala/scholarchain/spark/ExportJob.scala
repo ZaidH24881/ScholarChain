@@ -20,19 +20,66 @@ import scholarchain.core.*
  *   - every loader-ready JSON Lines table (the `DYNAMODB` and `S3_VECTORS` entries) has as many
  *     lines as its Parquet table has rows, and its first `validationSampleSize` lines decode
  *     strictly with the core codec of the record kind and pass the core validator;
- *   - each load manifest is validated with the core validator before it is written; an error fails
- *     the run.
+ *   - each load manifest is validated with the core validator, and the run's manifest set with
+ *     `LoadManifest.runSetErrors`; every error is an invariant failure of the run.
+ *
+ * '''Load manifests (Phase 11, ruling 3 and B03-1).''' The manifests are `load-manifest-v3.1`: each
+ * carries the run ID and the run's expected rows per serving store (`StoreCounts`: the sums of the
+ * entries' `rowCount` in the `NEPTUNE`, `DYNAMODB`, and `S3_VECTORS` manifests, all counted from
+ * the exported files), identical in every manifest of the run. This job only '''prepares''' them
+ * ([[Output.manifests]]); it writes none. [[SparkGraphJob]] writes `_run-summary.json` first and
+ * then calls [[writeManifests]] only when the run has no invariant failure, so a run with an
+ * invariant failure (for example a component, cluster, or peeling cap reached, or a failed export
+ * check) has no load manifest at all and cannot be loaded, and any load manifest on disk always has
+ * a run summary next to it.
  */
 object ExportJob:
 
   /** Directory of the load manifests below the export root. */
   val ManifestDir: String = "manifests"
 
+  /**
+   * The manifest file of `target` below the export root, for example `manifests/s3-vectors.json`.
+   */
+  def manifestPath(target: LoadTarget): String =
+    s"$ManifestDir/${target.wire.toLowerCase.replace('_', '-')}.json"
+
+  /** A validated load manifest that is not yet written, and its path below the export root. */
+  final case class PreparedManifest(target: LoadTarget, path: String, manifest: LoadManifest)
+
+  /**
+   * @param manifests
+   *   the run's load manifests in `LoadTarget.all` order, prepared and validated but not written;
+   *   see [[writeManifests]]
+   */
   final case class Output(
       sections: Vector[(String, ujson.Value)],
       failures: Vector[(String, Long, String)],
-      plans: Vector[(String, String)]
+      plans: Vector[(String, String)],
+      manifests: Vector[PreparedManifest]
   )
+
+  /** The expected rows per serving store: the sums of the entries' `rowCount` per target. */
+  def expectedCounts(entries: Map[LoadTarget, Vector[LoadManifestEntry]]): StoreCounts =
+    def rows(t: LoadTarget): Long = entries.getOrElse(t, Vector.empty).map(_.rowCount).sum
+    StoreCounts(rows(LoadTarget.Neptune), rows(LoadTarget.DynamoDb), rows(LoadTarget.S3Vectors))
+
+  /**
+   * Write the prepared manifests below `exportRoot` (never replacing a file) and return their paths
+   * relative to the export root. The caller writes the run summary first and calls this only for a
+   * run without invariant failures.
+   */
+  def writeManifests(
+      spark: SparkSession,
+      exportRoot: String,
+      outputPartitions: Int,
+      manifests: Vector[PreparedManifest]
+  ): Vector[String] =
+    val writer = new TableWriter(spark, exportRoot, outputPartitions)
+    manifests.map { p =>
+      writer.writeText(p.path, Json.encodePretty(p.manifest))
+      p.path
+    }
 
   private def num(n: Long): ujson.Value = ujson.Num(n.toDouble)
 
@@ -292,18 +339,27 @@ object ExportJob:
       },
       LoadTarget.S3 -> contract.map((_, e, k) => Export.entry(e, k))
     )
-    val writer    = new TableWriter(spark, exportRoot, spec.outputPartitions)
-    val manifests = LoadTarget.all.map { target =>
-      val m      = Export.manifest(target, entries(target), runManifestHash, ctx)
+    // Prepared and validated here, written by the caller after the run summary (see the object
+    // documentation). A validation error is an invariant failure, so the run is not loadable.
+    val counts   = expectedCounts(entries)
+    val prepared = LoadTarget.all.toVector.map { target =>
+      val m      = Export.manifest(target, entries(target), runManifestHash, ctx, counts)
       val errors = Export.manifestErrors(m)
-      if errors.nonEmpty then
-        throw new IllegalStateException(
-          s"load manifest ${target.wire} is invalid: ${errors.mkString("; ")}"
-        )
-      val rel = s"$ManifestDir/${target.wire.toLowerCase.replace('_', '-')}.json"
-      writer.writeText(rel, Json.encodePretty(m))
-      target.wire -> ujson.Obj(
-        "path"       -> s"${Export.ExportDir}/$rel",
+      fail(
+        s"LOAD_MANIFEST_INVALID:${target.wire}",
+        errors.size.toLong,
+        errors.take(5).mkString("; ")
+      )
+      PreparedManifest(target, manifestPath(target), m)
+    }
+    val setErrors = LoadManifest
+      .runSetErrors(prepared.map(_.manifest))
+      .map(e => s"${e.path}: ${e.message}")
+    fail("LOAD_MANIFEST_RUN_SET_INVALID", setErrors.size.toLong, setErrors.take(5).mkString("; "))
+    val manifests = prepared.map { p =>
+      val m = p.manifest
+      p.target.wire -> ujson.Obj(
+        "path"       -> s"${Export.ExportDir}/${p.path}",
         "manifestId" -> m.manifestId,
         "entries"    -> m.entries.size,
         "rows"       -> num(m.entries.map(_.rowCount).sum),
@@ -351,9 +407,15 @@ object ExportJob:
             "errors"          -> pathErrors.size
           ),
           "pathExclusions" -> ujson.Obj.from(exclusions),
-          "loadManifests"  -> ujson.Obj.from(manifests)
+          "loadManifests"  -> ujson.Obj.from(manifests),
+          "expectedCounts" -> ujson.Obj(
+            "neptune"   -> num(counts.neptune),
+            "dynamoDb"  -> num(counts.dynamoDb),
+            "s3Vectors" -> num(counts.s3Vectors)
+          )
         )
       ),
       Vector.empty, // failures are recorded through `fail` and added by `run`
-      plans
+      plans,
+      prepared
     )

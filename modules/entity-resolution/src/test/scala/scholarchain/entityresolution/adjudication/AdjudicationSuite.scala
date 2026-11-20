@@ -95,7 +95,12 @@ class AdjudicationSuite extends munit.FunSuite:
     val d             = bandDecision(1)
     val (stub, calls) = counting(AdjudicationOutcome.Accept)
     val key           =
-      AdjudicationCacheKey(requestFor(d).get.inputHash, AdjudicationPrompt.Version, Model, "er-v3")
+      AdjudicationCacheKey(
+        requestFor(d).get.inputHash,
+        AdjudicationPrompt.Version,
+        Model,
+        Cfg.policyVersion
+      )
     val cache = AdjudicationCache.Empty.put(
       key,
       StubAdjudicator.reply(requestFor(d).get, AdjudicationOutcome.Accept)
@@ -581,7 +586,7 @@ class AdjudicationSuite extends munit.FunSuite:
     assertEquals(calls(), 1)
     val sent = req.withoutHomonyms.inputHash
     assertEquals(run.decisions.head.decision.provenance.contentHash, Some(sent))
-    val key = AdjudicationCacheKey(sent, AdjudicationPrompt.Version, Model, "er-v3")
+    val key = AdjudicationCacheKey(sent, AdjudicationPrompt.Version, Model, Cfg.policyVersion)
     assert(run.cache.get(key).isDefined)
   }
 
@@ -649,7 +654,8 @@ class AdjudicationSuite extends munit.FunSuite:
   test("the cache key carries the prompt version: a v1 reply is never served to a v2 run") {
     val d     = bandDecision(1)
     val req   = requestFor(d).get
-    val v1Key = AdjudicationCacheKey(req.inputHash, AdjudicationPrompt.V1.version, Model, "er-v3")
+    val v1Key =
+      AdjudicationCacheKey(req.inputHash, AdjudicationPrompt.V1.version, Model, Cfg.policyVersion)
 
     val v1Reply = StubAdjudicator.reply(req, AdjudicationOutcome.Abstain)
     val v1Cache = AdjudicationCache.Empty.put(v1Key, v1Reply)
@@ -663,7 +669,8 @@ class AdjudicationSuite extends munit.FunSuite:
     assertEquals(out.outcome, MatchOutcome.Accepted)
     assertEquals(out.decision.promptVersion, Some("er-adj-prompt-v2"))
     assert(!out.decision.reasonCodes.contains(Adjudication.Reasons.CacheHit))
-    val v2Key = AdjudicationCacheKey(req.inputHash, AdjudicationPrompt.Version, Model, "er-v3")
+    val v2Key =
+      AdjudicationCacheKey(req.inputHash, AdjudicationPrompt.Version, Model, Cfg.policyVersion)
     assertNotEquals(v2Key.render, v1Key.render)
     assert(run.cache.get(v2Key).isDefined)
     assert(run.cache.get(v1Key).isDefined)

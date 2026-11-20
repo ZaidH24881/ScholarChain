@@ -124,16 +124,20 @@ class DblpCommentSuite extends munit.FunSuite:
   ) {
     val b = "ab<!-- x -->cd".getBytes(StandardCharsets.US_ASCII)
     // Offsets: '<' at 2, opener 2..5, closer 9..11, 'c' at 12.
-    def at(s: Int) = CommentLookback.openCommentAt(b, 0L, s.toLong)
+    def at(s: Int) = SectionLookback.openSectionAt(b, 0L, s.toLong).map(_.at)
     assertEquals(at(1), None)
     assertEquals(at(2), None, "a split starting at '<' reads the opener itself")
     (3 to 11).foreach(s => assertEquals(at(s), Some(2L), s"start $s"))
+    assertEquals(
+      SectionLookback.openSectionAt(b, 0L, 5L).map(_.kind),
+      Some(SkippedSection.Comment)
+    )
     assertEquals(at(12), None)
     assertEquals(at(13), None)
     // The window may begin after the file start: offsets stay absolute.
-    assertEquals(CommentLookback.openCommentAt(b.drop(1), 1L, 7L), Some(2L))
+    assertEquals(SectionLookback.openSectionAt(b.drop(1), 1L, 7L).map(_.at), Some(2L))
     // No boundary in the window: outside.
-    assertEquals(CommentLookback.openCommentAt("abcdef".getBytes, 100L, 103L), None)
+    assertEquals(SectionLookback.openSectionAt("abcdef".getBytes, 100L, 103L), None)
   }
 
   test("a comment longer than the comment window fails the scan instead of being guessed at") {

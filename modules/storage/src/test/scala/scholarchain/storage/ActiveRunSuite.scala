@@ -10,11 +10,12 @@ class ActiveRunSuite extends munit.FunSuite:
   private val target = RunTarget.DynamoDb
   private val e      = entry(components(component(R1, 2, "c/1")))
 
-  /** A store that runs `race` once, just before the first write of a pointer's ACTIVE item. */
-  private final class RacingStore(inner: InMemoryKeyValueStore) extends KeyValueStore:
+  /** A store that runs `race` once, just before the first write of an item with `entryKey`. */
+  private final class RacingStore(inner: InMemoryKeyValueStore, entryKey: String = "ACTIVE")
+      extends KeyValueStore:
     var race: Option[() => Unit]                                     = None
     def put(table: String, item: Item, condition: Option[Condition]) =
-      if item.get("entryKey").contains(AttrValue.S("ACTIVE")) then
+      if item.get("entryKey").contains(AttrValue.S(entryKey)) then
         val r = race
         race = None
         r.foreach(_())
@@ -40,12 +41,16 @@ class ActiveRunSuite extends munit.FunSuite:
     val p        = pointers(store, time)
     val other    = pointers(inner, time) // a second writer on the same table
 
-    /** Record a completed load of the components table by `run` as its CURRENT. */
+    /**
+     * Record a completed load of the components table by `run` as its CURRENT, and (as a loader
+     * does, Phase 11) the target's load state COMPLETE for that run.
+     */
     def complete(run: String, lm: String, rejects: Long = 0L): Unit =
       val prev = registry.current("components").toOption.flatten
       val rec  =
         TableLoadRecord("components", e, lm, run, 1L, 0L, rejects, "2026-11-18T00:00:00Z", 0L)
       assert(registry.recordLoad(rec, prev.map(_.revision)).isRight)
+      putState(inner, p, completeState(target, run, lm))
 
     def candidate(run: String, lm: String): RunCandidate =
       RunCandidate(run, lm, Vector(LoadCompletion.of(registry.namespace, "components", e)))
@@ -173,6 +178,154 @@ class ActiveRunSuite extends munit.FunSuite:
       env.p
         .rollback(target, RunA, "alice", "again")
         .exists(_.isInstanceOf[PointerOutcome.Unchanged])
+    )
+  }
+
+  test("ruling 3: the pointer moves only to a run whose load state is COMPLETE for it") {
+    val env = Env()
+    env.complete(RunA, "lm:a")
+    // the registry verifies run A, but the load state says another load is in flight
+    putState(
+      env.inner,
+      env.p,
+      completeState(target, RunB, "lm:b").copy(status = LoadRunStatus.Loading)
+    )
+    notMoved(
+      env.p.advance(target, env.candidate(RunA, "lm:a")),
+      "load state of dynamodb is LOADING"
+    )
+    putState(
+      env.inner,
+      env.p,
+      completeState(target, RunA, "lm:a").copy(status = LoadRunStatus.Incomplete)
+    )
+    notMoved(env.p.advance(target, env.candidate(RunA, "lm:a")), "INCOMPLETE")
+    assertEquals(env.activeRun, None)
+    putState(env.inner, env.p, completeState(target, RunA, "lm:a"))
+    assert(
+      env.p
+        .advance(target, env.candidate(RunA, "lm:a"))
+        .exists(_.isInstanceOf[PointerOutcome.Advanced])
+    )
+    // a rollback target must be COMPLETE again too
+    env.complete(RunB, "lm:b")
+    assert(
+      env.p
+        .advance(target, env.candidate(RunB, "lm:b"))
+        .exists(_.isInstanceOf[PointerOutcome.Advanced])
+    )
+    val prev = env.registry.current("components").toOption.flatten
+    val recA =
+      TableLoadRecord("components", e, "lm:a", RunA, 1L, 0L, 0L, "2026-11-18T00:00:00Z", 0L)
+    assert(env.registry.recordLoad(recA, prev.map(_.revision)).isRight) // A reloaded, state not
+    notMoved(env.p.rollback(target, RunA, "alice", "why"), "not COMPLETE for run")
+    assertEquals(env.activeRun, Some(RunB))
+  }
+
+  test("ruling 4: the scope serves the pointer's run only while its load state is COMPLETE") {
+    val env = Env()
+    env.complete(RunA, "lm:a")
+    assert(env.p.advance(target, env.candidate(RunA, "lm:a")).isRight)
+    assertEquals(env.p.scope(target).map(_.runId), Right(RunA))
+    val served = env.p.served(target).toOption.get
+    assertEquals((served.runId, served.pointerRevision, served.stateRevision), (RunA, 1L, 1L))
+    // run B starts loading: run A's rows may be rewritten, so reads fail closed
+    assert(env.p.states.begin(target, RunB, "lm:b", 1L).isRight)
+    val loading =
+      StorageError.RunNotComplete("dynamodb", Some(RunA), Some(RunB), Some("LOADING"))
+    assertEquals(env.p.scope(target), Left(loading))
+    assertEquals(loading.failClosedCode, Some(StorageError.RunNotCompleteCode))
+    // run B fails part-way: still closed
+    assert(env.p.states.finish(target, RunB, "lm:b", 1L, 0L, Some("throttled")).isRight)
+    assertEquals(
+      env.p.scope(target),
+      Left(StorageError.RunNotComplete("dynamodb", Some(RunA), Some(RunB), Some("INCOMPLETE")))
+    )
+    // a pointer with no recorded load state is never served
+    val other = RunTarget.Neptune
+    assert(
+      env.inner
+        .put(
+          physical("artifact-registry"),
+          env.p
+            .toItem(env.p.active(target).toOption.flatten.get.copy(target = other), env.p.Active),
+          None
+        )
+        .isRight
+    )
+    assertEquals(
+      env.p.scope(other),
+      Left(StorageError.RunNotComplete("neptune", Some(RunA), None, None))
+    )
+  }
+
+  test("load states: COMPLETE exactly at the expected count; replays write nothing; CAS") {
+    val env = Env()
+    val s   = env.p.states
+    assertEquals(s.get(target), Right(None))
+    val a = s.begin(target, RunA, "lm:a", 3L).toOption.get
+    assertEquals((a.status, a.revision, a.loadedCount), (LoadRunStatus.Loading, 1L, 0L))
+    assertEquals(s.begin(target, RunA, "lm:a", 3L).map(_.revision), Right(1L)) // replay
+    val short = s.finish(target, RunA, "lm:a", 3L, 2L, None).toOption.get
+    assertEquals(short.status, LoadRunStatus.Incomplete)
+    assertEquals(short.detail, Some("loaded 2 of the expected 3"))
+    val done = s.finish(target, RunA, "lm:a", 3L, 3L, None).toOption.get
+    assertEquals((done.status, done.revision), (LoadRunStatus.Complete, 3L))
+    assertEquals(
+      s.finish(target, RunA, "lm:a", 3L, 3L, Some("x")).map(_.status),
+      Right(LoadRunStatus.Incomplete)
+    )
+    // another loader writes between our read and our write: a conflict, never an overwrite
+    val racing = RacingStore(env.inner, "STATE")
+    val states = LoadStates(racing, names, retrier(env.time), env.time)
+    racing.race = Some(() => assert(s.begin(target, RunC, "lm:c", 1L).isRight))
+    val lost = states.begin(target, RunB, "lm:b", 1L)
+    assert(lost.left.exists(_.isInstanceOf[StorageError.Conflict]), lost.toString)
+    assertEquals(s.get(target).map(_.map(_.runId)), Right(Some(RunC)))
+    assert(s.begin(target, RunA, "lm:a", -1L).left.exists(_.isInstanceOf[StorageError.Invalid]))
+  }
+
+  test("readiness: per-store served runs and the agreed run (work order 27)") {
+    val env                                    = Env()
+    val p                                      = env.p
+    def point(t: RunTarget, run: String): Unit =
+      val a =
+        ActiveRun(t, run, "lm", "h", 1L, PointerMove.Advance, "2026-11-18T00:00:00Z", None, None)
+      assert(env.inner.put(physical("artifact-registry"), p.toItem(a, p.Active), None).isRight)
+      putState(env.inner, p, completeState(t, run, "lm"))
+    val ix = Vector("researcher-profile-v1")
+    // nothing loaded: every store reports a typed error, and nothing agrees
+    val none = p.activeRunIds(ix).toOption.get
+    assertEquals(none.graph, Left(StorageError.NoActiveRun("neptune")))
+    assertEquals(none.vectorManifest, Left(StorageError.NoActiveRun("s3-vectors")))
+    assertEquals(p.agreedRun(ix), Left(StorageError.NoActiveRun("neptune")))
+    point(RunTarget.Neptune, RunA)
+    point(RunTarget.DynamoDb, RunA)
+    point(RunTarget.vectorIndex(ix.head), RunA)
+    putState(env.inner, p, completeState(RunTarget.VectorManifest, RunA, "lm"))
+    val ids = p.activeRunIds(ix).toOption.get
+    assertEquals(
+      ids.all.map((t, r) => t -> r.toOption),
+      Vector(
+        "neptune"                          -> Some(RunA),
+        "dynamodb"                         -> Some(RunA),
+        "s3-vectors"                       -> Some(RunA),
+        "s3-vectors/researcher-profile-v1" -> Some(RunA)
+      )
+    )
+    assertEquals(p.agreedRun(ix), Right(RunA))
+    // the graph serves run B: the stores disagree
+    point(RunTarget.Neptune, RunB)
+    val mismatch = p.agreedRun(ix)
+    assert(mismatch.left.exists(_.isInstanceOf[StorageError.RunMismatch]), mismatch.toString)
+    assertEquals(mismatch.left.toOption.flatMap(_.failClosedCode), Some("RUN_MISMATCH"))
+    assert(mismatch.left.exists(_.message.contains(s"neptune serves $RunB")), mismatch.toString)
+    // DynamoDB loading another run: not complete
+    point(RunTarget.Neptune, RunA)
+    assert(p.states.begin(RunTarget.DynamoDb, RunB, "lm:b", 1L).isRight)
+    assertEquals(
+      p.agreedRun(ix),
+      Left(StorageError.RunNotComplete("dynamodb", Some(RunA), Some(RunB), Some("LOADING")))
     )
   }
 

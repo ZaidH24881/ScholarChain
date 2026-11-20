@@ -335,6 +335,35 @@ class SourceNormalizerSuite extends munit.FunSuite:
     val e    = ok(new OrcidNormalizer(s).normalize(raw(doc)))
     val json = Codec.encode(e.payload)
     assert(!json.contains("person@example.org") && !json.contains("ZZ-PRIVATE"), json)
+    // B02b-1: the whole envelope, origin excerpt included, holds none of the dropped content, at
+    // the default excerpt limit (the document is shorter than 512) and at the maximum limit.
+    val raised = settings(hadoopConfig("hadoop.rejects.max-excerpt-chars = 65536"))
+    Vector(s, raised).foreach { st =>
+      val env  = ok(new OrcidNormalizer(st).normalize(raw(doc)))
+      val full = Codec.encode(env)
+      assert(env.origin.excerpt.contains("0000-0001-5022-4000"), env.origin.excerpt)
+      Vector("person@example.org", "ZZ-PRIVATE", "<h:verified-email>true").foreach { secret =>
+        assert(!full.contains(secret), s"envelope leaks '$secret': $full")
+      }
+    }
+  }
+
+  test("Crossref: the abstract is redacted from the origin excerpt at any excerpt limit (B02b-1)") {
+    val js = ujson.read(sampleLines("crossref/works.jsonl").head)
+    js("abstract") = "<jats:p>Confidential abstract text</jats:p>"
+    val line = ujson.write(js)
+    Vector(s, settings(hadoopConfig("hadoop.rejects.max-excerpt-chars = 65536"))).foreach { st =>
+      val e = ok(new CrossrefNormalizer(st).normalize(raw(line)))
+      assert(!Codec.encode(e).contains("Confidential abstract text"), "abstract in the envelope")
+    }
+    val full = ok(
+      new CrossrefNormalizer(settings(hadoopConfig("hadoop.rejects.max-excerpt-chars = 65536")))
+        .normalize(raw(line))
+    )
+    assert(
+      full.origin.excerpt.contains(s"\"abstract\":\"${ExcerptRedaction.Marker}\""),
+      "abstract value not replaced by the marker"
+    )
   }
 
   test("ORCID: malformed XML and a missing iD are rejected") {

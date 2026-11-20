@@ -293,7 +293,7 @@ final class QueryService(
       j <- store(jobs.get(jobId)).flatMap(_.toRight(ApiError(ErrorCode.JobNotFound, "no such job")))
       out <- j.state match
         case JobState.Succeeded =>
-          store(records.get(j.queryId)).flatMap {
+          store(records.byJob(j.jobId)).flatMap {
             case Some(r) => Right(QueryOutcome(200, r.result, Vector.empty))
             case None    => Left(ApiError(ErrorCode.QueryNotFound, "the job result has expired"))
           }
@@ -401,23 +401,51 @@ final class QueryService(
         respond(Left(ApiError(ErrorCode.IdempotencyInProgress, msg, None, Some(1L))))
       case Right(Reservation.Replay(stored)) =>
         metrics.inc("idempotency.replayed")
-        ApiResponse(stored.status, stored.headers :+ ("Idempotent-Replayed" -> "true"), stored.body)
+        val body = IdempotentReplay.rebind(stored.status, stored.body, ctx)
+        ApiResponse(stored.status, stored.headers :+ ("Idempotent-Replayed" -> "true"), body)
       case Right(Reservation.Reserved) =>
-        val out  = run(req, ctx)
-        val resp = respond(out)
-        val kept = resp.headers.filter(h => Replayed.contains(h._1))
-        val done =
-          if storable(out) then
-            idempotency.complete(key, hash, StoredResponse(resp.status, resp.body, kept))
-          else idempotency.release(key)
-        done.left.foreach(e =>
-          log.warn("idempotency.store_failed", Some(ctx), "port" -> e.portName)
-        )
-        resp
+        // The reservation is settled (completed or released) on every path: an exception in the
+        // run or in rendering releases it, so a retry is not refused as in progress until the TTL.
+        var settled                                           = false
+        def settle(done: Either[DownstreamError, Unit]): Unit =
+          settled = true
+          done.left.foreach(e =>
+            log.warn("idempotency.store_failed", Some(ctx), "port" -> e.portName)
+          )
+        try
+          val out  = run(req, ctx)
+          val resp = respond(out)
+          val kept = resp.headers.filter(h => Replayed.contains(h._1))
+          settle(
+            if storable(out) then
+              idempotency.complete(key, hash, StoredResponse(resp.status, resp.body, kept))
+            else idempotency.release(key)
+          )
+          resp
+        finally if !settled then settle(idempotency.release(key))
 
   // Headers kept in an idempotency record (request and trace IDs are the replaying request's).
   private val Replayed = Set("Location", "Retry-After", ApiResponse.JsonType._1)
 
+// A replayed error body (the stored 504 DEADLINE_EXCEEDED) names the replaying request: its
+// `error.requestId` and `error.traceId` are replaced, so they match the response headers. Success
+// bodies hold no request IDs and are replayed byte for byte.
+object IdempotentReplay:
+  def rebind(status: Int, body: String, ctx: RequestContext): String =
+    if status < 400 then body
+    else
+      val parsed =
+        try Some(ujson.read(body))
+        catch case NonFatal(_) => None
+      val rebound = for
+        root <- parsed
+        obj  <- root.objOpt
+        err  <- obj.get("error").flatMap(_.objOpt)
+      yield
+        err("requestId") = ctx.requestId
+        err("traceId") = ctx.traceId
+        ujson.write(root)
+      rebound.getOrElse(body)
 object JobViews:
   private def opt(s: Option[String]): ujson.Value = s.fold[ujson.Value](ujson.Null)(ujson.Str(_))
 

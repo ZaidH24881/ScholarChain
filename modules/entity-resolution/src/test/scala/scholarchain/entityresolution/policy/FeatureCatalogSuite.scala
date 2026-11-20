@@ -17,10 +17,12 @@ class FeatureCatalogSuite extends munit.FunSuite:
         SupplementaryFeatures.MinSourceReliability,
         SupplementaryFeatures.InternalOrcidConflict,
         SupplementaryFeatures.InternalOpenAlexConflict,
-        SupplementaryFeatures.DistinctPositions
+        SupplementaryFeatures.DistinctPositions,
+        SupplementaryFeatures.GenericTitle,
+        SupplementaryFeatures.SourceKeyEqual
       )
     )
-    assertEquals(SupplementaryFeatures.Version, "sfx-v3")
+    assertEquals(SupplementaryFeatures.Version, "sfx-v4")
     (FeatureCatalog.Researcher ++ FeatureCatalog.Work ++ FeatureCatalog.Supplementary).foreach {
       s =>
         assert(s.definition.nonEmpty && s.missing.nonEmpty, s.name)

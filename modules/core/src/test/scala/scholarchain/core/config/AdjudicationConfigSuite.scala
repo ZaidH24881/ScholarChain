@@ -11,7 +11,7 @@ class AdjudicationConfigSuite extends munit.FunSuite:
   /** Synthetic placeholder values for every cloud key the full loader requires. */
   private val required: Map[String, String] = Map(
     "SCHOLARCHAIN_ENVIRONMENT"           -> "dev",
-    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-1",
+    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-2",
     "SCHOLARCHAIN_AWS_ACCOUNT_ID"        -> "000000000000",
     "SCHOLARCHAIN_RAW_BUCKET"            -> "example-raw",
     "SCHOLARCHAIN_CURATED_BUCKET"        -> "example-curated",
@@ -107,7 +107,7 @@ class AdjudicationConfigSuite extends munit.FunSuite:
   }
 
   test("source compatibility: the seven-argument constructor defaults to Disabled") {
-    val cfg = EntityResolutionConfig("er-v3", 0.93, 0.35, 0.65, 0.93, 0, None)
+    val cfg = EntityResolutionConfig("er-v4", 0.93, 0.35, 0.65, 0.93, 0, None)
     assertEquals(cfg.adjudication, AdjudicationConfig.Disabled)
     assertEquals(cfg, section(Map.empty))
     assertEquals(cfg.productArity, 8)
@@ -154,11 +154,11 @@ class AdjudicationConfigSuite extends munit.FunSuite:
   }
 
   test("provider: a configured provider with llm-max-calls = 0 loads and allows no call") {
-    val er = section(Map(ProviderEnv -> "bedrock", RegionEnv -> "us-east-1"))
+    val er = section(Map(ProviderEnv -> "bedrock", RegionEnv -> "us-east-2"))
     assertEquals(er.llmMaxCalls, 0)
     assertEquals(
       er.adjudication,
-      AdjudicationConfig(AdjudicationProvider.Bedrock("us-east-1"), None)
+      AdjudicationConfig(AdjudicationProvider.Bedrock("us-east-2"), None)
     )
   }
 
@@ -192,7 +192,7 @@ class AdjudicationConfigSuite extends munit.FunSuite:
 
   test("bedrock: malformed and placeholder regions are rejected") {
     val bedrockOn = anthropicOn.updated(ProviderEnv, "bedrock")
-    Seq("US-EAST-1", "us east 1", "useast1", "us-east").foreach { v =>
+    Seq("US-EAST-2", "us east 2", "useast2", "us-east").foreach { v =>
       assertEquals(paths(bedrockOn.updated(RegionEnv, v)), Vector(RegionPath), v)
     }
     val errs = bothReject(withFile(s"""$RegionPath = "CHANGE_ME"""") ++ bedrockOn)
@@ -260,8 +260,8 @@ class AdjudicationConfigSuite extends munit.FunSuite:
       """entity-resolution { bedrock.region = "x y", anthropic.api-key-env = "bad-name" }"""
     )
     assertEquals(section(file).adjudication, AdjudicationConfig.Disabled)
-    val bedrockOn = file.updated(ProviderEnv, "bedrock").updated(RegionEnv, "us-east-1")
-    assertEquals(provider(bedrockOn), AdjudicationProvider.Bedrock("us-east-1"))
+    val bedrockOn = file.updated(ProviderEnv, "bedrock").updated(RegionEnv, "us-east-2")
+    assertEquals(provider(bedrockOn), AdjudicationProvider.Bedrock("us-east-2"))
   }
 
   // Budget
@@ -355,7 +355,7 @@ class AdjudicationConfigSuite extends munit.FunSuite:
     rejected(anthropicOn.updated(InEnv, "0").updated(OutEnv, "0"), Vector(InPath, OutPath))
     // The same rule through the validator directly, on a bedrock configuration.
     val budget = expectedBudget.copy(inputUsdPerMtok = usd("0"))
-    val adj    = AdjudicationConfig(AdjudicationProvider.Bedrock("us-east-1"), Some(budget))
+    val adj    = AdjudicationConfig(AdjudicationProvider.Bedrock("us-east-2"), Some(budget))
     val cfg    = section(anthropicOn).copy(adjudication = adj)
     assertEquals(ConfigValidation.entityResolutionErrors(cfg).map(_.path), Vector(InPath))
   }

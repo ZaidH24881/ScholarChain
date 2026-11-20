@@ -1,5 +1,14 @@
 package scholarchain.services
 
+import java.util.concurrent.{
+  Callable,
+  CompletableFuture,
+  ExecutionException,
+  ExecutorService,
+  RejectedExecutionException,
+  TimeUnit,
+  TimeoutException
+}
 import scala.util.control.NonFatal
 import scholarchain.core.config.ServiceRole
 import scholarchain.storage.Clock
@@ -72,15 +81,84 @@ object PathIds:
       ApiError(ErrorCode.InvalidParameter, s"malformed $name", Some(d))
     )
 
-// Readiness: named checks only; no value, configuration, or secret is shown.
-final class Readiness(checks: Vector[(String, () => Boolean)]):
+// Readiness: named checks only; no value, configuration, or secret is shown. The checks run on
+// the bounded `executor` and all of them together get `timeoutMillis`
+// (`operations.downstream-timeout-ms`): a check that has not answered by then, that throws, or
+// that the saturated executor cannot start is failing, and the hung check is interrupted. So
+// `/readyz` answers within the bound even when a check hangs (for example a Secrets Manager read).
+//
+// Concurrent probes share one evaluation (Phase 11, B16a-3): the first probe runs the checks, and
+// every probe that arrives while that evaluation is in flight waits for its result instead of
+// submitting the checks again. The executor (one thread and one queue slot per check) therefore
+// never sees more than one evaluation's tasks plus the leftovers of an interrupted hung check, so
+// any number of concurrent probes (ALB nodes in several zones plus the ECS health check) cannot
+// saturate it and turn a healthy task into a spurious 503. A waiting probe waits at most the
+// timeout plus `Readiness.WaiterSlackMillis`; if the shared result has not arrived by then, every
+// check counts as failing. Mutable state: the in-flight evaluation, under this object's monitor.
+final class Readiness(
+    checks: Vector[(String, () => Boolean)],
+    timeoutMillis: Long,
+    executor: ExecutorService
+):
+  private var inFlight = Option.empty[CompletableFuture[Vector[(String, Boolean)]]]
+
+  private def allFailing: Vector[(String, Boolean)] = checks.map((n, _) => (n, false))
+
   def run(): Vector[(String, Boolean)] =
-    checks.map { (n, f) =>
-      val ok =
+    val (leader, shared) = synchronized {
+      inFlight match
+        case Some(f) => (false, f)
+        case None    =>
+          val f = CompletableFuture[Vector[(String, Boolean)]]()
+          inFlight = Some(f)
+          (true, f)
+    }
+    if leader then
+      var out = allFailing
+      try out = evaluate()
+      finally
+        synchronized { inFlight = None }
+        val _ = shared.complete(out)
+      out
+    else
+      try shared.get(timeoutMillis + Readiness.WaiterSlackMillis, TimeUnit.MILLISECONDS)
+      catch
+        case _: TimeoutException | _: ExecutionException => allFailing
+        case _: InterruptedException                     =>
+          Thread.currentThread().interrupt()
+          allFailing
+
+  private def evaluate(): Vector[(String, Boolean)] =
+    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+    val started  = checks.map { (n, f) =>
+      val task: Callable[Boolean] = () =>
         try f()
         catch case NonFatal(_) => false
+      val fut =
+        try Some(executor.submit(task))
+        catch case _: RejectedExecutionException => None
+      (n, fut)
+    }
+    started.map { (n, fut) =>
+      val ok = fut.exists { f =>
+        val left = math.max(0L, deadline - System.nanoTime())
+        try f.get(left, TimeUnit.NANOSECONDS)
+        catch
+          case _: TimeoutException =>
+            f.cancel(true)
+            false
+          case _: ExecutionException   => false
+          case _: InterruptedException =>
+            f.cancel(true)
+            Thread.currentThread().interrupt()
+            false
+      }
       (n, ok)
     }
+
+object Readiness:
+  // How much longer than the check timeout a probe waits for an evaluation already in flight.
+  val WaiterSlackMillis: Long = 250L
 
 // Everything the handlers call.
 final case class Handlers(
@@ -110,12 +188,20 @@ final class ServiceApp(h: Handlers):
   private def store[A](f: => Either[DownstreamError, A]): Either[ApiError, A] =
     h.storeGuard.call(() => f).left.map(_.apiError)
 
-  private def bodyOf(r: ApiRequest): Either[ApiError, Array[Byte]] = r.body match
-    case RequestBody.TooLarge(limit) =>
-      val d = ujson.Obj("maxBytes" -> limit.toDouble)
-      Left(ApiError(ErrorCode.PayloadTooLarge, "the body is too large", Some(d)))
-    case RequestBody.Empty    => Right(Array.emptyByteArray)
-    case RequestBody.Bytes(b) => Right(b)
+  private def bodyOf(r: ApiRequest): Either[ApiError, Array[Byte]] =
+    val body = r.body match
+      case RequestBody.Deferred(read) => read()
+      case b                          => b
+    body match
+      case RequestBody.TooLarge(limit) =>
+        val d = ujson.Obj("maxBytes" -> limit.toDouble)
+        Left(ApiError(ErrorCode.PayloadTooLarge, "the body is too large", Some(d)))
+      case RequestBody.TimedOut(ms) =>
+        val d   = ujson.Obj("timeoutMs" -> ms.toDouble)
+        val msg = "the request body did not arrive within the read timeout"
+        Left(ApiError(ErrorCode.RequestTimeout, msg, Some(d)))
+      case RequestBody.Bytes(b)                        => Right(b)
+      case RequestBody.Empty | RequestBody.Deferred(_) => Right(Array.emptyByteArray)
 
   private def jsonType(r: ApiRequest): Either[ApiError, Unit] =
     val ct = r.header("Content-Type").map(_.toLowerCase(java.util.Locale.ROOT).trim)

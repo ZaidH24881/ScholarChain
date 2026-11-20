@@ -1,0 +1,7 @@
+Phase 11 check-11 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 17 (rag-engineer). Output: check-11-output.txt.
+Covers: WO 17 (rag main RelationalTerms.scala and Verification.scala; rag tests), on top of check-10.
+Result: FAILED, with 1 expected failure. "[error] Total time: 350 s (0:05:50.0), completed Nov 20, 2026, 3:24:24 AM". The format, ledger, JDK guard and Test/compile steps passed.
+Totals: 591; storage 188 (187 passed, 1 skipped); 301; rag 129 (was 124: RelationalPrecisionSuite +5); services 80; contracts 4; hadoop 133; 57; adversarial 190 (189 passed, 1 failed).
+Sum: 1,673 tests, 1,671 passed, 1 failed, 1 skipped.
+Failure: ConfigOmissionAdversarialSuite B02b-10 (escalated, ruling 10). WO 17 is accepted for its verifier scope.
+Marker: not updated.

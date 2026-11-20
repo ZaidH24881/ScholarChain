@@ -776,11 +776,23 @@ final case class GraphEntryResult(
     request: Option[NeptuneLoadRequest]
 )
 
+/**
+ * @param loadState
+ *   the `neptune` load state this load recorded (Phase 11): `COMPLETE` or `INCOMPLETE`; `None` when
+ *   nothing was submitted and the state was left as it was
+ * @param stagedForCleanup
+ *   B03-12: the `s3://` URIs of the staged CSV copies this load submitted, listed only when the
+ *   graph's load state is `COMPLETE` (the copies are then no longer needed). The loader never
+ *   deletes them (write-once objects; deleting S3 data is human-gated): the list feeds the cleanup
+ *   inventory of `scripts/cleanup.sh`. Export files are never listed.
+ */
 final case class NeptuneLoadResult(
     manifestId: String,
     validation: NeptuneValidation,
     entries: Vector[GraphEntryResult],
-    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted")
+    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted"),
+    loadState: Option[LoadState] = None,
+    stagedForCleanup: Vector[String] = Vector.empty
 ):
   def succeeded: Boolean = validation.ok && entries.forall(e =>
     e.outcome match
@@ -796,8 +808,13 @@ final case class NeptuneLoadResult(
  *   2. [[NeptuneValidator]] runs first. Any reject refuses the whole load: the bulk loader reads
  *      the files as they are, so a bad row cannot be left out.
  *   3. An entry whose `ArtifactRegistry` `CURRENT` records the '''same run''' and has
- *      `sameLogicalContent` (never the file hash) is skipped: its elements already carry this run's
- *      stamp. Same content from another run is reloaded, which re-stamps every element.
+ *      `sameLogicalContent` (never the file hash) is skipped, '''but only while the `neptune` load
+ *      state is `COMPLETE` for that run''': its elements then carry this run's stamp. Same content
+ *      from another run is reloaded, which re-stamps every element. With any other load state
+ *      (`LOADING` or `INCOMPLETE` of any run, none, or `COMPLETE` for another run) a part-way load
+ *      of another run may have re-stamped elements of the entry without changing its `CURRENT`, and
+ *      a bulk load cannot be compared element by element, so every entry is reloaded (B35b-1, work
+ *      order 36).
  *   4. '''Staging.''' Each entry to load is staged ([[NeptuneStaging]]): its part files are copied
  *      to the graph area with the extra `runId:String` column, and the job's `source` is the staged
  *      prefix, never the export prefix.
@@ -821,9 +838,24 @@ final case class NeptuneLoadResult(
  * ([[CypherQueries]]), which match only elements whose `runId` is the active run, never return
  * them. Window properties alone could not tell them apart (Phase 7 review minor 3).
  *
- * '''While a load runs''' elements are updated in place, so reads under the active run see fewer
- * elements (those already re-stamped belong to the new run) until the pointer moves; a failed load
- * leaves that state until a rerun completes. A validation reject submits nothing.
+ * '''While a load runs''' elements are updated in place, so the active run has lost the elements
+ * already re-stamped. Since Phase 11 (human rulings 3 and 4) the loader accepts only
+ * `load-manifest-v3.1` manifests ([[LoadGate]]; the DynamoDB evidence manifest must be of the same
+ * run with the same expected counts), records the `neptune` load state `LOADING` just before the
+ * first job is submitted, so every graph read fails closed (`StorageError.RunNotComplete`) until
+ * the load ends, and records `COMPLETE` only when every entry is loaded or skipped and the rows
+ * recorded for the run equal `expectedCounts.neptune` (else `INCOMPLETE`). A validation reject
+ * submits nothing and leaves the state as it was.
+ *
+ * '''What the loaded count is (B35b-3).''' The bulk loader port reports a job's end state, not its
+ * row totals, so a completed entry is recorded with `itemsWritten =` the entry's manifest
+ * `rowCount`. The graph's loaded count is therefore the sum of the manifest `rowCount`s of the
+ * entries whose jobs reported `LOAD_COMPLETED` and whose `CURRENT` records this run; it is not an
+ * independent count of elements in Neptune. It stands for the rows loaded only when the requests
+ * carry `failOnError` (`NeptuneSettings.failOnError`), so that any failed row fails the job. The
+ * check against `expectedCounts.neptune` proves that every entry of the manifest completed and that
+ * the entries' row counts add up to the run's expected count, not that Neptune holds that many
+ * elements.
  *
  * Port calls run under the [[Retrier]]. A retried `startLoad` after a timeout may submit a second
  * job for the same files; with stable IDs it loads the same values, so it is harmless.
@@ -862,15 +894,9 @@ final class NeptuneBulkLoader(
       dynamo: Option[(LoadManifest, ExportFiles)]
   ): Either[StorageError, NeptuneLoadResult] =
     for
-      m <- Validation
-        .validate(manifest)
-        .left
-        .map(errs => StorageError.Invalid(errs.map(e => s"${e.path}: ${e.message}").mkString("; ")))
-      _ <- Either.cond(
-        m.target == LoadTarget.Neptune,
-        (),
-        StorageError.Invalid(s"a ${m.target.wire} manifest is not a NEPTUNE manifest")
-      )
+      gate <- LoadGate.check(manifest, LoadTarget.Neptune)
+      (m, expected) = gate
+      _ <- dynamo.fold[Either[StorageError, Unit]](Right(()))((dm, _) => LoadGate.sameRun(m, dm))
       _ <- Either.cond(
         m.entries.size <= settings.maxQueuedJobs,
         (),
@@ -908,7 +934,7 @@ final class NeptuneBulkLoader(
               PointerOutcome.NotMoved("validation refused the manifest")
             )
           )
-        else submit(m, v, files)
+        else submit(m, expected, v, files)
     yield out
 
   /**
@@ -919,7 +945,14 @@ final class NeptuneBulkLoader(
       m: LoadManifest,
       e: LoadManifestEntry,
       files: ExportFiles
-  ): Either[StorageError, String] =
+  ): Either[StorageError, String] = staged(m, e, files).map(_._1)
+
+  /** [[stage]], also returning the `s3://` URI of every staged object. */
+  private def staged(
+      m: LoadManifest,
+      e: LoadManifestEntry,
+      files: ExportFiles
+  ): Either[StorageError, (String, Vector[String])] =
     val runId = m.provenance.runId
     for
       header <- e.neptune
@@ -959,35 +992,54 @@ final class NeptuneBulkLoader(
             )
           yield done :+ out
       }
-      source = written.head match
-        case WriteOutcome.Created(b, k, _)   => s"s3://$b/${k.take(k.lastIndexOf('/') + 1)}"
-        case WriteOutcome.Unchanged(b, k, _) => s"s3://$b/${k.take(k.lastIndexOf('/') + 1)}"
+      uris = written.map {
+        case WriteOutcome.Created(b, k, _)   => s"s3://$b/$k"
+        case WriteOutcome.Unchanged(b, k, _) => s"s3://$b/$k"
+      }
+      source = uris.head.take(uris.head.lastIndexOf('/') + 1)
       _ <- Either.cond(
         source.startsWith(s"s3://${graph.bucket}/${graph.prefix}"),
         (),
         StorageError.Invalid(s"staged source $source is not under the graph area")
       )
-    yield source
+    yield (source, uris)
 
   private def submit(
       m: LoadManifest,
+      expected: Long,
       v: NeptuneValidation,
       files: ExportFiles
   ): Either[StorageError, NeptuneLoadResult] =
     val ordered = validator.ordered(m.entries)
     val runId   = m.provenance.runId
-    for previous <- ordered.foldLeft[Either[StorageError, Map[String, Option[TableLoadRecord]]]](
+    for
+      previous <- ordered.foldLeft[Either[StorageError, Map[String, Option[TableLoadRecord]]]](
         Right(Map.empty)
       )((acc, e) =>
         acc.flatMap(a => registry.current(e.tableName).map(p => a + (e.tableName -> p)))
       )
+      // B35b-1 (work order 36): an entry is skipped only while the graph's load state is COMPLETE
+      // for this run. A bulk load cannot be compared element by element, so after a part-way load
+      // of another run (LOADING or INCOMPLETE), or while the graph is COMPLETE for another run,
+      // every entry is reloaded, which re-stamps every element with this run.
+      graphState <- pointers.states.get(RunTarget.Neptune)
+      skipAllowed = graphState.exists(_.completeFor(runId))
     yield
       var results                     = Map.empty[String, GraphEntryResult]
       var jobs                        = Vector.empty[(LoadManifestEntry, String)]
+      var stagedUris                  = Map.empty[String, Vector[String]]
       def label(e: LoadManifestEntry) = e.neptune.get.label
-      val todo                        = ordered.filter { e =>
+      // LOADING is recorded once, just before the first job is submitted (Phase 11, ruling 4)
+      var began                                    = Option.empty[Either[StorageError, LoadState]]
+      def begin(): Either[StorageError, LoadState] =
+        began.getOrElse {
+          val b = pointers.states.begin(RunTarget.Neptune, runId, m.manifestId, expected)
+          began = Some(b)
+          b
+        }
+      val todo = ordered.filter { e =>
         previous(e.tableName) match
-          case Some(p) if p.runId == runId && e.sameLogicalContent(p.entry) =>
+          case Some(p) if skipAllowed && p.runId == runId && e.sameLogicalContent(p.entry) =>
             results += e.tableName -> GraphEntryResult(
               e.tableName,
               label(e),
@@ -999,16 +1051,21 @@ final class NeptuneBulkLoader(
       }
       val (nodes, edges) = todo.partition(_.neptune.exists(_.role == GraphElementRole.Node))
       def start(e: LoadManifestEntry, deps: Vector[String]): Option[String] =
-        stage(m, e, files) match
-          case Left(err) =>
+        staged(m, e, files).left
+          .map(err => s"staging failed: ${err.message}")
+          .flatMap(s =>
+            begin().left.map(err => s"load state not recorded: ${err.message}").map(_ => s)
+          ) match
+          case Left(msg) =>
             results += e.tableName -> GraphEntryResult(
               e.tableName,
               label(e),
-              GraphLoadOutcome.Failed(s"staging failed: ${err.message}"),
+              GraphLoadOutcome.Failed(msg),
               None
             )
             None
-          case Right(source) =>
+          case Right((source, uris)) =>
+            stagedUris += e.tableName -> uris
             val req = request(source, deps)
             retrier.run(port.startLoad(req)) match
               case Right(id) =>
@@ -1049,30 +1106,63 @@ final class NeptuneBulkLoader(
         )
       val pending = if settings.queueRequest then jobs else jobs.drop(nodeJobs.size)
       pending.foreach((e, id) => finish(m, e, id, results).foreach(r => results += r))
-      val loaded  = NeptuneLoadResult(m.manifestId, v, ordered.map(e => results(e.tableName)))
-      val pointer =
-        if !loaded.succeeded then
-          PointerOutcome.NotMoved(
-            "entries not loaded cleanly: " + loaded.entries
-              .filterNot(r =>
-                r.outcome.isInstanceOf[GraphLoadOutcome.Loaded] ||
-                  r.outcome.isInstanceOf[GraphLoadOutcome.Skipped]
-              )
-              .map(r => s"${r.tableName} ${r.outcome}")
-              .mkString(", ")
-          )
-        else
-          pointers
-            .advance(
-              RunTarget.Neptune,
-              RunCandidate(
+      val loaded   = NeptuneLoadResult(m.manifestId, v, ordered.map(e => results(e.tableName)))
+      val notClean = loaded.entries
+        .filterNot(r =>
+          r.outcome.isInstanceOf[GraphLoadOutcome.Loaded] ||
+            r.outcome.isInstanceOf[GraphLoadOutcome.Skipped]
+        )
+        .map(r => s"${r.tableName} ${r.outcome}")
+      // the graph's load state (Phase 11, ruling 3): COMPLETE only when every entry is loaded or
+      // skipped and the rows recorded for the run equal expectedCounts.neptune
+      val wrote                                          = began.exists(_.isRight)
+      val state: Either[StorageError, Option[LoadState]] =
+        if notClean.isEmpty || wrote then
+          LoadCounts
+            .recorded(registry, runId, m.entries.map(e => e.tableName -> e))
+            .flatMap(n =>
+              pointers.states.finish(
+                RunTarget.Neptune,
                 runId,
                 m.manifestId,
-                m.entries.map(e => LoadCompletion.of(registry.namespace, e.tableName, e))
+                expected,
+                n,
+                Option.when(notClean.nonEmpty)(
+                  s"entries not loaded cleanly: ${notClean.mkString(", ")}"
+                )
               )
             )
-            .fold(err => PointerOutcome.NotMoved(err.message), identity)
-      loaded.copy(pointer = pointer)
+            .map(Some(_))
+        else Right(None)
+      val pointer =
+        if notClean.nonEmpty then
+          PointerOutcome.NotMoved("entries not loaded cleanly: " + notClean.mkString(", "))
+        else
+          state match
+            case Left(err) => PointerOutcome.NotMoved(s"load state: ${err.message}")
+            case Right(_)  =>
+              pointers
+                .advance(
+                  RunTarget.Neptune,
+                  RunCandidate(
+                    runId,
+                    m.manifestId,
+                    m.entries.map(e => LoadCompletion.of(registry.namespace, e.tableName, e))
+                  )
+                )
+                .fold(err => PointerOutcome.NotMoved(err.message), identity)
+      // B03-12: the staged copies are no longer needed once the run's graph load is COMPLETE. They
+      // are write-once objects, and deleting S3 data is human-gated, so the loader lists them for
+      // the cleanup inventory instead of deleting them.
+      val cleanup =
+        if state.toOption.flatten.exists(_.status == LoadRunStatus.Complete) then
+          ordered.flatMap(e => stagedUris.getOrElse(e.tableName, Vector.empty))
+        else Vector.empty
+      loaded.copy(
+        pointer = pointer,
+        loadState = state.toOption.flatten,
+        stagedForCleanup = cleanup
+      )
 
   /** Poll one job to its end state and record a completed load; returns the updated result. */
   private def finish(

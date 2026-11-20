@@ -13,7 +13,7 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
   /** Synthetic placeholder values for every required key. Never real resources. */
   private val required: Map[String, String] = Map(
     "SCHOLARCHAIN_ENVIRONMENT"           -> "dev",
-    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-1",
+    "SCHOLARCHAIN_AWS_REGION"            -> "us-east-2",
     "SCHOLARCHAIN_AWS_ACCOUNT_ID"        -> "000000000000",
     "SCHOLARCHAIN_RAW_BUCKET"            -> "example-raw",
     "SCHOLARCHAIN_CURATED_BUCKET"        -> "example-curated",
@@ -257,7 +257,7 @@ class EntityResolutionConfigSuite extends munit.FunSuite:
 
   test("section loader: succeeds with no cloud keys; the full loader still fails without them") {
     val er = section(Map.empty)
-    assertEquals(er.policyVersion, "er-v3")
+    assertEquals(er.policyVersion, "er-v4")
     assertEquals(er.acceptThreshold, 0.93)
     assertEquals(er.rejectThreshold, 0.35)
     assertEquals(er.llmBandMin, 0.65)

@@ -1,0 +1,7 @@
+Phase 11 check-10 (orchestrator record, 2026-11-20). Full sbt check started by the SubagentStop hook after WO 15 (hadoop-engineer). Output: check-10-output.txt.
+Covers: WO 15 (hadoop main and tests), on top of check-09.
+Result: FAILED, with 1 expected failure. "[error] Total time: 363 s (0:06:03.0), completed Nov 20, 2026, 3:02:43 AM" (limit 480 s). The format, ledger, JDK guard and Test/compile steps passed.
+Totals: 591; 301; storage 188 (187 passed, 1 skipped); rag 124; services 80; 57; hadoop 133 (previously 127; WO 15 added 6); contracts 4; adversarial 190 (189 passed, 1 failed).
+Sum: 1,668 tests, 1,666 passed, 1 failed, 1 skipped.
+Failure: ConfigOmissionAdversarialSuite "21. B02b-10: storage client timeouts and retry delays have an upper bound" (domain-engineer). The fix needs a configuration-contract change, escalated under R9 (ruling 10). Both B02b-1 Redaction tests now pass, so WO 15 is accepted for the hadoop scope.
+Marker: not updated. B02b-10 stays failing by design (R6) until the human rules.

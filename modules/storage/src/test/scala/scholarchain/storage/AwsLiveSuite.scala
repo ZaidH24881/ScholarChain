@@ -3,16 +3,15 @@ package scholarchain.storage
 import java.nio.charset.StandardCharsets.UTF_8
 import scholarchain.core.*
 import scholarchain.storage.aws.*
-import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider
 import Fixtures.*
 
 /**
  * Bounded live AWS tests (Phase 14/15). Never part of `sbt check`: tagged `AwsLive` (excluded from
  * every Test run) and run only through `sbt storageAwsLive`. Each test also refuses to run unless
- * `SCHOLARCHAIN_AWS_LIVE_PROFILE` names an AWS profile and `SCHOLARCHAIN_AWS_LIVE_ENV` is the
- * approved environment `dev`.
+ * `SCHOLARCHAIN_AWS_LIVE_ENV` is the approved environment `dev`; credentials and region follow the
+ * approved `aws login` path ([[LiveAws]]: the default chain, profile `scholarchain`, `us-east-2`).
  *
- * Resources come only from configuration (`SCHOLARCHAIN_AWS_REGION`, `SCHOLARCHAIN_REPORTS_BUCKET`,
+ * Resources come only from configuration (`SCHOLARCHAIN_REPORTS_BUCKET`,
  * `SCHOLARCHAIN_DYNAMODB_TABLE_PREFIX`); nothing is created, deleted, or resized (Terraform owns
  * the tables and buckets). Each test writes a handful of objects or items under fresh run IDs and
  * deletes exactly those afterwards.
@@ -22,26 +21,17 @@ class AwsLiveSuite extends munit.FunSuite:
 
   private def env(name: String): Option[String] = sys.env.get(name).map(_.trim).filter(_.nonEmpty)
 
+  private def plan: LiveAws.Plan = LiveAws.plan(sys.env).toOption.get
+
   private def guard(): Unit =
-    assume(
-      env("SCHOLARCHAIN_AWS_LIVE_PROFILE").nonEmpty,
-      "SCHOLARCHAIN_AWS_LIVE_PROFILE is not set"
-    )
-    assume(
-      env("SCHOLARCHAIN_AWS_LIVE_ENV").contains("dev"),
-      "SCHOLARCHAIN_AWS_LIVE_ENV must be dev"
-    )
-    Seq(
-      "SCHOLARCHAIN_AWS_REGION",
-      "SCHOLARCHAIN_REPORTS_BUCKET",
-      "SCHOLARCHAIN_DYNAMODB_TABLE_PREFIX"
-    )
+    val p = LiveAws.plan(sys.env)
+    assume(p.isRight, p.left.getOrElse(""))
+    Seq("SCHOLARCHAIN_REPORTS_BUCKET", "SCHOLARCHAIN_DYNAMODB_TABLE_PREFIX")
       .foreach(n => assume(env(n).nonEmpty, s"$n is not set"))
 
   private def clientSettings =
-    AwsClientSettings(env("SCHOLARCHAIN_AWS_REGION").get, None, 20000, 5000, 3000, 5000)
-  private def credentials =
-    ProfileCredentialsProvider.create(env("SCHOLARCHAIN_AWS_LIVE_PROFILE").get)
+    AwsClientSettings(plan.region, None, 20000, 5000, 3000, 5000)
+  private def credentials   = LiveAws.credentials(plan)
   private def liveRetrier   = Retrier(retry, Clock.system, Sleeper.thread, java.util.Random())
   private def liveNames     = TableNames(env("SCHOLARCHAIN_DYNAMODB_TABLE_PREFIX").get)
   private def freshManifest =
@@ -128,6 +118,10 @@ class AwsLiveSuite extends munit.FunSuite:
         pointers.active(RunTarget.DynamoDb) == Right(None),
         "the dynamodb active-run pointer is already set"
       )
+      assume(
+        pointers.states.get(RunTarget.DynamoDb) == Right(None),
+        "the dynamodb load state is already set"
+      )
       val hex   = java.util.UUID.randomUUID().toString.replace("-", "")
       val recs  = (1 to 3).map(i => component(s"sc:r:v1:${hex.take(31)}$i", 1, s"aws-live/$i"))
       val t     = components(recs*)
@@ -168,6 +162,14 @@ class AwsLiveSuite extends munit.FunSuite:
               "artifactId" -> AttrValue.S(pointers.artifactId(RunTarget.DynamoDb)),
               "entryKey"   -> AttrValue.S(k)
             )
+          )
+        )
+        // and the load state this test's load recorded (Phase 11)
+        store.deleteItem(
+          regT,
+          Map(
+            "artifactId" -> AttrValue.S(pointers.states.artifactId(RunTarget.DynamoDb)),
+            "entryKey"   -> AttrValue.S(pointers.states.State)
           )
         )
     finally client.close()

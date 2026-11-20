@@ -12,8 +12,13 @@ final case class DecisionContext(runId: String, decidedAt: String)
 
 /**
  * A finding of a deterministic bibliographic rule: `accept` or not, with its rule code.
+ *
+ * `blocksMerge` (added in `er-v4`) marks a finding that decides nothing by itself and only forbids
+ * a merge: it is never an accept, it never makes a CONFLICT with a shared exact identifier, and it
+ * turns a probabilistic accept or LLM-band score into an UNRESOLVED decision (see
+ * [[MatchPolicy.classify]]). A score in the reject or unresolved band keeps its outcome.
  */
-final case class DeterministicFinding(accept: Boolean, rule: String)
+final case class DeterministicFinding(accept: Boolean, rule: String, blocksMerge: Boolean = false)
 
 /**
  * The outcome of [[MatchPolicy.classify]] before it becomes a `MatchDecision`.
@@ -61,7 +66,10 @@ final case class PolicyDecision(
  *   4. Disagreeing IDs, none shared: REJECTED with `<KIND>_DISAGREEMENT`, whatever the band.
  *   5. A deterministic finding decides the pair (deterministic bibliographic path). See
  *      [[deterministic]]: `SAME_WORK_DISTINCT_POSITIONS` needs the same work, the same source
- *      dataset, and known, different author positions (rulings-09 item 1).
+ *      dataset, and known, different author positions (rulings-09 item 1). A merge-blocking finding
+ *      (`GENERIC_TITLE_NO_MERGE`, `er-v4`) decides nothing itself: rules 6 and 7 apply, except that
+ *      an accept or LLM-band score becomes UNRESOLVED with that rule's code and is never sent to
+ *      the LLM.
  *   6. Without usable comparison evidence (no name on either side of a mention pair, for example an
  *      ORCID or OpenAlex profile without a name, or no title on a work pair) the pair is
  *      UNRESOLVED: an absent name is neither a match nor a mismatch.
@@ -99,6 +107,26 @@ final case class PolicyDecision(
  * fire, and the homonym features are neither read nor scored nor kept in the decision (see
  * [[PolicyVariant]]). Every other rule, weight, and threshold is unchanged; decisions report
  * `er-v3`. `er-v2` stays reproducible only through the `ErV2` variant, for gold-set measurement.
+ *
+ * Policy amendment `er-v4`, 2026-11-20 (Phase 11 human rulings 1 and 2; record:
+ * `modules/entity-resolution/POLICY-AMENDMENTS.md`):
+ *
+ *   - Ruling 1 (generic titles). When either work title is a listed generic or boilerplate title
+ *     ([[GenericTitles]], list `gtl-v1`: Editorial, Preface, Foreword, Introduction, Guest
+ *     Editorial, Front Matter, Erratum, Corrigendum, In Memoriam, Message from the Chairs, and
+ *     similar), title evidence never merges the pair. It merges only on DOI equality (rule 3, exact
+ *     ID) or on venue + year + source-key agreement (`GENERIC_TITLE_VENUE_YEAR_KEY_EQUAL`: same
+ *     venue ID, same year, and the same source record key in one dataset). Otherwise
+ *     `GENERIC_TITLE_NO_MERGE` blocks the merge: an accept or LLM-band score is UNRESOLVED, a
+ *     reject stays REJECTED. `WORK_TITLE_YEAR_AUTHORS_EQUAL` fires only when the generic-title
+ *     indicator is present and 0, so a caller that did not read the work records never gets it.
+ *     Page numbers are not in the core `WorkRecord` contract, so page agreement cannot be checked.
+ *   - Ruling 2 (weak coauthor evidence). A coauthor shared only by `surname|firstInitial` cannot by
+ *     itself push a researcher pair over the threshold: without an independent signal (shared
+ *     affiliation, same venue, or shared researcher ID) the coauthor terms add nothing to the score
+ *     ([[ScoringPolicy.CoauthorCollisionUncorroborated]], named in `rulesFired`).
+ *
+ * No weight or threshold changes. `er-v2` reproduction (`ErV2`) applies neither amendment.
  */
 object MatchPolicy:
 
@@ -112,6 +140,8 @@ object MatchPolicy:
     val DblpHomonymDistinct     = "DBLP_HOMONYM_DISTINCT"
     val DblpPersonKeyEqual      = "DBLP_PERSON_KEY_EQUAL"
     val WorkBibliographicEqual  = "WORK_TITLE_YEAR_AUTHORS_EQUAL"
+    val GenericTitleKeyEqual    = "GENERIC_TITLE_VENUE_YEAR_KEY_EQUAL"
+    val GenericTitleNoMerge     = "GENERIC_TITLE_NO_MERGE"
     val EvidenceAbsent          = "COMPARISON_EVIDENCE_ABSENT"
     val LlmBandPending          = "LLM_BAND_PENDING"
     val ScoreUnresolved         = "SCORE_UNRESOLVED"
@@ -174,7 +204,8 @@ object MatchPolicy:
       supplementary.get(SupplementaryFeatures.DistinctPositions).exists(_ > 0.0)
 
   // A rule the `variant` disables never fires and the features it treats as absent are not read.
-  // The default `Standard` (`er-v3`) disables both DBLP homonym rules; only `ErV2` enables them.
+  // The default `Standard` (`er-v4`) disables both DBLP homonym rules; only `ErV2` enables them.
+  // Only `Standard` applies the `er-v4` generic-title rule; `ErV2` reproduces `er-v2` exactly.
   /** Deterministic bibliographic rules over the candidate's features, sources, and `sfx-v3`. */
   def deterministic(
       c: MatchCandidate,
@@ -196,10 +227,22 @@ object MatchPolicy:
         then Some(DeterministicFinding(true, Rules.DblpPersonKeyEqual))
         else None
       case MatchEntityType.Work =>
-        if on(f, W.TitleExact) && on(f, W.YearPresent) && f.getOrElse(W.YearGap, 1.0) == 0.0 &&
-          on(f, W.FirstAuthorSurname) && f.getOrElse(W.AuthorCountGap, 1.0) == 0.0
-        then Some(DeterministicFinding(true, Rules.WorkBibliographicEqual))
-        else None
+        val sameYear = on(f, W.YearPresent) && f.getOrElse(W.YearGap, 1.0) == 0.0
+        val titleEq  = on(f, W.TitleExact) && sameYear && on(f, W.FirstAuthorSurname) &&
+          f.getOrElse(W.AuthorCountGap, 1.0) == 0.0
+        if !variant.genericTitleRule then
+          Option.when(titleEq)(DeterministicFinding(true, Rules.WorkBibliographicEqual))
+        else
+          supplementary.get(SupplementaryFeatures.GenericTitle) match
+            case Some(g) if g > 0.0 =>
+              val keyEq = supplementary.get(SupplementaryFeatures.SourceKeyEqual).exists(_ > 0.0)
+              if on(f, W.SameVenue) && sameYear && keyEq then
+                Some(DeterministicFinding(true, Rules.GenericTitleKeyEqual))
+              else Some(DeterministicFinding(false, Rules.GenericTitleNoMerge, blocksMerge = true))
+            case Some(_) =>
+              Option.when(titleEq)(DeterministicFinding(true, Rules.WorkBibliographicEqual))
+            // Generic not ruled out: the title rule must not fire (fail closed, ruling 1).
+            case None => None
 
   /** Whether the pair has the comparison evidence the probabilistic path needs. */
   def evidenceUsable(c: MatchCandidate): Boolean = c.entityType match
@@ -227,7 +270,8 @@ object MatchPolicy:
         internal ++ shared ++ conflict,
         Vector(Rules.ExactIdInternalConflict)
       )
-    else if exact.hasShared && (exact.hasConflict || det.exists(!_.accept)) then
+    else if exact.hasShared && (exact.hasConflict || det.exists(d => !d.accept && !d.blocksMerge))
+    then
       Classification(
         Conflict,
         MatchPath.ExactId,
@@ -250,6 +294,18 @@ object MatchPolicy:
       )
     else
       det match
+        case Some(d) if d.blocksMerge =>
+          val scored = classify(exact, None, band, usable)
+          val merges = scored.outcome == Accepted ||
+            scored.reasonCodes.contains(Rules.LlmBandPending)
+          if merges then
+            Classification(
+              Unresolved,
+              MatchPath.Probabilistic,
+              Vector(d.rule),
+              Vector(bandCode, d.rule)
+            )
+          else scored.copy(rulesFired = scored.rulesFired :+ d.rule)
         case Some(d) =>
           Classification(
             if d.accept then Accepted else Rejected,
@@ -312,7 +368,7 @@ object MatchPolicy:
   val LogitFeature: String = "policy.logit"
 
   /**
-   * Decide one candidate. `supplementary` holds `sfx-v3` features (absent keys allowed); source
+   * Decide one candidate. `supplementary` holds `sfx-v4` features (absent keys allowed); source
    * reliability is always added from the candidate. Fails, without a decision, when the config
    * names another policy version, the candidate's feature set is not the one this policy reads, or
    * a feature is unknown or out of range.
@@ -325,7 +381,7 @@ object MatchPolicy:
   ): Either[String, PolicyDecision] =
     decideAs(candidate, supplementary, cfg, ctx, PolicyVariant.Standard)
 
-  // `PolicyVariant.Standard` (`er-v3`) is `decide` itself. The candidate is validated in full and
+  // `PolicyVariant.Standard` (`er-v4`) is `decide` itself. The candidate is validated in full and
   // never changed; a variant only changes which rules may fire, which features are read and
   // scored, and the decision's `policyVersion`. Only the gold-set redecide path selects `ErV2`.
   /** [[decide]] under a named [[PolicyVariant]]. */
@@ -363,6 +419,16 @@ object MatchPolicy:
   def exactEvidence(c: MatchCandidate, supplementary: Map[String, Double]): ExactIdEvidence =
     ExactIdentifiers.fromFeatures(c.entityType, c.features, supplementary)
 
+  /**
+   * Score gates that changed the candidate's score under `variant`: the `er-v4`
+   * [[ScoringPolicy.CoauthorCollisionUncorroborated]] gate for a researcher pair (Standard only).
+   */
+  def gates(c: MatchCandidate, variant: PolicyVariant = PolicyVariant.Standard): Vector[String] =
+    val gated = variant == PolicyVariant.Standard &&
+      c.entityType == MatchEntityType.AuthorMention &&
+      ScoringPolicy.collisionGated(variant.present(c.features))
+    if gated then Vector(ScoringPolicy.CoauthorCollisionUncorroborated) else Vector.empty
+
   /** [[decide]] with a precomputed score; used by [[decide]] and by boundary tests. */
   private[entityresolution] def decideScored(
       candidate: MatchCandidate,
@@ -387,7 +453,7 @@ object MatchPolicy:
         sourceId = candidate.leftId,
         targetId = candidate.rightId,
         features = features,
-        rulesFired = c.rulesFired,
+        rulesFired = (c.rulesFired ++ gates(candidate, variant)).distinct,
         modelVersion = None,
         promptVersion = None,
         decision = c.outcome,

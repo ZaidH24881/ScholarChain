@@ -265,7 +265,10 @@ class LogicalTableHashSuite extends munit.FunSuite:
     parity(Fixtures.Metrics)
     parity(Fixtures.Node)
     parity(Fixtures.GraphEdgeRec)
-    parity(VectorManifestRec)
+    // Phase 11 (work order 23): a load manifest is never a row of a hashed table. The current
+    // version, load-manifest-v3.1, writes every field; the v3 shape deliberately omits the two
+    // v3.1 keys on the wire (the additive minor version), so it is not a parity subject.
+    parity(VectorManifestV31Rec)
   }
 
   test("encoding: non-wire types, non-string map keys, and duplicate keys are rejected") {

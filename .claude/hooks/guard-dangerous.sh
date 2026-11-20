@@ -115,7 +115,7 @@ block() {
 }
 
 ROUTE_TF="Terraform changes are planned by infra-engineer and applied only through the human-approved scripts/deploy.sh path run by deploy-engineer."
-ROUTE_AWS="AWS changes go through reviewed Terraform (infra-engineer) or approved scripts run by deploy-engineer after human approval. For inspection, use read-only verbs (describe-, list-, get-) or the aws-api MCP server."
+ROUTE_AWS="AWS changes go through reviewed Terraform (infra-engineer) or approved scripts run by deploy-engineer after human approval. For inspection, use read-only verbs (describe-, list-, get-) when a work order authorizes AWS access."
 ROUTE_GIT="The human commits and pushes accepted phases. Agents never rewrite history or force-push."
 
 # grep_n <ere>: match against both normalized variants (one per line).

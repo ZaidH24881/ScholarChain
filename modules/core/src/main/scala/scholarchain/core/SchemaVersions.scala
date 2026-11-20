@@ -61,15 +61,21 @@ enum RecordKind(val current: String, val supported: Set[String]):
   // Phase 7 (work order 02, carry-over m4): v3 requires loadable scalar DynamoDB keys and S3
   // Vectors fields and JSON Lines for DYNAMODB and S3_VECTORS entries. v2 was never consumed by a
   // loader, so it is no longer supported.
-  case LoadManifest extends RecordKind("load-manifest-v3", Set("load-manifest-v3"))
+  // Phase 11 (work order 23, human ruling 3): `load-manifest-v3.1` is an additive minor version.
+  // It adds the producing run's `runId` and the run's expected per-store row counts
+  // (`expectedCounts`), so loaders can mark a run COMPLETE only when every store's loaded count
+  // matches. v3 documents still decode and validate, without the new fields.
+  case LoadManifest
+      extends RecordKind("load-manifest-v3.1", Set("load-manifest-v3", "load-manifest-v3.1"))
 
   def isSupported(version: String): Boolean = supported.contains(version)
 
   /**
-   * The record family: `current` without its `-v<n>` suffix (`work` for `work-v1`). It is the
-   * `recordKind` value of a [[LoadManifestEntry]].
+   * The record family: `current` without its `-v<n>` or `-v<n>.<m>` suffix (`work` for `work-v1`,
+   * `load-manifest` for `load-manifest-v3.1`). It is the `recordKind` value of a
+   * [[LoadManifestEntry]].
    */
-  def family: String = current.replaceFirst("-v[0-9]+$", "")
+  def family: String = current.replaceFirst("-v[0-9]+(\\.[0-9]+)?$", "")
 
 object RecordKind:
   /** The kind whose `supported` versions contain `version`, if any. */

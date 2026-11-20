@@ -375,6 +375,322 @@ class DynamoDbLoaderSuite extends munit.FunSuite:
     assertEquals(e.pointers.active(RunTarget.DynamoDb).map(_.map(_.runId)), Right(Some(Run1)))
   }
 
+  /**
+   * A store whose `BatchWriteItem` on `failTable` is refused (a non-retryable error), after running
+   * `during` once: a load that fails part-way, with a hook to read while it is in flight.
+   */
+  private final class FailingWrites(inner: InMemoryKeyValueStore, failTable: String)
+      extends KeyValueStore:
+    var during: Option[() => Unit]                                   = None
+    def put(table: String, item: Item, condition: Option[Condition]) =
+      inner.put(table, item, condition)
+    def get(table: String, key: Item, consistent: Boolean) = inner.get(table, key, consistent)
+    def batchWrite(table: String, items: Vector[Item])     =
+      if table == failTable then
+        val d = during
+        during = None
+        d.foreach(_())
+        Left(StorageError.AccessDenied(Service.DynamoDb, "AccessDenied", "simulated"))
+      else inner.batchWrite(table, items)
+    def batchGet(table: String, keys: Vector[Item], projection: Vector[String]) =
+      inner.batchGet(table, keys, projection)
+    def query(
+        table: String,
+        partition: (String, AttrValue),
+        start: Option[Item],
+        limit: Int,
+        consistent: Boolean
+    ) = inner.query(table, partition, start, limit, consistent)
+    def queryIndex(table: String, q: IndexQuery) = inner.queryIndex(table, q)
+
+  test(
+    "ruling 4: an R2 load failing part-way while R1 is active makes reads fail closed, never short"
+  ) {
+    val e  = env(dynamo(), comps, mems)
+    val r1 = e.load(manifest(Vector(entry(comps), entry(mems))), comps.files ++ mems.files)
+    assertEquals(
+      r1.loadState.map(s => (s.runId, s.status, s.expectedCount, s.loadedCount)),
+      Some((Run1, LoadRunStatus.Complete, 5L, 5L))
+    )
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R2))).map(_.componentSize),
+      Some(1L)
+    )
+    // run 2 rewrites the components table, then its membership write is refused
+    val failing  = FailingWrites(e.store, physical("community-membership"))
+    val inFlight =
+      scala.collection.mutable.ArrayBuffer.empty[Either[StorageError, Option[ComponentRecord]]]
+    failing.during =
+      Some(() => inFlight += reader(e).get(AnalyticsCodecs.component, "components", compKey(R2)))
+    val loader =
+      DynamoDbManifestLoader(failing, e.registry, e.pointers, names, e.settings, e.r, e.time)
+    val r2 = loader
+      .load(
+        manifest(Vector(entry(comps2), entry(mems2)), rm2),
+        InMemoryExportFiles(comps2.files ++ mems2.files)
+      )
+      .fold(err => fail(err.message), identity)
+    assertEquals(only(r2, comps.name).outcome, TableOutcome.Loaded)
+    assert(only(r2, mems.name).outcome.isInstanceOf[TableOutcome.Failed], r2.toString)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.NotMoved], r2.pointer.toString)
+    assertEquals(e.pointers.active(RunTarget.DynamoDb).map(_.map(_.runId)), Right(Some(Run1)))
+    assertEquals(r2.loadState.map(s => (s.runId, s.status)), Some(Run2 -> LoadRunStatus.Incomplete))
+    // the components rows of run 1 are already rewritten: without the load state, run 1 reads
+    // would silently return None for R2 and drop rows; they fail closed instead
+    assert(
+      e.store
+        .items(physical("components"))
+        .exists(_.get(ItemAttributes.LoadRunId).contains(AttrValue.S(Run2)))
+    )
+    assertEquals(
+      inFlight.toVector,
+      Vector(Left(StorageError.RunNotComplete("dynamodb", Some(Run1), Some(Run2), Some("LOADING"))))
+    )
+    val closed = StorageError.RunNotComplete("dynamodb", Some(Run1), Some(Run2), Some("INCOMPLETE"))
+    assertEquals(reader(e).get(AnalyticsCodecs.component, "components", compKey(R2)), Left(closed))
+    assertEquals(reader(e).get(AnalyticsCodecs.component, "components", compKey(R1)), Left(closed))
+    assertEquals(
+      reader(e).query(AnalyticsCodecs.component, "components", compPartition(R3), 5),
+      Left(closed)
+    )
+    assertEquals(
+      reader(e)
+        .query(AnalyticsCodecs.communityMembership, "community-membership", memPartition(R2), 5),
+      Left(closed)
+    )
+    assertEquals(closed.failClosedCode, Some("RUN_NOT_COMPLETE"))
+    // the rerun of run 2 completes, moves the pointer, and reads return run 2 again
+    val r3 = e.load(manifest(Vector(entry(comps2), entry(mems2)), rm2), comps2.files ++ mems2.files)
+    assert(r3.pointer.isInstanceOf[PointerOutcome.Advanced], r3.toString)
+    assertEquals(r3.loadState.map(_.status), Some(LoadRunStatus.Complete))
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R2))).map(_.componentSize),
+      Some(5L)
+    )
+  }
+
+  test("ruling 3: only v3.1 manifests load; a replay keeps the COMPLETE state without a write") {
+    val e  = env(dynamo(), comps)
+    val m  = manifest(Vector(entry(comps)))
+    val v3 = m.copy(
+      schemaVersion = LoadManifest.V3,
+      provenance = m.provenance.copy(schemaVersion = LoadManifest.V3),
+      runId = None,
+      expectedCounts = None
+    )
+    val refused = e.loader.load(v3, InMemoryExportFiles(comps.files))
+    assert(refused.left.exists(_.message.contains("not loadable")), refused.toString)
+    // expected counts that disagree with the entries are refused by validation
+    val off = m.copy(expectedCounts = m.expectedCounts.map(_.copy(dynamoDb = 4L)))
+    assert(e.loader.load(off, InMemoryExportFiles(comps.files)).isLeft)
+    assertEquals(e.store.batchWriteSizes, Vector.empty)
+    assertEquals(e.pointers.states.get(RunTarget.DynamoDb), Right(None))
+    val r1 = e.load(m, comps.files)
+    assertEquals(r1.loadState.map(s => (s.status, s.revision)), Some((LoadRunStatus.Complete, 2L)))
+    val r2 = e.load(m, comps.files)
+    assertEquals(r2.loadState.map(s => (s.status, s.revision)), Some((LoadRunStatus.Complete, 2L)))
+    // a load with rejects of another run writes nothing and leaves the state COMPLETE
+    val bad = comps2.copy(lines = comps2.lines :+ "{not json")
+    val r3  = e.load(manifest(Vector(entry(bad)), rm2), bad.files)
+    assertEquals(r3.loadState, None)
+    assertEquals(e.pointers.scope(RunTarget.DynamoDb).map(_.runId), Right(Run1))
+  }
+
+  test(
+    "work order 34: a reload whose compare read fails before any write leaves run 1 COMPLETE and served"
+  ) {
+    val e  = env(dynamo(), comps)
+    val r1 = e.load(manifest(Vector(entry(comps))), comps.files)
+    assertEquals(r1.loadState.map(s => (s.runId, s.status)), Some(Run1 -> LoadRunStatus.Complete))
+    val before = e.pointers.states.get(RunTarget.DynamoDb)
+    val writes = e.store.batchWriteSizes
+    // run 2's BatchGetItem (the compare step) is refused: the table fails with nothing written
+    e.store.faults
+      .inject("batchGet", StorageError.AccessDenied(Service.DynamoDb, "AccessDenied", "simulated"))
+    val r2 = e.load(manifest(Vector(entry(comps2)), rm2), comps2.files)
+    assert(only(r2, comps.name).outcome.isInstanceOf[TableOutcome.Failed], r2.toString)
+    assertEquals(e.store.batchWriteSizes, writes)
+    assertEquals(r2.loadState, None)
+    assert(r2.pointer.isInstanceOf[PointerOutcome.NotMoved], r2.pointer.toString)
+    // the state is untouched (no LOADING, no INCOMPLETE), so run 1 is still served
+    assertEquals(e.pointers.states.get(RunTarget.DynamoDb), before)
+    assertEquals(e.pointers.scope(RunTarget.DynamoDb).map(_.runId), Right(Run1))
+    assertEquals(
+      ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(R3))).map(_.componentSize),
+      Some(1L)
+    )
+  }
+
+  /** A store whose `n`-th `BatchWriteItem` on `failTable` (1-based) is refused, non-retryably. */
+  private final class FailNthWrite(inner: InMemoryKeyValueStore, failTable: String, n: Int)
+      extends KeyValueStore:
+    private var seen                                                 = 0
+    def put(table: String, item: Item, condition: Option[Condition]) =
+      inner.put(table, item, condition)
+    def get(table: String, key: Item, consistent: Boolean) = inner.get(table, key, consistent)
+    def batchWrite(table: String, items: Vector[Item])     =
+      if table == failTable then seen += 1
+      if table == failTable && seen == n then
+        Left(StorageError.AccessDenied(Service.DynamoDb, "AccessDenied", "simulated"))
+      else inner.batchWrite(table, items)
+    def batchGet(table: String, keys: Vector[Item], projection: Vector[String]) =
+      inner.batchGet(table, keys, projection)
+    def query(
+        table: String,
+        partition: (String, AttrValue),
+        start: Option[Item],
+        limit: Int,
+        consistent: Boolean
+    ) = inner.query(table, partition, start, limit, consistent)
+    def queryIndex(table: String, q: IndexQuery) = inner.queryIndex(table, q)
+
+  test(
+    "B35b-1: after a partial R2 failure inside a table, an R1 reload re-stamps it before COMPLETE; every R1 row reads"
+  ) {
+    val e  = env(dynamo(), comps, mems)
+    val m1 = manifest(Vector(entry(comps), entry(mems)))
+    val r1 = e.load(m1, comps.files ++ mems.files)
+    assertEquals(r1.loadState.map(s => (s.runId, s.status)), Some(Run1 -> LoadRunStatus.Complete))
+    // run 2 writes R2's changed component (the first batch), then its re-stamp batch of the
+    // components table is refused: some items carry run 2, but CURRENT(components) is still run 1
+    val failing = FailNthWrite(e.store, physical("components"), 2)
+    val r2 = DynamoDbManifestLoader(failing, e.registry, e.pointers, names, e.settings, e.r, e.time)
+      .load(
+        manifest(Vector(entry(comps2), entry(mems2)), rm2),
+        InMemoryExportFiles(comps2.files ++ mems2.files)
+      )
+      .fold(err => fail(err.message), identity)
+    assert(only(r2, comps.name).outcome.isInstanceOf[TableOutcome.Failed], r2.toString)
+    assertEquals(r2.loadState.map(s => (s.runId, s.status)), Some(Run2 -> LoadRunStatus.Incomplete))
+    assertEquals(e.registry.current("components").map(_.map(_.runId)), Right(Some(Run1)))
+    assert(
+      e.store
+        .items(physical("components"))
+        .exists(_.get(ItemAttributes.LoadRunId).contains(AttrValue.S(Run2)))
+    )
+    // the operator reloads run 1: the components table must not be skipped on its CURRENT alone
+    val writes = e.store.batchWriteSizes.size
+    val back   = e.load(m1, comps.files ++ mems.files)
+    assertEquals(only(back, comps.name).outcome, TableOutcome.Loaded, back.toString)
+    assertEquals(
+      back.loadState.map(s => (s.runId, s.status, s.loadedCount)),
+      Some((Run1, LoadRunStatus.Complete, 5L))
+    )
+    assert(e.store.batchWriteSizes.size > writes)
+    assert(
+      Vector("components", "community-membership").forall(t =>
+        e.store
+          .items(physical(t))
+          .forall(_.get(ItemAttributes.LoadRunId).contains(AttrValue.S(Run1)))
+      )
+    )
+    assertEquals(e.pointers.scope(RunTarget.DynamoDb).map(_.runId), Right(Run1))
+    // every run 1 row is readable with run 1's content
+    Vector(R1 -> 2L, R2 -> 1L, R3 -> 1L).foreach { (r, size) =>
+      assertEquals(
+        ok(reader(e).get(AnalyticsCodecs.component, "components", compKey(r))).map(_.componentSize),
+        Some(size),
+        r
+      )
+    }
+    Vector(R1, R2).foreach(r =>
+      assertEquals(
+        ok(
+          reader(e)
+            .query(AnalyticsCodecs.communityMembership, "community-membership", memPartition(r), 5)
+        ),
+        Vector(membership(r)),
+        r
+      )
+    )
+    // now COMPLETE for run 1: a further reload skips every table and writes nothing (work order 34)
+    val state = e.pointers.states.get(RunTarget.DynamoDb)
+    val done  = e.store.batchWriteSizes
+    val again = e.load(m1, comps.files ++ mems.files)
+    assert(again.tables.forall(_.outcome.isInstanceOf[TableOutcome.Skipped]), again.toString)
+    assertEquals(e.store.batchWriteSizes, done)
+    assertEquals(e.pointers.states.get(RunTarget.DynamoDb), state)
+  }
+
+  test(
+    "B35b-1: a reload of a run whose state is not COMPLETE compares every table and writes nothing when the stamps hold"
+  ) {
+    val e  = env(dynamo(), comps)
+    val m1 = manifest(Vector(entry(comps)))
+    e.load(m1, comps.files)
+    // a run 2 load began (LOADING) but wrote nothing to the table before it stopped
+    assert(e.pointers.states.begin(RunTarget.DynamoDb, Run2, "lm:other", 3L).isRight)
+    val writes = e.store.batchWriteSizes
+    val back   = e.load(m1, comps.files)
+    val c      = only(back, comps.name)
+    assertEquals(c.outcome, TableOutcome.Loaded, back.toString)
+    assertEquals((c.itemsWritten, c.itemsUnchanged), (0L, 3L))
+    assertEquals(e.store.batchWriteSizes, writes)
+    assertEquals(back.loadState.map(s => (s.runId, s.status)), Some(Run1 -> LoadRunStatus.Complete))
+    assertEquals(e.pointers.scope(RunTarget.DynamoDb).map(_.runId), Right(Run1))
+  }
+
+  /** A store that runs `hook` once, just before the first `GetItem` or `Query` of `table`. */
+  private final class HookedReads(inner: InMemoryKeyValueStore, table: String)
+      extends KeyValueStore:
+    var hook: Option[() => Unit]      = None
+    private def fire(t: String): Unit =
+      if t == table then
+        val h = hook
+        hook = None
+        h.foreach(_())
+    def put(table: String, item: Item, condition: Option[Condition]) =
+      inner.put(table, item, condition)
+    def get(t: String, key: Item, consistent: Boolean) =
+      fire(t)
+      inner.get(t, key, consistent)
+    def batchWrite(table: String, items: Vector[Item]) = inner.batchWrite(table, items)
+    def batchGet(table: String, keys: Vector[Item], projection: Vector[String]) =
+      inner.batchGet(table, keys, projection)
+    def query(
+        t: String,
+        partition: (String, AttrValue),
+        start: Option[Item],
+        limit: Int,
+        consistent: Boolean
+    ) =
+      fire(t)
+      inner.query(t, partition, start, limit, consistent)
+    def queryIndex(table: String, q: IndexQuery) = inner.queryIndex(table, q)
+
+  test("B35b-2: a load that begins between the state check and the read fails the read closed") {
+    val e = env(dynamo(), comps)
+    e.load(manifest(Vector(entry(comps))), comps.files)
+    val hooked  = HookedReads(e.store, physical("components"))
+    val rd      = AnalyticsReader(hooked, names, e.pointers, e.r, maxQueryPages = 5)
+    val loading =
+      StorageError.RunNotComplete("dynamodb", Some(Run1), Some(Run2), Some("LOADING"))
+    hooked.hook =
+      Some(() => assert(e.pointers.states.begin(RunTarget.DynamoDb, Run2, "lm:x", 3L).isRight))
+    assertEquals(rd.get(AnalyticsCodecs.component, "components", compKey(R1)), Left(loading))
+    // the same for a query; and a load that begins and ends within the read changes the revision
+    assert(
+      e.pointers.states
+        .finish(RunTarget.DynamoDb, Run1, manifest(Vector(entry(comps))).manifestId, 3L, 3L, None)
+        .isRight
+    )
+    hooked.hook = Some(() =>
+      assert(e.pointers.states.begin(RunTarget.DynamoDb, Run2, "lm:x", 3L).isRight)
+      assert(
+        e.pointers.states
+          .finish(RunTarget.DynamoDb, Run1, manifest(Vector(entry(comps))).manifestId, 3L, 3L, None)
+          .isRight
+      )
+    )
+    val q = rd.query(AnalyticsCodecs.component, "components", compPartition(R1), 5)
+    assert(q.left.exists(_.isInstanceOf[StorageError.RunMismatch]), q.toString)
+    // without a load in between the read returns run 1's row
+    assertEquals(
+      ok(rd.get(AnalyticsCodecs.component, "components", compKey(R1))),
+      Some(component(R1, 2, "c/1"))
+    )
+  }
+
   test("a query reads at most maxQueryPages pages and refuses a short result past the bound") {
     val e = env(dynamo(), comps)
     e.load(manifest(Vector(entry(comps))), comps.files)

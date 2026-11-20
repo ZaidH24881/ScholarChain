@@ -12,6 +12,8 @@ import scala.util.control.NonFatal
  * `uniqueItems`. Annotations (`$schema`, `$id`, `title`, `description`, `$comment`) are ignored.
  * Any other keyword makes the schema itself invalid, so a schema can never be checked less strictly
  * than it reads. Object keywords apply only to objects, array keywords only to arrays, and so on.
+ * Error texts name only schema paths, schema keywords, and schema values, never a key or value of
+ * the validated document, so they can be shown to a model in a retry note.
  */
 final class JsonSchema private (val id: String, root: ujson.Value):
   def errors(v: ujson.Value): Vector[String] = JsonSchema.check(root, v, "$")
@@ -147,18 +149,18 @@ object JsonSchema:
             .flatMap(_.arr.map(_.str))
             .filterNot(fields.contains)
             .map(k => s"$at: missing '$k'")
-          val extra = o.get("additionalProperties") match
+          // Keys outside `properties` are chosen by the validated document (for a model reply, by
+          // the model), so errors never name them (Phase 11 B04b-7): an error counts them, and a
+          // path through one reads `[additional]`.
+          val unknown = fields.keys.filterNot(props.contains).size
+          val extra   = o.get("additionalProperties") match
             case Some(ujson.Bool(false)) =>
-              fields.keys
-                .filterNot(props.contains)
-                .toVector
-                .sorted
-                .map(k => s"$at: unexpected '$k'")
+              Option.when(unknown > 0)(s"$at: $unknown unexpected key(s)").toVector
             case Some(ujson.Bool(true)) | None => Vector.empty
             case Some(schema)                  =>
               fields.toVector
                 .filterNot((k, _) => props.contains(k))
-                .flatMap((k, x) => check(schema, x, s"$at.$k"))
+                .flatMap((_, x) => check(schema, x, s"$at[additional]"))
           val nested = fields.toVector.flatMap((k, x) =>
             props.get(k).toVector.flatMap(ps => check(ps, x, s"$at.$k"))
           )

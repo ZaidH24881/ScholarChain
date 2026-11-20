@@ -3,7 +3,7 @@ package scholarchain.spark
 import org.apache.hadoop.fs.Path
 import org.apache.spark.sql.{DataFrame, Row, SparkSession, functions as F}
 import org.apache.spark.storage.StorageLevel
-import scholarchain.core.{Json, RunManifest, RunManifestHash}
+import scholarchain.core.{Json, LoadManifest, LoadTarget, RunManifest, RunManifestHash}
 
 /**
  * Entry point of the Spark graph run (jobs 1 to 8), for an EMR step and for local runs.
@@ -25,8 +25,14 @@ import scholarchain.core.{Json, RunManifest, RunManifestHash}
  *      writing each table through [[TableWriter]] and reading it back; the researcher metrics table
  *      is written last, with component, community, bridge, and coreness merged in;
  *   4. checks invariants, validates a bounded sample of every contract table with the core
- *      validators, and writes `_run-summary.json` (counts, distributions, invariant failures, and
- *      the Spark job, stage, and shuffle statistics from [[RunStatistics]]).
+ *      validators, removes this attempt's checkpoint directory, and writes `_run-summary.json`
+ *      (counts, distributions, invariant failures, checkpoint cleanup, the load decision, and the
+ *      Spark job, stage, and shuffle statistics from [[RunStatistics]]);
+ *   5. writes the `load-manifest-v3.1` load manifests ([[ExportJob]]) after the summary, and only
+ *      when `invariantFailureCount` is 0. Otherwise it writes none and fails with
+ *      [[RunNotLoadable]], so a run that hit an iteration cap (components, clusters, peeling) or
+ *      failed any other invariant can never be loaded (Phase 11, ruling 3 and B03-1; this also
+ *      covers B03b-2, pairs marked `DIFFERENT_COMPONENT` from non-converged component labels).
  *
  * Driver-side collection is limited to scalars and fixed-size summaries (counts, one row per
  * window, the cluster-size histogram, the bounded validation sample); each is marked where it
@@ -42,7 +48,10 @@ object SparkGraphJob:
   /** Directory of the saved `explain("formatted")` plans. */
   val PlanDir: String = "_plans"
 
-  /** The run summary, written last: its presence marks a completed run. */
+  /**
+   * The run summary, written after every table and before any load manifest: its presence marks a
+   * completed run, and every load manifest on disk has one next to it.
+   */
   val SummaryFile: String = "_run-summary.json"
 
   /**
@@ -82,10 +91,15 @@ object SparkGraphJob:
   private final class Summary:
     private val fields   = scala.collection.mutable.LinkedHashMap.empty[String, ujson.Value]
     private val failures = Vector.newBuilder[ujson.Value]
+    private var failed   = 0
     def put(key: String, value: ujson.Value): Unit            = fields.update(key, value)
     def fail(code: String, count: Long, detail: String): Unit =
       if count != 0L then
+        failed += 1
         failures += ujson.Obj("code" -> code, "count" -> count.toDouble, "detail" -> detail)
+
+    /** The number of invariant failures recorded so far (`invariantFailureCount`). */
+    def failureCount: Int   = failed
     def result(): ujson.Obj =
       val f = failures.result()
       ujson.Obj.from(
@@ -134,12 +148,41 @@ object SparkGraphJob:
     // attribute); it also keeps optimizer time flat as loop plans grow. Only filter inference from
     // constraints is lost; results are unchanged.
     spark.conf.set("spark.sql.constraintPropagation.enabled", "false")
-    // Checkpoints follow the same rule: nothing is deleted. `setCheckpointDir` creates a fresh,
-    // randomly named (UUID) subdirectory below this directory on every call, so an earlier attempt's checkpoint
-    // files are never reused, replaced, or removed (reliable-checkpoint cleanup is off by default;
-    // growth of checkpoint storage is carry-over m9).
-    spark.sparkContext.setCheckpointDir(s"${spec.checkpointDir.stripSuffix("/")}/$runId")
+    // Checkpoints (Phase 11, B03-12; carry-over m9). `setCheckpointDir` creates a fresh, randomly
+    // named (UUID) subdirectory below `<checkpointDir>/<run ID>` on every call, so an earlier
+    // attempt's checkpoint files are never reused or replaced. This attempt removes its own UUID
+    // subdirectory, and only that, once nothing reads it: after the last Spark action on success,
+    // and best effort when the run fails ([[Checkpoints.AttemptCleanup]]). The summary records the
+    // directory and whether it was removed, so a directory left behind is listed for cleanup.
+    val checkpoints =
+      Checkpoints.forRun(spark, s"${spec.checkpointDir.stripSuffix("/")}/$runId")
+    try execute(spark, spec, runSpec, resolved, build, manifest, runId, runRoot, checkpoints)
+    finally checkpoints.bestEffort()
 
+  /**
+   * A run with at least one invariant failure: `_run-summary.json` was written (it lists every
+   * failure), and no load manifest was written, so no loader can load the run (Phase 11, ruling 3
+   * and B03-1). `outcome` is the run as written.
+   */
+  final class RunNotLoadable(val outcome: Outcome)
+      extends IllegalStateException(
+        s"run ${outcome.runId} has ${outcome.summary("invariantFailureCount").num.toLong} " +
+          "invariant failure(s) (" +
+          outcome.summary("invariantFailures").arr.map(_("code").str).mkString(", ") +
+          s"); no load manifest was written; see ${outcome.runRoot}/$SummaryFile"
+      )
+
+  private def execute(
+      spark: SparkSession,
+      spec: RunSpec,
+      runSpec: RunSpec,
+      resolved: ResolvedInputs,
+      build: BuildIdentity,
+      manifest: RunManifest,
+      runId: String,
+      runRoot: String,
+      checkpoints: Checkpoints.AttemptCleanup
+  ): Outcome =
     val ctx = RunContext(
       runId,
       resolved.datasetSnapshot,
@@ -792,8 +835,39 @@ object SparkGraphJob:
       name -> ujson.Str(s"$PlanDir/$name.txt")
     }
     summary.put("physicalPlans", ujson.Obj.from(planFiles))
+    // No Spark action follows, so nothing reads the checkpoints any more (B03-12).
+    summary.put("checkpoints", checkpoints.remove().json)
+    // Ruling 3 (B03-1): the summary is written before any load manifest, and the manifests only
+    // when the run has no invariant failure; otherwise the run fails with no manifest on disk.
+    val loadable = summary.failureCount == 0
+    summary.put(
+      "load",
+      ujson.Obj(
+        "loadable"              -> loadable,
+        "manifestSchemaVersion" -> LoadManifest.V3_1,
+        "manifests"             -> ujson.Arr.from(
+          if loadable then exportOut.manifests.map(p => ujson.Str(s"${Export.ExportDir}/${p.path}"))
+          else Vector.empty
+        ),
+        "rule" -> ("load manifests are written after this summary, and only when " +
+          "invariantFailureCount is 0")
+      )
+    )
     val result = summary.result()
     writer.writeText(SummaryFile, ujson.write(result, indent = 2))
+    val manifestFiles =
+      if loadable then
+        ExportJob.writeManifests(
+          spark,
+          s"$runRoot/${Export.ExportDir}",
+          spec.outputPartitions,
+          exportOut.manifests
+        )
+      else Vector.empty
+    require(
+      manifestFiles.size == (if loadable then LoadTarget.all.size else 0),
+      s"wrote ${manifestFiles.size} load manifests"
+    )
     Seq(
       inputs.mentions,
       inputs.works,
@@ -801,7 +875,9 @@ object SparkGraphJob:
       inputs.workDecisions,
       baseMetrics
     ).foreach(_.unpersist())
-    Outcome(runId, runRoot, result)
+    val outcome = Outcome(runId, runRoot, result)
+    if !loadable then throw new RunNotLoadable(outcome)
+    outcome
 
   /** Exact min, median, p90, p99, and max of `P_r`, `C_r`, and `M_r` per window (one row each). */
   def distributions(metrics: DataFrame): ujson.Obj =

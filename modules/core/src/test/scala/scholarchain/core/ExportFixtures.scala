@@ -330,3 +330,25 @@ object ExportFixtures:
     )
 
   val S3ManifestRec: LoadManifest = manifest(LoadTarget.S3, Vector(S3Entry))
+
+  // Phase 11 (work order 23, ruling 3): load-manifest-v3.1, the same run with runId and the
+  // expected rows per serving store (Neptune 1, DynamoDB 0, S3 Vectors 2, from the entries above).
+  val RunCounts: StoreCounts = StoreCounts(neptune = 1, dynamoDb = 0, s3Vectors = 2)
+
+  def manifestV31(target: LoadTarget, entries: Vector[LoadManifestEntry]): LoadManifest =
+    val m = manifest(target, entries)
+    m.copy(
+      schemaVersion = LoadManifest.V3_1,
+      provenance = m.provenance.copy(schemaVersion = LoadManifest.V3_1),
+      runId = Some(m.provenance.runId),
+      expectedCounts = Some(RunCounts)
+    )
+
+  val VectorManifestV31Rec: LoadManifest  = manifestV31(LoadTarget.S3Vectors, Vector(SummaryEntry))
+  val NeptuneManifestV31Rec: LoadManifest = manifestV31(LoadTarget.Neptune, Vector(NeptuneEntry))
+  val DynamoManifestV31Rec: LoadManifest  = manifestV31(LoadTarget.DynamoDb, Vector(DynamoEntry))
+  val S3ManifestV31Rec: LoadManifest      = manifestV31(LoadTarget.S3, Vector(S3Entry))
+
+  /** The complete v3.1 manifest set of the run. */
+  val RunManifestSetV31: Vector[LoadManifest] =
+    Vector(NeptuneManifestV31Rec, DynamoManifestV31Rec, VectorManifestV31Rec, S3ManifestV31Rec)

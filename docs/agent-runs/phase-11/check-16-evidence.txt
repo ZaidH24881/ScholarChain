@@ -1,0 +1,22 @@
+Phase 11 check-16 (orchestrator record, 2026-11-20). Full sbt check started by the SubagentStop hook after WO 24 (spark-engineer). Output: check-16-output.txt.
+Covers: WO 24 (spark), on top of check-15.
+Result: FAILED, as expected. "[error] Total time: 465 s (0:07:45.0), completed Nov 20, 2026, 5:11:26 AM". **15 s under the 480 s limit.** Format, ledger, JDK guard and Test/compile passed.
+
+Totals:
+| Project | Tests | Result |
+|---|---|---|
+| core | 623 | passed |
+| (unlabelled) | 301 | passed |
+| services | 80 | passed |
+| spark | 65 | passed (was failing in check-15) |
+| hadoop | 133 | passed |
+| contracts | 4 | passed |
+| storage | 188 | 97 passed, 90 failed, 1 skipped |
+| rag | 138 | 130 passed, 8 failed |
+| adversarial | 190 | 183 passed, 7 failed |
+
+Sum: 1,722 tests, 105 failed, 1 skipped. Every remaining failure is v3.1 downstream impact owned by WO 25, WO 26 and WO 32.
+
+Duration risk: +123 s compared with check-15. The main cause is PipelineSuite, which now also runs a capped pipeline in beforeAll (147 s in the agent's run). If the final full check exceeds 480 s, the orchestrator routes a runtime trim to spark-engineer before closing.
+
+Marker: not updated.

@@ -9,7 +9,11 @@ import software.amazon.awssdk.auth.credentials.{AwsCredentialsProvider, DefaultC
 import software.amazon.awssdk.awscore.exception.AwsServiceException
 import software.amazon.awssdk.awscore.retry.AwsRetryStrategy
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration
-import software.amazon.awssdk.core.exception.SdkClientException
+import software.amazon.awssdk.core.exception.{
+  ApiCallAttemptTimeoutException,
+  ApiCallTimeoutException,
+  SdkClientException
+}
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient
 import software.amazon.awssdk.regions.Region
@@ -136,12 +140,38 @@ object AwsErrors:
     case e => StorageError.Unexpected(Service.S3Vectors, 0, e.getClass.getSimpleName, detail(e))
 
   /**
-   * Neptune. A client exception that is not a timeout, for example a response that fails after the
-   * status line (N4), is final: it is reported, never turned into a partial result.
+   * True when the cause chain shows the connection was never established, so the request provably
+   * never reached the server: connection refused (`ConnectException`), an unknown host, or no route
+   * to the host. `UrlConnectionHttpClient` (the only HTTP client here) reports a connect timeout
+   * and a read timeout as the same `SocketTimeoutException`, so a socket timeout is not in this
+   * set: it may have been a request Neptune is still running. A reset or any other I/O error is not
+   * either.
+   */
+  private def neverConnected(t: Throwable): Boolean =
+    Iterator.iterate(t)(_.getCause).takeWhile(_ != null).exists {
+      case _: java.net.ConnectException       => true
+      case _: java.net.UnknownHostException   => true
+      case _: java.net.NoRouteToHostException => true
+      case _                                  => false
+    }
+
+  /**
+   * Neptune (B03-9). The runtime bound of a query is one query timeout (the request's API call
+   * timeout), so once a request may have reached Neptune a client-side failure is '''final''': an
+   * `ApiCallTimeoutException` or `ApiCallAttemptTimeoutException` (the server may still be running
+   * the query), a read timeout, and a response that fails after the status line (a reset or other
+   * `IOException`, N4) are reported as [[StorageError.Unexpected]], never retried and never turned
+   * into a partial result. Only a failure to connect ([[neverConnected]]), where the request
+   * provably never reached Neptune, is a retryable [[StorageError.Timeout]].
    */
   def neptune(t: Throwable): StorageError = t match
-    case e: AwsServiceException => ErrorClassifier.neptune(e.statusCode(), code(e), detail(e))
-    case e: SdkClientException if isTimeout(e) => StorageError.Timeout(Service.Neptune, detail(e))
+    case e: AwsServiceException     => ErrorClassifier.neptune(e.statusCode(), code(e), detail(e))
+    case e: ApiCallTimeoutException =>
+      StorageError.Unexpected(Service.Neptune, 0, "ApiCallTimeout", detail(e))
+    case e: ApiCallAttemptTimeoutException =>
+      StorageError.Unexpected(Service.Neptune, 0, "ApiCallAttemptTimeout", detail(e))
+    case e: SdkClientException if neverConnected(e) =>
+      StorageError.Timeout(Service.Neptune, s"connection not established: ${detail(e)}")
     case e => StorageError.Unexpected(Service.Neptune, 0, e.getClass.getSimpleName, detail(e))
 
 /** [[ObjectStore]] over the S3 sync client. Single attempt per call; never throws. */

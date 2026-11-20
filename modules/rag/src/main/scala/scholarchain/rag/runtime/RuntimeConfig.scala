@@ -56,6 +56,8 @@ final case class LlmSettings(
     backoffMaxMillis: Long,
     maxCallsPerRun: Int,
     budgetUsdPerRun: BigDecimal,
+    // Phase 11 ruling 6: the cumulative cap of every LLM call of the process ([[ProcessSpendCap]]).
+    maxTotalUsdPerProcess: BigDecimal,
     inputUsdPerMtok: BigDecimal,
     outputUsdPerMtok: BigDecimal,
     questionMaxCodePoints: Int
@@ -144,6 +146,7 @@ object RuntimeConfig:
     "runtime.llm.max-transport-attempts"       -> "retrieval.llm.max-transport-attempts",
     "runtime.llm.max-calls-per-run"            -> "retrieval.benchmark.max-calls-per-run",
     "runtime.llm.budget-usd-per-run"           -> "retrieval.benchmark.budget-usd-per-run",
+    "runtime.llm.max-total-usd-per-process"    -> "models.runtime-llm.max-total-usd-per-process",
     "runtime.llm.input-usd-per-mtok"           -> "models.runtime-llm.input-usd-per-mtok",
     "runtime.llm.output-usd-per-mtok"          -> "models.runtime-llm.output-usd-per-mtok",
     "runtime.windows"                          -> "graph.windows",
@@ -194,6 +197,7 @@ object RuntimeConfig:
       backoffMaxMillis = r.long("llm.backoff-max-ms"),
       maxCallsPerRun = r.int("llm.max-calls-per-run"),
       budgetUsdPerRun = r.decimal("llm.budget-usd-per-run"),
+      maxTotalUsdPerProcess = r.decimal("llm.max-total-usd-per-process"),
       inputUsdPerMtok = r.decimal("llm.input-usd-per-mtok"),
       outputUsdPerMtok = r.decimal("llm.output-usd-per-mtok"),
       questionMaxCodePoints = r.int("llm.question-max-code-points")
@@ -295,6 +299,25 @@ object RuntimeConfig:
   private def outside(name: String, v: Long, lo: Long, hi: Long): Option[String] =
     Option.when(v < lo || v > hi)(s"$name must be in [$lo, $hi], was $v")
 
+  // The full key of the runtime LLM request timeout, for the services startup fit check
+  // (`RuntimeConfigValidation.requestPathFitErrors`, ruling 10, interpretation I-1).
+  val RequestTimeoutKey: String = s"$Root.llm.request-timeout-ms"
+
+  // The largest LLM request timeout validation accepts (as the storage per-call timeouts).
+  val MaxRequestTimeoutMs: Long = 300000L
+
+  // Largest link count of a read that makes one evidence read per link: storage
+  // `CollaborationReads.directCoauthors` accepts at most min(graph-limit, max-lookups-per-call).
+  def lookupBound(c: RuntimeConfig): Int =
+    math.min(c.local.neptune.graphLimit, c.local.reads.maxLookupsPerCall)
+
+  // Largest neighbour-community count: storage `neighbourCommunities` makes 2n + 1 reads and
+  // accepts n <= min(graph-limit, (max-lookups-per-call - 1) / 2); the stage also keeps the
+  // original rule of at most 3 lookups per neighbour (max-lookups-per-call / 3).
+  def neighbourBound(c: RuntimeConfig): Int =
+    val m = c.local.reads.maxLookupsPerCall
+    Vector(c.local.neptune.graphLimit, (m - 1) / 2, m / 3).min
+
   // Range rules: every limit must be positive and each stage bound must fit its storage bound.
   def errors(c: RuntimeConfig): Vector[String] =
     val l   = c.llm
@@ -320,7 +343,9 @@ object RuntimeConfig:
         "runtime.llm.bedrock.region is required when provider = bedrock"
       ),
       outside("runtime.llm.connect-timeout-ms", l.connectTimeoutMillis, 1, big),
-      outside("runtime.llm.request-timeout-ms", l.requestTimeoutMillis, 1, big),
+      // Upper bound as for the storage per-call timeouts (ruling 10a). The services also check that
+      // it fits the workflow bound with the storage call timeout (ruling 10, interpretation I-1).
+      outside("runtime.llm.request-timeout-ms", l.requestTimeoutMillis, 1, MaxRequestTimeoutMs),
       outside("runtime.llm.planner-max-tokens", l.plannerMaxTokens, 1, 4096),
       outside("runtime.llm.synthesis-max-tokens", l.synthesisMaxTokens, 1, 4096),
       outside("runtime.llm.max-output-attempts", l.maxOutputAttempts, 1, 5),
@@ -330,12 +355,21 @@ object RuntimeConfig:
       Option.when(l.budgetUsdPerRun < 0 || l.budgetUsdPerRun > BigDecimal(25))(
         "runtime.llm.budget-usd-per-run must be in [0, 25] (the project cap)"
       ),
+      Option.when(
+        l.maxTotalUsdPerProcess <= 0 || l.maxTotalUsdPerProcess > ProcessSpendCap.MaxCapUsd
+      )(
+        "runtime.llm.max-total-usd-per-process must be > 0 and <= 25 (the project cap), was " +
+          l.maxTotalUsdPerProcess.bigDecimal.toPlainString
+      ),
       Option.when(l.inputUsdPerMtok <= 0 || l.outputUsdPerMtok <= 0)(
         "runtime.llm prices must be > 0 so the budget bounds calls"
       ),
       outside("runtime.llm.question-max-code-points", l.questionMaxCodePoints, 1, big),
       outside("runtime.retrieval.rank-limit", rt.rankLimit, 1, rd.maxRankResults),
-      outside("runtime.retrieval.coauthor-limit", rt.coauthorLimit, 1, n.graphLimit),
+      // B04b-4: every stage bound fits the storage bound of the read it is passed to, so no valid
+      // configuration can ask storage for more than `max-lookups-per-call` evidence reads.
+      // Direct coauthors: one evidence read per link (storage `directCoauthors`).
+      outside("runtime.retrieval.coauthor-limit", rt.coauthorLimit, 1, lookupBound(c)),
       outside("runtime.retrieval.path-limit", rt.pathLimit, 1, rd.maxPathResults),
       outside("runtime.retrieval.path-depth", rt.pathDepth, 1, n.maxPathDepth),
       outside(
@@ -344,13 +378,13 @@ object RuntimeConfig:
         1,
         rd.maxLookupsPerCall
       ),
-      outside("runtime.retrieval.neighbour-limit", rt.neighbourLimit, 1, rd.maxLookupsPerCall / 3),
+      outside("runtime.retrieval.neighbour-limit", rt.neighbourLimit, 1, neighbourBound(c)),
       outside("runtime.retrieval.vector-top-k", rt.vectorTopK, 1, 100),
       outside("runtime.retrieval.works-limit", rt.worksLimit, 1, n.graphLimit),
       outside("runtime.resolver.max-names", rs.maxNames, 1, 5),
       outside("runtime.resolver.max-candidates", rs.maxCandidates, 2, n.graphLimit),
       outside("runtime.resolver.homonym-probe-limit", rs.homonymProbeLimit, 0, 99),
-      outside("runtime.resolver.coauthor-context", rs.coauthorContext, 1, n.graphLimit),
+      outside("runtime.resolver.coauthor-context", rs.coauthorContext, 1, lookupBound(c)),
       outside(
         "runtime.resolver.decision-limit",
         rs.decisionLimit,

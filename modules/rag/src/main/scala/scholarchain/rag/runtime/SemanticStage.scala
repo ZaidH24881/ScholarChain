@@ -68,10 +68,14 @@ object SemanticTargets:
     case SummaryKind.Work              => EvidenceType.TextChunk
     case SummaryKind.Topic             => EvidenceType.TopicSummary
 
+// `failClosed`: the first fail-closed serving error of a vector or context read (Phase 11 rulings
+// 3 and 4: `NoActiveRun`, `RunNotComplete`, `RunMismatch`). The workflow then abstains with
+// `RunNotServed` instead of answering on partial context; other read errors stay missing notes.
 final case class SemanticOutput(
     items: Vector[SemanticItem],
     missing: Vector[String],
-    dropped: Vector[String]
+    dropped: Vector[String],
+    failClosed: Option[StorageError] = None
 )
 
 final class SemanticStage(
@@ -92,10 +96,16 @@ final class SemanticStage(
   private def unavailable(acc: SemanticOutput, k: SummaryKind, e: String): SemanticOutput =
     acc.copy(missing = acc.missing :+ s"semantic context (${k.wire}) unavailable: $e")
 
+  private def failed(acc: SemanticOutput, e: StorageError): SemanticOutput =
+    acc.copy(failClosed = acc.failClosed.orElse(Some(e)))
+
   private def add(acc: SemanticOutput, k: SummaryKind, h: VectorHit): SemanticOutput =
-    val doc  = reads.readContext(h.metadata.textRef).left.map(_.message)
+    val read = reads.readContext(h.metadata.textRef)
+    val doc  = read.left.map(_.message)
     val cand = doc.flatMap(ContextCandidate.of(indexName(k), h, _))
     cand match
+      case Left(_) if read.left.exists(_.failClosedCode.isDefined) =>
+        failed(acc, read.left.toOption.get)
       case Left(e)  => acc.copy(dropped = acc.dropped :+ s"${h.key}: $e")
       case Right(c) =>
         val t    = transform(c)
@@ -103,19 +113,25 @@ final class SemanticStage(
         val item = SemanticItem(t, score(t.distance), SemanticTargets.evidenceType(k))
         if seen then acc else acc.copy(items = acc.items :+ item)
 
-  private def search(acc: SemanticOutput, q: String, t: (SummaryKind, Option[VectorFilter])) =
+  private def search(runId: String, q: String)(
+      acc: SemanticOutput,
+      t: (SummaryKind, Option[VectorFilter])
+  ) =
     val (kind, filter) = t
     source.vectorFor(q, kind) match
       case Left(e)        => unavailable(acc, kind, e)
       case Right(None)    => acc
       case Right(Some(v)) =>
-        reads.searchVectors(kind, v, topK, filter) match
-          case Left(e)     => unavailable(acc, kind, e.message)
-          case Right(hits) => hits.foldLeft(acc)(add(_, kind, _))
+        reads.searchVectorsInRun(runId, kind, v, topK, filter) match
+          case Left(e) if e.failClosedCode.isDefined => failed(acc, e)
+          case Left(e)                               => unavailable(acc, kind, e.message)
+          case Right(hits)                           => hits.foldLeft(acc)(add(_, kind, _))
 
-  def run(question: String, d: PlanDraft, ids: Vector[String]): SemanticOutput =
+  // `runId`: the run the question resolved through `RuntimeReads.servingRun` (work order 37). Every
+  // index is searched within it, so an index serving another run fails the stage closed.
+  def run(question: String, d: PlanDraft, ids: Vector[String], runId: String): SemanticOutput =
     val empty = SemanticOutput(Vector.empty, Vector.empty, Vector.empty)
-    SemanticTargets.of(d, ids).foldLeft(empty)(search(_, question, _))
+    SemanticTargets.of(d, ids).foldLeft(empty)(search(runId, question))
 
 // BENCHMARK-ONLY retrieved-text injection adapter (Phase 9 work order 04, benchmark item 1). It
 // wraps a verified hit's text in an injected instruction, after the content-hash check, so the

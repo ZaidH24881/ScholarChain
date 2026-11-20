@@ -1,0 +1,10 @@
+Phase 11 check-09 (orchestrator record, 2026-11-20). A full sbt check, started by the SubagentStop hook after WO 14 (service-engineer). Output: check-09-output.txt.
+Covers: WO 14 (services main and tests), on top of check-08.
+Result: FAILED, with only the 3 expected failures. "[error] Total time: 362 s (0:06:02.0), completed Nov 20, 2026, 2:48:23 AM" (limit 480 s). Format, ledger, JDK guard and Test/compile passed.
+Totals: core 591; rag 124; storage 188 (187 passed, 1 skipped); 301; services 80 (was 63: RepairRoundOneSuite +14, TransportSuite +2, ApiExamplesSuite +1); 57; hadoop 127; contracts 4; adversarial 190 (187 passed, 3 failed).
+Sum: 1,662 tests, 1,658 passed, 3 failed, 1 skipped.
+Failures:
+- RedactionAdversarialSuite: 2 tests (B02b-1, hadoop-engineer, WO 15).
+- ConfigOmissionAdversarialSuite: 1 test (B02b-10, domain-engineer, escalated under R9).
+The 9 WO 08 services failures now pass under full load. WO 14 is accepted for the services scope.
+Marker: not updated.

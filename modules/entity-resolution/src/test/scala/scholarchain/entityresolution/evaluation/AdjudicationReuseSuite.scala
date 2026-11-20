@@ -305,7 +305,7 @@ class AdjudicationReuseSuite extends munit.FunSuite:
 
   // The synthetic run root, with an LLM band that covers every score so pairs are eligible.
 
-  private val Wide = EntityResolutionConfig("er-v3", 0.999999, 0.0, 0.000001, 0.999999, 0, None)
+  private val Wide = EntityResolutionConfig("er-v4", 0.999999, 0.0, 0.000001, 0.999999, 0, None)
 
   private val Ctx = DecisionContext(RunRootFixture.RunIdV, ReviewQueueMain.ProvisionalDecidedAt)
 
@@ -322,7 +322,7 @@ class AdjudicationReuseSuite extends munit.FunSuite:
     val d = dec(0, Accepted, Reasons.Accepted, contentHash = h, candidate = Some(t.candidateId))
     d.copy(sourceId = t.leftId, targetId = t.rightId)
 
-  test("run root: targets follow er-v3 eligibility and the er-v3 requests of AdjudicationMain") {
+  test("run root: targets follow er-v4 eligibility and the er-v4 requests of AdjudicationMain") {
     val root = RunRootFixture.create()
     try
       val g     = ok(ReviewQueueMain.generate(root, Wide))
@@ -332,11 +332,11 @@ class AdjudicationReuseSuite extends munit.FunSuite:
       assertEquals(ts.map(_.pairId), set.queue.map(_.pairId))
       val eligible = ts.filter(_.eligible)
       assert(eligible.nonEmpty, ts.toString)
-      // Every decision behind the requests is er-v3.
-      assert(found.decisions.forall(_.decision.provenance.policyVersion.contains("er-v3")))
+      // Every decision behind the requests is er-v4.
+      assert(found.decisions.forall(_.decision.provenance.policyVersion.contains("er-v4")))
       eligible.foreach { t =>
         val req = found.requests(t.candidateId)
-        assertEquals(req.policyVersion, "er-v3")
+        assertEquals(req.policyVersion, "er-v4")
         val want = AdjudicationPrompt.V2.inputHash(req.copy(policyVersion = From))
         assertEquals(t.inputHash, Some(want), t.pairId)
       }
@@ -405,9 +405,9 @@ class AdjudicationReuseSuite extends munit.FunSuite:
     "scope"         -> Scope
   )
 
-  private val Head = "PREDICTIONS source=redecided-from-run-root policy=er-v3"
+  private val Head = "PREDICTIONS source=redecided-from-run-root policy=er-v4"
 
-  test("end to end: redecide under er-v3 with reuse prints the reuse lines after the baseline") {
+  test("end to end: redecide under er-v4 with reuse prints the reuse lines after the baseline") {
     val root = RunRootFixture.create()
     val dir  = Files.createTempDirectory("er-reuse-suite")
     try
@@ -434,7 +434,7 @@ class AdjudicationReuseSuite extends munit.FunSuite:
       val text = out.mkString("\n")
       val head = out.filter(_.startsWith("ADJUDICATION_REUSE "))
       assertEquals(head.size, 1)
-      assert(head.head.contains("reused_across_policy=er-v2->er-v3"), head.head)
+      assert(head.head.contains("reused_across_policy=er-v2->er-v4"), head.head)
       assert(out.exists(_.startsWith("ADJUDICATION_REUSE_COUNTS rows=all reused=0")), text)
       assert(out.exists(_.startsWith(EvaluateGoldMain.WithAdjudication)), text)
       assert(!out.exists(_.startsWith("ADJUDICATION_OVERLAY")), text)

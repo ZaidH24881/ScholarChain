@@ -74,6 +74,26 @@ class TestSourceHygieneSuite extends munit.FunSuite:
     assertEquals(formatChars(s"Wei${str(0x00a0, 0x3000, 0x0301, 0x05de)}Wang"), Vector.empty)
   }
 
+  test("B05-12. the strict UTF-8 decoder refuses malformed bytes (control)") {
+    val dir                                 = Files.createTempDirectory("scholarchain-adv-utf8")
+    def bytes(name: String, bs: Int*): Path =
+      Files.write(dir.resolve(name), bs.map(_.toByte).toArray)
+    // a truncated two-byte sequence, an overlong slash, an encoded surrogate, and a Latin-1 'e'
+    val bad = Vector(
+      bytes("truncated.scala", 0x61, 0xc3, 0x28),
+      bytes("overlong.scala", 0xc0, 0xaf),
+      bytes("surrogate.scala", 0xed, 0xa0, 0x80),
+      bytes("latin1.scala", 0x63, 0x61, 0x66, 0xe9)
+    )
+    assertEquals(bad.map(utf8), Vector.fill(4)(None))
+    assertEquals(utf8(bytes("good.scala", 0x63, 0x61, 0x66, 0xc3, 0xa9)), Some("caf" + str(0xe9)))
+  }
+
+  test("B05-12. every file under tests/ is valid UTF-8 (a file that is not fails, never skipped)") {
+    val bad = testFiles.filter(p => utf8(p).isEmpty).map(rel)
+    assert(bad.isEmpty, s"files under tests/ that are not valid UTF-8:\n${bad.mkString("\n")}")
+  }
+
   test("no file under tests/ contains a literal Unicode format character (category Cf)") {
     val hits = for
       p       <- testFiles

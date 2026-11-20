@@ -74,8 +74,21 @@ final case class S3ClientConfig(maxMetadataBytes: Int, listPageSize: Int)
 /**
  * SDK client settings (`storage.aws.*`). The Region is core `aws.region`.
  *
+ * Phase 11 (work order 23, ruling 10a, B02b-10): every timeout has an upper bound, so a typo cannot
+ * configure a storage call that hangs for days.
+ *
  * @param endpointOverride
  *   OPTIONAL endpoint URI (`http://` or `https://`) for a local stand-in; no default
+ * @param apiCallTimeoutMs
+ *   whole-call bound of one storage SDK call, retries included, in `[1, min(ClientTimeoutMsLimit,
+ *   OperationsConfig.workflowBoundMs)]`: a storage call on the request path never outlives the
+ *   per-query workflow bound
+ * @param apiCallAttemptTimeoutMs
+ *   bound of one attempt, in `[1, apiCallTimeoutMs]`
+ * @param connectionTimeoutMs
+ *   TCP connect bound, in `[1, StorageRuntimeConfig.ClientTimeoutMsLimit]`
+ * @param socketTimeoutMs
+ *   socket read bound, in `[1, StorageRuntimeConfig.ClientTimeoutMsLimit]`
  */
 final case class AwsClientConfig(
     endpointOverride: Option[String],
@@ -85,7 +98,16 @@ final case class AwsClientConfig(
     socketTimeoutMs: Long
 )
 
-/** The storage `Retrier` policy (`storage.retry.*`). */
+/**
+ * The storage `Retrier` policy (`storage.retry.*`).
+ *
+ * @param maxDelayMs
+ *   backoff cap, in `[baseDelayMs, StorageRuntimeConfig.RetryMaxDelayMsLimit]`
+ * @param totalDeadlineMs
+ *   deadline of one loader batch, all retries included, in `[1,
+ *   StorageRuntimeConfig.RetryTotalDeadlineMsLimit]`. Loaders only; it is not on the request path,
+ *   so it has an upper bound but no fit check against the request timeout.
+ */
 final case class StorageRetryConfig(
     maxAttempts: Int,
     baseDelayMs: Long,
@@ -102,6 +124,18 @@ object StorageRuntimeConfig:
 
   /** Same contract limit as the storage `RetrySettings.MaxAttemptsLimit`. */
   val RetryMaxAttemptsLimit: Int = 20
+
+  /**
+   * Phase 11 (ruling 10a, B02b-10): upper bound of `storage.aws.api-call-timeout-ms`,
+   * `connection-timeout-ms`, and `socket-timeout-ms`: 5 minutes.
+   */
+  val ClientTimeoutMsLimit: Long = 5L * 60L * 1000L
+
+  /** Phase 11 (ruling 10a): upper bound of `storage.retry.max-delay-ms`: 1 minute. */
+  val RetryMaxDelayMsLimit: Long = 60L * 1000L
+
+  /** Phase 11 (ruling 10a): upper bound of `storage.retry.total-deadline-ms`: 1 hour. */
+  val RetryTotalDeadlineMsLimit: Long = 60L * 60L * 1000L
 
 /** DynamoDB bounds beyond core `dynamodb.table-prefix` (`dynamodb.*`). */
 final case class DynamoDbRuntimeConfig(
@@ -276,11 +310,28 @@ object ServicesConfig:
   val CircuitOpenMsLimit: Long     = 3600L * 1000L
   val HalfOpenCallsLimit: Int      = 100
 
+  /** Phase 11 (ruling 10b, R5-7): hard ceiling of `services.query.max-records`. */
+  val MaxRecordsLimit: Int = 1000
+
   /** UTF-8 bytes per code point, worst case: a body must hold the longest question. */
   val MaxUtf8BytesPerChar: Int = 4
 
-/** `services.http.*`. */
-final case class HttpConfig(bindHost: String, port: Int, maxBodyBytes: Long, workerThreads: Int)
+/**
+ * `services.http.*`.
+ *
+ * @param readTimeoutMs
+ *   Phase 11 (ruling 10c, C02-3, B16a-4), `services.http.read-timeout-ms`: the longest time the
+ *   server waits for the next bytes of a request (headers or body) on one connection before it
+ *   closes the connection. It bounds a connection that sits reading a request body, including an
+ *   unterminated chunked upload. In `[1, operations.synchronous-deadline-ms]`.
+ */
+final case class HttpConfig(
+    bindHost: String,
+    port: Int,
+    maxBodyBytes: Long,
+    workerThreads: Int,
+    readTimeoutMs: Long
+)
 
 /**
  * `services.auth.*`. No field holds the API key.
@@ -301,13 +352,21 @@ final case class AuthConfig(
     secretCacheTtlMs: Long
 )
 
-/** `services.query.*`. */
+/**
+ * `services.query.*`.
+ *
+ * @param maxRecords
+ *   Phase 11 (ruling 10b, R5-7), `services.query.max-records`: the capacity, in records, of each
+ *   in-memory service store (jobs, query records, idempotency entries), so memory stays bounded
+ *   between TTL evictions. Default 100, in `[1, ServicesConfig.MaxRecordsLimit]` (1000).
+ */
 final case class QueryServiceConfig(
     maxQuestionChars: Int,
     asyncQueueCapacity: Int,
     asyncWorkers: Int,
     jobTtlSeconds: Long,
-    idempotencyTtlSeconds: Long
+    idempotencyTtlSeconds: Long,
+    maxRecords: Int
 )
 
 /**

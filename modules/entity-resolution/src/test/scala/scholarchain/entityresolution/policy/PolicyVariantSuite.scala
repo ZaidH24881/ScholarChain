@@ -103,13 +103,16 @@ class PolicyVariantSuite extends munit.FunSuite:
     val ds = pinned.map((c, s) => v2(c, s))
     assertEquals(fingerprint(ds), PinnedErV2)
     assert(ds.forall(_.decision.provenance.policyVersion.contains("er-v2")))
-    // The configuration names er-v3; the reproduction still records er-v2.
-    assertEquals(Cfg.policyVersion, "er-v3")
+    // The configuration names er-v4; the reproduction still records er-v2.
+    assertEquals(Cfg.policyVersion, "er-v4")
   }
 
-  test("er-v3 is the default, records er-v3, and equals the retired ablation but for the label") {
+  test(
+    "er-v4 is the default, records er-v4, and equals the retired ablation on these pairs, but for the label"
+  ) {
+    // No pinned pair has a generic title or a coauthor collision, so neither er-v4 amendment applies.
     val ds = pinned.map((c, s) => v3(c, s))
-    assert(ds.forall(_.decision.provenance.policyVersion.contains("er-v3")), ds.toString)
+    assert(ds.forall(_.decision.provenance.policyVersion.contains("er-v4")), ds.toString)
     assertEquals(fingerprint(ds.map(unlabelled)), PinnedAblationUnlabelled)
     // The explicit standard variant is the default policy, byte for byte.
     assertEquals(fingerprint(pinned.map((c, s) => explicit(c, s))), fingerprint(ds))
@@ -118,13 +121,14 @@ class PolicyVariantSuite extends munit.FunSuite:
     assertNotEquals(fingerprint(ds.map(unlabelled)), fingerprint(old))
   }
 
-  test("variant names: er-v3 is the default and has no flag; er-v2 is the only named variant") {
+  test("variant names: er-v4 is the default and has no flag; er-v2 is the only named variant") {
     assertEquals(PolicyVariant.Standard.version, ScoringPolicy.Version)
-    assertEquals(PolicyVariant.Standard.version, "er-v3")
+    assertEquals(PolicyVariant.Standard.version, "er-v4")
     assertEquals(V2.version, "er-v2")
     assertEquals(PolicyVariant.ErV2Name, "er-v2")
     assertEquals(PolicyVariant.byName("er-v2"), Right(V2))
     assert(PolicyVariant.byName("er-v3").isLeft)
+    assert(PolicyVariant.byName("er-v4").isLeft)
     assert(PolicyVariant.byName("ablate-homonym").isLeft)
     assert(PolicyVariant.byName("").isLeft)
     // The candidate is never changed.
@@ -210,8 +214,10 @@ class PolicyVariantSuite extends munit.FunSuite:
   test("a configuration naming er-v2 is refused: no production path can select er-v2") {
     val old = Cfg.copy(policyVersion = "er-v2")
     val r   = MatchPolicy.checkConfig(old)
-    assert(r.left.exists(_.contains("er-v3")), r.toString)
+    assert(r.left.exists(_.contains("er-v4")), r.toString)
     assert(MatchPolicy.decide(researcher(sameFullName), none, old, Ctx).isLeft)
+    // The pre-amendment er-v3 is refused too: decisions never misreport the policy.
+    assert(MatchPolicy.checkConfig(Cfg.copy(policyVersion = "er-v3")).isLeft)
   }
 
   private def isScala(p: Path): Boolean = p.toString.endsWith(".scala")

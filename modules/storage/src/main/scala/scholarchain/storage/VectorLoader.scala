@@ -75,10 +75,23 @@ final case class IndexLoadResult(
     replacementLog: Option[String],
     rejects: Vector[VectorReject],
     vectorsRestamped: Long = 0L,
-    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted")
+    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted"),
+    loadState: Option[LoadState] = None
 )
 
-final case class VectorLoadResult(manifestId: String, indexes: Vector[IndexLoadResult]):
+/**
+ * @param loadState
+ *   the manifest-level `s3-vectors` load state this load recorded (Phase 11): `COMPLETE` when every
+ *   index loaded cleanly and the vectors recorded for the run equal `expectedCounts.s3Vectors`
+ * @param loadStateError
+ *   why the manifest-level state could not be recorded, if it could not
+ */
+final case class VectorLoadResult(
+    manifestId: String,
+    indexes: Vector[IndexLoadResult],
+    loadState: Option[LoadState] = None,
+    loadStateError: Option[String] = None
+):
   /** No index failed; indexes may be [[IndexOutcome.Partial]] (rejects within the bound). */
   def succeeded: Boolean = indexes.forall(i => !i.outcome.isInstanceOf[IndexOutcome.Failed])
 
@@ -93,9 +106,14 @@ final case class VectorLoadResult(manifestId: String, indexes: Vector[IndexLoadR
  *   1. '''Skip.''' `ArtifactRegistry` (`s3-vectors-index/<indexName>`) `CURRENT` recording run `R`
  *      with `sameLogicalContent` '''and''' the configured embedding model
  *      ([[TableLoadRecord.embeddingModel]], `provider/modelId@modelVersion/dimension`) skips the
- *      entry; nothing is read or written. A model change for the same run is loaded: every stored
- *      vector of the old model is replaced from the cache (step 3) and read back (step 5). Same
- *      content from another run is re-stamped (step 3a).
+ *      entry, '''but only while the index's load state is `COMPLETE` for `R`''' (B35b-1, work order
+ *      36); nothing is read or written. With any other state (`LOADING` or `INCOMPLETE` of any run,
+ *      none, or `COMPLETE` for another run) a part-way load of another run may have re-stamped
+ *      vectors without changing `CURRENT`, so the entry is compared and re-stamped (steps 2 to 3a),
+ *      which writes only vectors whose content or stamp differs; an entry whose vectors all carry
+ *      `R` writes nothing and keeps its `CURRENT`. A model change for the same run is loaded: every
+ *      stored vector of the old model is replaced from the cache (step 3) and read back (step 5).
+ *      Same content from another run is re-stamped (step 3a).
  *   2. '''Scan.''' [[VectorUnits.scan]] (shared with the planner). '''Any scan reject stops the
  *      entry before any write''' ([[IndexOutcome.Partial]]): a run with rejects can never become
  *      active, and writing its vectors would overwrite vectors of the active run.
@@ -129,6 +147,16 @@ final case class VectorLoadResult(manifestId: String, indexes: Vector[IndexLoadR
  *      (`s3-vectors/<indexName>`, [[ActiveRunPointers.advance]]); a partial or failed one leaves
  *      it.
  *
+ * '''Load gate and COMPLETE states''' (Phase 11, human rulings 3 and 4). Only `load-manifest-v3.1`
+ * manifests are loaded ([[LoadGate]]). Immediately before an entry's first actual write (a
+ * semantic-context document, a `PutVectors` batch, the replacement log, or `CURRENT`), the index's
+ * load state and the manifest-level state ([[RunTarget.VectorManifest]]) go `LOADING`; reads and
+ * rejects alone never change them (work order 34). After the entry, the index state is `COMPLETE`
+ * when the entry is loaded or skipped and the vectors recorded for the run equal its `rowCount`;
+ * the pointer moves only then. After all entries, the manifest-level state is `COMPLETE` when every
+ * index is clean and the total equals `expectedCounts.s3Vectors`. An entry that wrote nothing and
+ * is not clean leaves its state as it was.
+ *
  * Nothing is deleted: a key that disappears from a later export stays in the index (deleting vector
  * data is human-gated). It keeps the run stamp of the last run that loaded it, so [[VectorSearch]],
  * which filters on the active run, never returns it.
@@ -157,16 +185,9 @@ final class VectorIndexLoader(
 
   def load(manifest: LoadManifest, files: ExportFiles): Either[StorageError, VectorLoadResult] =
     for
-      m <- Validation
-        .validate(manifest)
-        .left
-        .map(errs => StorageError.Invalid(errs.map(e => s"${e.path}: ${e.message}").mkString("; ")))
-      _ <- Either.cond(
-        m.target == LoadTarget.S3Vectors,
-        (),
-        StorageError.Invalid(s"a ${m.target.wire} manifest is not an S3_VECTORS manifest")
-      )
-      kinds = m.entries.flatMap(_.s3Vectors.map(_.summaryKind))
+      gate <- LoadGate.check(manifest, LoadTarget.S3Vectors)
+      (m, expected) = gate
+      kinds         = m.entries.flatMap(_.s3Vectors.map(_.summaryKind))
       _ <- Either.cond(
         kinds.distinct.size == kinds.size,
         (),
@@ -175,26 +196,94 @@ final class VectorIndexLoader(
       _ <- GraphVectorSettings.s3VectorsErrors(settings) match
         case errs if errs.isEmpty => Right(())
         case errs                 => Left(StorageError.Invalid(errs.mkString("; ")))
-    yield VectorLoadResult(
-      m.manifestId,
-      m.entries.map { e =>
-        val r = loadEntry(m, e, files)
-        r.outcome match
-          case IndexOutcome.Loaded | _: IndexOutcome.Skipped =>
-            val candidate = RunCandidate(
-              m.provenance.runId,
+    yield
+      val runId = m.provenance.runId
+      // the manifest-level state goes LOADING with the first index that writes (Phase 11)
+      var manifestBegun = Option.empty[Either[StorageError, LoadState]]
+      def beginManifest(): Either[StorageError, LoadState] =
+        manifestBegun.getOrElse {
+          val b = pointers.states.begin(RunTarget.VectorManifest, runId, m.manifestId, expected)
+          manifestBegun = Some(b)
+          b
+        }
+      def clean(o: IndexOutcome): Boolean = o match
+        case IndexOutcome.Loaded | _: IndexOutcome.Skipped => true
+        case _                                             => false
+      val indexes = m.entries.map { e =>
+        var begun                                            = false
+        def begin(index: String): Either[StorageError, Unit] =
+          for
+            _ <- beginManifest()
+            _ <- pointers.states.begin(
+              RunTarget.vectorIndex(index),
+              runId,
               m.manifestId,
-              Vector(LoadCompletion.of(registry.namespace, r.indexName, e))
+              e.rowCount
             )
-            r.copy(pointer =
-              pointers
-                .advance(RunTarget.vectorIndex(r.indexName), candidate)
-                .fold(err => PointerOutcome.NotMoved(err.message), identity)
-            )
-          case other =>
-            r.copy(pointer = PointerOutcome.NotMoved(s"index not loaded cleanly: $other"))
+          yield begun = true
+        val r                                              = loadEntry(m, e, files, begin)
+        val target                                         = RunTarget.vectorIndex(r.indexName)
+        val state: Either[StorageError, Option[LoadState]] =
+          if clean(r.outcome) || begun then
+            LoadCounts
+              .recorded(registry, runId, Vector(r.indexName -> e))
+              .flatMap(n =>
+                pointers.states.finish(
+                  target,
+                  runId,
+                  m.manifestId,
+                  e.rowCount,
+                  n,
+                  Option.when(!clean(r.outcome))(s"index not loaded cleanly: ${r.outcome}")
+                )
+              )
+              .map(Some(_))
+          else Right(None)
+        val pointer =
+          if !clean(r.outcome) then
+            PointerOutcome.NotMoved(s"index not loaded cleanly: ${r.outcome}")
+          else
+            state match
+              case Left(err) => PointerOutcome.NotMoved(s"load state: ${err.message}")
+              case Right(_)  =>
+                pointers
+                  .advance(
+                    target,
+                    RunCandidate(
+                      runId,
+                      m.manifestId,
+                      Vector(LoadCompletion.of(registry.namespace, r.indexName, e))
+                    )
+                  )
+                  .fold(err => PointerOutcome.NotMoved(err.message), identity)
+        r.copy(pointer = pointer, loadState = state.toOption.flatten)
       }
-    )
+      val allClean = indexes.forall(i => clean(i.outcome))
+      val manifestState: Either[StorageError, Option[LoadState]] =
+        if allClean || manifestBegun.exists(_.isRight) then
+          LoadCounts
+            .recorded(registry, runId, indexes.zip(m.entries).map((i, e) => i.indexName -> e))
+            .flatMap(n =>
+              pointers.states.finish(
+                RunTarget.VectorManifest,
+                runId,
+                m.manifestId,
+                expected,
+                n,
+                Option.when(!allClean)(
+                  "indexes not loaded cleanly: " +
+                    indexes.filterNot(i => clean(i.outcome)).map(_.indexName).mkString(", ")
+                )
+              )
+            )
+            .map(Some(_))
+        else Right(None)
+      VectorLoadResult(
+        m.manifestId,
+        indexes,
+        manifestState.toOption.flatten,
+        manifestState.left.toOption.map(_.message)
+      )
 
   /** A vector waiting for its `PutVectors` batch. */
   private final case class Pending(p: VectorUnit, put: PutVector, overwrite: Boolean):
@@ -203,7 +292,8 @@ final class VectorIndexLoader(
   private def loadEntry(
       m: LoadManifest,
       e: LoadManifestEntry,
-      files: ExportFiles
+      files: ExportFiles,
+      begin: String => Either[StorageError, Unit]
   ): IndexLoadResult =
     val vs           = e.s3Vectors.get // present in every entry of a valid S3_VECTORS manifest
     val spec         = VectorIndexSpecs.forKind(settings, vs.summaryKind)
@@ -241,10 +331,19 @@ final class VectorIndexLoader(
     val model = settings.embeddingModel.label
     try
       val previous = orFail(registry.current(spec.indexName))
+      // B35b-1 (work order 36): CURRENT proves the stamps only while the index's load state is
+      // COMPLETE for this run. After a part-way load of another run (LOADING or INCOMPLETE), or
+      // while the index is COMPLETE for another run, the entry is compared (pass 2) and re-stamped
+      // (pass 3) instead, which writes only the vectors whose content or stamp differs.
+      def indexComplete: Boolean =
+        orFail(pointers.states.get(RunTarget.vectorIndex(spec.indexName)))
+          .exists(_.completeFor(m.provenance.runId))
+      def currentHolds: Boolean = previous.exists(p =>
+        p.runId == m.provenance.runId && e.sameLogicalContent(p.entry) &&
+          p.embeddingModel.contains(model)
+      )
       previous match
-        case Some(p)
-            if p.runId == m.provenance.runId && e.sameLogicalContent(p.entry) &&
-              p.embeddingModel.contains(model) =>
+        case Some(p) if currentHolds && indexComplete =>
           result(IndexOutcome.Skipped(p.loadManifestId))
         case _ =>
           // Pass 1: the shared scan. A run with scan rejects can never become active.
@@ -252,6 +351,15 @@ final class VectorIndexLoader(
           linesRead = scan.linesRead
           rejects = scan.rejects
           if rejects.nonEmpty then throw Early(IndexOutcome.Partial(rejects.size))
+          // The index (and the manifest) go LOADING immediately before the first actual write
+          // (Phase 11, ruling 4; work order 34): a load that writes nothing, for example because
+          // every unit is rejected as NOT_EMBEDDED or a compare read fails, leaves the states as
+          // they were, so a COMPLETE run stays served.
+          var begun               = false
+          def beforeWrite(): Unit =
+            if !begun then
+              orFail(begin(spec.indexName))
+              begun = true
 
           // Pass 2: compare, take vectors from the cache, write; remember re-stamps.
           val toRestamp     = scala.collection.mutable.HashSet.empty[String]
@@ -263,7 +371,12 @@ final class VectorIndexLoader(
               batch = Vector.empty
               batchBytes = 0L
               val ok =
-                put(spec, sent, (p, msg) => reject(p.p, VectorRejectReason.VectorRejected, msg))
+                put(
+                  spec,
+                  sent,
+                  (p, msg) => reject(p.p, VectorRejectReason.VectorRejected, msg),
+                  beforeWrite
+                )
               putCalls += ok._2
               written += ok._1.size
               verifyOverwrites(spec, ok._1.filter(_.overwrite))
@@ -299,18 +412,30 @@ final class VectorIndexLoader(
                   else if old == kept.copy(runId = old.runId) then toRestamp += p.key
                   else reuse += p
                 case _ =>
-                  if stored.contains(p.key) then
-                    replacements :+= VectorReplacement(
-                      p.key,
-                      prevOk.map(_.contentHash),
-                      p.metadata.contentHash,
-                      prevOk.map(_.embeddingModel),
-                      p.metadata.embeddingModel,
-                      p.file,
-                      p.line
+                  // A replacement is recorded only when its new vector is enqueued (work order
+                  // 34): a key rejected as NOT_EMBEDDED keeps its stored vector, so it is not
+                  // replaced, and recording it would write the replacement log (and go LOADING)
+                  // for a load that writes nothing.
+                  if fromCacheAndEnqueue(
+                      spec,
+                      p,
+                      stored.contains(p.key),
+                      enqueue,
+                      reject,
+                      beforeWrite
                     )
-                  if fromCacheAndEnqueue(spec, p, stored.contains(p.key), enqueue, reject) then
+                  then
                     fromCache += 1
+                    if stored.contains(p.key) then
+                      replacements :+= VectorReplacement(
+                        p.key,
+                        prevOk.map(_.contentHash),
+                        p.metadata.contentHash,
+                        prevOk.map(_.embeddingModel),
+                        p.metadata.embeddingModel,
+                        p.file,
+                        p.line
+                      )
             }
             if reuse.nonEmpty then
               val data = orFail(
@@ -327,6 +452,7 @@ final class VectorIndexLoader(
               reuse.foreach { p =>
                 data.get(p.key) match
                   case Some(d) =>
+                    beforeWrite()
                     orFail(contexts.put(p.summary))
                     enqueue(
                       Pending(
@@ -336,7 +462,8 @@ final class VectorIndexLoader(
                       )
                     )
                   case None =>
-                    if fromCacheAndEnqueue(spec, p, true, enqueue, reject) then fromCache += 1
+                    if fromCacheAndEnqueue(spec, p, true, enqueue, reject, beforeWrite) then
+                      fromCache += 1
               }
           }
           flush()
@@ -384,10 +511,13 @@ final class VectorIndexLoader(
             flush()
 
           if replacements.nonEmpty then
+            beforeWrite()
             replLog = Some(orFail(recordReplacements(m, spec, replacements)))
           // A load with rejects (scan, embedding, or PutVectors validation) is never recorded as
           // CURRENT, so it can never make a later load skip the index.
-          if rejects.isEmpty then
+          // A compared entry whose vectors all carried this run (B35b-1) keeps its CURRENT, which
+          // already records this run, content, and model: nothing is written.
+          if rejects.isEmpty && !(written == 0L && replacements.isEmpty && currentHolds) then
             val record = TableLoadRecord(
               spec.indexName,
               e,
@@ -400,6 +530,7 @@ final class VectorIndexLoader(
               0L,
               Some(model)
             )
+            beforeWrite()
             orFail(registry.recordLoad(record, previous.map(_.revision)))
           val count = rejects.size
           result(if count == 0 then IndexOutcome.Loaded else IndexOutcome.Partial(count))
@@ -416,7 +547,8 @@ final class VectorIndexLoader(
       p: VectorUnit,
       overwrite: Boolean,
       enqueue: Pending => Unit,
-      reject: (VectorUnit, VectorRejectReason, String) => Unit
+      reject: (VectorUnit, VectorRejectReason, String) => Unit,
+      beforeWrite: () => Unit
   ): Boolean =
     cache.get(p.metadata.cacheKey) match
       case Left(err) =>
@@ -436,6 +568,7 @@ final class VectorIndexLoader(
             reject(p, VectorRejectReason.EmbeddingInvalid, msg)
             false
           case None =>
+            beforeWrite()
             orFail(contexts.put(p.summary))
             enqueue(Pending(p, PutVector(p.key, v, VectorMetadata.toMap(p.metadata)), overwrite))
             true
@@ -447,8 +580,10 @@ final class VectorIndexLoader(
   private def put(
       spec: VectorIndexSpec,
       vs: Vector[Pending],
-      rejectOne: (Pending, String) => Unit
+      rejectOne: (Pending, String) => Unit,
+      beforeWrite: () => Unit
   ): (Vector[Pending], Int) =
+    beforeWrite() // the load state goes LOADING before the first PutVectors (Phase 11, WO 34)
     var calls        = 0
     def pace(): Unit =
       val now = clock.nowMillis()
@@ -560,12 +695,17 @@ final case class VectorHit(key: String, distance: Option[Double], metadata: Vect
  * The query vector comes from [[EmbeddingPort.embedQuery]] of the model the index was loaded with
  * (`VectorFilter.EmbeddingModelIs` can require it).
  *
- * '''Run scope.''' Every search resolves the index's active-run pointer (`s3-vectors/<indexName>`,
- * one `GetItem`); with no pointer it fails closed with `StorageError.NoActiveRun` and sends no
- * query. The run clause `runId = <active run>` is merged into the caller's filter as a top-level
- * conjunct ([[VectorFilterCompiler.scoped]]), so a caller cannot widen or remove it. As a second
- * check, a hit whose stored `runId` is another run fails the search (it would mean the service
- * ignored the filter); it is never returned.
+ * '''Run scope.''' Every search resolves the index's active-run pointer (`s3-vectors/<indexName>`)
+ * and its load state (two `GetItem`s); with no pointer it fails closed with
+ * `StorageError.NoActiveRun`, and unless the index's load state is COMPLETE for the pointer's run
+ * (Phase 11, ruling 4) with `StorageError.RunNotComplete`; either way it sends no query. After the
+ * query it checks again that the index still serves that run at the same revisions
+ * ([[ActiveRunPointers.readServed]], B35b-2, work order 36) and fails closed otherwise, so a load
+ * that began between the check and the query never yields a short or empty result. The run clause
+ * `runId = <active run>` is merged into the caller's filter as a top-level conjunct
+ * ([[VectorFilterCompiler.scoped]]), so a caller cannot widen or remove it. As a second check, a
+ * hit whose stored `runId` is another run fails the search (it would mean the service ignored the
+ * filter); it is never returned.
  *
  * '''Model check''' (work order 07). A hit whose stored embedding provider, model ID, version, or
  * dimension differs from the configured [[S3VectorsSettings.embeddingModel]] fails the search with
@@ -580,6 +720,27 @@ final class VectorSearch(
   val compiler = VectorFilterCompiler(settings.maxInValues, settings.maxFilterConstraints)
 
   def search(
+      kind: SummaryKind,
+      vector: Vector[Float],
+      topK: Int,
+      filter: Option[VectorFilter]
+  ): Either[StorageError, Vector[VectorHit]] = searchIn(None, kind, vector, topK, filter)
+
+  /**
+   * [[search]] within one agreed run (Phase 11, human ruling 3): fails closed with
+   * `StorageError.RunMismatch`, sending no query, unless the index serves exactly `runId` (for
+   * example the run of [[ActiveRunPointers.agreedRun]] or [[CollaborationReads.withAgreedRun]]).
+   */
+  def searchInRun(
+      runId: String,
+      kind: SummaryKind,
+      vector: Vector[Float],
+      topK: Int,
+      filter: Option[VectorFilter]
+  ): Either[StorageError, Vector[VectorHit]] = searchIn(Some(runId), kind, vector, topK, filter)
+
+  private def searchIn(
+      expectedRun: Option[String],
       kind: SummaryKind,
       vector: Vector[Float],
       topK: Int,
@@ -600,10 +761,32 @@ final class VectorSearch(
         compiler.compile(x).map(Some(_)).left.map(StorageError.Invalid(_))
       )
       target = RunTarget.vectorIndex(spec.indexName)
-      scope <- pointers.scope(target)
-      run   <- scope.runFor(target)
-      f     <- compiler.scoped(run, caller).left.map(StorageError.Invalid(_))
-      ms    <- retrier.run(
+      // the served run is re-checked after the query (B35b-2, work order 36)
+      out <- pointers.readServed(target)(scope =>
+        inRun(spec, scope, expectedRun, vector, topK, caller)
+      )
+    yield out
+
+  private def inRun(
+      spec: VectorIndexSpec,
+      scope: RunScope,
+      expectedRun: Option[String],
+      vector: Vector[Float],
+      topK: Int,
+      caller: Option[CompiledFilter]
+  ): Either[StorageError, Vector[VectorHit]] =
+    val target = RunTarget.vectorIndex(spec.indexName)
+    for
+      run <- scope.runFor(target)
+      _   <- Either.cond(
+        expectedRun.forall(_ == run),
+        (),
+        StorageError.RunMismatch(
+          s"${target.id} serves run $run, not the agreed run ${expectedRun.getOrElse("")}"
+        )
+      )
+      f  <- compiler.scoped(run, caller).left.map(StorageError.Invalid(_))
+      ms <- retrier.run(
         reader.queryVectors(settings.vectorBucket, spec.indexName, vector, topK, Some(f.json), true)
       )
       out <- ms.take(topK).foldLeft[Either[StorageError, Vector[VectorHit]]](Right(Vector.empty)) {

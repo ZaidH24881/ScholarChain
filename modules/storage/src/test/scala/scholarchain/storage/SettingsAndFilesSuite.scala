@@ -32,7 +32,7 @@ class SettingsAndFilesSuite extends munit.FunSuite:
   private val core = ScholarChainConfig(
     1,
     ApplicationConfig("dev"),
-    AwsConfig("us-east-1", "CHANGE_ME"),
+    AwsConfig("us-east-2", "CHANGE_ME"),
     StorageConfig("raw-b", "cur-b", "graph-b", "rag-b", "raw/", "curated/", "graph/", "rag/"),
     NeptuneConfig("CHANGE_ME", 8182, 5000),
     DynamoDbConfig("scholarchain-dev-"),
@@ -57,7 +57,7 @@ class SettingsAndFilesSuite extends munit.FunSuite:
     assertEquals(s.s3.semanticContext, S3Location("rag-b", "semantic-context/"))
     assertEquals(s.s3.raw, S3Location("raw-b", "raw/"))
     assertEquals(s.dynamoDb.tablePrefix, "scholarchain-dev-")
-    assertEquals(s.aws.region, "us-east-1")
+    assertEquals(s.aws.region, "us-east-2")
   }
 
   test("every missing core key is listed, in field order") {

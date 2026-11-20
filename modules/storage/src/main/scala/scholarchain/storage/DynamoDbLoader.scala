@@ -5,8 +5,8 @@ import scholarchain.core.*
 /** What happened to one manifest entry. */
 enum TableOutcome:
   /**
-   * `ArtifactRegistry` already records the same logical content '''loaded by the same run''';
-   * nothing was read or written.
+   * `ArtifactRegistry` already records the same logical content '''loaded by the same run''', and
+   * the `dynamodb` load state is `COMPLETE` for that run (B35b-1); nothing was read or written.
    */
   case Skipped(previousManifestId: String)
   case Loaded
@@ -41,10 +41,16 @@ final case class TableLoadResult(
     itemsRestamped: Long = 0L
 )
 
+/**
+ * @param loadState
+ *   the `dynamodb` load state this load recorded (Phase 11): `COMPLETE` or `INCOMPLETE`; `None`
+ *   when the load wrote nothing and left the state as it was
+ */
 final case class ManifestLoadResult(
     manifestId: String,
     tables: Vector[TableLoadResult],
-    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted")
+    pointer: PointerOutcome = PointerOutcome.NotMoved("not attempted"),
+    loadState: Option[LoadState] = None
 ):
   /**
    * No table failed; tables may be [[TableOutcome.Partial]] or [[TableOutcome.Deferred]] (rejects
@@ -59,9 +65,15 @@ final case class ManifestLoadResult(
  * For a valid `DYNAMODB` [[LoadManifest]] of run `R` (its `provenance.runId`):
  *
  *   1. '''Skip.''' When `ArtifactRegistry` `CURRENT` of a logical table records run `R` and an
- *      entry with `sameLogicalContent` (logical hash and version; never the file hash), the table
- *      is skipped: every item already carries the run stamp `R`. Same content from another run is
- *      '''not''' skipped; it is re-stamped (step 4).
+ *      entry with `sameLogicalContent` (logical hash and version; never the file hash), '''and'''
+ *      the `dynamodb` load state is `COMPLETE` for `R`, the table is skipped: every item already
+ *      carries the run stamp `R`. Same content from another run is '''not''' skipped; it is
+ *      re-stamped (step 4). When the load state is `LOADING` or `INCOMPLETE` (any run), missing, or
+ *      `COMPLETE` for another run, a matching `CURRENT` does not prove the stamps (B35b-1, work
+ *      order 36): a part-way load of another run may have rewritten or re-stamped items of the
+ *      table without changing its `CURRENT`. The table is then scanned and compared (steps 2 to 4),
+ *      which writes only the items whose hash or stamp differs; a table whose items all carry `R`
+ *      writes nothing and keeps its `CURRENT`.
  *   2. '''Scan every table first.''' Every `part-*.json` file under each entry path is read;
  *      partition directories must be the entry's `partitionColumns` (`windowName=<name>`). Each
  *      line is decoded strictly, keyed, validated, checked against its partition window, encoded,
@@ -87,6 +99,17 @@ final case class ManifestLoadResult(
  *      is advanced to `R` ([[ActiveRunPointers.advance]], which verifies every `CURRENT` itself).
  *      Otherwise it stays where it was.
  *
+ * '''Load gate and COMPLETE state''' (Phase 11, human rulings 3 and 4). Only a valid
+ * `load-manifest-v3.1` manifest with `runId` and `expectedCounts` is loaded ([[LoadGate]]). Just
+ * before the first write the `dynamodb` load state is set to `LOADING` for `R` ([[LoadStates]]),
+ * which makes every read of the store fail closed until the load ends. At the end the state is
+ * `COMPLETE` only when every table is loaded or skipped and the items recorded for `R` equal
+ * `expectedCounts.dynamoDb`; otherwise `INCOMPLETE`. The pointer moves only to a COMPLETE run.
+ * Because a table is skipped only while the state is already `COMPLETE` for `R`, a load that ends
+ * `COMPLETE` has compared every table whose items could carry another stamp, so every item of the
+ * run carries `R`. A reload that writes nothing against a state already `COMPLETE` for `R` writes
+ * the same state, which is a replay and writes nothing (work order 34).
+ *
  * `UnprocessedKeys` and `UnprocessedItems` are retried under the retry policy.
  *
  * '''Idempotency without condition expressions.''' `BatchWriteItem` takes no conditions (D1). The
@@ -99,9 +122,13 @@ final case class ManifestLoadResult(
  * therefore run one at a time (the bounded pipeline does).
  *
  * '''What readers see while a load runs.''' Items are updated in place, so while a load of run `R2`
- * is writing (or after it failed during the write steps) the active run `R1` loses the rows already
- * rewritten or re-stamped: reads under `R1` return fewer rows, never rows of `R2`. A load with
- * rejects writes nothing and so never shrinks the active view.
+ * is writing (or after it failed during the write steps) the active run `R1` has lost the rows
+ * already rewritten or re-stamped. Since Phase 11 the load state is then `LOADING` (or
+ * `INCOMPLETE`) for `R2`, so every read fails closed with `StorageError.RunNotComplete` instead of
+ * returning those fewer rows; it never returns rows of `R2` either. A load with rejects writes
+ * nothing, leaves the state `COMPLETE` for `R1`, and so never interrupts reads. Reloading `R1`
+ * after such a failure compares every table (step 1), re-stamps the items `R2` rewrote, and only
+ * then records `COMPLETE` for `R1`.
  */
 final class DynamoDbManifestLoader(
     store: KeyValueStore,
@@ -115,21 +142,33 @@ final class DynamoDbManifestLoader(
   private val PartFile = "^part-[^/]*\\.json$".r
 
   def load(manifest: LoadManifest, files: ExportFiles): Either[StorageError, ManifestLoadResult] =
-    for
-      m <- Validation
-        .validate(manifest)
-        .left
-        .map(errs => StorageError.Invalid(errs.map(e => s"${e.path}: ${e.message}").mkString("; ")))
-      _ <- Either.cond(
-        m.target == LoadTarget.DynamoDb,
-        (),
-        StorageError.Invalid(s"a ${m.target.wire} manifest is not a DYNAMODB manifest")
-      )
+    for gate <- LoadGate.check(manifest, LoadTarget.DynamoDb)
     yield
-      val scanned = m.entries.map(e => scan(m, e, files))
+      val (m, expected) = gate
+      val runId         = m.provenance.runId
+      // B35b-1 (work order 36): a table may be skipped only while the store's load state is
+      // COMPLETE for this run. After a part-way load of another run (INCOMPLETE or LOADING), or
+      // while the store is COMPLETE for another run, CURRENT can still record this run although
+      // items of the table carry another run's stamp, so the compare and re-stamp passes run.
+      val skipAllowed =
+        pointers.states.get(RunTarget.DynamoDb).map(_.exists(_.completeFor(runId)))
+      val scanned = m.entries.map(e => scan(m, e, files, skipAllowed))
       val blocked = scanned.collect {
         case Left(r) if !r.outcome.isInstanceOf[TableOutcome.Skipped] => r.tableName
       }
+      // LOADING is recorded once, immediately before the first actual write (a BatchWriteItem or
+      // CURRENT; Phase 11, ruling 4; work order 34). A load that writes nothing (rejects, every
+      // table skipped, or a compare read that fails before any write) leaves the store's state as
+      // it was, so a COMPLETE run stays served.
+      var began                                     = Option.empty[Either[StorageError, LoadState]]
+      def beforeWrite(): Either[StorageError, Unit] =
+        began
+          .getOrElse {
+            val b = pointers.states.begin(RunTarget.DynamoDb, runId, m.manifestId, expected)
+            began = Some(b)
+            b
+          }
+          .map(_ => ())
       val tables =
         if blocked.nonEmpty then
           scanned.map {
@@ -144,16 +183,66 @@ final class DynamoDbManifestLoader(
         else
           scanned.map {
             case Left(r)  => r
-            case Right(s) => write(m, s, files)
+            case Right(s) => write(m, s, files, beforeWrite)
           }
-      ManifestLoadResult(m.manifestId, tables, movePointer(m, tables))
+      val state = finishState(m, expected, tables, began.exists(_.isRight))
+      ManifestLoadResult(
+        m.manifestId,
+        tables,
+        state.fold(
+          e => PointerOutcome.NotMoved(s"load state: ${e.message}"),
+          _ => movePointer(m, tables)
+        ),
+        state.toOption.flatten
+      )
 
-  private def movePointer(m: LoadManifest, tables: Vector[TableLoadResult]): PointerOutcome =
-    val notClean = tables.filter(t =>
+  private def notClean(tables: Vector[TableLoadResult]): Vector[TableLoadResult] =
+    tables.filter(t =>
       t.outcome match
         case TableOutcome.Loaded | _: TableOutcome.Skipped => false
         case _                                             => true
     )
+
+  /**
+   * The store's load state after the tables (Phase 11, ruling 3). Clean tables: `COMPLETE` when the
+   * items recorded for this run (registry `CURRENT` items written plus unchanged, per table of the
+   * same run and content) equal the manifest's expected `dynamoDb` count, else `INCOMPLETE`. A load
+   * that began writing and did not finish cleanly is `INCOMPLETE`. A load that wrote nothing and is
+   * not clean leaves the state alone.
+   */
+  private def finishState(
+      m: LoadManifest,
+      expected: Long,
+      tables: Vector[TableLoadResult],
+      began: Boolean
+  ): Either[StorageError, Option[LoadState]] =
+    val runId = m.provenance.runId
+    val bad   = notClean(tables)
+    if bad.isEmpty then
+      LoadCounts
+        .recorded(registry, runId, m.entries.map(e => e.dynamoDb.get.logicalTable -> e))
+        .flatMap(n =>
+          pointers.states.finish(RunTarget.DynamoDb, runId, m.manifestId, expected, n, None)
+        )
+        .map(Some(_))
+    else if began then
+      LoadCounts
+        .recorded(registry, runId, m.entries.map(e => e.dynamoDb.get.logicalTable -> e))
+        .flatMap(n =>
+          pointers.states.finish(
+            RunTarget.DynamoDb,
+            runId,
+            m.manifestId,
+            expected,
+            n,
+            Some(s"tables not loaded cleanly: ${bad.map(_.tableName).mkString(", ")}")
+          )
+        )
+        .map(Some(_))
+    else Right(None)
+
+  private def movePointer(m: LoadManifest, tables: Vector[TableLoadResult]): PointerOutcome =
+    val notClean = this.notClean(tables)
     if notClean.nonEmpty then
       PointerOutcome.NotMoved(
         s"tables not loaded cleanly: ${notClean.map(t => s"${t.tableName} ${t.outcome}").mkString(", ")}"
@@ -211,7 +300,8 @@ final class DynamoDbManifestLoader(
   private def scan(
       m: LoadManifest,
       e: LoadManifestEntry,
-      files: ExportFiles
+      files: ExportFiles,
+      skipAllowed: Either[StorageError, Boolean]
   ): Either[TableLoadResult, Scanned] =
     val spec      = e.dynamoDb.get // present in every entry of a valid DYNAMODB manifest
     val runId     = m.provenance.runId
@@ -238,7 +328,7 @@ final class DynamoDbManifestLoader(
       val schema   = codec.keySchema(spec).fold(fail, identity)
       val previous = orFail(registry.current(spec.logicalTable))
       previous match
-        case Some(p) if p.runId == runId && e.sameLogicalContent(p.entry) =>
+        case Some(p) if p.runId == runId && e.sameLogicalContent(p.entry) && orFail(skipAllowed) =>
           Left(result(TableOutcome.Skipped(p.loadManifestId)))
         case _ =>
           val dataFiles =
@@ -292,13 +382,21 @@ final class DynamoDbManifestLoader(
     catch case f: TableFailure => Left(result(TableOutcome.Failed(f.reason)))
 
   /** Passes 2 and 3 of a clean table, then its `CURRENT`. */
-  private def write(m: LoadManifest, s: Scanned, files: ExportFiles): TableLoadResult =
+  private def write(
+      m: LoadManifest,
+      s: Scanned,
+      files: ExportFiles,
+      beforeWrite: () => Either[StorageError, Unit]
+  ): TableLoadResult =
     val runId                         = m.provenance.runId
     var written                       = 0L
     var unchanged                     = 0L
     var restamped                     = 0L
     var batches                       = 0
     def result(outcome: TableOutcome) = s.result(outcome, written, unchanged, batches, restamped)
+    // the store's load state goes LOADING before this table's first write (work order 34)
+    def loading(): Unit =
+      beforeWrite().left.foreach(err => fail(s"load state not recorded: ${err.message}"))
     try
       def prepared(f: String): Iterator[(Long, PreparedItem)] =
         orFail(files.readLines(f)).zipWithIndex.iterator.flatMap { (line, i) =>
@@ -330,6 +428,7 @@ final class DynamoDbManifestLoader(
               case _ => true
           }
           changed.map(_._2).grouped(settings.batchWriteSize).foreach { batch =>
+            loading()
             batches += orFail(writeBatch(s.physical, batch.map(_.item).toVector))
             written += batch.size
           }
@@ -344,6 +443,7 @@ final class DynamoDbManifestLoader(
             .map(_._2)
             .grouped(settings.batchWriteSize)
             .foreach { batch =>
+              loading()
               batches += orFail(writeBatch(s.physical, batch.map(_.item).toVector))
               written += batch.size
               restamped += batch.size
@@ -361,7 +461,13 @@ final class DynamoDbManifestLoader(
         java.time.Instant.ofEpochMilli(clock.nowMillis()).toString,
         0L
       )
-      orFail(registry.recordLoad(record, s.previous.map(_.revision)))
+      // A table compared only because the store was not COMPLETE for this run (B35b-1), whose
+      // items all carried this run's stamp, keeps its CURRENT: it already records this run and
+      // content, so nothing is written.
+      val currentHolds = s.previous.exists(p => p.runId == runId && s.e.sameLogicalContent(p.entry))
+      if !(written == 0L && currentHolds) then
+        loading()
+        orFail(registry.recordLoad(record, s.previous.map(_.revision)))
       result(TableOutcome.Loaded)
     catch case f: TableFailure => result(TableOutcome.Failed(f.reason))
 
@@ -405,39 +511,73 @@ final class DynamoDbManifestLoader(
 /**
  * Run-scoped reads of the analytics tables (Phase 8, work order 02). Every call first resolves the
  * `dynamodb` active-run pointer ([[ActiveRunPointers.scope]]); with no pointer it fails closed with
- * `StorageError.NoActiveRun`. Only items whose `loadRunId` is the active run are returned; items of
- * other runs (older rows that a later run no longer has, or rows of a run that is loading) are
- * never returned.
+ * `StorageError.NoActiveRun`, and (Phase 11, ruling 4) unless the `dynamodb` load state is COMPLETE
+ * for the pointer's run it fails closed with `StorageError.RunNotComplete`. After the read, an
+ * unpinned call checks again that the store still serves that run at the same pointer and
+ * load-state revisions ([[ActiveRunPointers.readServed]], B35b-2, work order 36) and fails closed
+ * otherwise, so a load of another run that is in flight, failed part-way, or began between the
+ * check and the read never yields a short or empty result. (A reader pinned by a composed read
+ * leaves that check to [[CollaborationReads]].) Only items whose `loadRunId` is the active run are
+ * returned; items of other runs (older rows that a later run no longer has, or rows of a run that
+ * is loading) are never returned.
  *
  * '''Filter, not key.''' The run is a filter on the top-level `loadRunId` attribute, applied to
  * every item the table returns (the same billing as a DynamoDB `FilterExpression`, which also
  * charges for the items read before filtering). Keys stay the Spark identifiers, so one item per
  * key exists and is updated in place.
  *
- * '''Cost.''' Every call adds one strongly consistent `GetItem` of the pointer (1 RCU). [[get]] is
- * one `GetItem` as before; a stale item costs the same and yields `None`. [[query]] also reads the
- * stale items of the partition (keys an earlier run had and the active run does not), which are
- * read, billed, and dropped; at most `maxQueryPages` pages are read, and a query that reaches that
- * bound without `limit` items of the active run fails instead of returning a silently short result.
+ * '''Cost.''' Every unpinned call adds four strongly consistent `GetItem`s of small items (the
+ * pointer and the load state, before and after the read; 1 RCU each). [[get]] is one `GetItem` as
+ * before; a stale item costs the same and yields `None`. [[query]] also reads the stale items of
+ * the partition (keys an earlier run had and the active run does not), which are read, billed, and
+ * dropped; at most `maxQueryPages` pages are read, and a query that reaches that bound without
+ * `limit` items of the active run fails instead of returning a silently short result.
  */
-final class AnalyticsReader(
+final class AnalyticsReader private[storage] (
     store: KeyValueStore,
     names: TableNames,
-    pointers: ActiveRunPointers,
+    private[storage] val pointers: ActiveRunPointers,
     retrier: Retrier,
-    maxQueryPages: Int
+    maxQueryPages: Int,
+    pin: Option[RunScope]
 ):
   require(maxQueryPages >= 1, "maxQueryPages must be >= 1")
+
+  /** A reader that resolves the `dynamodb` pointer (and its load state) on every call. */
+  def this(
+      store: KeyValueStore,
+      names: TableNames,
+      pointers: ActiveRunPointers,
+      retrier: Retrier,
+      maxQueryPages: Int
+  ) = this(store, names, pointers, retrier, maxQueryPages, None)
+
+  /**
+   * The same reader pinned to one served run (Phase 11, B03-2): a composed read resolves the run
+   * once, reads with this reader, and checks afterwards that the run is still served
+   * ([[CollaborationReads]]).
+   */
+  private[storage] def pinnedTo(scope: RunScope): AnalyticsReader =
+    new AnalyticsReader(store, names, pointers, retrier, maxQueryPages, Some(scope))
 
   private def stamped(runId: String)(item: Item): Boolean =
     item.get(ItemAttributes.LoadRunId).contains(AttrValue.S(runId))
 
-  private def scoped(logicalTable: String): Either[StorageError, (String, String)] =
-    for
-      scope <- pointers.scope(RunTarget.DynamoDb)
-      run   <- scope.runFor(RunTarget.DynamoDb)
-      t     <- names.physical(logicalTable).left.map(StorageError.Invalid(_))
-    yield (t, run)
+  /**
+   * Runs `read` with the physical table and the run: the pinned run of a composed read (whose
+   * caller re-checks the run afterwards), or else the served run, re-checked after the read
+   * ([[ActiveRunPointers.readServed]], B35b-2).
+   */
+  private def scoped[A](logicalTable: String)(
+      read: (String, String) => Either[StorageError, A]
+  ): Either[StorageError, A] =
+    def in(scope: RunScope): Either[StorageError, A] =
+      for
+        run <- scope.runFor(RunTarget.DynamoDb)
+        t   <- names.physical(logicalTable).left.map(StorageError.Invalid(_))
+        out <- read(t, run)
+      yield out
+    pin.fold(pointers.readServed(RunTarget.DynamoDb)(in))(in)
 
   /** The item with `key` in `logicalTable`, when it belongs to the active run. */
   def get[A <: Product](
@@ -445,7 +585,7 @@ final class AnalyticsReader(
       logicalTable: String,
       key: Item
   ): Either[StorageError, Option[A]] =
-    scoped(logicalTable).flatMap { (t, run) =>
+    scoped(logicalTable) { (t, run) =>
       retrier.run(store.get(t, key, consistent = true)).flatMap { got =>
         got
           .filter(stamped(run))
@@ -518,7 +658,7 @@ final class AnalyticsReader(
           else go(t, run, p.lastEvaluatedKey, pages + 1, all)
     if limit < 1 then Left(StorageError.Invalid(s"limit must be >= 1, was $limit"))
     else
-      scoped(logicalTable).flatMap { (t, run) =>
+      scoped(logicalTable) { (t, run) =>
         go(t, run, None, 0, Vector.empty).flatMap(decodeAll(codec, t, _)).map(run -> _)
       }
 

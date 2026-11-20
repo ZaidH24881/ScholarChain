@@ -30,6 +30,15 @@ final case class BuiltBundle(
 
   def ids: Vector[String] = bundle.allItems.map(_.evidenceId)
 
+  // The deterministic missing-evidence entry for graph facts dropped by the evidence bounds
+  // (Phase 11 B04b-3), so a shortened list is never presented as complete. None when none dropped.
+  def droppedGraphNote: Option[String] =
+    Option.when(droppedGraph > 0) {
+      val total = graph.size + droppedGraph
+      s"$droppedGraph of $total graph facts were left out by the evidence bounds, so the facts " +
+        "shown may be incomplete"
+    }
+
 object FactJson:
   private def win(y: YearWindow): ujson.Value =
     ujson.Obj("startYear" -> y.startYear.toDouble, "endYear" -> y.endYear.toDouble)

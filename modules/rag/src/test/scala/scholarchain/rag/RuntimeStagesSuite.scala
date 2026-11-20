@@ -41,7 +41,7 @@ class RuntimeStagesSuite extends munit.FunSuite:
     assert(!keys.exists(k => k.contains("reason") && k != "unsupportedreason"))
     assert(!keys.exists(_.contains("thought")))
     assertEquals(prompts.planner.version, "query-planner-v1")
-    assertEquals(prompts.synthesis.version, "answer-synthesis-v2")
+    assertEquals(prompts.synthesis.version, "answer-synthesis-v3")
     assertEquals(prompts.synthesisSchema.id, "scholarchain/answer-synthesis-output-v2")
     val anchors = qtys("items")("required").arr.map(_.str).toSet
     assert(Set("researcherId", "otherResearcherId", "windowName").subsetOf(anchors))
@@ -225,7 +225,7 @@ class RuntimeStagesSuite extends munit.FunSuite:
   private def semantic(reads: Reads, question: String): SemanticOutput =
     val index = (_: SummaryKind) => "researcher-profile-v1"
     val stage = SemanticStage(reads, vectors, index, DistanceMetric.Cosine, 5, identity)
-    stage.run(question, draft(ResearcherProfile), Vector(Ada.id))
+    stage.run(question, draft(ResearcherProfile), Vector(Ada.id), Run)
 
   test("evidence builder: facts and context stay apart; semantic drops first, no fact is cut") {
     val c    = cfg

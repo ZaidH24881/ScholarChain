@@ -149,6 +149,62 @@ class RuntimeTablesSuite extends munit.FunSuite:
     assertEquals(item("expiresAt"), AttrValue.integer(T0 / 1000 + dynamo().querySessionTtlSeconds))
   }
 
+  /** Applies the next `lost` successful puts, then reports a retryable timeout (B03-11). */
+  private final class LostResponseStore(under: KeyValueStore) extends KeyValueStore:
+    var lost: Int                                                    = 0
+    var before: () => Any                                            = () => ()
+    def put(table: String, item: Item, condition: Option[Condition]) =
+      before()
+      before = () => ()
+      val r = under.put(table, item, condition)
+      if r.isRight && lost > 0 then
+        lost -= 1
+        Left(StorageError.Timeout(Service.DynamoDb, "response lost after the write applied"))
+      else r
+    def queryIndex(table: String, q: IndexQuery)           = under.queryIndex(table, q)
+    def get(table: String, key: Item, consistent: Boolean) = under.get(table, key, consistent)
+    def batchWrite(table: String, items: Vector[Item])     = under.batchWrite(table, items)
+    def batchGet(table: String, keys: Vector[Item], p: Vector[String]) =
+      under.batchGet(table, keys, p)
+    def query(t: String, p: (String, AttrValue), s: Option[Item], l: Int, c: Boolean) =
+      under.query(t, p, s, l, c)
+
+  test(
+    "RunLedger: a progress write whose response was lost is the caller's own write, not a conflict"
+  ) {
+    val (under, _, r) = env()
+    val store         = LostResponseStore(under)
+    val ledger        = RunLedger(store, names, r)
+    val runId         = RunId.derive(runManifest)
+    ledger.start(runManifest, at1)
+    store.lost = 1
+    val out = ledger.recordProgress(runId, "{\"n\":1}", at2)
+    assertEquals(out.map(e => (e.progress, e.revision)), Right((Some("{\"n\":1}"), 2L)))
+    // a concurrent writer's change between read and write is still a conflict, and is kept
+    val read  = ledger.get(runId).toOption.flatten.get
+    val rival = read.copy(progress = Some("{\"n\":9}"), revision = read.revision + 1)
+    store.before = () => under.put(physical("run-ledger"), RunLedgerEntry.toItem(rival), None)
+    assert(
+      ledger
+        .recordProgress(runId, "{\"n\":2}", at2)
+        .left
+        .exists(_.isInstanceOf[StorageError.Conflict])
+    )
+    assertEquals(ledger.get(runId).map(_.flatMap(_.progress)), Right(Some("{\"n\":9}")))
+  }
+
+  test("QuerySession: a stored item without planHash gives an Invalid error, not an exception") {
+    val (store, time, r) = env()
+    val sessions         = QuerySessions(store, names, dynamo(), time, r)
+    assertEquals(sessions.recordPlan("s-1", Plan, at1), Right(PutOnce.Written))
+    val stored = store.items(physical("query-session")).head
+    store.put(physical("query-session"), stored - "planHash", None)
+    val out = scala.util.Try(sessions.recordAnswer("s-1", answer("one")))
+    assert(out.isSuccess, s"recordAnswer threw ${out.failed.toOption}")
+    assert(out.get.left.exists(_.isInstanceOf[StorageError.Invalid]), out.get.toString)
+    assert(!store.items(physical("query-session")).head.contains("answerHash"))
+  }
+
   test("EvidenceBundle: written once, read back exactly, oversized bundles refused") {
     val (store, _, r) = env()
     val bundles       = EvidenceBundles(store, names, dynamo(), r)

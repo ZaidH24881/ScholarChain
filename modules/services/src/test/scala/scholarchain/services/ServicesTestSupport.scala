@@ -397,7 +397,7 @@ object TestSupport:
 
   val required: Map[String, String] = Map(
     "SCHOLARCHAIN_ENVIRONMENT"             -> "dev",
-    "SCHOLARCHAIN_AWS_REGION"              -> "us-east-1",
+    "SCHOLARCHAIN_AWS_REGION"              -> "us-east-2",
     "SCHOLARCHAIN_AWS_ACCOUNT_ID"          -> "000000000000",
     "SCHOLARCHAIN_RAW_BUCKET"              -> "example-raw",
     "SCHOLARCHAIN_CURATED_BUCKET"          -> "example-curated",
@@ -476,11 +476,16 @@ object TestSupport:
       prompts.semanticBlockSchema
     )
 
+  // A process spend cap of the packaged value for one test (not the JVM-wide instance, so tests
+  // never draw on one another's spend).
+  def freshCap(): ProcessSpendCap = ProcessSpendCap.of(ragCfg.llm, _ => ())
+
   // The production rag workflow port over the fixture graph and a stub LLM.
   def workflow(
       reads: RuntimeReads,
       llm: MessagesTransport,
-      clock: Clock = Clock.system
+      clock: Clock = Clock.system,
+      cap: ProcessSpendCap = freshCap()
   ): RagWorkflow =
     RagWorkflow(
       ragCfg,
@@ -496,7 +501,8 @@ object TestSupport:
       clock,
       Sleeper.thread,
       "test",
-      "rag-config-test"
+      "rag-config-test",
+      cap
     )
 
   def keySource(key: String = ApiKeyValue): ApiKeySource =
@@ -519,9 +525,11 @@ object TestSupport:
       clock: Clock = Clock.system,
       equal: (Array[Byte], Array[Byte]) => Boolean = java.security.MessageDigest.isEqual,
       keys: ApiKeySource = keySource(),
-      hoodsOf: Option[Fx.Reads => NeighbourhoodReads] = None
+      hoodsOf: Option[Fx.Reads => NeighbourhoodReads] = None,
+      newReads: () => Fx.Reads = () => Fx.Reads(),
+      activeRun: Option[() => Either[StorageError, String]] = None
   ): Harness =
-    val reads  = Fx.Reads()
+    val reads  = newReads()
     val sink   = CapturingSink()
     val stores = Stores.inMemory(rc, clock)
     val hoods  = hoodsOf.fold(Fx.Hoods(reads, Fx.limitsOf(rc)))(_(reads))
@@ -530,7 +538,8 @@ object TestSupport:
       Some(reads),
       Some(hoods),
       ragCfg.windows.map(w => (w.name, w.window)),
-      ragCfg.defaultWindow
+      ragCfg.defaultWindow,
+      activeRun
     )
     val c =
       Composition.build(rc, ports, keys, stores, clock, Sleeper.thread, CountingIds(), sink, equal)

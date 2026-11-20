@@ -115,6 +115,15 @@ object Versions {
    */
   val cask = "0.11.3"
 
+  /**
+   * Undertow (io.undertow:undertow-core), the HTTP server under Cask. Applied only as a
+   * `dependencyOverrides` entry on every project whose classpath carries Cask (`services` and the
+   * cross-module test projects); it is not a direct dependency. Overrides Cask 0.11.3's
+   * 2.3.18.Final within the 2.3.x patch line for CVE-2025-12543, CVE-2025-9784, and CVE-2024-4109.
+   * Source: docs/agent-runs/phase-11/dependency-review.md (phase-11 work order 09, item B).
+   */
+  val undertow = "2.3.27.Final"
+
   /** Logging API (compile scope where modules log). */
   val slf4j = "2.0.20"
 
@@ -129,6 +138,15 @@ object Versions {
    * 4.0.2-amzn-0.
    */
   val spark = "4.0.2"
+
+  /**
+   * Jackson family version that Spark 4.0.2 is built on (jackson-module-scala_2.13 2.18.2 accepts
+   * only jackson-databind >= 2.18.0 and < 2.19.0). Tracks `spark`; change them together. Applied
+   * only as `dependencyOverrides` on the cross-module test projects under tests, where the
+   * Anthropic SDK (anthropicJava 3.4.0, Jackson 2.19.4) and Spark share one test classpath. No
+   * module or job jar classpath uses it. Source: phase-11 work order 09, item A.
+   */
+  val sparkJackson = "2.18.2"
 
   // ---- sbt plugins (consumed by project/plugins.sbt) -----------------------
 

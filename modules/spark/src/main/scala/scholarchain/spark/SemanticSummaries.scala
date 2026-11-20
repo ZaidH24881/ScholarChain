@@ -135,6 +135,31 @@ object SemanticSummaries:
       F.row_number().over(Window.partitionBy(partition.map(F.col)*).orderBy(order*))
     )
 
+  /**
+   * The first `k` rows of `df` in `order`, as a distributed top-K (Phase 11, B03b-3).
+   *
+   * `orderBy(order).limit(k)` is planned as `TakeOrderedAndProject`: every partition keeps only its
+   * own first `k` rows, and only those (at most `k` per partition) are merged in one task. It
+   * replaces `row_number()` over an unpartitioned window followed by `rank <= k`, which moves every
+   * row of `df` into a single partition and task before ranking.
+   *
+   * The selection and its order are identical to the window form whenever `order` is a total order
+   * on the rows, which every caller guarantees by ending `order` with a unique key (for example
+   * `workId` or `topicId`): both take the first `k` rows of the same sort, with the same null
+   * ordering (`desc` is nulls last, `asc` nulls first). `k = 0` selects nothing in both forms. The
+   * result is not cached; callers only join it.
+   */
+  def topK(df: DataFrame, k: Int, order: Column*): DataFrame =
+    require(k >= 0, s"k must be >= 0, was $k")
+    df.orderBy(order*).limit(k)
+
+  /** Selection order of `WORK` summaries: largest team, then most recent, then work ID (unique). */
+  def WorkOrder: Seq[Column] =
+    Seq(F.desc("teamSize"), F.desc_nulls_last("year"), F.asc("workId"))
+
+  /** Selection order of `TOPIC` summaries: most linked works, then topic ID (unique). */
+  def TopicOrder: Seq[Column] = Seq(F.desc("linkedWorks"), F.asc("topicId"))
+
   /** A sorted, bounded list of structs per key; `order` is the first struct field. */
   private def topList(df: DataFrame, keys: Seq[String], limit: Int, fields: Column*): DataFrame =
     df.withColumn("__item", F.struct(fields*))
@@ -493,18 +518,13 @@ object SemanticSummaries:
       )
 
     // ---- WORK --------------------------------------------------------------------------------
-    val chosenWorks = in.teams
-      .select("workId", "teamSize", "researcherIds")
-      .join(titles, Seq("workId"))
-      .withColumn(
-        "__rank",
-        F.row_number()
-          .over(
-            Window.orderBy(F.desc("teamSize"), F.desc_nulls_last("year"), F.asc("workId"))
-          )
-      )
-      .filter(F.col("__rank") <= spec.workLimit)
-      .drop("__rank")
+    val chosenWorks = topK(
+      in.teams
+        .select("workId", "teamSize", "researcherIds")
+        .join(titles, Seq("workId")),
+      spec.workLimit,
+      WorkOrder*
+    )
     val workAuthors = topList(
       chosenWorks
         .select(
@@ -603,17 +623,16 @@ object SemanticSummaries:
         F.count_distinct(F.col("workId")).as("linkedWorks"),
         F.count_distinct(F.col("researcherId")).as("authors")
       )
-    val chosenTopics = topicStats
-      .join(
-        in.topics.select(F.col("topicId"), clean(F.col("name"), spec.nameMaxCodePoints).as("name")),
-        Seq("topicId")
-      )
-      .withColumn(
-        "__rank",
-        F.row_number().over(Window.orderBy(F.desc("linkedWorks"), F.asc("topicId")))
-      )
-      .filter(F.col("__rank") <= spec.topicLimit)
-      .drop("__rank")
+    val chosenTopics = topK(
+      topicStats
+        .join(
+          in.topics
+            .select(F.col("topicId"), clean(F.col("name"), spec.nameMaxCodePoints).as("name")),
+          Seq("topicId")
+        ),
+      spec.topicLimit,
+      TopicOrder*
+    )
     val topicWorks = topList(
       in.topicLinks
         .select("workId", "topicId")

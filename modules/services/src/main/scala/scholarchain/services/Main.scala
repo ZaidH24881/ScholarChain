@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import scala.util.control.NonFatal
 import scholarchain.core.{Json, LoadManifest}
-import scholarchain.core.config.{ConfigLoader, ScholarChainRuntimeConfig}
+import scholarchain.core.config.{ConfigLoader, RuntimeConfigValidation, ScholarChainRuntimeConfig}
 import scholarchain.rag.config.RagConfig
 import scholarchain.rag.context.{SemanticContextBuilder, SemanticContextLimits}
 import scholarchain.rag.embedding.{
@@ -26,8 +26,12 @@ import scholarchain.storage.local.LocalRuntime
 //        [--run-root <spark run root> --store <vector store dir> --audit <audit dir>
 //         [--er-decisions <ER decision dir>] [--rag-config <hocon file>] [--prompts-dir <dir>]]
 //
-// It loads `ConfigLoader.loadRuntime` (environment and `SCHOLARCHAIN_CONFIG_FILE`), loads the API
-// key source (fail closed: no source, no start), opens the Graph-RAG runtime over the local
+// It loads `ConfigLoader.loadRuntime` (environment and `SCHOLARCHAIN_CONFIG_FILE`) and the rag
+// runtime configuration (`--rag-config`, else the packaged one), refuses to start unless one
+// storage call plus one LLM call fit inside the per-query workflow bound (ruling 10), creates the
+// one process-wide LLM spend cap (ruling 6) before any LLM client exists, loads the API key source
+// (fail closed: no source, no start; a Secrets Manager source is refused while wire logging could
+// be on), opens the Graph-RAG runtime over the local
 // runtime stand-in when the paths are given, builds the composition, and serves the routes of
 // `services.role` on `services.http.bind-host`:`services.http.port`. Without the runtime paths, or
 // when opening the runtime fails, the process still serves /healthz, /readyz (503), and /metrics,
@@ -102,8 +106,11 @@ object Main:
       opts  <- options(args)
       paths <- runtimePaths(opts)
       rc    <- loadConfig(env)
-      key   <- keySource(rc, env)
-      ports       = portsOrUnready(paths, env, props, log)
+      rag   <- RuntimeConfig.load(paths.flatMap(_.ragConfig)).left.map(joined)
+      _     <- fitCheck(rc, rag)
+      cap   <- ProcessSpendCap.processWide(rag.llm, line => sink.emit(LogLevel.Warn, line))
+      key   <- keySource(rc, env, props)
+      ports       = portsOrUnready(paths, rag, cap, env, props, log)
       stores      = Stores.inMemory(rc, clk)
       composition = Composition.build(
         rc,
@@ -130,19 +137,38 @@ object Main:
   private def loadConfig(env: Map[String, String]): Either[String, ScholarChainRuntimeConfig] =
     ConfigLoader.loadRuntime(env).left.map(_.map(e => s"${e.path}: ${e.message}").mkString("; "))
 
-  private def keySource(rc: ScholarChainRuntimeConfig, env: Map[String, String]) =
+  // Phase 11, ruling 10 (`rulings-interpretation-01.md` I-1): one storage call plus one LLM call
+  // must fit inside the per-query workflow bound. Checked at startup with the rag runtime LLM
+  // request timeout (the services are the only component that loads both configurations); a
+  // misfit refuses the start and names the keys and values, no secret.
+  def fitCheck(rc: ScholarChainRuntimeConfig, rag: RuntimeConfig): Either[String, Unit] =
+    val errs = RuntimeConfigValidation.requestPathFitErrors(
+      rc,
+      rag.llm.requestTimeoutMillis,
+      RuntimeConfig.RequestTimeoutKey
+    )
+    Either.cond(errs.isEmpty, (), errs.map(e => s"${e.path}: ${e.message}").mkString("; "))
+
+  private def keySource(
+      rc: ScholarChainRuntimeConfig,
+      env: Map[String, String],
+      props: String => Option[String]
+  ) =
     val aws   = rc.storage.aws
     val fetch =
       SecretsManagerFetch.sdk(rc.core.aws.region, aws.connectionTimeoutMs, aws.apiCallTimeoutMs)
-    ApiKeySources.fromConfig(rc.services.auth, env.get, fetch, Clock.system)
+    val backoff = Some(RetryPolicy.of(rc.services.resilience))
+    ApiKeySources.guarded(rc.services.auth, env.get, props, fetch, Clock.system, backoff)
 
   private def portsOrUnready(
       paths: Option[RuntimePaths],
+      rag: RuntimeConfig,
+      cap: ProcessSpendCap,
       env: Map[String, String],
       props: String => Option[String],
       log: ServiceLog
   ): RuntimePorts =
-    RagRuntime.ports(paths, env, props, Clock.system, Sleeper.thread) match
+    RagRuntime.ports(paths, rag, cap, env, props, Clock.system, Sleeper.thread) match
       case Right(p) => p
       case Left(e)  =>
         log.warn("runtime.unavailable", None, "reason" -> e)
@@ -150,7 +176,11 @@ object Main:
 
   private def serve(rc: ScholarChainRuntimeConfig, c: Composition): Either[String, RunningServer] =
     val h = rc.services.http
-    try Right(HttpServer.start(c.app, h.bindHost, h.port, h.workerThreads, h.maxBodyBytes))
+    try
+      Right(
+        HttpServer
+          .start(c.app, h.bindHost, h.port, h.workerThreads, h.maxBodyBytes, h.readTimeoutMs)
+      )
     catch
       case NonFatal(e) =>
         c.close()
@@ -199,8 +229,12 @@ object RagRuntime:
             BedrockMessages(l.effectiveModelId, l.bedrock.anthropicVersion, invoker)
           }
 
+  // `cfg` is the rag runtime configuration `Main` loaded (and fit-checked) from the same
+  // `--rag-config`; `cap` is the process-wide LLM spend cap created once at startup.
   def ports(
       paths: Option[Main.RuntimePaths],
+      cfg: RuntimeConfig,
+      cap: ProcessSpendCap,
       env: Map[String, String],
       props: String => Option[String],
       clock: Clock,
@@ -209,7 +243,6 @@ object RagRuntime:
     paths.toRight("no runtime paths were given").flatMap { p =>
       for
         rag       <- RagConfig.load(p.ragConfig).left.map(joined)
-        cfg       <- RuntimeConfig.load(p.ragConfig).left.map(joined)
         prompts   <- PromptSet.load(p.promptsDir, cfg.prompts)
         model     <- EmbeddingModelSpec.of(rag)
         vset      <- LocalSettings.vectors(rag.vectors, model).left.map(joined)
@@ -250,8 +283,21 @@ object RagRuntime:
           clock,
           sleeper,
           "execute",
-          s"rag-config-${rag.configVersion}"
+          s"rag-config-${rag.configVersion}",
+          cap
         )
+        // Readiness (ruling 3): the graph, DynamoDB, and the vector manifest must serve one
+        // COMPLETE run. The vector manifest's load state is COMPLETE only when every index of
+        // the run's manifest loaded, so no index is listed separately; a vector search re-checks
+        // its own index (`VectorSearch.searchInRun`).
+        val activeRun = () => rt.pointers.agreedRun(Vector.empty)
         // the bounded neighbourhood read of the graph routes (storage `NeighbourhoodReads`)
-        RuntimePorts(Some(wf), Some(reads), Some(rt.collaboration), wf.windows, cfg.defaultWindow)
+        RuntimePorts(
+          Some(wf),
+          Some(reads),
+          Some(rt.collaboration),
+          wf.windows,
+          cfg.defaultWindow,
+          Some(activeRun)
+        )
     }

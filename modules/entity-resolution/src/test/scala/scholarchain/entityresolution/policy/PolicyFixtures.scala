@@ -16,7 +16,7 @@ object PolicyFixtures:
    * the packaged default: provider `none`, no budget.
    */
   val Cfg: EntityResolutionConfig =
-    EntityResolutionConfig("er-v3", 0.93, 0.35, 0.65, 0.93, 0, None, AdjudicationConfig.Disabled)
+    EntityResolutionConfig("er-v4", 0.93, 0.35, 0.65, 0.93, 0, None, AdjudicationConfig.Disabled)
 
   /** Name of the API-key variable in test configurations; tests never set it in the real env. */
   val TestKeyEnv: String = "SCHOLARCHAIN_TEST_ONLY_ADJ_KEY"

@@ -89,7 +89,7 @@ class LocalGraphSuite extends munit.FunSuite:
     def req(prefix: String) = NeptuneLoadRequest(
       s"s3://graph-b/$prefix",
       "arn:aws:iam::123456789012:role/x",
-      "us-east-1",
+      "us-east-2",
       true,
       LoadParallelism.Medium,
       true,
@@ -117,6 +117,7 @@ class LocalGraphSuite extends munit.FunSuite:
       None
     )
     assert(store.put(physical("artifact-registry"), p.toItem(a, p.Active), None).isRight)
+    putState(store, p, completeState(RunTarget.Neptune, RunA, "lm:test"))
     p
 
   private val q                            = CypherQueries(graphLimit = 10, maxPathDepth = 4)

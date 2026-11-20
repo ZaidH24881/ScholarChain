@@ -54,18 +54,25 @@ enum LlmFailure:
   // Not attempted: the worst case of the call would exceed the run's budget.
   case Budget(spentUsd: BigDecimal, worstCaseUsd: BigDecimal, budgetUsd: BigDecimal)
 
+  // Not attempted: the worst case of the call would take the process-wide cumulative spend
+  // (`runtime.llm.max-total-usd-per-process`, Phase 11 ruling 6) past its cap. `committedUsd` is
+  // the settled spend plus the reservations of calls still in flight.
+  case ProcessBudget(committedUsd: BigDecimal, worstCaseUsd: BigDecimal, capUsd: BigDecimal)
+
   // A rejected credential (HTTP 401 or 403): every later call of the run would be rejected too.
   def isAuthentication: Boolean = this match
     case Final(s, _) => s == 401 || s == 403
     case _           => false
 
   def message: String = this match
-    case Retryable(s, d) => s"retryable provider error $s: $d"
-    case Final(s, d)     => s"provider error $s: $d"
-    case Refused         => "the model refused"
-    case Incomplete(r)   => s"incomplete reply (stop reason $r)"
-    case CallLimit(l)    => s"call limit $l reached; no further model call"
-    case Budget(s, w, b) => s"budget: spent $s USD + worst case $w USD would exceed $b USD"
+    case Retryable(s, d)          => s"retryable provider error $s: $d"
+    case Final(s, d)              => s"provider error $s: $d"
+    case Refused                  => "the model refused"
+    case Incomplete(r)            => s"incomplete reply (stop reason $r)"
+    case CallLimit(l)             => s"call limit $l reached; no further model call"
+    case Budget(s, w, b)          => s"budget: spent $s USD + worst case $w USD would exceed $b USD"
+    case ProcessBudget(c, w, cap) =>
+      s"process LLM spend cap: committed $c USD + worst case $w USD would exceed $cap USD"
 
 // One Messages API call. Single attempt; never throws.
 trait MessagesTransport:
@@ -286,6 +293,14 @@ object LlmTokens:
 // `backoffMax`); each attempt is one call. Actual cost comes from `usage`; an attempt without
 // usage that may have been billed is charged its worst case. Mutable state: the run counters and
 // the call log, under this object's monitor.
+//
+// Phase 11 ruling 6 (B04-2): every attempt also reserves its worst case against `processCap`, the
+// process-wide cumulative cap shared by every client of the process, before the transport is
+// called, and the reservation is settled with the attempt's actual cost afterwards. A refused
+// reservation makes no call and returns `LlmFailure.ProcessBudget` (abstention
+// `LLM_BUDGET_EXHAUSTED`). `processCap` defaults to [[ProcessSpendCap.processDefault]], the one
+// process-wide instance, so a client built without naming a cap is still capped; services pass
+// [[ProcessSpendCap.processWide]] explicitly (work order 27). Lock order: this monitor, then the cap.
 final class BudgetedLlm(
     transport: MessagesTransport,
     prices: LlmPrices,
@@ -296,7 +311,8 @@ final class BudgetedLlm(
     backoffBaseMillis: Long,
     backoffMaxMillis: Long,
     clock: Clock,
-    sleeper: Sleeper
+    sleeper: Sleeper,
+    processCap: ProcessSpendCap = ProcessSpendCap.processDefault
 ):
   def modelId: String = transport.modelId
 
@@ -316,14 +332,18 @@ final class BudgetedLlm(
   def worstCaseUsd(req: LlmRequest): BigDecimal =
     prices.usd(LlmTokens.input(req, estimator), req.maxTokens.toLong)
 
-  private def admit(req: LlmRequest): Either[LlmFailure, BigDecimal] = synchronized {
-    val worst = worstCaseUsd(req)
-    if calls >= maxCalls then Left(LlmFailure.CallLimit(maxCalls))
-    else if spent + worst > budgetUsd then Left(LlmFailure.Budget(spent, worst, budgetUsd))
-    else
-      calls += 1
-      Right(worst)
-  }
+  // The per-run limits first, then the process-wide reservation; a call counts only when both admit.
+  private def admit(req: LlmRequest): Either[LlmFailure, (BigDecimal, SpendReservation)] =
+    synchronized {
+      val worst = worstCaseUsd(req)
+      if calls >= maxCalls then Left(LlmFailure.CallLimit(maxCalls))
+      else if spent + worst > budgetUsd then Left(LlmFailure.Budget(spent, worst, budgetUsd))
+      else
+        processCap.reserve(req.stage, worst).map { held =>
+          calls += 1
+          (worst, held)
+        }
+    }
 
   // A 4xx other than a timeout, and a 429, are not billed; every other attempt may be.
   private def billable(out: Either[LlmFailure, LlmReply]): Boolean = out match
@@ -335,6 +355,7 @@ final class BudgetedLlm(
       req: LlmRequest,
       attempt: Int,
       worst: BigDecimal,
+      held: SpendReservation,
       raw: Either[LlmFailure, LlmReply],
       out: Either[LlmFailure, LlmReply],
       took: Long
@@ -344,6 +365,7 @@ final class BudgetedLlm(
       case Some(u) => prices.usd(u.inputTokens, u.outputTokens)
       case None    => if billable(out) then worst else BigDecimal(0)
     spent += cost
+    processCap.settle(held, cost)
     if authFail.isEmpty then authFail = out.left.toOption.filter(_.isAuthentication)
     log += LlmCallRecord(
       req.stage,
@@ -370,18 +392,25 @@ final class BudgetedLlm(
     try transport.send(req)
     catch case NonFatal(e) => Left(LlmFailure.Retryable(0, e.getClass.getSimpleName))
 
+  // One admitted attempt. The reservation is settled with the actual cost; if the attempt ends
+  // abnormally (a fatal throwable), it is settled at its worst case (settling is idempotent).
+  private def once(req: LlmRequest, n: Int, worst: BigDecimal, held: SpendReservation) =
+    try
+      val t0  = clock.nowMillis()
+      val raw = attempt(req)
+      val out = checked(raw)
+      settle(req, n, worst, held, raw, out, clock.nowMillis() - t0)
+      out
+    finally processCap.settle(held, worst)
+
   // One logical call: attempts until success, a final failure, or a limit.
   def complete(req: LlmRequest): Either[LlmFailure, LlmReply] =
     @scala.annotation.tailrec
     def go(n: Int): Either[LlmFailure, LlmReply] =
       admit(req) match
-        case Left(stop)   => Left(stop)
-        case Right(worst) =>
-          val t0  = clock.nowMillis()
-          val raw = attempt(req)
-          val out = checked(raw)
-          settle(req, n, worst, raw, out, clock.nowMillis() - t0)
-          out match
+        case Left(stop)           => Left(stop)
+        case Right((worst, held)) =>
+          once(req, n, worst, held) match
             case Left(LlmFailure.Retryable(_, _)) if n < maxTransportAttempts =>
               sleeper.sleep(math.min(backoffMaxMillis, backoffBaseMillis * (1L << (n - 1))))
               go(n + 1)

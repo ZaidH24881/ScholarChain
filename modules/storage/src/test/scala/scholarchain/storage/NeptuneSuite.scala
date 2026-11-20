@@ -107,25 +107,30 @@ class NeptuneSuite extends munit.FunSuite:
       rows.toVector
     )
 
-  private def neptuneManifest(ts: Vector[CsvTable], rm: RunManifest = runManifest): LoadManifest =
-    val m = manifest(ts.map(_.entry), rm)
-    m.copy(
-      target = LoadTarget.Neptune,
-      manifestId =
-        LoadManifestId.derive(LoadTarget.Neptune, m.provenance.runId, m.runManifestHash, Policy)
-    )
-
   private val dynamoEdges =
     table(RecordKind.CoauthorEdge, "coauthor-edges", "edgeId", None, Vector(EdgeRec))
-  private def dynamoEvidence(rm: RunManifest = runManifest) =
-    Some((manifest(Vector(entry(dynamoEdges)), rm), InMemoryExportFiles(dynamoEdges.files)))
+
+  /** The run's expected counts: the graph rows of `ts` and the one DynamoDB evidence row. */
+  private def counts(ts: Vector[CsvTable]): StoreCounts =
+    StoreCounts(ts.map(_.rows.size.toLong).sum, dynamoEdges.lines.size.toLong, 0L)
+
+  private def neptuneManifest(ts: Vector[CsvTable], rm: RunManifest = runManifest): LoadManifest =
+    manifest(ts.map(_.entry), rm, LoadTarget.Neptune, Some(counts(ts)))
+
+  private def dynamoEvidence(rm: RunManifest = runManifest, ts: Vector[CsvTable] = Vector.empty) =
+    Some(
+      (
+        manifest(Vector(entry(dynamoEdges)), rm, LoadTarget.DynamoDb, Some(counts(ts))),
+        InMemoryExportFiles(dynamoEdges.files)
+      )
+    )
 
   private def validate(ts: Vector[CsvTable], evidence: Boolean = true): NeptuneValidation =
     NeptuneValidator(50)
       .validate(
         neptuneManifest(ts),
         InMemoryExportFiles(ts.flatMap(_.files).toMap),
-        if evidence then dynamoEvidence() else None
+        if evidence then dynamoEvidence(runManifest, ts) else None
       )
       .fold(e => fail(e.message), identity)
 
@@ -278,7 +283,7 @@ class NeptuneSuite extends munit.FunSuite:
     endpoint = "graph.cluster.local",
     port = 8182,
     queryTimeoutMillis = 5000,
-    region = "us-east-1",
+    region = "us-east-2",
     loaderRoleArn = "arn:aws:iam::123456789012:role/sc-neptune-load",
     failOnError = true,
     parallelism = LoadParallelism.Medium,
@@ -315,7 +320,7 @@ class NeptuneSuite extends munit.FunSuite:
           neptuneManifest(ts, rm),
           InMemoryExportFiles(ts.flatMap(_.files).toMap),
           exportRoot,
-          dynamoEvidence(rm)
+          dynamoEvidence(rm, ts)
         )
         .fold(e => fail(e.message), identity)
 
@@ -563,18 +568,188 @@ class NeptuneSuite extends munit.FunSuite:
     assertEquals(g.env.port.queries.last.parameters("runId").str, Run2)
   }
 
-  test("a run whose load fails does not move the pointer; reads keep returning the previous run") {
+  test(
+    "a run whose load fails part-way does not move the pointer, and graph reads fail closed (ruling 4)"
+  ) {
     val g = GraphEnv(failSources = Set(s"run_id=$Run2"))
     assert(g.load(run1Graph, runManifest).pointer.isInstanceOf[PointerOutcome.Advanced])
-    val r2 = g.load(run2Graph, rm2)
+    assertEquals(g.ok(g.reader.researcher(R3)).map(_.name), Some(Some("Alan")))
+    val queries = g.env.port.queries.size
+    val r2      = g.load(run2Graph, rm2)
     assert(!r2.succeeded, r2.toString)
     assert(r2.pointer.isInstanceOf[PointerOutcome.NotMoved], r2.pointer.toString)
     assertEquals(
       g.env.pointers.active(RunTarget.Neptune).map(_.map(_.runId)),
       Right(Some(Run1))
     )
-    assertEquals(g.ok(g.reader.researcher(R3)).map(_.name), Some(Some("Alan")))
+    // the graph may hold elements already re-stamped by run 2: never a short read, a typed error
+    assertEquals(r2.loadState.map(s => (s.runId, s.status)), Some(Run2 -> LoadRunStatus.Incomplete))
+    val notComplete = Left(
+      StorageError.RunNotComplete("neptune", Some(Run1), Some(Run2), Some("INCOMPLETE"))
+    )
+    assertEquals(g.reader.researcher(R3), notComplete)
+    assertEquals(g.reader.coauthors(R1, Window, 10), notComplete)
+    assertEquals(notComplete.value.failClosedCode, Some("RUN_NOT_COMPLETE"))
+    assertEquals(g.env.port.queries.size, queries) // no query was sent
+    assertEquals(r2.stagedForCleanup, Vector.empty)
+  }
+
+  /**
+   * The local graph, whose jobs for sources matching `failing` load their rows and then report
+   * `LOAD_FAILED` (a job that failed after it had re-stamped elements); `beforeQuery` runs once,
+   * just before the next openCypher query.
+   */
+  private final class PartlyFailing(
+      val inner: fake.InMemoryNeptuneGraph,
+      failing: String => Boolean
+  ) extends NeptuneBulkLoadPort
+      with OpenCypherPort:
+    def requests: Vector[(String, NeptuneLoadRequest)]                    = inner.requests
+    def node(id: String): Option[scholarchain.storage.local.GraphElement] = inner.node(id)
+    private val sources                                                   =
+      scala.collection.mutable.Map.empty[String, String]
+    var beforeQuery: Option[() => Unit]                                      = None
+    def startLoad(request: NeptuneLoadRequest): Either[StorageError, String] =
+      inner.startLoad(request).map { id =>
+        sources(id) = request.source
+        id
+      }
+    def loadStatus(loadId: String): Either[StorageError, LoaderJobState] =
+      if sources.get(loadId).exists(failing) then
+        Right(LoaderJobState.Failed("LOAD_FAILED", "simulated failure after rows were loaded"))
+      else inner.loadStatus(loadId)
+    def execute(query: CypherQuery): Either[StorageError, Vector[ujson.Obj]] =
+      val h = beforeQuery
+      beforeQuery = None
+      h.foreach(_())
+      inner.execute(query)
+
+  private final class PartlyFailingEnv:
+    val env = Env[PartlyFailing](
+      o =>
+        PartlyFailing(
+          fake.InMemoryNeptuneGraph(o),
+          s => s.contains("neptune-staging/researcher-") && s.contains(s"run_id=$Run2")
+        ),
+      FakeTime(0)
+    )
+    val reader = GraphReader(env.port, CypherQueries(100, 6), env.pointers, env.r)
+    def load(ts: Vector[CsvTable], rm: RunManifest): NeptuneLoadResult =
+      env
+        .loader()
+        .load(
+          neptuneManifest(ts, rm),
+          InMemoryExportFiles(ts.flatMap(_.files).toMap),
+          exportRoot,
+          None
+        )
+        .fold(e => fail(e.message), identity)
+    def ok[A](e: Either[StorageError, A]): A = e.fold(x => fail(x.message), identity)
+
+  test(
+    "B35b-1: after a partial R2 graph load, an R1 reload reloads every entry before COMPLETE; every R1 element reads"
+  ) {
+    val g = PartlyFailingEnv()
+    assertEquals(
+      g.load(run1Graph, runManifest).loadState.map(_.status),
+      Some(LoadRunStatus.Complete)
+    )
+    // run 2 has run 1's content; its Researcher job re-stamps the nodes, then reports a failure,
+    // so the nodes carry run 2 while CURRENT(researcher) still records run 1
+    val r2 = g.load(run1Graph, rm2)
+    assert(!r2.succeeded, r2.toString)
+    assertEquals(r2.loadState.map(s => (s.runId, s.status)), Some(Run2 -> LoadRunStatus.Incomplete))
+    assertEquals(
+      g.env.registry.current("neptune/nodes/researcher").map(_.map(_.runId)),
+      Right(Some(Run1))
+    )
+    assertEquals(g.env.port.node(R3).flatMap(_.props.get("runId")), Some(ujson.Str(Run2)))
+    // the operator reloads run 1: no entry may be skipped on its CURRENT alone
+    val submitted = g.env.port.requests.size
+    val back      = g.load(run1Graph, runManifest)
+    assert(back.entries.forall(_.outcome.isInstanceOf[GraphLoadOutcome.Loaded]), back.toString)
+    assertEquals(g.env.port.requests.size, submitted + run1Graph.size)
+    assertEquals(
+      back.loadState.map(s => (s.runId, s.status, s.loadedCount)),
+      Some((Run1, LoadRunStatus.Complete, 7L))
+    )
+    assertEquals(g.env.pointers.scope(RunTarget.Neptune).map(_.runId), Right(Run1))
+    // every run 1 element is readable again
+    Vector(R1 -> "Ada", R2 -> "Grace", R3 -> "Alan").foreach { (id, name) =>
+      assertEquals(g.ok(g.reader.researcher(id)).flatMap(_.name), Some(name), id)
+      assertEquals(g.env.port.node(id).flatMap(_.props.get("runId")), Some(ujson.Str(Run1)), id)
+    }
     assertEquals(g.ok(g.reader.coauthors(R1, Window, 10)).map(_.researcherId).toSet, Set(R2, R3))
+    // now COMPLETE for run 1: a further reload skips every entry and submits nothing
+    val state = g.env.pointers.states.get(RunTarget.Neptune)
+    val again = g.load(run1Graph, runManifest)
+    assert(again.entries.forall(_.outcome.isInstanceOf[GraphLoadOutcome.Skipped]), again.toString)
+    assertEquals(g.env.port.requests.size, submitted + run1Graph.size)
+    assertEquals(g.env.pointers.states.get(RunTarget.Neptune), state)
+  }
+
+  test(
+    "B35b-2: a graph load that begins between the state check and the query fails the read closed"
+  ) {
+    val g = PartlyFailingEnv()
+    g.load(run1Graph, runManifest)
+    g.env.port.beforeQuery =
+      Some(() => assert(g.env.pointers.states.begin(RunTarget.Neptune, Run2, "lm:x", 7L).isRight))
+    assertEquals(
+      g.reader.researcher(R1),
+      Left(StorageError.RunNotComplete("neptune", Some(Run1), Some(Run2), Some("LOADING")))
+    )
+  }
+
+  test("the graph load state is COMPLETE only at the expected count; the pointer needs COMPLETE") {
+    val env = LoaderEnv(InMemoryNeptuneLoader(), FakeTime(0))
+    val r   = env.load(all)
+    assertEquals(
+      r.loadState.map(s => (s.status, s.expectedCount, s.loadedCount)),
+      Some((LoadRunStatus.Complete, 5L, 5L))
+    )
+    // a manifest whose expected graph count differs from its rows is refused before any load
+    val m   = neptuneManifest(all, runManifest.copy(nonce = "nonce-x"))
+    val bad = m.copy(expectedCounts = m.expectedCounts.map(_.copy(neptune = 6L)))
+    assert(
+      env
+        .loader()
+        .load(bad, InMemoryExportFiles(all.flatMap(_.files).toMap), exportRoot, None)
+        .isLeft
+    )
+    // a v3 manifest (no runId, no expectedCounts) is not loadable
+    val v3 = m.copy(
+      schemaVersion = LoadManifest.V3,
+      provenance = m.provenance.copy(schemaVersion = LoadManifest.V3),
+      runId = None,
+      expectedCounts = None
+    )
+    val refused =
+      env.loader().load(v3, InMemoryExportFiles(all.flatMap(_.files).toMap), exportRoot, None)
+    assert(refused.left.exists(_.message.contains("not loadable")), refused.toString)
+    // an evidence manifest of another run, or with other expected counts, is refused
+    val other = dynamoEvidence(runManifest.copy(nonce = "nonce-y"), all)
+    assert(
+      env
+        .loader()
+        .load(m, InMemoryExportFiles(all.flatMap(_.files).toMap), exportRoot, other)
+        .isLeft
+    )
+    assertEquals(env.port.requests.size, 3) // only the first load submitted jobs
+  }
+
+  test("B03-12: a COMPLETE graph load lists exactly its staged copies for cleanup, never exports") {
+    val env    = LoaderEnv(InMemoryNeptuneLoader(), FakeTime(0))
+    val r      = env.load(all)
+    val staged =
+      env.objects.keys.filter(_._2.contains("neptune-staging/")).map((b, k) => s"s3://$b/$k")
+    assertEquals(staged.size, 3)
+    assertEquals(r.stagedForCleanup.toSet, staged.toSet)
+    assert(r.stagedForCleanup.forall(_.startsWith("s3://graph-b/graph/neptune-staging/")))
+    // nothing was deleted by the loader
+    assertEquals(env.objects.keys.size, 3)
+    // a replay of the same run submits nothing, so it lists nothing new
+    assertEquals(env.load(all).stagedForCleanup, Vector.empty)
   }
 
   test("CSV parsing follows RFC 4180") {

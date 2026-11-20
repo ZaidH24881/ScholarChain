@@ -1,6 +1,7 @@
 package scholarchain.entityresolution.policy
 
-import scholarchain.core.{AuthorMention, MatchCandidate, SourceType}
+import scholarchain.core.{AuthorMention, MatchCandidate, SourceType, WorkRecord}
+import scholarchain.entityresolution.WorkFeatures
 
 /**
  * Supplementary match features, set [[Version]], computed by entity resolution at decision time
@@ -19,13 +20,21 @@ import scholarchain.core.{AuthorMention, MatchCandidate, SourceType}
  *   - [[DistinctPositions]] (added in `sfx-v3`): whether the mentions' author positions differ.
  *     Rule evidence for `SAME_WORK_DISTINCT_POSITIONS`, not a score term. Present only when both
  *     mentions were read and both positions are valid (non-negative).
+ *   - [[GenericTitle]] (added in `sfx-v4`, policy `er-v4`, Phase 11 ruling 1): whether either
+ *     work's title is a generic or boilerplate title ([[GenericTitles]], list `gtl-v1`). Rule
+ *     evidence, not a score term. Present only when both work records were read ([[workRecords]]).
+ *   - [[SourceKeyEqual]] (added in `sfx-v4`): whether both work records come from one source
+ *     dataset and carry the same non-blank source record key (for DBLP, the DBLP key). Rule
+ *     evidence for the generic-title rule, not a score term. Present only when both were read.
  *
- * `sfx-v2` added the two internal-contradiction indicators; `sfx-v3` adds [[DistinctPositions]].
- * Every earlier feature is unchanged.
+ * `sfx-v2` added the two internal-contradiction indicators; `sfx-v3` adds [[DistinctPositions]];
+ * `sfx-v4` adds [[GenericTitle]] and [[SourceKeyEqual]]. Every earlier feature is unchanged.
  */
 object SupplementaryFeatures:
-  val Version: String = "sfx-v3"
+  val Version: String = "sfx-v4"
 
+  val GenericTitle: String             = "title.generic"
+  val SourceKeyEqual: String           = "source.record_key_equal"
   val DistinctPositions: String        = "order.distinct_positions"
   val BothFirstAuthor: String          = "order.both_first_author"
   val BothLastAuthor: String           = "order.both_last_author"
@@ -105,6 +114,32 @@ object SupplementaryFeatures:
       InternalOpenAlexConflict -> ind(kinds.contains(ExactIdKind.OpenAlexAuthor))
     )
 
-  /** Supplementary features of a work pair. */
+  /**
+   * Supplementary features of a work pair whose records were not read: source reliability and
+   * citation overlap only. [[GenericTitle]] is absent, so the policy cannot rule out a generic
+   * title and the deterministic title rule does not fire (it needs [[GenericTitle]] present and 0).
+   */
   def works(a: SourceType, b: SourceType, citationOverlap: Option[Double]): Map[String, Double] =
     sources(a, b) ++ citation(citationOverlap)
+
+  private def key(w: WorkRecord): Option[String] =
+    Option(w.sourceRecordId).map(_.trim).filter(_.nonEmpty)
+
+  /**
+   * Supplementary features of a work pair from both work records: [[works]] plus [[GenericTitle]]
+   * (either folded title, as `WorkFeatures` folds it, is a listed generic title) and
+   * [[SourceKeyEqual]]. A `null` record gives [[works]] of the known sources only.
+   */
+  def workRecords(
+      a: WorkRecord,
+      b: WorkRecord,
+      citationOverlap: Option[Double]
+  ): Map[String, Double] =
+    if a == null || b == null || a.source == null || b.source == null then citation(citationOverlap)
+    else
+      val generic =
+        GenericTitles.isGenericFolded(WorkFeatures.foldedTitle(a)) ||
+          GenericTitles.isGenericFolded(WorkFeatures.foldedTitle(b))
+      val sameKey = a.source == b.source && key(a).isDefined && key(a) == key(b)
+      works(a.source, b.source, citationOverlap) ++
+        Map(GenericTitle -> ind(generic), SourceKeyEqual -> ind(sameKey))

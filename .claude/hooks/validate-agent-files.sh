@@ -112,8 +112,10 @@ try:
     mcp = json.loads(read(".mcp.json")); servers = mcp.get("mcpServers", {})
 except Exception:
     servers = {}
-for s in ["github","aws-api","terraform","aws-docs"]:
+for s in ["github","terraform","aws-docs"]:
     (ok if s in servers else bad)("mcp: server '%s' declared" % s)
+# Phase 11 ruling 7: no AWS API MCP server is used in this project.
+(ok if "aws-api" not in servers else bad)("mcp: aws-api server not declared (ruling 7)")
 secret_like = re.compile(r"(ghp_|github_pat_|gho_|AKIA|ASIA|aws_secret|-----BEGIN)", re.I)
 for name, cfg in servers.items():
     for k, v in (cfg.get("env") or {}).items():
@@ -122,8 +124,6 @@ for name, cfg in servers.items():
             bad("mcp: %s env %s must use ${VAR} expansion, not a literal" % (name,k))
     for a in cfg.get("args") or []:
         if secret_like.search(str(a)): bad("mcp: %s args contain a literal secret" % name)
-if servers.get("aws-api",{}).get("env",{}).get("READ_OPERATIONS_ONLY") == "true": ok("mcp: aws-api READ_OPERATIONS_ONLY=true")
-else: bad("mcp: aws-api must set READ_OPERATIONS_ONLY=true")
 if servers.get("github",{}).get("env",{}).get("GITHUB_READ_ONLY") == "1": ok("mcp: github GITHUB_READ_ONLY=1")
 else: bad("mcp: github must set GITHUB_READ_ONLY=1")
 if "TFE_TOKEN" in (servers.get("terraform",{}).get("env") or {}): bad("mcp: terraform must not receive TFE_TOKEN")
@@ -216,11 +216,11 @@ rv = tools("code-reviewer") & (WRITE_TOOLS | {"Bash"})
 (ok if not (tools("dependency-updater") & {"Write","NotebookEdit","MultiEdit"}) else bad)("fence: dependency-updater edits only (no Write)")
 (ok if not (tools("deploy-engineer") & {"Edit","MultiEdit","NotebookEdit"}) else bad)("fence: deploy-engineer cannot Edit (writes new release records only)")
 for a in agents:
-    if "mcp__aws-api" in tools(a) and a not in ("infra-engineer","deploy-engineer","experiment-engineer","incident-responder"):
-        bad("fence: %s has aws-api MCP but is not an inspection-authorized agent" % a)
+    if any(t == "mcp__aws-api" or t.startswith("mcp__aws-api__") for t in tools(a)):
+        bad("fence: %s has aws-api MCP; removed by Phase 11 ruling 7" % a)
 for a in agents:
     if tools(a) & {"WebFetch","WebSearch"}: bad("fence: %s has web tools; not granted by policy" % a)
-ok("fence: aws-api MCP limited to infra, deploy, experiment, incident agents")
+ok("fence: no agent has aws-api MCP (ruling 7)")
 
 # --- Ownership map
 omap = block("ownership-map") or []

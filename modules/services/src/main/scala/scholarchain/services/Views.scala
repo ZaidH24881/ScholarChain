@@ -160,8 +160,12 @@ object QueryViews:
 
   // The explain record: an allowlist of deterministic fields copied from the query-audit-v1
   // record and the typed result. It carries no model text (no claim text, no uncertainty text, no
-  // planner error text, no call outcome text) and no question text, so no field can carry
-  // free-form model reasoning; thinking is disabled in every model request (rag `MessagesCodec`).
+  // call outcome text) and no question text. The one free-text field is
+  // `abstention.explanation`, copied from the rag abstention: rag builds it from fixed templates
+  // and validator messages (for example "The query planner output failed validation (2 attempts;
+  // last: ...)"), so it can name the failing stage and the validation rule, but it holds no
+  // model-chosen text. No field can carry free-form model reasoning; thinking is disabled in every
+  // model request (rag `MessagesCodec`).
   def explain(r: WorkflowResult, workflowVersion: String): ujson.Obj =
     val a         = r.audit
     val versions  = field(a, "versions")

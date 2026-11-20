@@ -1,0 +1,9 @@
+Phase 11 check-12 (orchestrator record, 2026-11-20). The SubagentStop hook started this full sbt check after WO 18 (rag-engineer). Output: check-12-output.txt.
+Covers: WO 18 (prompts/runtime/answer-synthesis-v3.md, rag conf and tests), on top of check-11.
+Result: FAILED, as expected, with 5 failures. "[error] Total time: 360 s (0:06:00.0), completed Nov 20, 2026, 3:34:24 AM". The format, ledger, JDK guard, and Test/compile steps passed.
+Totals per project: 591; rag 132 (was 129; SynthesisPromptV3Suite +3); 301; storage 188 (187 passed, 1 skipped); 57; contracts 4; hadoop 133; services 80 (76 passed, 4 failed); adversarial 190 (189 passed, 1 failed).
+Sum: 1,676 tests, 1,670 passed, 5 failed, 1 skipped.
+Failures:
+- ApiExamplesSuite, 4 tests. The frozen examples still name answer-synthesis-v2. This is planned; service-engineer fixes it in WO 19.
+- ConfigOmission B02b-10 (escalated).
+Marker: not updated.

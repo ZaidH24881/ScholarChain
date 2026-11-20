@@ -34,12 +34,28 @@ enum DownstreamError:
   // The bounded executor for downstream calls is saturated; no call was made.
   case Busy(port: String)
 
+  // A bounded store holds only unfinished records (in-progress reservations, running jobs), which
+  // are never evicted; the new record was refused. The dependency is healthy.
+  case Full(port: String)
+
+  // Phase 11 rulings 3 and 4: the stores do not serve one agreed COMPLETE run. `code` is the
+  // storage fail-closed code (`NO_ACTIVE_RUN`, `RUN_NOT_COMPLETE`, `RUN_MISMATCH`); the storage
+  // message (which names run IDs) is not kept. Not retried, and not a breaker failure: the
+  // dependency answered, it only refuses to serve a partial run.
+  case NotServed(port: String, code: String)
+
+  // Phase 11 ruling 6: the process-wide LLM spend cap refused the model call. Not retried.
+  case BudgetExhausted(port: String)
+
   def portName: String = this match
-    case Retryable(p, _)   => p
-    case Final(p, _)       => p
-    case TimedOut(p, _)    => p
-    case CircuitOpen(p, _) => p
-    case Busy(p)           => p
+    case Retryable(p, _)    => p
+    case Final(p, _)        => p
+    case TimedOut(p, _)     => p
+    case CircuitOpen(p, _)  => p
+    case Busy(p)            => p
+    case Full(p)            => p
+    case NotServed(p, _)    => p
+    case BudgetExhausted(p) => p
 
   def retryable: Boolean = this match
     case Retryable(_, _) => true
@@ -65,12 +81,32 @@ enum DownstreamError:
       ApiError(ErrorCode.CircuitOpen, msg, Some(portOf(p)), Some(secs))
     case Busy(p) =>
       ApiError(ErrorCode.CircuitOpen, "the service is saturated", Some(portOf(p)), Some(1L))
+    case Full(p) =>
+      ApiError(ErrorCode.QueueFull, "too many requests are in progress", Some(portOf(p)), Some(1L))
+    case NotServed(p, c) =>
+      val code = DownstreamError.servingCode(c)
+      val msg  = "the stores do not serve one complete run; no partial data is returned"
+      ApiError(code, msg, Some(portOf(p)))
+    case BudgetExhausted(p) =>
+      val msg = "the process-wide language-model spend cap is reached; no model call was made"
+      ApiError(ErrorCode.LlmBudgetExhausted, msg, Some(portOf(p)))
 
   private def portOf(p: String): ujson.Obj = ujson.Obj("port" -> p)
 
 object DownstreamError:
+  // A fail-closed serving error (`StorageError.failClosedCode` defined) is `NotServed`, 503 with
+  // its code; every other storage error is retryable or final as classified by storage.
   def of(port: String, e: StorageError): DownstreamError =
-    if e.retryable then Retryable(port, e.message) else Final(port, e.message)
+    e.failClosedCode match
+      case Some(code)          => NotServed(port, code)
+      case None if e.retryable => Retryable(port, e.message)
+      case None                => Final(port, e.message)
+
+  // The typed code of a storage fail-closed code; an unknown code is the mismatch (fail closed).
+  def servingCode(code: String): ErrorCode = code match
+    case StorageError.NoActiveRunCode    => ErrorCode.NoActiveRun
+    case StorageError.RunNotCompleteCode => ErrorCode.RunNotComplete
+    case _                               => ErrorCode.RunMismatch
 
 // The circuit-breaker states.
 enum BreakerState(val wire: String):

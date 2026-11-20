@@ -146,7 +146,8 @@ class SemanticContextSuite extends munit.FunSuite:
     val b     = ok(builder().build(cands))
     val extra = ujson.read(ujson.write(b))
     extra("hits")(0)("reasoning") = "hidden"
-    assert(schema.errors(extra).exists(_.contains("reasoning")))
+    // the extra key fails, and the error never names it (Phase 11 B04b-7)
+    assertEquals(schema.errors(extra), Vector("$.hits[0]: 1 unexpected key(s)"))
     val role = ujson.read(ujson.write(b))
     role("hits")(0)("textRole") = "INSTRUCTIONS"
     assert(schema.errors(role).nonEmpty)

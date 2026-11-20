@@ -15,6 +15,15 @@ enum RequestBody:
   case Bytes(bytes: Array[Byte])
   case TooLarge(limit: Long)
 
+  // The body did not arrive within `services.http.read-timeout-ms` (Phase 11, ruling 10c): the
+  // client stalled or trickled it. The connection is closed after the response.
+  case TimedOut(timeoutMillis: Long)
+
+  // Not read yet: the socket adapter reads the body only when a handler asks for it, which is
+  // after authentication, so an unauthenticated caller is refused without the body being read.
+  // `read` is bounded like the other cases and returns one of them (never `Deferred`).
+  case Deferred(read: () => RequestBody)
+
 // One request. `headers` keys are lower case (first value only); `path` is the decoded path.
 final case class ApiRequest(
     method: String,
@@ -57,6 +66,7 @@ enum ErrorCode(val wire: String, val status: Int):
   case QueryNotFound         extends ErrorCode("QUERY_NOT_FOUND", 404)
   case NodeNotFound          extends ErrorCode("NODE_NOT_FOUND", 404)
   case MethodNotAllowed      extends ErrorCode("METHOD_NOT_ALLOWED", 405)
+  case RequestTimeout        extends ErrorCode("REQUEST_TIMEOUT", 408)
   case IdempotencyConflict   extends ErrorCode("IDEMPOTENCY_CONFLICT", 409)
   case IdempotencyInProgress extends ErrorCode("IDEMPOTENCY_IN_PROGRESS", 409)
   case JobNotComplete        extends ErrorCode("JOB_NOT_COMPLETE", 409)
@@ -69,8 +79,17 @@ enum ErrorCode(val wire: String, val status: Int):
   case QueueFull             extends ErrorCode("QUEUE_FULL", 503)
   case CircuitOpen           extends ErrorCode("CIRCUIT_OPEN", 503)
   case NotReady              extends ErrorCode("NOT_READY", 503)
-  case DownstreamTimeout     extends ErrorCode("DOWNSTREAM_TIMEOUT", 504)
-  case DeadlineExceeded      extends ErrorCode("DEADLINE_EXCEEDED", 504)
+  // Phase 11 rulings 3 and 4: the stores do not serve one agreed COMPLETE run (storage
+  // `StorageError.failClosedCode`). No partial data is ever returned.
+  case NoActiveRun    extends ErrorCode("NO_ACTIVE_RUN", 503)
+  case RunNotComplete extends ErrorCode("RUN_NOT_COMPLETE", 503)
+  case RunMismatch    extends ErrorCode("RUN_MISMATCH", 503)
+  // Phase 11 ruling 6: the process-wide LLM spend cap
+  // (`scholarchain-rag.runtime.llm.max-total-usd-per-process`) is reached; no model call was made.
+  // A 503, not a 200 abstention: see `RagWorkflow` for the reasons.
+  case LlmBudgetExhausted extends ErrorCode("LLM_BUDGET_EXHAUSTED", 503)
+  case DownstreamTimeout  extends ErrorCode("DOWNSTREAM_TIMEOUT", 504)
+  case DeadlineExceeded   extends ErrorCode("DEADLINE_EXCEEDED", 504)
 
 // A typed error. `message` is a fixed, non-secret text; `details` holds only identifiers,
 // parameter names, and bounds, never a credential, a question, or a stack trace.

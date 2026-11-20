@@ -1,0 +1,7 @@
+Phase 11 check-13 (orchestrator record, 2026-11-20). Full sbt check started by the SubagentStop hook after WO 19 (service-engineer). Output: check-13-output.txt.
+Covers: WO 19 (three api-examples JSON files), on top of WO 17 and WO 18.
+Result: FAILED, with the 1 expected failure. "[error] Total time: 367 s (0:06:07.0), completed Nov 20, 2026, 3:41:50 AM" (limit 480 s). The format, ledger, JDK-guard and Test/compile steps all passed.
+Totals per project: core 591; 301; storage 188 (187 passed, 1 skipped); rag 132; services 80; hadoop 133; 57; contracts 4; adversarial 190 (189 passed, 1 failed).
+Sum: 1,676 tests, 1,674 passed, 1 failed, 1 skipped.
+The one failure is ConfigOmissionAdversarialSuite "21. B02b-10" (escalated under R9, ruling 10). The B16a-1 repair (WO 17, 18 and 19) passes in full: rag 132/132, services 80/80, ApiExamplesSuite 19/19. WO 18 and WO 19 are accepted.
+Marker: not updated, because B02b-10 fails by design until the human rules.

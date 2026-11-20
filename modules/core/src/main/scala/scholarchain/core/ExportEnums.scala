@@ -70,6 +70,32 @@ object LoadTarget extends WireEnumCompanion[LoadTarget]("LoadTarget"):
   def all: Seq[LoadTarget] = values.toSeq
 
 /**
+ * Load status of one producing run across the serving stores (Phase 11, work order 23, human ruling
+ * 3). Added additively; no existing wire value changed.
+ *
+ *   - `LOADING`: at least one store's load has not finished.
+ *   - `COMPLETE`: every serving store finished, and every store's loaded row count equals the
+ *     expected count of the run's `load-manifest-v3.1` manifests ([[StoreCounts]]). Only a COMPLETE
+ *     run may be served.
+ *   - `INCOMPLETE`: every load finished (or stopped), and at least one store's loaded count differs
+ *     from its expected count, or a load failed. Never served.
+ */
+enum LoadRunStatus(val wire: String) extends WireEnum:
+  case Loading    extends LoadRunStatus("LOADING")
+  case Complete   extends LoadRunStatus("COMPLETE")
+  case Incomplete extends LoadRunStatus("INCOMPLETE")
+
+object LoadRunStatus extends WireEnumCompanion[LoadRunStatus]("LoadRunStatus"):
+  def all: Seq[LoadRunStatus] = values.toSeq
+
+  /**
+   * The status of a run whose loads have all finished: `COMPLETE` exactly when `loaded` equals
+   * `expected` for every serving store ([[StoreCounts.mismatches]] is empty), else `INCOMPLETE`.
+   */
+  def afterLoad(expected: StoreCounts, loaded: StoreCounts): LoadRunStatus =
+    if expected.mismatches(loaded).isEmpty then Complete else Incomplete
+
+/**
  * File format of one exported table. `CSV_NEPTUNE_OPENCYPHER` is the Neptune bulk-loader openCypher
  * CSV format; it is used by, and only by, `NEPTUNE` manifests.
  */

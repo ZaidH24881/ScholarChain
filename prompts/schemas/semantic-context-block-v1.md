@@ -14,9 +14,12 @@ as an authoritative fact (`authority = NON_AUTHORITATIVE`), and its fixed `notic
 
 Vector key, index name, summary kind, subject IDs, window (or `null`), score (`COSINE_SIMILARITY`
 = `1 - distance`, or `INVERSE_EUCLIDEAN` = `1 / (1 + distance)`), distance, run ID, embedding model ID
-and version token, content hash, evidence IDs (from the stored semantic-context document, checked
-against the vector's content hash), and the text with `textRole = UNTRUSTED_DATA`, a truncation flag,
-and code-point counts. Text is data: it is JSON-encoded and never interpreted, so text that looks like
+and version token, content hash, evidence IDs, and the text with `textRole = UNTRUSTED_DATA`, a
+truncation flag, and code-point counts. The evidence IDs depend on the caller. When the block is built
+from stored hits, they are the IDs of the stored semantic-context document, checked against the
+vector's content hash. In the runtime synthesis request (`SynthesisPrompt.semanticBlock`), each hit
+carries exactly one evidence ID: the ID of its evidence-bundle item, which is the ID a claim cites.
+The stored document's IDs are not carried there (Phase 11 B04b-7). Text is data: it is JSON-encoded and never interpreted, so text that looks like
 an instruction stays inside `text`.
 
 ## Bounds (from configuration)

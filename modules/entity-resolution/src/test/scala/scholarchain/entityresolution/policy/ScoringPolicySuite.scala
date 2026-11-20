@@ -11,7 +11,8 @@ class ScoringPolicySuite extends munit.FunSuite:
   )
 
   test("policy version is pinned") {
-    assertEquals(ScoringPolicy.Version, "er-v3")
+    assertEquals(ScoringPolicy.Version, "er-v4")
+    assertEquals(ScoringPolicy.ErV3Version, "er-v3")
     assertEquals(ScoringPolicy.ErV2Version, "er-v2")
   }
 

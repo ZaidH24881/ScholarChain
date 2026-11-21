@@ -1,0 +1,17 @@
+Phase 12 check-01 (orchestrator, 2026-11-20)
+
+Command: bash scripts/check.sh --env dev, run from the repository root under Claude Code (orchestrator, CLAUDECODE set). It ran in the background, alone, with no other JVM.
+
+Purpose: human-rulings-02 item 1, "confirm the sbt full-check path still works for agents".
+
+Full output: check-01-output.txt
+
+Result: RESULT all checks passed, exit=0.
+- sbt check: success. Total time 400 s. 9 test suites: 1809 total, 1808 passed, 0 failed, 1 skipped (the gated probe, as in Phase 11 check-25).
+- terraform fmt, init, and validate: OK.
+- bash -n on all 9 shell files: OK.
+- shellcheck: OK.
+- validate-agent-files.sh: OK.
+- Test marker .claude/.last-test-run: written 2026-11-20 18:39:41. No Scala, build, or test source changed in Phase 12.
+
+Note: scripts/check.sh has mode -rw-r--r--, so it was invoked with bash. A bare scripts/check.sh fails with "permission denied" (exit 126). This is sent to the review in WO 08.

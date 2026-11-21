@@ -1,0 +1,38 @@
+# Persistent environment example: protection on (P12-R3). Not planned in Phase 12.
+# Copy to persistent.tfvars only after a human ruling; no secrets, credentials, or account IDs.
+
+environment  = "persistent"
+cleanup_mode = false # deletion protection on, final snapshots kept, no force_destroy, 30-day secret recovery
+
+owner       = "scholarchain-course-team"
+cost_center = "scholarchain"
+
+enable_budget               = false
+enable_cost_allocation_tags = false
+
+# Two NAT gateways (one per AZ) remove the single-AZ egress risk at about twice the NAT cost.
+nat_gateway_count = 2
+enable_flow_logs  = true
+
+log_retention_days             = 30
+log_object_expiry_days         = 90
+report_object_expiry_days      = 365
+noncurrent_version_expiry_days = 30
+
+dynamodb_pitr_enabled = true
+
+neptune_mode                  = "provisioned"
+neptune_instance_class        = "db.t4g.medium"
+neptune_backup_retention_days = 7
+
+query_cpu           = 512
+query_memory        = 1024
+query_desired_count = 1
+query_max_count     = 2
+
+emr_release_label         = "emr-spark-8.0.0"
+emr_primary_instance_type = "m7g.xlarge"
+emr_core_instance_type    = "m7g.xlarge"
+emr_core_instance_count   = 1
+emr_max_instances         = 4
+emr_idle_timeout_seconds  = 900

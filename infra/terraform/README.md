@@ -1,0 +1,211 @@
+# ScholarChain infrastructure (Terraform)
+
+Owner: `infra-engineer`. Phase 12, work orders 01, 03, and 09. Terraform is planned here and
+applied only on the human-approved path: **the human applies it by running `scripts/deploy.sh`
+(or `rollback.sh`, `cleanup.sh`) in a terminal outside Claude Code**; those scripts refuse to run
+under `CLAUDECODE`. Agents prepare the exact command lines and read and verify the output
+(`deploy-engineer` for deploy and rollback; human-rulings-02 item 1). No agent runs plan or apply
+in Phase 12 (ruling P12-R1); the human runs the plan through `scripts/plan.sh`.
+
+## Layout
+
+```text
+infra/terraform/
+  versions.tf             Terraform = 1.17.2, hashicorp/aws = 6.70.0 (exact pins)
+  providers.tf            region from var.region (us-east-2 only); default_tags; no profile, no credentials
+  variables.tf            every input, with validations and bounded defaults
+  locals.tf               every derived name (buckets, tables, services, log groups, ARNs)
+  main.tf                 module composition
+  outputs.tf              everything the scripts and the Phase 14 configuration need
+  backend.tf.example      remote-state design (inactive in Phase 12)
+  .terraform.lock.hcl     dependency lock file (committed)
+  environments/
+    dev.tfvars                    the course cleanup-mode environment (planned in Phase 12)
+    persistent.tfvars.example     protection on (example only)
+  modules/
+    foundation    account facts, optional budget, optional cost-allocation tags
+    network       VPC, subnets, NAT, gateway endpoints, flow logs, role-chained security groups
+    data-lake     raw, curated, graph, rag, reports, logs, artifacts buckets
+    dynamodb      the 16 contract tables and their 10 GSIs
+    s3-vectors    vector bucket, the 5 contract indexes, bucket policy
+    neptune       one-instance cluster, subnet and parameter groups, audit logs, bulk-load role
+    emr           EMR service role, instance role and profile, security configuration
+    identity      secret containers, ECS execution role, query (runtime) task role, loader task role (always, attached to no service), reserved deployment role
+    workflow      the EMR pipeline state machine and its role; the worker SQS queue and DLQ (gated off)
+    runtime       ECR, ECS cluster, query service, worker service (gated off), Cloud Map, HTTP API with VPC link
+    observability log metric filters, 6 alarms (8 in the account with the 2 target-tracking alarms; 10 with the worker), 1 dashboard
+  docs/
+    infra-design.md   module layout, consolidation, network diagram, remote state, name mapping
+    cost-estimate.md  always-on $/hour and $/day, the 72-hour window, one bounded pipeline run
+    iam-review.md     every role: principal, actions, resources, and each "*" exception
+    security-scan.md  trivy config result and the triage of every finding
+```
+
+A single root module serves every environment; the environment is chosen by the tfvars file.
+The module directory for Secrets Manager wiring lives in `identity` because the secret-path guard
+treats directories named `secrets/` as secret material.
+
+## How to plan (human only in Phase 12)
+
+The human exports temporary credentials (`docs/spec/aws-account-setup.md`) and runs
+`scripts/plan.sh --env dev --phase <NN>` (or `--out-dir <dir>`; one of the two is required, there
+is no default output directory). After its Region, credential, and account guards
+(`aws sts get-caller-identity`, read-only), plan.sh resolves the deployment trust ARN read-only
+(below) and runs from the repository root:
+
+```text
+terraform -chdir=infra/terraform init -input=false -lockfile=readonly -no-color
+terraform -chdir=infra/terraform plan -input=false -no-color \
+  -var-file=environments/dev.tfvars \
+  -var image_tag=<40-character Git SHA; default git rev-parse HEAD, or --image-tag> \
+  -var 'allowed_account_ids=["<caller account ID>"]' \
+  -var 'deployment_trusted_role_arns=["<the human role ARN>"]' \
+  -var source_git_sha=<git rev-parse HEAD> \
+  -var source_git_clean=<true when nothing outside docs/agent-runs/ is modified or untracked> \
+  -out=<repo>/infra/terraform/plans/dev-<NN>-<sha12>.tfplan
+terraform -chdir=infra/terraform version -json
+terraform -chdir=infra/terraform show -json <the plan file>
+```
+
+- `init` uses local state (no backend block in Phase 12) and `-lockfile=readonly`: it fails
+  instead of changing `.terraform.lock.hcl`. The committed lock holds the `h1:` hash of the
+  `darwin_arm64` package (installed on the human's Mac) and the 16 `zh:` package hashes from the
+  provider's signed `SHA256SUMS` for `hashicorp/aws` 6.70.0 (every platform the release
+  publishes), so a fresh registry download on darwin_arm64 or Linux verifies against the lock.
+- `--target ecr-bootstrap` adds `-target=module.runtime.aws_ecr_repository.services
+  -target=module.runtime.aws_ecr_lifecycle_policy.services` (first deploy, `scripts/deploy.sh`).
+- The full init and plan output goes to the terminal and to
+  `docs/agent-runs/phase-<NN>/plan-output-NN.txt` (or `<out-dir>/...`); `plan-summary-NN.txt`
+  holds the counts, deletes and replacements, IAM changes, the plan sha256, the Git SHA, the dirty
+  flags, the deployment trust ARN, account, and Region. `-no-color` drops only ANSI colour codes.
+- Deployment trust (B08-1): `deployment_trusted_role_arns` has no default and refuses `:root`,
+  `*`, and anything that is not `arn:aws:iam::<12 digits>:role/...`. plan.sh takes the role name
+  from `aws sts get-caller-identity` (`assumed-role/<name>/<session>`), reads the ARN with its path
+  through `aws iam get-role --role-name <name> --query Role.Arn` (read-only), prints it, and passes
+  it. `--deployment-trust-role-arn <arn>` overrides the lookup. The deployment role is **reserved
+  for Phase 14 automation and unused by the current scripts**; the human runs them with their own
+  session. `terraform validate` needs no value; every plan does (plan.sh supplies it, and
+  cleanup.sh takes it from the applied output).
+
+`image_tag` has no default and must be a full Git SHA; `latest` is refused. `allowed_account_ids`
+and `deployment_trusted_role_arns` are set by `plan.sh` on the command line and are never
+committed. No tfvars file holds a secret, credential, profile, or account ID.
+
+## Plan, commit, apply runbook (B08-3)
+
+1. The human commits the change to be deployed, so `git status` shows nothing outside
+   `docs/agent-runs/`.
+2. The human runs `scripts/plan.sh --env dev --phase <NN>`. The plan records
+   `source_git_sha` = HEAD and `source_git_clean` = true; the summary shows both. A plan made with
+   other changes in the tree records `source_git_clean = false` and is refused by deploy.sh and
+   rollback.sh (it is still useful for review, as in Phase 12).
+3. The human reviews `plan-summary-NN.txt` and `plan-output-NN.txt`, approves the commit SHA,
+   plan checksum, and environment, and commits the evidence under `docs/agent-runs/phase-<NN>/`.
+   HEAD now differs from the planned commit, but only under `docs/agent-runs/`.
+4. `deploy-engineer` prepares the exact command; the human runs
+   `scripts/deploy.sh --env dev --plan-file <plan> --plan-sha256 <sha256> --expect-account <id>`
+   outside Claude Code. deploy.sh accepts HEAD equal to `source_git_sha`, or a descendant in which
+   every commit and the net diff (`git diff --name-only <sha> HEAD`) touch only
+   `docs/agent-runs/`, and modified or untracked files only under `docs/agent-runs/`. Anything else
+   is refused. It requires `image_tag` = `source_git_sha`, builds the image from a detached
+   `git worktree` of that commit in a temporary directory (never from HEAD or uncommitted files),
+   pushes it, and applies exactly the approved plan file; it never plans again.
+5. `rollback.sh` applies the same Git rule to the rollback plan's `source_git_sha` (the
+   configuration commit) and requires `image_tag` = `--to-sha`; it builds nothing.
+
+Checks an agent may run (P12-R8): `terraform fmt -check -recursive infra/terraform`,
+`terraform -chdir=infra/terraform init -backend=false`, `terraform -chdir=infra/terraform validate`,
+and `trivy config --tf-vars infra/terraform/environments/dev.tfvars infra/terraform`.
+
+## Environments and cleanup mode
+
+`dev` is the course (cleanup-mode) environment required by P12-R3. It is named `dev` to match the
+approved-environment list in `docs/agents.md` (Phase 12 human ruling Q4); its settings are the
+cleanup-mode settings that P12-R3 sets for the course environment, unchanged. `persistent` is an
+example with protection on and is not planned in Phase 12.
+
+| Setting | `dev` (course, cleanup mode) | `persistent` (example) |
+|---|---|---|
+| `cleanup_mode` | `true` | `false` (validation refuses `true`) |
+| Neptune and DynamoDB deletion protection | off | on |
+| Neptune final snapshot | skipped | kept (`<cluster>-final`) |
+| S3 and vector bucket `force_destroy`, ECR `force_delete` | on | off |
+| Secrets Manager recovery window | 0 days (immediate) | 30 days |
+| DynamoDB PITR | off | on |
+| CloudWatch log retention | 7 days | 30 days |
+| Logs / reports object expiry | 14 / 30 days | 90 / 365 days |
+| NAT gateways | 1 (single-AZ egress risk) | 2 |
+| Neptune backup retention | 1 day | 7 days |
+
+Cleanup of the `dev` environment is `scripts/cleanup.sh` (human-run only, `none` executors in
+`docs/agents.md`). Cleanup mode makes a destroy succeed without manual steps; it does not delete
+anything by itself.
+
+## Stop Neptune when idle (human runbook step)
+
+The Neptune instance is the largest always-on cost line (`docs/cost-estimate.md`). The human stops
+the cluster when no one is testing, outside Claude Code. No agent and no script performs this
+step; it is a manual operational action on a running environment, not an implementation path.
+
+1. Check that no bounded pipeline run or Neptune bulk load is in progress (Step Functions
+   console: no running execution of `scholarchain-dev-emr-pipeline`).
+2. Stop the cluster: Neptune console, Databases, `scholarchain-dev-graph`, Actions, Stop; or, in
+   the human's own terminal, `aws neptune stop-db-cluster --db-cluster-identifier
+   scholarchain-dev-graph --region us-east-2 --profile scholarchain`. While it is stopped, the
+   query service reports not ready (`/readyz`), which is expected.
+3. Start it again before use (console Actions, Start, or `aws neptune start-db-cluster` with the
+   same arguments), and wait for status `available`.
+4. Start the cluster before any `scripts/plan.sh` or apply, so Terraform reads the running
+   cluster.
+
+While stopped, Neptune bills only storage and backups, not instance hours. Neptune starts a
+stopped cluster again by itself after seven days. Source:
+https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-stop-start.html.
+
+## Remote state design
+
+Phase 12 plans with local state (no backend block). The remote design, in `backend.tf.example`:
+
+- Backend `s3` with the native lockfile (`use_lockfile = true`); no DynamoDB lock table.
+- State bucket `scholarchain-tfstate-<account id>` in us-east-2: versioning on, SSE-S3 default
+  encryption, all four public-access blocks on, bucket-owner-enforced ownership, a TLS-only bucket
+  policy, and noncurrent-version expiry (for example 30 days). `encrypt = true` on the backend.
+- One state key per environment (`dev/scholarchain.tfstate`, `persistent/...`).
+- Access: only the human operator's session reads or writes state; no agent reads state.
+
+Bootstrap (Phase 14, after human sign-off): a small one-time configuration (or a reviewed script)
+creates the state bucket with the settings above; then `backend.tf.example` is copied to
+`backend.tf` with the bucket name filled in and the local state is migrated
+(`init -migrate-state`) on the approved path. The bootstrap bucket is outside this root so that a
+cleanup of the `dev` environment never deletes the state that records it.
+
+## Phase 14 runbook additions (human-rulings-02)
+
+- **EMR service-linked role (one time).** `scripts/deploy.sh` (human-run) runs
+  `aws iam create-service-linked-role --aws-service-name elasticmapreduce.amazonaws.com` in its
+  step `emr-service-linked-role` before the apply. "has been taken in this account" (InvalidInput)
+  counts as success after `aws iam get-role --role-name AWSServiceRoleForEMRCleanup` confirms the
+  role; any other error stops the deploy. The Step Functions role has no
+  `iam:CreateServiceLinkedRole`. Details: `docs/infra-design.md`, section 3.3.
+- **EMR-created endpoint and security groups.** After every pipeline run, run
+  `scripts/smoke-test.sh --env dev` and read `RESULT emr_network_leftovers=<n>`; a non-zero value
+  means EMR left its service endpoint (billed per hour) or groups in the VPC. `scripts/cleanup.sh`
+  removes them before the network teardown. Details: `docs/infra-design.md`, section 3.4.
+- **Neptune CPU alarm.** `scholarchain-dev-neptune-cpu` (CPU above 80% for 30 minutes, the one
+  Neptune CPU alarm since human-rulings-03) warns of surplus CPU-credit charges on the
+  unlimited-mode instance; it has no action, so check its state on the dashboard or in the console
+  during loads (`docs/cost-estimate.md`, 3.1).
+
+## Human actions
+
+- Verify the Neptune and NAT prices (and the other prices) in `docs/cost-estimate.md` on the AWS
+  pricing page before sign-off (ruling Q2; the aws-docs MCP server reads docs.aws.amazon.com
+  only, so pricing pages could not be fetched). Check whether the 750-hour Neptune free trial
+  applies to this account (unverified).
+- Stop Neptune when idle (section above).
+- Phase 14 decision on the worker queue (ruling Q1, `docs/infra-design.md` section 3).
+- Cost-allocation tag activation (`enable_cost_allocation_tags`): possibly unavailable in this
+  account (advanced features not activated). Human action / not available in this account.
+- Put the secret values (Anthropic, Voyage, API auth token) in out of band in Phase 14.
+- Set `embedding_model_version` (placeholder `CHANGE_ME`) to the version token of the loaded run
+  in Phase 14.

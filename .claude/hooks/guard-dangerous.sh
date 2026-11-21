@@ -11,6 +11,8 @@
 #     purge, scale-out, and all other mutations), plus secret and credential retrieval
 #   - shell reads of .env*, keys, credential stores, and Terraform state
 #   - scripts/ executions not authorized by the script-authority table
+#   - unsetting, reassigning, or hiding CLAUDECODE (unset, env -u, any assignment) and
+#     emptying the environment (env -i, env -, exec -c)
 #   - executing any program file outside the approved locations (script-authority entries
 #     under scripts/, and hooks and hook tests under .claude/hooks/), whether run directly,
 #     through a shell, source or '.', an interpreter (python, node, ruby, perl, php, awk -f,
@@ -114,8 +116,8 @@ block() {
   sc_deny "Blocked: $why" "Command: $SHORT" "$@"
 }
 
-ROUTE_TF="Terraform changes are planned by infra-engineer and applied only through the human-approved scripts/deploy.sh path run by deploy-engineer."
-ROUTE_AWS="AWS changes go through reviewed Terraform (infra-engineer) or approved scripts run by deploy-engineer after human approval. For inspection, use read-only verbs (describe-, list-, get-) when a work order authorizes AWS access."
+ROUTE_TF="Terraform changes are planned by infra-engineer and applied only through the human-approved scripts/deploy.sh path, which the human runs outside Claude Code; agents prepare the exact command and verify its output."
+ROUTE_AWS="AWS changes go through reviewed Terraform (infra-engineer) or approved scripts that the human runs outside Claude Code after approval; agents prepare the exact commands and verify their output. For inspection, use read-only verbs (describe-, list-, get-) when a work order authorizes AWS access."
 ROUTE_GIT="The human commits and pushes accepted phases. Agents never rewrite history or force-push."
 
 # grep_n <ere>: match against both normalized variants (one per line).
@@ -527,6 +529,36 @@ if [ "$WRITER" = "code-reviewer" ]; then
   block "code-reviewer has no shell authority." "Ask the orchestrator for test-engineer output. Report findings with their owners instead."
 fi
 
+# --- CLAUDECODE tampering (Phase 12, work order 14, review finding B13-2) -------------
+# Claude Code sets CLAUDECODE in every Bash command it runs, and the human-only scripts
+# refuse to run when it is set (P12-R7). For every writer, and anywhere in the normalized
+# text (so also behind any wrapper, in -c strings, and in substitutions), this refuses:
+#   - removing it: unset (and pattern unset or typeset with -m), env -u, -uNAME,
+#     --unset NAME, --unset=NAME (and abbreviations of --unset);
+#   - emptying the environment: env -i (in any option cluster), env -, env
+#     --ignore-environment (and abbreviations), an attached env -S string holding -i, and
+#     exec -c;
+#   - any assignment: NAME=, NAME+=, ${NAME:=...}, ${NAME=...}, and the builtins that
+#     assign or change a variable (export, declare, typeset, local, readonly, integer,
+#     float, read, printf -v, getopts, mapfile, readarray, vared, for, select).
+# It matches text, so a command that only mentions such a form is refused too (known
+# limitation 1); a search for the bare word, such as rg -F -n CLAUDECODE <path>, is
+# allowed. Other ways to clear the environment are not seen (known limitation 18).
+ROUTE_CC="CLAUDECODE tells the human-only scripts that Claude Code started them, so they refuse to run (P12-R7). Agents never unset, reassign, or hide it, and never start a command with an emptied environment. Prepare the command for the human to run outside Claude Code instead. Known limitation 18 in docs/agents.md lists what this check covers."
+CCW='claudecode([^a-z0-9_]|$)'
+if grep_n "(-[a-z]*u ?|--u[a-z]*[ =]?)$CCW" \
+  || grep_n '(^|[^a-z0-9_])claudecode(\+|:)?=' \
+  || grep_n "(^|[ ;&|(])(unset|export|declare|typeset|local|readonly|integer|float|read|printf|getopts|mapfile|readarray|vared|for|select)( [^;&|()]*)? [+-]*$CCW"; then
+  block "Unsetting, reassigning, or hiding CLAUDECODE is denied." "$ROUTE_CC"
+fi
+if grep_n '(^|[ ;&|(])(unset|typeset|declare|export|local|readonly)( [^;&|()]*)? -[a-z]*m[a-z]*([ ;&|)]|$)'; then
+  block "Pattern-based unset or typeset (-m) is denied, because a pattern can remove or change CLAUDECODE without naming it." "$ROUTE_CC"
+fi
+if grep_n '(^|[ ;&|(/])env( +(-[a-z]*[ucsp]|--(unset|chdir|split-string)) +[^ ;&|()-][^ ;&|()]*| +-[^ ;&|()]+| +[a-z_][a-z0-9_]*=[^ ;&|()]*)* +(-[a-z]*i[a-z]*|--i[a-z-]*|-|-s[^ ;&|()]*-i[^ ;&|()]*)([ ;&|)]|$)' \
+  || grep_n '(^|[ ;&|(])exec( +-a +[^ ;&|()]+| +-[a-z]+)* +-[a-z]*c[a-z]*([ ;&|)]|$)'; then
+  block "Starting a command with an emptied environment (env -i, env -, exec -c) is denied, because it removes CLAUDECODE." "$ROUTE_CC"
+fi
+
 # --- Terraform and other IaC ------------------------------------------------------
 TFRE='(terraform|tofu|terragrunt)( +-[^ ]+)*'
 if grep_n "(^|[^a-z0-9_.-])$TFRE +(apply|destroy|import|taint|untaint|force-unlock|run-all)( |$)"; then
@@ -832,7 +864,7 @@ ROUTE_EXEC="Executable locations: scripts listed in the script-authority table o
 
 exec_check() {
   # exec_check <path> <token-index> : the path is about to be executed as a program.
-  local p="$1" idx="$2" rl auth ex needenv envv k
+  local p="$1" idx="$2" rl auth ex needenv envv k nmsg
   sc_resolve_rel "$p" "$EFF_CWD"
   case "$SC_LOC" in
     repo) ;;
@@ -851,7 +883,11 @@ exec_check() {
   auth="$(sc_script_authority "$SC_REL")" || block "'$SC_REL' is not listed in the script-authority table." "Only scripts listed in docs/agents.md may be executed. Route to factory-engineer to propose an entry."
   ex="${auth%% *}"; needenv="${auth##* }"
   case "$ex" in
-    none) block "'$SC_REL' requires explicit human invocation outside Claude Code." "Cleanup lists resources first and needs human confirmation (docs/agents.md)." ;;
+    none)
+      # Message text only (Phase 12 WO 10, B08-10): every none script is refused the same way.
+      nmsg="It is human-only: the human runs it personally, outside Claude Code. Prepare the exact command for the human and verify the output the human records (docs/agents.md)."
+      if [ "$rl" = "scripts/cleanup.sh" ]; then nmsg="$nmsg Cleanup lists resources first and needs human confirmation."; fi
+      block "'$SC_REL' requires explicit human invocation outside Claude Code." "$nmsg" ;;
     \*) ;;
     *) case ",$ex," in *",$WRITER,"*) ;; *) block "'$WRITER' is not authorized to execute '$SC_REL' (authorized: $ex)." "Return BLOCKED-ON with the authorized agent as owner." ;; esac ;;
   esac

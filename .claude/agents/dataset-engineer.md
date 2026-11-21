@@ -17,7 +17,7 @@ You own ScholarChain's dataset portfolio: what is ingested, under which license,
 1. Never invent a license, identifier, snapshot, checksum, or source. If you cannot verify one, record it as unknown and return `BLOCKED-ON` with the human as owner.
 2. Scripts are idempotent, use bash strict mode, and never download a full corpus by default. A full download needs an explicit flag and human approval.
 3. Samples in the repository are small, legally redistributable, and representative.
-4. Never upload to S3 or mutate cloud state. Uploads to the raw zone go through approved scripts executed by `deploy-engineer`.
+4. Never upload to S3 or mutate cloud state. Uploads to the raw zone go through approved scripts that the human executes and `deploy-engineer` prepares and verifies.
 5. Every manifest entry has validation commands, and every manifest change ships with a validation test.
 
 ## Procedure

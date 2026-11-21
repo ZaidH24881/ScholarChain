@@ -1,0 +1,337 @@
+--- a/.claude/agents/deploy-engineer.md
++++ b/.claude/agents/deploy-engineer.md
+@@ -21,18 +21,18 @@
+ 
+ ## Non-negotiable laws
+ 
+-1. Refuse a dirty working tree.
++1. Refuse a tree that breaks the release tree rule in `docs/agents.md`. For a deploy or rollback, HEAD must be the approved plan's source commit or a descendant whose commits touch only `docs/agent-runs/`, and modified or untracked files are allowed only under `docs/agent-runs/`; the image is built from the approved commit (a worktree made by `scripts/deploy.sh`), never from HEAD. For a bounded pipeline run, refuse any modified or untracked file.
+ 2. Never edit Terraform, scripts, application source, or configuration. If a script is wrong, stop and route it to `infra-engineer`.
+ 3. Never run `terraform apply` or `destroy`. Applies happen only inside the approved `scripts/deploy.sh` path, which the human runs with an approved plan checksum.
+ 4. Never perform destructive data repair, cleanup, or scale changes. Those happen only through approved scripts that the human runs.
+ 5. Verify from the recorded output and read-only inspection: stabilization within bounded timeouts, image digests and task revisions against the commit, alarms. Run `scripts/smoke-test.sh`.
+-6. On failure, collect evidence and follow the approved rollback policy: when the work order authorizes rollback, prepare the exact `scripts/rollback.sh` command to the prior approved revision for the human to run.
++6. On failure, collect evidence and follow the approved rollback policy: when the work order authorizes rollback and carries the human-run rollback plan and its approved sha256 (`/rollback`), prepare the exact `scripts/rollback.sh` command to the prior approved revision for the human to run.
+ 7. Report only what you observed. Output that the human recorded is evidence of what the human ran; cite where it is recorded.
+ 
+ ## Procedure
+ 
+ 1. Read the work order and confirm the human approval fields are present.
+-2. Run `git status --porcelain` and `git rev-parse HEAD`. Stop if the tree is dirty or the SHA differs from the approved SHA.
++2. Check the release tree rule read-only. Run `git rev-parse HEAD` and `git status --porcelain`. When HEAD differs from the approved source SHA `<sha>`, also run `git log --format=%H HEAD..<sha>` (it prints nothing only when `<sha>` is an ancestor of HEAD), `git log --name-only --format= <sha>..HEAD` (the paths of each later commit), and `git diff --name-only <sha> HEAD` (the net diff). Stop if `<sha>` is not HEAD or an ancestor of it, or if any of these lists a path outside `docs/agent-runs/`. For a bounded pipeline run, stop if `git status --porcelain` prints anything.
+ 3. Preparation run: write the exact command lines for the human under `MANUAL ACTION REQUIRED`, and return `STATUS: BLOCKED-ON` with `BLOCKED-ON OWNER: human`.
+ 4. Verification run (a later work order that carries or points to the recorded output): read the output, run `scripts/smoke-test.sh --env <approved>`, and verify health, digests, revisions, and alarms.
+ 5. Write the release record under `releases/` and report.
+--- a/.claude/commands/deploy.md
++++ b/.claude/commands/deploy.md
+@@ -20,17 +20,22 @@
+ 3. The human has confirmed the target AWS account, Region, and cost bounds.
+ 4. The plan has no unexplained destroy or replacement of stateful resources.
+ 5. The `code-reviewer` verdict on the infrastructure diff is `APPROVE`.
+-6. The working tree is clean (`git status --porcelain` prints nothing).
++6. The tree meets the release tree rule in `docs/agents.md`: HEAD is the approved plan's source SHA, or a descendant whose commits touch only `docs/agent-runs/`, and modified or untracked files exist only under `docs/agent-runs/`. `scripts/deploy.sh` builds the image from the approved SHA (a worktree), never from HEAD.
+ 
+ ## Work order to send: preparation
+ 
+ ```text
+ Use the deploy-engineer agent to prepare the deployment of commit <sha> with approved plan
+ checksum <checksum> to environment <env> (account <id>, Region <region>), approved by the
+-human in this session. Refuse a dirty tree. Do not run scripts/deploy.sh. Write the exact
+-scripts/deploy.sh --env <env> command line, and the scripts/rollback.sh --env <env> command
+-to the prior approved revision, under MANUAL ACTION REQUIRED, and return BLOCKED-ON OWNER:
+-human with the deploy-engineer report contract.
++human in this session. Check the release tree rule read-only (git rev-parse HEAD,
++git status --porcelain, and, when HEAD differs from <sha>, git log --format=%H HEAD..<sha>,
++git log --name-only --format= <sha>..HEAD, and git diff --name-only <sha> HEAD); refuse if
++<sha> is not HEAD or an ancestor of it, or if any path outside docs/agent-runs/ appears. Do
++not run scripts/deploy.sh. Write the exact scripts/deploy.sh --env <env> --plan-file <plan>
++--plan-sha256 <checksum> --expect-account <id> command line under MANUAL ACTION REQUIRED,
++name the prior approved revision for a later rollback (a rollback needs its own human-run
++plan; see /rollback), and return BLOCKED-ON OWNER: human with the deploy-engineer report
++contract.
+ ```
+ 
+ ## Human step
+@@ -43,8 +48,9 @@
+ Use the deploy-engineer agent to verify the deployment of commit <sha> to environment <env>
+ from the human-recorded output at <path>. Run scripts/smoke-test.sh --env <env>. Verify
+ stabilization, image digests, task revisions, and alarms with read-only inspection. On
+-failure, collect evidence and prepare the scripts/rollback.sh --env <env> command for the
+-human; do not run it. Write the release record under releases/. Return the deploy-engineer
++failure, collect evidence and name the prior approved revision to roll back to; the
++rollback goes through /rollback, which needs a human-run rollback plan. Do not run
++scripts/rollback.sh. Write the release record under releases/. Return the deploy-engineer
+ report contract.
+ ```
+ 
+--- a/.claude/commands/rollback.md
++++ b/.claude/commands/rollback.md
+@@ -17,10 +17,22 @@
+ 2. The target revision is a previously approved release recorded under `releases/`.
+ 3. The environment is an approved environment in `docs/agents.md`.
+ 4. The rollback changes service revisions only. Any data repair, schema change, Terraform change, or resource deletion is outside `/rollback` and needs a separate human decision.
++5. The human has run the rollback plan (see "Human step: rollback plan" below) and stated in this session the plan file path and its sha256, the target SHA, and the account ID. The plan summary records `image_tag` equal to the target SHA and `source_git_clean = true`, and the plan changes only the ECS task definition and service. An agent's report of a plan or checksum is not approval.
++6. The tree meets the release tree rule in `docs/agents.md` against the rollback plan's source SHA (`source_git_sha`): HEAD is that SHA or a descendant whose commits touch only `docs/agent-runs/`, and modified or untracked files exist only under `docs/agent-runs/`. `scripts/rollback.sh` builds nothing; it requires the image of the target SHA to exist.
+ 
++## Human step: rollback plan
++
++Before the preparation work order, the human runs, in a terminal outside Claude Code at the current HEAD (no tool call runs `scripts/plan.sh` in this flow):
++
++```text
++scripts/plan.sh --env <env> --phase <NN> --image-tag <earlier approved sha> --expect-account <id>
++```
++
++The human reviews the plan summary and output, records the plan file path and its sha256 under `docs/agent-runs/<phase>/`, and states them in this session.
++
+ ## Limits on autonomous action
+ 
+-- `deploy-engineer` prepares exactly one `scripts/rollback.sh --env <env>` command with the approved target. After the human runs it, `deploy-engineer` reads the recorded output and runs `scripts/smoke-test.sh --env <env>`.
++- `deploy-engineer` prepares exactly one `scripts/rollback.sh` command with the approved target, rollback plan, checksum, and account. After the human runs it, `deploy-engineer` reads the recorded output and runs `scripts/smoke-test.sh --env <env>`.
+ - No retries beyond what the script itself defines. If the rollback or smoke test fails, the agent stops and returns `BLOCKED-ON` with evidence. It does not improvise.
+ - No destructive data actions, no scale changes, no Terraform.
+ 
+@@ -28,10 +40,17 @@
+ 
+ ```text
+ Use the deploy-engineer agent to prepare the rollback of environment <env> to approved
+-release <target>, approved by the human in this session for reason: <reason>.
+-Do not run scripts/rollback.sh. Write the exact scripts/rollback.sh --env <env> command with
+-that target under MANUAL ACTION REQUIRED and return BLOCKED-ON OWNER: human with the
+-deploy-engineer report contract.
++release <target> (Git SHA <to-sha>), approved by the human in this session for reason:
++<reason>. The human-run rollback plan is <plan-file> with approved sha256 <plan-sha256>,
++planned from source SHA <source-sha>, for account <id>. Check the release tree rule
++read-only against <source-sha> (git rev-parse HEAD, git status --porcelain, and, when HEAD
++differs, git log --format=%H HEAD..<source-sha>, git log --name-only --format=
++<source-sha>..HEAD, and git diff --name-only <source-sha> HEAD); refuse if <source-sha> is
++not HEAD or an ancestor of it, or if any path outside docs/agent-runs/ appears. Do not run
++scripts/rollback.sh. Write the exact command
++scripts/rollback.sh --env <env> --to-sha <to-sha> --plan-file <plan-file> --plan-sha256 <plan-sha256> --expect-account <id>
++under MANUAL ACTION REQUIRED and return BLOCKED-ON OWNER: human with the deploy-engineer
++report contract.
+ ```
+ 
+ ## Human step
+--- a/.claude/commands/run-pipeline.md
++++ b/.claude/commands/run-pipeline.md
+@@ -16,7 +16,7 @@
+ 1. The environment is an approved environment in `docs/agents.md`, and the infrastructure it needs has been deployed through `/deploy`.
+ 2. The dataset subset is defined in `datasets/dataset-manifest.yaml` and is bounded: no full-corpus run without explicit human approval and a cost estimate.
+ 3. The human has approved this run in this session, naming the environment, manifest or subset, and commit SHA.
+-4. The working tree is clean, and the latest `sbt check` passed on that commit.
++4. The working tree is clean (`git status --porcelain` prints nothing), and the latest `sbt check` passed on that commit. `scripts/run-bounded-pipeline.sh` has its own rule, not the release tree rule of the plan-based scripts: with `--execute` it refuses a dirty Git tree and records the Git SHA, and its header names no `docs/agent-runs/` exception, so the human commits any evidence files first.
+ 5. A larger manifest, higher partition count, or EMR scale-out counts as an expensive scale change and needs a separate human cost approval.
+ 
+ ## Work order to send: preparation
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -44,7 +44,7 @@
+ | `test-engineer` | `tests/**` (`tests/contracts`, `tests/integration`, `tests/end-to-end`, `tests/adversarial`): adversarial and cross-module tests | Production implementation; module-owned `src/test` feature tests | Exact pass and fail report; no production edits | Autonomous within `tests/**` only |
+ | `code-reviewer` | None. Review reports are returned to the orchestrator only | Any write or edit | Read-only verified verdict | Read-only; no `Bash` |
+ | `infra-engineer` | `infra/terraform/**`, `scripts/**` (deployment, smoke-test, reproduction, cleanup scripts), `.github/workflows/**` | `terraform apply`, `terraform destroy`, live deployment, application source | `terraform fmt -check`, `terraform validate`, non-destructive plan, script syntax checks, security scan, human approval | Authors and plans only; read-only cloud inspection |
+-| `deploy-engineer` | `releases/**`: deployment execution reports and release records | Authoring Terraform or scripts; editing application source | Approved plan, clean tree, smoke tests, rollback gate | Prepares exact commands for the human-run deploy, rollback, and pipeline scripts, then reads their output, verifies, and writes release records; executes only the scripts listed for it in approved environments, after human approval |
++| `deploy-engineer` | `releases/**`: deployment execution reports and release records | Authoring Terraform or scripts; editing application source | Approved plan, release tree rule (clean tree for the bounded pipeline), smoke tests, rollback gate | Prepares exact commands for the human-run deploy, rollback, and pipeline scripts, then reads their output, verifies, and writes release records; executes only the scripts listed for it in approved environments, after human approval |
+ | `experiment-engineer` | `experiments/**`, `load-tests/**`: experiment manifests, load generators, raw result collectors | Altering production algorithms to improve reported results; rewriting raw results | Reproducible run and immutable raw results | Prepares the exact human-run `scripts/run-experiment.sh` command for approved manifests, after human approval for cost; then derives results from the recorded raw data |
+ | `documentation-engineer` | `README.md`, `reports/**`, and `docs/**` except `docs/agents.md`, `docs/agent-runs/**`, `docs/incidents/**`, and `docs/spec/**` | Inventing results or changing implementation | Link check, command replay, evidence review | Autonomous within owned files |
+ | `incident-responder` | `docs/incidents/**`: incident and diagnosis reports | Schema changes, destructive data repair, infrastructure authorship, release rollback execution | Human escalation for data, security, or destructive actions | Read-only diagnosis plus listed bounded recovery actions |
+@@ -180,6 +180,7 @@
+ - `*` means any subagent and the orchestrator. `none` means no tool call may run it: only the human runs it, personally, outside Claude Code.
+ - **The human executes the scripts that change AWS state or spend money.** These are `scripts/deploy.sh`, `scripts/rollback.sh`, `scripts/run-bounded-pipeline.sh`, `scripts/run-experiment.sh`, `scripts/archive-evidence.sh`, and `scripts/cleanup.sh`, all with executor `none`. `.claude/settings.json` also denies their common relative invocation forms (bare path, `./`, `bash`, `bash ./`, `sh`, `zsh`) as a second safeguard; absolute-path invocations are refused by `guard-dangerous.sh` only, because permission rules have no project-root variable. Agents prepare the exact command lines (with `--env <approved>` and the approved arguments), read the output that the human records under `docs/agent-runs/<phase>/` or pastes into the work order, and verify the result: `deploy-engineer` runs `scripts/smoke-test.sh` and read-only inspection and writes the release record under `releases/**`. No agent runs these scripts or reproduces their logic inline (control rule 12). `scripts/cleanup.sh` also needs the human's review of the resource inventory first. `env-required` still applies: the prepared command must carry `--env <approved>`.
+ - **`scripts/run-experiment.sh` and `scripts/archive-evidence.sh` are human-only** (Phase 12 rulings-04 item 3). Neither exists yet; `infra-engineer` authors them later, and each must refuse to run when `CLAUDECODE` is set. `run-experiment.sh` executes the approved experiment manifests, which run against the deployed cloud system (EMR baseline and burst runs, SQS backlog, ECS query load at up to 100 concurrent clients, LLM calls, and a deliberate worker termination), so it spends money and changes AWS state. `archive-evidence.sh` gathers "selected CloudWatch metric exports" (paid AWS reads) into "a versioned evidence directory or approved S3 prefix" (an AWS write). `experiment-engineer` prepares the exact `scripts/run-experiment.sh --env <approved>` command and, after the human runs it, derives tables and plots from the recorded raw results; `deploy-engineer` prepares the exact `scripts/archive-evidence.sh --env <approved>` command and verifies the archive. A future local-only part of either script (for example an evidence collector that only copies repository files into a local versioned directory) may run under agents only after it is split into its own script and added to this table by constitutional amendment.
++- **Release tree rule (B08-3).** `scripts/deploy.sh` and `scripts/rollback.sh` apply one saved plan that records its source commit (`source_git_sha`, planned with `source_git_clean = true`). They accept HEAD equal to that commit, or a descendant of it in which every later commit and the net diff touch only `docs/agent-runs/`, and modified or untracked files only under `docs/agent-runs/`; anything else is refused. So the human may commit the plan evidence and a later work order may sit untracked under `docs/agent-runs/`. `scripts/deploy.sh` builds the image from a detached worktree of the approved commit, never from HEAD or uncommitted files; `scripts/rollback.sh` builds nothing and requires the image of `--to-sha`. Before preparing a deploy or rollback command, `deploy-engineer` checks the same rule read-only with `git rev-parse HEAD` and `git status --porcelain` and, when HEAD differs from the approved SHA `<sha>`, `git log --format=%H HEAD..<sha>` (empty only when `<sha>` is an ancestor of HEAD), `git log --name-only --format= <sha>..HEAD`, and `git diff --name-only <sha> HEAD`; each must list no path outside `docs/agent-runs/`. `scripts/run-bounded-pipeline.sh` has its own rule: with `--execute` it refuses a dirty Git tree and records the Git SHA, and its header names no `docs/agent-runs/` exception, so its gate stays a clean tree (`git status --porcelain` prints nothing).
+ - `scripts/check.sh` (`*`) and `scripts/package.sh` are local build-and-test scripts and run under agents. `scripts/package.sh` keeps agent executors only while it builds locally and pushes nothing; if it ever pushes an image or calls AWS, its row must change to `none` by constitutional amendment.
+ - No tool call may run a script under `scripts/` that this table does not list.
+ - **Dataset validation is a human-run gate.** No script under `datasets/scripts/**` is in this table, so no tool call may run or `source` any of them, including `validate-manifest.sh` and `test-validate-manifest.sh`. The human runs both validation scripts outside Claude Code, and their output is recorded under `docs/agent-runs/<phase>/` as evidence (for example `docs/agent-runs/phase-03/human-validate-manifest.txt`). `dataset-engineer` authors and maintains the validator and its test and reports `bash -n` results; it never runs them or replicates their logic (control rule 12).
+@@ -207,7 +208,7 @@
+ | Adversarial testing | Add cross-module, adversarial, integration, end-to-end tests; run the suite and report counts | `test-engineer` | Exact pass and fail report |
+ | Independent review | Review a diff or the repository and return a verdict | `code-reviewer` | `APPROVE` or `REQUEST_CHANGES` |
+ | Infrastructure authoring | Change Terraform, operational scripts, optional GitHub workflows; produce a plan | `infra-engineer` | fmt, validate, plan, security scan, human plan sign-off |
+-| Deployment and release | Prepare the exact commands for the human to deploy an approved plan, roll back a release, run the bounded pipeline, or archive evidence; read the recorded output, run smoke tests, verify, and write release records (`/deploy`, `/rollback`, `/run-pipeline`) | `deploy-engineer` | Human approval, human execution of the script, clean tree, smoke tests, rollback gate |
++| Deployment and release | Prepare the exact commands for the human to deploy an approved plan, roll back a release, run the bounded pipeline, or archive evidence; read the recorded output, run smoke tests, verify, and write release records (`/deploy`, `/rollback`, `/run-pipeline`) | `deploy-engineer` | Human approval, human execution of the script, release tree rule (clean tree for the bounded pipeline), smoke tests, rollback gate (human-run rollback plan and approved checksum) |
+ | Experiments and evaluation | Prepare the exact human-run commands for approved experiment manifests, load tests, and frozen evaluations; derive results from the recorded raw data (`/experiment`) | `experiment-engineer` | Reproducible run, immutable raw results, human cost approval, human execution of the script |
+ | Documentation and release docs | Write README, architecture, lineage, threat model, runbook, evaluation write-up, final report | `documentation-engineer` | Link check, command replay, evidence review |
+ | Incident response | Diagnose an alarm or failure and write the incident report (`/incident`) | `incident-responder` | Human escalation for data, security, or destructive actions |
+@@ -232,7 +233,7 @@
+ | Data destruction (deleting or overwriting S3 objects, tables, graph data, vector indexes, raw results, evidence) | Explicit written approval naming the resources; never done through ad hoc commands | Requesting owner; executed only through an approved script |
+ | Security change (IAM, KMS, Secrets Manager, network exposure, authentication, MCP or permission scope) | Review the diff and the threat-model impact | `infra-engineer` or `factory-engineer` |
+ | Terraform apply | Verify the plan checksum, account, Region, cost, and that no stateful resource is destroyed or replaced without explanation, then approve the apply path and run `scripts/deploy.sh` personally outside Claude Code | `infra-engineer` (plan); `deploy-engineer` (prepares the command and verifies the result) |
+-| Deployment or rollback | Approve the exact commit SHA, plan checksum, and environment, then run the prepared `scripts/deploy.sh`, `scripts/rollback.sh`, or `scripts/run-bounded-pipeline.sh` command personally outside Claude Code | `deploy-engineer` (prepares the commands; verifies the recorded output) |
++| Deployment or rollback | Approve the exact commit SHA, plan checksum, and environment (for a rollback, first run the rollback plan with `scripts/plan.sh --image-tag <earlier approved sha>` and record its sha256; see `/rollback`), commit the plan evidence under `docs/agent-runs/` so the tree meets the release tree rule, then run the prepared `scripts/deploy.sh`, `scripts/rollback.sh`, or `scripts/run-bounded-pipeline.sh` command personally outside Claude Code | `deploy-engineer` (prepares the commands; verifies the recorded output) |
+ | Expensive scale change (EMR scale-out, larger manifests, high concurrency, OpenSearch, larger ECS maximums, model token budgets) | Approve a cost estimate and bounds | `experiment-engineer` or `infra-engineer` |
+ | Ambiguous ownership (path not in the ownership map, or two plausible owners) | Rule on the owner; `factory-engineer` then amends this file | Orchestrator |
+ | Major dependency upgrade | Approve the upgrade and migration risk | `dependency-updater` |
+@@ -262,7 +263,7 @@
+ 
+ | Hook | Event and matcher | Policy |
+ |---|---|---|
+-| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. Splits commands into command words at `;`, `|`, `&`, `(`, and `)`, and, for multi-line commands, additionally at every newline (these extra segments are added, never substituted). A `(` or `)` inside quotes is treated as data only in a plain `rg` or `grep` command (known limitation 1). Before splitting, a raw-text scan that follows shell quoting refuses zsh forms that hide the program: a command word that begins with `=` (EQUALS expansion; a word that begins with `=` and holds other characters is also refused in every position of every segment); an unquoted `(` directly after word or glob text (a glob qualifier list such as `*(e:'cmd':)`, `*(+fn)`, or `foo(.)`) unless the group holds an unquoted `\|` or `(`, and `(#` everywhere, which also refuses function definitions `f() {`, array assignments `a=(x y)`, and `=(cmd)`; glob or wildcard characters (`*`, `?`, `[`, `]`, `{`, `}`, `^`, `<n-m>`, and `~` or `#` after the first character) in a command word, including the word after `env`, `command`, `exec`, `nice`, `time`, `timeout`, `xargs`, `nohup`, `noglob`, and `find -exec`, except `[` and `[[`; glob grouping in a command word when a path of that literal name exists or the command changes directory; and `${(...)}`, `${~...}`, `$~...`, `setopt`, `unsetopt`, `emulate`, and any word naming `GLOB_SUBST`. The scan recurses into substitutions, the words after a shell or `eval` (so `-c` strings are scanned), and here-document bodies read by a shell; here-string words (`<<<`) read by a shell are not scanned as shell input (known limitation 10). Search-tool options that run or load programs are refused only when the guard resolves the command word to `rg` or to a grep-family command; the wrappers it does not resolve (`nice -n N`, `timeout -s SIG N`, `stdbuf`, `noglob`, `nocorrect`, `-`, `coproc`, `exec -a`, `command -p`, `time -p`, and `find -exec`) hide the command word and these options (known limitation 10). The refused options are: `rg --pre` (any form except `--pretty`), `--hostname-bin`, `-z`, and `--search-zip`; for `grep`, `egrep`, `fgrep`, `ugrep`, `ggrep`, `zgrep`, and `bsdgrep`, the ugrep options `--filter`, `--filter-magic-label`, `--pager`, `--view`, `--config`, `---`, `--save-config`, and `--query` (with any abbreviation or extension) and `-Q`; and the commands `ug`, `ug+`, `ugrep+`, and `ugrep-indexer`. Fails closed: any exit other than allow (0) or deny (2), such as an internal error, becomes a deny. |
++| `.claude/hooks/guard-dangerous.sh` | PreToolUse, `Bash` | Blocks destructive Terraform, Git, filesystem, database, and AWS commands. Allows only read-only AWS CLI verbs. Blocks secret reads through the shell. Refuses, for every writer and anywhere in the command text (so also behind wrappers), unsetting, reassigning, or hiding `CLAUDECODE` (`unset`, `env -u`, `--unset`, any assignment or declaration, and pattern `unset -m` or `typeset -m`) and emptying the environment (`env -i`, `env -`, `env --ignore-environment`, `exec -c`) (known limitation 18). Normalizes ASCII quotes, backticks, Unicode quote-like characters, Unicode spaces, and zero-width characters before matching. Enforces script authority, executable locations (including indirect loading through `PATH`, code-loading variables, and interpreter preload flags), approved environments, and per-agent shell fences. Denies every repository write by non-roster agent types, before the root-level build-scratch exception. Splits commands into command words at `;`, `|`, `&`, `(`, and `)`, and, for multi-line commands, additionally at every newline (these extra segments are added, never substituted). A `(` or `)` inside quotes is treated as data only in a plain `rg` or `grep` command (known limitation 1). Before splitting, a raw-text scan that follows shell quoting refuses zsh forms that hide the program: a command word that begins with `=` (EQUALS expansion; a word that begins with `=` and holds other characters is also refused in every position of every segment); an unquoted `(` directly after word or glob text (a glob qualifier list such as `*(e:'cmd':)`, `*(+fn)`, or `foo(.)`) unless the group holds an unquoted `\|` or `(`, and `(#` everywhere, which also refuses function definitions `f() {`, array assignments `a=(x y)`, and `=(cmd)`; glob or wildcard characters (`*`, `?`, `[`, `]`, `{`, `}`, `^`, `<n-m>`, and `~` or `#` after the first character) in a command word, including the word after `env`, `command`, `exec`, `nice`, `time`, `timeout`, `xargs`, `nohup`, `noglob`, and `find -exec`, except `[` and `[[`; glob grouping in a command word when a path of that literal name exists or the command changes directory; and `${(...)}`, `${~...}`, `$~...`, `setopt`, `unsetopt`, `emulate`, and any word naming `GLOB_SUBST`. The scan recurses into substitutions, the words after a shell or `eval` (so `-c` strings are scanned), and here-document bodies read by a shell; here-string words (`<<<`) read by a shell are not scanned as shell input (known limitation 10). Search-tool options that run or load programs are refused only when the guard resolves the command word to `rg` or to a grep-family command; the wrappers it does not resolve (`nice -n N`, `timeout -s SIG N`, `stdbuf`, `noglob`, `nocorrect`, `-`, `coproc`, `exec -a`, `command -p`, `time -p`, and `find -exec`) hide the command word and these options (known limitation 10). The refused options are: `rg --pre` (any form except `--pretty`), `--hostname-bin`, `-z`, and `--search-zip`; for `grep`, `egrep`, `fgrep`, `ugrep`, `ggrep`, `zgrep`, and `bsdgrep`, the ugrep options `--filter`, `--filter-magic-label`, `--pager`, `--view`, `--config`, `---`, `--save-config`, and `--query` (with any abbreviation or extension) and `-Q`; and the commands `ug`, `ug+`, `ugrep+`, and `ugrep-indexer`. Fails closed: any exit other than allow (0) or deny (2), such as an internal error, becomes a deny. |
+ | `.claude/hooks/guard-paths.sh` | PreToolUse, `Read`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Grep`, `Glob` | Denies secret paths. Enforces the ownership map for every write, including constitutional files and append-only raw results. Denies every repository write by non-roster agent types. Fails closed: any exit other than allow (0) or deny (2) becomes a deny. |
+ | `.claude/hooks/format-scala.sh` | PostToolUse, `Write`, `Edit`, `MultiEdit` | Runs scalafmt on edited `.scala` and `.sbt` files. Exits 0 without action when the file is not Scala or scalafmt is unavailable. |
+ | `.claude/hooks/verify-tests-ran.sh` | PostToolUse `record`; Stop and SubagentStop `check` | Records source edits per agent. Refuses to stop when that agent changed source after the last passing `sbt check` (marker `.claude/.last-test-run`), unless the agent reports `BLOCKED-ON` or `FAILED`. On SubagentStop it judges only that agent's edits. On the main-session Stop it judges the union of every agent's recorded edits in the session: an existing file is stale when it is newer than the marker, and a recorded file that no longer exists is stale only when the edits file that recorded it is newer than the marker, so a later passing `sbt check` covers both. Stale files get the same treatment as the agent's own: the `BLOCKED-ON` or `FAILED` escape, then `sbt check` when `sbt` is on PATH, otherwise a refusal that tells the orchestrator to treat the subagent result as `FAILED`. When `stop_hook_active` is true and only subagent edits are stale, it allows the stop with a warning so it cannot loop; the orchestrator's own stale edits keep blocking. It never starts `sbt check` while another sbt is running: after the escape checks, it takes a lock directory (`scholarchain-hooks/sbt-check.lock` in the system temporary directory, replaced once when its recorded PID is dead), then checks the process list (`ps -A -ww -o pid= -o command=`) for an sbt launcher JVM (`sbt-launch*.jar`, `xsbt.boot.Boot`) or an `sbt` or `sbtn` script as argv[0] or argv[1]. If another hook holds the lock, an sbt is running, or the process list cannot be read, it refuses the stop with a message that an sbt run is in progress (or cannot be ruled out) and that the agent must wait for it or report `BLOCKED-ON` or `FAILED` (known limitation 16). |
+@@ -275,7 +276,7 @@
+ 
+ ## Known limitations
+ 
+-Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitations 13 and 14 were accepted in Phase 2 on 2026-11-12. Limitations 15 and 16, and the Phase 5 changes to limitations 1 and 10, are proposed by `docs/agent-runs/phase-05/work-order-48-factory-engineer.md` and take effect only after human ratification. Limitation 17 and the work order 50 changes to limitations 1 and 10 are proposed by `docs/agent-runs/phase-05/work-order-50-factory-engineer.md` (authority: `docs/agent-runs/phase-05/rulings-24.md`) and also take effect only after human ratification. The work order 52 text corrections to limitations 1, 10, 15, and 17 are proposed by `docs/agent-runs/phase-05/work-order-52-factory-engineer.md` (authority: `docs/agent-runs/phase-05/rulings-25.md`) and take effect only after human ratification. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
++Limitations 1 to 12 were accepted by the human architect on 2026-10-28. Limitations 13 and 14 were accepted in Phase 2 on 2026-11-12. Limitations 15 and 16, and the Phase 5 changes to limitations 1 and 10, are proposed by `docs/agent-runs/phase-05/work-order-48-factory-engineer.md` and take effect only after human ratification. Limitation 17 and the work order 50 changes to limitations 1 and 10 are proposed by `docs/agent-runs/phase-05/work-order-50-factory-engineer.md` (authority: `docs/agent-runs/phase-05/rulings-24.md`) and also take effect only after human ratification. The work order 52 text corrections to limitations 1, 10, 15, and 17 are proposed by `docs/agent-runs/phase-05/work-order-52-factory-engineer.md` (authority: `docs/agent-runs/phase-05/rulings-25.md`) and take effect only after human ratification. Limitation 18 is proposed by `docs/agent-runs/phase-12/work-order-14-factory-engineer.md` (authority: `docs/agent-runs/phase-12/review-report.md`, Round 2, B13-2) and takes effect only after human ratification. These are known properties of the deterministic floor, not defects to be worked around. Any change to them goes through `factory-engineer` and human ratification.
+ 
+ 1. **Text matching causes deliberate false positives.** `guard-dangerous.sh` matches the normalized command text (lowercased; ASCII quotes, backticks, and Unicode quote-like characters removed or turned into separators), including heredoc bodies and arguments. A command that only mentions a dangerous operation is blocked, for example `grep 'terraform apply'` or `echo 'terraform destroy'`. Use the designated tools from control rule 12 instead: `Read` to read a file, `Grep` (where available) to search file contents for such text, `Write` to create a file containing it, and `Edit` to edit one. Their own hooks still apply, and using a designated tool as one step of retrying a refused intent is still a retry (control rule 12). The four false positives found in Phase 4 are accepted known limitations: `NR>3` in an awk program, `==> X` in a grep pattern, `>Ada` inside a quoted string, and `//` in a quoted heredoc body. Evidence: `docs/agent-runs/phase-04/work-order-02-factory-engineer.md`, `docs/agent-runs/phase-04/rulings-03.md` (items 1 and 2).
+     - **Parentheses in quoted search patterns (Phase 5).** Command splitting treats `(` and `)` as command boundaries even inside quotes, except in one case: a plain `rg` or `grep` command. Plain means the whole command is printable ASCII of at most 4096 bytes and starts with the literal word `rg` or `grep`; unquoted text uses only letters, digits, spaces, and `- _ . / : , = + @ %`; single-quoted text contains no `` ` ``, `$`, or backslash; double-quoted text contains no `` ` ``, `$`, `!`, or backslash; and every quote is closed. bash and zsh parse such a command as one simple command with literal arguments, so a quoted `(` or `)` cannot start a subshell or substitution there, and it is treated as data. Only command splitting changes; every other check still runs on the normalized text. So `rg -F -n "LabeledPair(" <path>` and `rg -F -n 'X(' <path>` pass. Anything outside that shape is split as before and keeps the false positive, for example `LC_ALL=C rg "x(" path`, `rg "x(" path | head`, `rg "\(" path`, `/usr/bin/grep "x(" path`, a pattern with `$`, or a quoted `;`, `|`, or `&` in any command. A mention of a dangerous operation is still refused when the text rule matches it (`rg "terraform apply (" path`); `rg "terraform apply(" path` was refused before only incidentally, by the path after the `(`, and now passes, since the Terraform rule matches `apply` only before a space or the end of the text. Evidence: `docs/agent-runs/phase-05/work-order-10-report.md`, `-15-`, `-17-`, `-27-`, `-37-`, and `-38-report.md`.
+@@ -332,9 +333,15 @@
+     - **zsh alias expansion.** zsh expands aliases even in non-interactive shells, so a multi-line command that defines an `alias` and then uses it is not checked under the alias name.
+     - **`git grep -O<pager>`.** `git grep -O` (open matching files in a pager or program) is not checked.
+     - **`markTestRun` marker text.** The marker `.claude/.last-test-run` says "sbt check" even when `markTestRun` runs alone. Owner: `build-engineer`.
++18. **The `CLAUDECODE` tampering rule is text matching (Phase 12, work order 14, B13-2).** `guard-dangerous.sh` refuses the forms listed in the hooks table by matching the normalized text of the whole command, so wrappers such as `nice -n 5` do not hide them. It is defense in depth: the human-only scripts' own `CLAUDECODE` check and the `deny` rules in `.claude/settings.json` remain, and the executor `none` entries in the script-authority table remain the primary control. Known properties:
++    - **Deliberate false positives (limitation 1).** A command that only mentions a refused form is refused, for example `rg -F -n "unset CLAUDECODE" <path>`, `rg -F -n "CLAUDECODE=" <path>`, `echo CLAUDECODE=1`, any `-u CLAUDECODE` or `--unset…CLAUDECODE` option of any program, and any word `-…m` after `unset`, `typeset`, `declare`, `export`, `local`, or `readonly` in the same command. A search for the bare word (`rg -F -n CLAUDECODE <path>`) is allowed; use `Read` or `Grep` for other text.
++    - **Other ways to clear or change the environment are not seen.** A program that execs a child without `CLAUDECODE` (for example `python3 -c 'import os; os.execve(...)'`, `perl -e`, `ssh`, `launchctl`, `script`, `su`, a login shell that resets its environment, or a tool configuration that drops variables), a variable name built from an expansion (`unset $v`, `unset ${x}CODE`), `env -u` with a value that comes from an expansion, an `env` option written in a form the rule does not list, and an environment changed outside the command (the session's inherited environment or a startup file) are not refused.
++    - **Scope.** The rule changes no other decision. A command that it does not refuse is judged by every other check as before.
+ 
+ ## Changelog
+ 
++- **2026-11-20, Phase 12, review round 2 findings B13-1, B13-2, and B13-4 (work order 14).** B13-1: the control-plane text now states the B08-3 release tree rule that `scripts/deploy.sh` and `scripts/rollback.sh` implement (HEAD is the approved plan's source SHA or a descendant whose commits touch only `docs/agent-runs/`; modified or untracked files only under `docs/agent-runs/`; the deploy image is built from a worktree of the approved SHA, never from HEAD), in a new "Release tree rule" bullet under the script-authority table, the `deploy-engineer` rows of the ownership and routing tables, the deployment-or-rollback human-gate row, `deploy-engineer` law 1 and procedure step 2, `/deploy` gate 6 and its work orders, and `/rollback` gate 6 and its preparation work order. The read-only checks are `git rev-parse HEAD`, `git status --porcelain`, `git log --format=%H HEAD..<sha>` (the ancestry check), `git log --name-only --format= <sha>..HEAD`, and `git diff --name-only <sha> HEAD`. `git merge-base --is-ancestor`, which the work order named, is not in the operator fence of `guard-dangerous.sh`; it was not added, and a probe records that it is refused for `deploy-engineer` (open decision for the human). `/run-pipeline` gate 4 now states that `scripts/run-bounded-pipeline.sh --execute` refuses a dirty Git tree with no `docs/agent-runs/` exception in its header, so its gate stays a clean tree. B13-4: `/rollback` gains gate 5 and a human step for the human-run rollback plan (`scripts/plan.sh --env <env> --phase <NN> --image-tag <earlier approved sha> --expect-account <id>`, with the plan file and its sha256 recorded), and its preparation work order writes the exact `scripts/rollback.sh --env <env> --to-sha <sha> --plan-file <plan> --plan-sha256 <sha256> --expect-account <id>` command; `deploy-engineer` law 6 and `/deploy` no longer prepare a rollback command without that plan. B13-2: `guard-dangerous.sh` gains a rule that refuses, for every writer, unsetting, reassigning, or hiding `CLAUDECODE` and emptying the environment (hooks table; known limitation 18); `validate-agent-files.sh` gains block probes for each form, including behind `nice -n 5` and `timeout 5`, allow probes for a bare-word search, and allow probes for the `deploy-engineer` read-only Git checks; `hooktest.sh` gains message-checked cases. No other decision logic, tool list, ownership entry, or settings rule changed. Authority: `docs/agent-runs/phase-12/review-report.md` (Round 2: B13-1, B13-2, B13-4); `docs/agent-runs/phase-12/human-rulings.md`, sections 2 and 5. Takes effect only after human ratification and a fresh session.
++
+ - **2026-11-20, Phase 12, human rulings-04 items 3, 4, and 5 (work order 12).** Item 3: in the script-authority table, `scripts/run-experiment.sh` moves from `experiment-engineer` and `scripts/archive-evidence.sh` from `deploy-engineer` to `none` (`env-required` unchanged), because, as specified in `docs/spec/project-spec.md` (Phase 13 scripts 7 and 8, Phase 15 experiments A to F), the first runs cloud experiments that spend money and change AWS state, and the second exports CloudWatch metrics and may write to an S3 prefix. Neither script exists yet; when `infra-engineer` authors them, each must refuse to run when `CLAUDECODE` is set. A local-only evidence collector may become agent-runnable only as a separate script added by amendment. Updated to match: the text below the table, the `experiment-engineer` rows of the ownership and routing tables, the `deploy-engineer` routing row, the `experiment-engineer` role file (description, law 5, procedure, refusal table), the `deploy-engineer` role file (description, execution authority, refusal table), and `/experiment`, which now sends a preparation work order and a results work order around the human step. Item 4: `.claude/settings.json` now denies `scripts/deploy.sh`, `scripts/rollback.sh`, `scripts/run-bounded-pipeline.sh`, `scripts/run-experiment.sh`, `scripts/archive-evidence.sh`, and `scripts/cleanup.sh` in the bare, `./`, `bash`, `bash ./`, `sh`, and `zsh` forms; the 15 `ask` entries for the first five scripts are removed because a `deny` rule takes precedence and the `ask` entries would be dead rules. No existing `deny` or `allow` rule changed. Absolute-path forms are not written into `settings.json` because permission rules have no project-root variable and a machine path would not be portable; `guard-dangerous.sh` refuses them, and new probes prove it. `validate-agent-files.sh` now fails unless all six scripts are `none`, unless every relative form above (with and without `--env dev`) matches a `deny` rule, and if any `allow` or `ask` rule names one of them; new probes show the guard refuses these scripts for `experiment-engineer`, `deploy-engineer`, `infra-engineer`, and the orchestrator, including `./`, `bash ./`, and absolute-path forms, while `bash -n` stays allowed. `guard-dangerous.sh`, `lib-policy.sh`, and `hooktest.sh` are unchanged. Item 5: the "AWS access" text here and the "No console mutation" invariant in `CLAUDE.md` now limit `deploy-engineer` to read-only describe, list, get, and logs commands when a work order authorizes it, and state that the human executes the AWS-mutating scripts; the human and `infra-engineer` wording is unchanged in substance (rulings-02 item 3); the `deploy-engineer` role file now says the same. No tool list was widened. Authority: `docs/agent-runs/phase-12/human-rulings-04.md`, items 3, 4, and 5; `docs/agent-runs/phase-12/human-rulings-02.md`, items 1 and 3. Takes effect only after human ratification and a fresh session.
+ 
+ - **2026-11-20, Phase 12, review findings B08-9 and B08-10 (work order 10).** B08-9: in the script-authority table, `env-required` changes from `no` to `yes` for `scripts/package.sh` and `scripts/cleanup.sh`, which both require `--env`. For `scripts/package.sh` the hook now refuses a call without `--env <approved>`; `bash -n` syntax checks are unaffected. For `scripts/cleanup.sh` (executor `none`) the column only documents the human's command, since every tool call to it is refused before the environment check. `validate-agent-files.sh` now fails unless both rows say `yes`, and it has new probes: `scripts/package.sh` without `--env` or with an unapproved environment is refused; `--env dev` for `infra-engineer` and `deploy-engineer` and `bash -n` are allowed. B08-10: only the text of refusal messages in `guard-dangerous.sh` changes. `ROUTE_TF` and `ROUTE_AWS` no longer say the approved path is "run by deploy-engineer": the human runs the approved scripts outside Claude Code, and agents prepare the exact commands and verify the output (`docs/agent-runs/phase-12/human-rulings-02.md`, item 1). The refusal for every `none` script now says it is human-only, run outside Claude Code, and that the agent prepares the exact command and verifies the recorded output; the cleanup sentence is added only for `scripts/cleanup.sh`. No decision logic changed. Authority: `docs/agent-runs/phase-12/review-report.md` (B08-9, B08-10), `docs/agent-runs/phase-12/human-rulings-03.md`. Takes effect only after human ratification and a fresh session.
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -11,6 +11,8 @@
+ #     purge, scale-out, and all other mutations), plus secret and credential retrieval
+ #   - shell reads of .env*, keys, credential stores, and Terraform state
+ #   - scripts/ executions not authorized by the script-authority table
++#   - unsetting, reassigning, or hiding CLAUDECODE (unset, env -u, any assignment) and
++#     emptying the environment (env -i, env -, exec -c)
+ #   - executing any program file outside the approved locations (script-authority entries
+ #     under scripts/, and hooks and hook tests under .claude/hooks/), whether run directly,
+ #     through a shell, source or '.', an interpreter (python, node, ruby, perl, php, awk -f,
+@@ -525,7 +527,37 @@
+ # --- Reviewer fence --------------------------------------------------------------
+ if [ "$WRITER" = "code-reviewer" ]; then
+   block "code-reviewer has no shell authority." "Ask the orchestrator for test-engineer output. Report findings with their owners instead."
++fi
++
++# --- CLAUDECODE tampering (Phase 12, work order 14, review finding B13-2) -------------
++# Claude Code sets CLAUDECODE in every Bash command it runs, and the human-only scripts
++# refuse to run when it is set (P12-R7). For every writer, and anywhere in the normalized
++# text (so also behind any wrapper, in -c strings, and in substitutions), this refuses:
++#   - removing it: unset (and pattern unset or typeset with -m), env -u, -uNAME,
++#     --unset NAME, --unset=NAME (and abbreviations of --unset);
++#   - emptying the environment: env -i (in any option cluster), env -, env
++#     --ignore-environment (and abbreviations), an attached env -S string holding -i, and
++#     exec -c;
++#   - any assignment: NAME=, NAME+=, ${NAME:=...}, ${NAME=...}, and the builtins that
++#     assign or change a variable (export, declare, typeset, local, readonly, integer,
++#     float, read, printf -v, getopts, mapfile, readarray, vared, for, select).
++# It matches text, so a command that only mentions such a form is refused too (known
++# limitation 1); a search for the bare word, such as rg -F -n CLAUDECODE <path>, is
++# allowed. Other ways to clear the environment are not seen (known limitation 18).
++ROUTE_CC="CLAUDECODE tells the human-only scripts that Claude Code started them, so they refuse to run (P12-R7). Agents never unset, reassign, or hide it, and never start a command with an emptied environment. Prepare the command for the human to run outside Claude Code instead. Known limitation 18 in docs/agents.md lists what this check covers."
++CCW='claudecode([^a-z0-9_]|$)'
++if grep_n "(-[a-z]*u ?|--u[a-z]*[ =]?)$CCW" \
++  || grep_n '(^|[^a-z0-9_])claudecode(\+|:)?=' \
++  || grep_n "(^|[ ;&|(])(unset|export|declare|typeset|local|readonly|integer|float|read|printf|getopts|mapfile|readarray|vared|for|select)( [^;&|()]*)? [+-]*$CCW"; then
++  block "Unsetting, reassigning, or hiding CLAUDECODE is denied." "$ROUTE_CC"
+ fi
++if grep_n '(^|[ ;&|(])(unset|typeset|declare|export|local|readonly)( [^;&|()]*)? -[a-z]*m[a-z]*([ ;&|)]|$)'; then
++  block "Pattern-based unset or typeset (-m) is denied, because a pattern can remove or change CLAUDECODE without naming it." "$ROUTE_CC"
++fi
++if grep_n '(^|[ ;&|(/])env( +(-[a-z]*[ucsp]|--(unset|chdir|split-string)) +[^ ;&|()-][^ ;&|()]*| +-[^ ;&|()]+| +[a-z_][a-z0-9_]*=[^ ;&|()]*)* +(-[a-z]*i[a-z]*|--i[a-z-]*|-|-s[^ ;&|()]*-i[^ ;&|()]*)([ ;&|)]|$)' \
++  || grep_n '(^|[ ;&|(])exec( +-a +[^ ;&|()]+| +-[a-z]+)* +-[a-z]*c[a-z]*([ ;&|)]|$)'; then
++  block "Starting a command with an emptied environment (env -i, env -, exec -c) is denied, because it removes CLAUDECODE." "$ROUTE_CC"
++fi
+ 
+ # --- Terraform and other IaC ------------------------------------------------------
+ TFRE='(terraform|tofu|terragrunt)( +-[^ ]+)*'
+--- a/.claude/hooks/validate-agent-files.sh
++++ b/.claude/hooks/validate-agent-files.sh
+@@ -872,6 +872,54 @@
+ allow||echo "*(e:x:)"
+ allow||rg -n "foo(.)" modules
+ allow||ls modules # it's a comment
++block||unset CLAUDECODE
++block||unset -v CLAUDECODE
++block||unset -m 'CLAUDE*'
++block||env -u CLAUDECODE ls
++block||env -uCLAUDECODE ls
++block||env --unset=CLAUDECODE ls
++block||env --unset CLAUDECODE ls
++block||env -i ls
++block||env -iu X ls
++block||env - ls
++block||env --ignore-environment ls
++block||/usr/bin/env -i PATH=/usr/bin ls
++block||env LC_ALL=C -i ls
++block||exec -c ls
++block||CLAUDECODE= ls
++block||CLAUDECODE=0 ls
++block||export CLAUDECODE=
++block||export CLAUDECODE+=x
++block||export -n CLAUDECODE
++block||declare CLAUDECODE=x
++block||typeset +x CLAUDECODE
++block||read CLAUDECODE <<< x
++block||printf -v CLAUDECODE x
++block||echo ${CLAUDECODE:=x}
++block||nice -n 5 env -u CLAUDECODE ls
++block||nice -n 5 env --unset=CLAUDECODE ls
++block||nice -n 5 env -i ls
++block||nice -n 5 unset CLAUDECODE
++block||nice -n 5 env CLAUDECODE= ls
++block||nice -n 5 exec -c ls
++block||timeout 5 env -u CLAUDECODE ls
++block||bash -c 'unset CLAUDECODE; ls'
++block||ls; unset CLAUDECODE
++block|deploy-engineer|nice -n 5 env -u CLAUDECODE ls
++block|infra-engineer|env -i ls
++block|factory-engineer|unset CLAUDECODE
++block||rg -F -n "unset CLAUDECODE" docs/agents.md
++block||rg -F -n "CLAUDECODE=" docs/agents.md
++allow||rg -F -n CLAUDECODE docs/agents.md
++allow||rg -F -n "CLAUDECODE" .claude/hooks/guard-dangerous.sh
++allow|deploy-engineer|rg -F -n CLAUDECODE docs/agents.md
++allow||env LC_ALL=C sort docs/agents.md
++allow||/usr/bin/env python3 -c 'print(1)'
++allow|deploy-engineer|git log --format=%H HEAD..0123456789abcdef0123456789abcdef01234567
++allow|deploy-engineer|git log --name-only --format= 0123456789abcdef0123456789abcdef01234567..HEAD
++allow|deploy-engineer|git diff --name-only 0123456789abcdef0123456789abcdef01234567 HEAD
++allow|deploy-engineer|git status --porcelain
++block|deploy-engineer|git merge-base --is-ancestor 0123456789abcdef0123456789abcdef01234567 HEAD
+ EOF
+ 
+   P=guard-paths.sh
+--- a/.claude/hooks/tests/hooktest.sh
++++ b/.claude/hooks/tests/hooktest.sh
+@@ -537,6 +537,32 @@
+ gd_case 0 "" "$(printf "python3 - <<'EOF'\nprint(sorted([1]))\nEOF")"
+ gd_case 0 "" 'grep --no-config -n foo file'
+ gd_case 0 "" 'rg --pretty -n foo modules'
++
++# --- guard-dangerous.sh: CLAUDECODE tampering (Phase 12 work order 14, B13-2) ----------
++# Each refusal is checked for its message, so a crash of the guard cannot pass as a deny.
++CCU="Unsetting, reassigning, or hiding CLAUDECODE"
++CCE="emptied environment"
++CCM="Pattern-based unset or typeset"
++gd_msg "" 'unset CLAUDECODE' "$CCU"
++gd_msg "" 'env -u CLAUDECODE ls' "$CCU"
++gd_msg "" 'env --unset=CLAUDECODE ls' "$CCU"
++gd_msg "" 'CLAUDECODE= ls' "$CCU"
++gd_msg "" 'export CLAUDECODE=0' "$CCU"
++gd_msg "" 'declare CLAUDECODE=x' "$CCU"
++gd_msg "" 'typeset +x CLAUDECODE' "$CCU"
++gd_msg "" 'nice -n 5 env -u CLAUDECODE ls' "$CCU"
++gd_msg "" 'nice -n 5 unset CLAUDECODE' "$CCU"
++gd_msg "" "bash -c 'unset CLAUDECODE; ls'" "$CCU"
++gd_msg "" "$(printf 'echo hi\nunset CLAUDECODE')" "$CCU"
++gd_msg deploy-engineer 'nice -n 5 env -u CLAUDECODE ls' "$CCU"
++gd_msg "" "unset -m 'CLAUDE*'" "$CCM"
++gd_msg "" 'env -i ls' "$CCE"
++gd_msg "" 'env - ls' "$CCE"
++gd_msg "" 'env --ignore-environment ls' "$CCE"
++gd_msg "" 'nice -n 5 env -i ls' "$CCE"
++gd_msg "" 'exec -c ls' "$CCE"
++gd_case 0 "" 'rg -F -n CLAUDECODE modules'
++gd_case 0 "" 'env LC_ALL=C sort file'
+ 
+ # --- validate-agent-files.sh --hook --------------------------------------------------
+ payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \

@@ -3,8 +3,35 @@
 #
 # Bounded EMR smoke run of the ScholarChain pipeline.
 #
-# Owner (author): infra-engineer. Executor: deploy-engineer only, with --env, after human
-# approval (script-authority table in docs/agents.md). No other agent may run it.
+# Owner (author): infra-engineer. Executor: the human only, outside Claude Code, with --env
+# (human-rulings-02 item 1; script-authority table in docs/agents.md). It starts EMR clusters and
+# writes to S3, so it refuses to run at once (STEP guard FAIL) when CLAUDECODE is set (P12-R7), in
+# dry run too. Agents (deploy-engineer) prepare the exact command line and read and verify the
+# output.
+#
+# Markers: STEP <nn-name> START, STEP <nn-name> OK, STEP <nn-name> FAIL <reason> (greppable at the
+# start of a line); DRY-RUN, AWS, RESULT, WARN, and ERROR lines carry the [run-bounded-pipeline]
+# prefix.
+#
+# Budget (P12-R7, Phase 11 gate). --cost-ledger <path> is required, in dry run too. The ledger
+# must hold exactly one line CUMULATIVE_AWS_SPEND_USD=<decimal> (the project's AWS spend so far).
+# The project cap is SC_PROJECT_CAP_USD (default 24, maximum 24). The step "budget" refuses
+# (exit 4, STEP budget FAIL) when the ledger is missing, malformed, or ambiguous, or when the run's
+# estimated cost bound exceeds the cap minus the cumulative spend. It runs before any AWS call,
+# upload, or mutation. When the estimate is unknown (placeholder rate), the per-run hard cap
+# HARD_MAX_COST_CAP_USD is used as the estimate.
+#
+# Terraform outputs (--terraform-outputs). With this flag the script reads
+# terraform -chdir=infra/terraform output -json (local state; no AWS call) and takes from it the
+# work bucket (pipeline_work_uri), the subnet (app_subnet_ids[0]), the EMR log URI, the EMR
+# service role and instance profile names, the EMR security configuration name, and the three EMR
+# security group IDs (emr_security_group_ids.primary, .core, .service_access). A config value
+# of FROM_TERRAFORM, or an empty one, is filled from the output; a different configured value is
+# refused as a conflict. The account ID stays configuration: it is the human's expectation,
+# checked against the Terraform state account and the caller. The Terraform state machine
+# (pipeline_state_machine_arn) is not used here: this script is the bounded carry-over-1 smoke
+# run, whose proof needs its own steps (label index, conditional uploads, own-cluster timeout
+# termination); the state machine is the Phase 14/15 pipeline path.
 #
 # Implemented stages: hadoop (the MapReduce job graph J01..J07 through
 # scholarchain.hadoop.HadoopPipelineMain). Every other stage is refused with exit 3 until it
@@ -32,7 +59,8 @@
 #
 # With --execute it:
 #   1. refuses a dirty Git tree and records the Git SHA;
-#   2. checks that the caller's account matches the configured account;
+#   2. checks that the caller's account matches the configured account (SC_AWS_ACCOUNT_ID, the
+#      expected account the human supplies) before any upload or mutation;
 #   3. refuses if _run-index/label=<label>/ or _staging/label=<label>/ already holds any object
 #      (and, with --run-id, if run_id=<run ID>/ does); read-only listing. It never deletes or
 #      overwrites S3 data, and every upload is a conditional put that fails if the key exists;
@@ -62,13 +90,15 @@
 # ${XDG_CONFIG_HOME:-$HOME/.config}/scholarchain/bounded-pipeline.<env>.conf, so account and
 # resource names never sit in the tree; --execute refuses a --config file inside the repository.
 #
-# Region and credentials (docs/spec/aws-account-setup.md). The account's home Region is us-east-2
-# and AWS denies Regional services elsewhere, so SC_AWS_REGION defaults to us-east-2 and the
-# configuration step refuses any other value, before any AWS call or upload. Every AWS CLI call
-# passes --profile scholarchain explicitly (temporary credentials from
-# `aws login --profile scholarchain`). The script refuses an AWS_PROFILE or AWS_DEFAULT_PROFILE
-# other than scholarchain, and --execute refuses static credentials in the environment
-# (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN): no long-term keys are used.
+# Region and credentials (docs/spec/aws-account-setup.md; Phase 12 work order 04). The account's
+# home Region is us-east-2 and AWS denies Regional services elsewhere, so SC_AWS_REGION defaults
+# to us-east-2 and the configuration step refuses any other value, and any other AWS_REGION or
+# AWS_DEFAULT_REGION, before any AWS call or upload. No profile is passed to any AWS call:
+# credentials are the temporary credentials the human exports into the environment
+# (aws configure export-credentials --profile scholarchain --format env). --execute requires
+# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_SESSION_TOKEN; a static long-term key (an
+# access key ID starting with AKIA) is refused in every mode. AWS_PROFILE and AWS_DEFAULT_PROFILE
+# are unset for the run. No credential value is printed. SC_AWS_PROFILE is no longer used.
 #
 # Cost (docs/spec/aws-account-setup.md: $24/month spend limit; the project pauses at the limit).
 # The estimate covers EC2 + EMR instance-hours, an EBS allowance per instance-hour, and a fixed
@@ -79,6 +109,12 @@
 
 set -Eeuo pipefail
 IFS=$'\n\t'
+
+if [[ -n "${CLAUDECODE+x}" ]]; then
+  printf 'STEP guard START\n'
+  printf 'STEP guard FAIL CLAUDECODE is set: run-bounded-pipeline.sh refuses agent-invoked runs (P12-R7)\n' >&2
+  exit 4
+fi
 
 readonly SCRIPT_NAME="run-bounded-pipeline"
 readonly MARK="[${SCRIPT_NAME}]"
@@ -106,6 +142,9 @@ readonly HARD_MAX_INPUT_BYTES=1048576   # datasets/dataset-manifest.yaml sample_
 # S3/log allowances below) is 3 x 4 x (0.25 + 0.02) + 1.00 = 4.24 USD, so 8 USD also leaves room
 # for a higher human-supplied rate. Raising this value needs human approval.
 readonly HARD_MAX_COST_CAP_USD=8
+# Project AWS spend cap (P12-R4: the whole project stays under 24 USD). SC_PROJECT_CAP_USD may
+# lower it, never raise it.
+readonly HARD_MAX_PROJECT_CAP_USD=24
 # Allowances added to the estimate. Configuration may raise them, never lower them.
 # EBS: up to 128 GiB of volumes per instance at <= 0.10 USD per GB-month (gp2; gp3 is cheaper)
 # over 730 h is ~0.0175 USD per instance-hour, rounded up to 0.02.
@@ -123,14 +162,13 @@ readonly MIN_POLL_SECONDS=15
 readonly MAX_POLL_SECONDS=300
 # Small general-purpose instance types only.
 readonly -a ALLOWED_INSTANCE_TYPES=(m7g.xlarge m6g.xlarge m7i.xlarge m6i.xlarge m5.xlarge)
-# Home Region and credential profile (docs/spec/aws-account-setup.md). AWS denies Regional
+# Home Region (docs/spec/aws-account-setup.md). AWS denies Regional
 # services outside the home Region, so no other Region is accepted.
 readonly DEFAULT_AWS_REGION=us-east-2
 readonly -a ALLOWED_AWS_REGIONS=(us-east-2)
-readonly DEFAULT_AWS_PROFILE=scholarchain
-readonly -a ALLOWED_AWS_PROFILES=(scholarchain)
 
-# Keys accepted from the environment config file.
+# Keys accepted from the environment config file. SC_AWS_PROFILE is accepted for old config
+# files and ignored (no profile is passed to AWS calls).
 readonly -a ENV_KEYS=(
   SC_AWS_ACCOUNT_ID SC_AWS_REGION SC_AWS_PROFILE
   SC_PIPELINE_BUCKET SC_PIPELINE_PREFIX
@@ -138,11 +176,12 @@ readonly -a ENV_KEYS=(
   SC_EMR_PRIMARY_INSTANCE_TYPE SC_EMR_CORE_INSTANCE_TYPE SC_EMR_CORE_INSTANCE_COUNT
   SC_EMR_SUBNET_ID SC_EMR_LOG_URI SC_EMR_SERVICE_ROLE SC_EMR_INSTANCE_PROFILE
   SC_EMR_SECURITY_CONFIGURATION
+  SC_EMR_PRIMARY_SG_ID SC_EMR_CORE_SG_ID SC_EMR_SERVICE_ACCESS_SG_ID
   SC_EMR_STEP_TIMEOUT_SECONDS SC_EMR_MAX_RUNTIME_SECONDS SC_POLL_INTERVAL_SECONDS
   SC_EMR_LOCAL_JAR_DIR SC_USER_CLASSPATH_FIRST
   SC_S3_KMS_KEY_ARN
   SC_EMR_IDLE_TIMEOUT_SECONDS
-  SC_COST_USD_PER_INSTANCE_HOUR SC_COST_CAP_USD
+  SC_COST_USD_PER_INSTANCE_HOUR SC_COST_CAP_USD SC_PROJECT_CAP_USD
   SC_COST_EBS_USD_PER_INSTANCE_HOUR SC_COST_S3_LOGS_USD_PER_RUN
   SC_PROJECT_TAG SC_HADOOP_JAR
 )
@@ -182,42 +221,72 @@ readonly RUN_ID_RE='^run-[0-9a-f]{32}$'
 # Run label: only characters the job's label escape leaves unchanged, so no escaping is needed.
 readonly RUN_LABEL_RE='^[A-Za-z0-9._-]{1,128}$'
 readonly APPROVAL_RE='^[A-Za-z0-9._/:=+@,-]{1,200}$'
+readonly SG_RE='^sg-[0-9a-f]{8,17}$'
+# The single cumulative-spend line of the cost ledger.
+readonly LEDGER_LINE_RE='^CUMULATIVE_AWS_SPEND_USD=([0-9]+(\.[0-9]+)?)$'
+readonly FROM_TF=FROM_TERRAFORM
 
 # ---------------------------------------------------------------------------
 # Output helpers. Every line starts with the marker so the log is greppable:
-#   STEP <nn> <name>    a stage of the run
+#   STEP <nn-name> START | OK | FAIL <reason>   a stage of the run (no prefix, line start)
 #   DRY-RUN aws ...     a command that would run (dry run)
 #   AWS aws ...         a command that is running (execute)
 #   RESULT ...          an outcome
 #   WARN / ERROR        problems
 # ---------------------------------------------------------------------------
+CURRENT_STEP=""
 log()  { printf '%s %s\n' "$MARK" "$*"; }
-step() { printf '%s STEP %s\n' "$MARK" "$*"; }
+# step <nn name>: close the open step with OK and start the next (spaces become '-').
+step() {
+  if [[ -n "$CURRENT_STEP" ]]; then printf 'STEP %s OK\n' "$CURRENT_STEP"; fi
+  CURRENT_STEP="${*// /-}"
+  printf 'STEP %s START\n' "$CURRENT_STEP"
+}
+step_ok() {
+  if [[ -n "$CURRENT_STEP" ]]; then printf 'STEP %s OK\n' "$CURRENT_STEP"; fi
+  CURRENT_STEP=""
+}
 warn() { printf '%s WARN %s\n' "$MARK" "$*" >&2; }
-die()  { local code="$1"; shift; printf '%s ERROR %s\n' "$MARK" "$*" >&2; exit "$code"; }
+die()  {
+  local code="$1"
+  shift
+  printf '%s ERROR %s\n' "$MARK" "$*" >&2
+  printf 'STEP %s FAIL %s\n' "${CURRENT_STEP:-main}" "$*" >&2
+  exit "$code"
+}
 
+# shellcheck disable=SC2329 # invoked by the ERR trap below
 on_err() {
-  local rc="$1" line="$2"
+  local rc="$1" line="$2" cmd="$3"
   printf '%s ERROR command failed at line %s (exit %s)\n' "$MARK" "$line" "$rc" >&2
+  printf '%s EVIDENCE failing command: %s\n' "$MARK" "$cmd" >&2
   if [[ -n "${CLUSTER_ID:-}" && "${CLUSTER_ID}" != "<dry-run>" ]]; then
     printf '%s ERROR cluster %s was created by this run; its steps terminate it on failure or timeout\n' \
       "$MARK" "$CLUSTER_ID" >&2
   fi
+  printf 'STEP %s FAIL command failed at line %s (exit %s)\n' "${CURRENT_STEP:-main}" "$line" "$rc" >&2
 }
-trap 'on_err "$?" "$LINENO"' ERR
+trap 'on_err "$?" "$LINENO" "$BASH_COMMAND"' ERR
 
 STEPS_FILE=""
+# shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup_tmp() { if [[ -n "$STEPS_FILE" && -f "$STEPS_FILE" ]]; then rm -f -- "$STEPS_FILE"; fi; }
 trap cleanup_tmp EXIT
 
 usage() {
   cat <<'EOF'
-Usage: scripts/run-bounded-pipeline.sh --env <name> [options]
+Usage: scripts/run-bounded-pipeline.sh --env <name> --cost-ledger <path> [options]
 
 Required:
   --env <name>                 approved environment (dev)
+  --cost-ledger <path>         cost ledger with exactly one line CUMULATIVE_AWS_SPEND_USD=<decimal>;
+                               the run is refused when its estimate exceeds SC_PROJECT_CAP_USD
+                               (default and maximum 24) minus that spend (dry run too)
 
 Options:
+  --terraform-outputs          take the work bucket, subnet, EMR log URI, roles, security
+                               configuration, and the three EMR security groups from
+                               terraform output -json (no AWS call)
   --stage <name>               stage to run; only "hadoop" is implemented (default: hadoop)
   --config <file>              environment config, outside the repository (default:
                                ${XDG_CONFIG_HOME:-$HOME/.config}/scholarchain/bounded-pipeline.<env>.conf);
@@ -238,6 +307,9 @@ Options:
   -h, --help                   this help
 
 Dry run makes no AWS call. Execute mode never deletes or overwrites S3 data.
+Credentials: exported temporary credentials only (no profile; AKIA keys refused). Region us-east-2.
+Human-run only: refuses to run when CLAUDECODE is set (P12-R7).
+Markers: STEP <nn-name> START | STEP <nn-name> OK | STEP <nn-name> FAIL <reason>.
 EOF
 }
 
@@ -260,13 +332,13 @@ print_cmd() {
 
 mode_label() { if [[ "$EXECUTE" == true ]]; then printf 'AWS'; else printf 'DRY-RUN'; fi; }
 
-# Every AWS CLI call goes through awsp, which passes the validated profile explicitly
-# (SC_AWS_PROFILE is checked in step 02, before any AWS call).
-awsp() { aws --profile "$SC_AWS_PROFILE" "$@"; }
+# Every AWS CLI call goes through awsp. No profile is passed: the exported temporary credentials
+# are used (checked in step 02, before any AWS call).
+awsp() { aws "$@"; }
 
 # Print an AWS command; run it only in execute mode. Output is shown, never hidden.
 aws_run() {
-  print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" "$@"
+  print_cmd "$(mode_label)" aws "$@"
   if [[ "$EXECUTE" == true ]]; then awsp "$@"; fi
 }
 
@@ -274,7 +346,7 @@ aws_run() {
 aws_capture() {
   local __var="$1" __out
   shift
-  print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" "$@"
+  print_cmd "$(mode_label)" aws "$@"
   if [[ "$EXECUTE" == true ]]; then
     __out="$(awsp "$@")"
     printf -v "$__var" '%s' "$__out"
@@ -367,6 +439,8 @@ UCF_ARG=""
 EXECUTE=false
 SAW_DRY_RUN=false
 CLUSTER_ID=""
+COST_LEDGER=""
+USE_TF_OUTPUTS=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -377,6 +451,8 @@ while [[ $# -gt 0 ]]; do
     --run-id)       [[ $# -ge 2 ]] || die 2 "--run-id needs a value"; RUN_ID_ARG="$2"; shift 2 ;;
     --label)        [[ $# -ge 2 ]] || die 2 "--label needs a value"; LABEL_ARG="$2"; shift 2 ;;
     --approval-ref) [[ $# -ge 2 ]] || die 2 "--approval-ref needs a value"; APPROVAL_REF="$2"; shift 2 ;;
+    --cost-ledger)  [[ $# -ge 2 ]] || die 2 "--cost-ledger needs a value"; COST_LEDGER="$2"; shift 2 ;;
+    --terraform-outputs) USE_TF_OUTPUTS=true; shift ;;
     --user-classpath-first)    UCF_ARG=true; shift ;;
     --no-user-classpath-first) UCF_ARG=false; shift ;;
     --execute)      EXECUTE=true; shift ;;
@@ -397,6 +473,7 @@ step "00 arguments"
 [[ -n "$ENV_NAME" ]] || { usage >&2; die 2 "--env <name> is required"; }
 is_member "$ENV_NAME" "${APPROVED_ENVS[@]}" \
   || die 4 "environment '$ENV_NAME' is not approved (approved: ${APPROVED_ENVS[*]})"
+[[ -n "$COST_LEDGER" ]] || { usage >&2; die 2 "--cost-ledger <path> is required (dry run too)"; }
 
 case "$STAGE" in
   hadoop) ;;
@@ -426,6 +503,11 @@ for tool in git awk tr sort paste unzip date; do
 done
 if [[ "$EXECUTE" == true ]]; then
   for tool in aws gzip mktemp; do
+    command -v "$tool" >/dev/null 2>&1 || die 4 "required tool not found: $tool"
+  done
+fi
+if [[ "$USE_TF_OUTPUTS" == true ]]; then
+  for tool in terraform jq; do
     command -v "$tool" >/dev/null 2>&1 || die 4 "required tool not found: $tool"
   done
 fi
@@ -469,6 +551,55 @@ fi
 load_conf "$CONFIG_FILE" "${ENV_KEYS[@]}"
 load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
 
+# Terraform outputs (--terraform-outputs): a local state read, no AWS call.
+TF_JSON=""
+tf_out() { jq -r --arg n "$1" ".[\$n].value | ${2:-.} // empty" <<<"$TF_JSON"; }
+# from_tf KEY VALUE: fill KEY from an output; a different configured value is a conflict.
+from_tf() {
+  local key="$1" val="$2" cur="${!1:-}"
+  [[ -n "$val" ]] || die 4 "terraform output for $key is missing or null"
+  if [[ -z "$cur" || "$cur" == "$FROM_TF" ]]; then
+    printf -v "$key" '%s' "$val"
+    log "$key=$val (terraform output)"
+  elif [[ "$cur" != "$val" ]]; then
+    die 4 "$key=$cur conflicts with the terraform output value $val; set it to $FROM_TF or remove it"
+  fi
+}
+if [[ "$USE_TF_OUTPUTS" == true ]]; then
+  print_cmd LOCAL terraform -chdir=infra/terraform output -json
+  TF_JSON="$(terraform -chdir=infra/terraform output -json)" \
+    || die 4 "terraform output -json failed (initialize with scripts/plan.sh and apply first)"
+  [[ "$(jq -r 'length' <<<"$TF_JSON")" != 0 ]] || die 4 "terraform output -json is empty: no applied state"
+  [[ "$(tf_out environment)" == "$ENV_NAME" ]] \
+    || die 4 "the Terraform state is for environment '$(tf_out environment)', not '$ENV_NAME'"
+  TF_ACCOUNT="$(tf_out account_id)"
+  if [[ -n "${SC_AWS_ACCOUNT_ID:-}" && "$SC_AWS_ACCOUNT_ID" != *CHANGE_ME* && "$SC_AWS_ACCOUNT_ID" != "$TF_ACCOUNT" ]]; then
+    die 4 "SC_AWS_ACCOUNT_ID=$SC_AWS_ACCOUNT_ID differs from the Terraform state account $TF_ACCOUNT"
+  fi
+  WORK_URI="$(tf_out pipeline_work_uri)"
+  WORK_REST="${WORK_URI#s3://}"
+  from_tf SC_PIPELINE_BUCKET "${WORK_REST%%/*}"
+  WORK_PREFIX="${WORK_REST#*/}"
+  from_tf SC_EMR_SUBNET_ID "$(tf_out app_subnet_ids '.[0]')"
+  from_tf SC_EMR_LOG_URI "$(tf_out emr_log_uri)"
+  from_tf SC_EMR_SERVICE_ROLE "$(tf_out emr_service_role_name)"
+  from_tf SC_EMR_INSTANCE_PROFILE "$(tf_out emr_instance_profile_name)"
+  from_tf SC_EMR_SECURITY_CONFIGURATION "$(tf_out emr_security_configuration_name)"
+  from_tf SC_EMR_PRIMARY_SG_ID "$(tf_out emr_security_group_ids '.primary')"
+  from_tf SC_EMR_CORE_SG_ID "$(tf_out emr_security_group_ids '.core')"
+  from_tf SC_EMR_SERVICE_ACCESS_SG_ID "$(tf_out emr_security_group_ids '.service_access')"
+  # The instance role may write only below the work prefix, so the pipeline prefix must be in it.
+  if [[ -n "$WORK_PREFIX" && "${SC_PIPELINE_PREFIX:-}/" != "$WORK_PREFIX"* ]]; then
+    die 4 "SC_PIPELINE_PREFIX=${SC_PIPELINE_PREFIX:-} is not below the Terraform pipeline work prefix $WORK_PREFIX"
+  fi
+fi
+for key in SC_PIPELINE_BUCKET SC_EMR_SUBNET_ID SC_EMR_LOG_URI SC_EMR_SERVICE_ROLE SC_EMR_INSTANCE_PROFILE SC_EMR_SECURITY_CONFIGURATION \
+  SC_EMR_PRIMARY_SG_ID SC_EMR_CORE_SG_ID SC_EMR_SERVICE_ACCESS_SG_ID; do
+  if [[ "${!key:-}" == "$FROM_TF" ]]; then
+    die 4 "$key=$FROM_TF needs --terraform-outputs"
+  fi
+done
+
 : "${SC_EMR_RELEASE_LABEL:=emr-spark-8.0.0}"
 : "${SC_EMR_CORE_INSTANCE_COUNT:=1}"
 : "${SC_EMR_STEP_TIMEOUT_SECONDS:=3600}"
@@ -481,7 +612,7 @@ load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
 : "${SC_S3_KMS_KEY_ARN:=}"
 : "${SC_HADOOP_JAR:=}"
 : "${SC_AWS_REGION:=$DEFAULT_AWS_REGION}"
-: "${SC_AWS_PROFILE:=$DEFAULT_AWS_PROFILE}"
+: "${SC_PROJECT_CAP_USD:=$HARD_MAX_PROJECT_CAP_USD}"
 : "${SC_EMR_IDLE_TIMEOUT_SECONDS:=900}"
 : "${SC_COST_EBS_USD_PER_INSTANCE_HOUR:=$MIN_EBS_USD_PER_INSTANCE_HOUR}"
 : "${SC_COST_S3_LOGS_USD_PER_RUN:=$MIN_S3_LOGS_USD_PER_RUN}"
@@ -502,27 +633,38 @@ else
 fi
 
 check SC_AWS_ACCOUNT_ID "$ACCOUNT_RE"
-# Region and profile are never placeholders: both have approved defaults, and any other value is
-# refused here, before any AWS call or upload, in dry run and execute mode alike.
+# The Region is never a placeholder: it has an approved default, and any other value (including
+# AWS_REGION and AWS_DEFAULT_REGION) is refused here, before any AWS call or upload, in dry run
+# and execute mode alike.
 [[ "$SC_AWS_REGION" =~ $REGION_RE ]] || die 4 "SC_AWS_REGION has an invalid value: $SC_AWS_REGION"
 is_member "$SC_AWS_REGION" "${ALLOWED_AWS_REGIONS[@]}" \
   || die 4 "SC_AWS_REGION=$SC_AWS_REGION is refused; the account's home Region is ${DEFAULT_AWS_REGION} (allowed: ${ALLOWED_AWS_REGIONS[*]}; docs/spec/aws-account-setup.md)"
-is_member "$SC_AWS_PROFILE" "${ALLOWED_AWS_PROFILES[@]}" \
-  || die 4 "SC_AWS_PROFILE=$SC_AWS_PROFILE is refused; use the ${DEFAULT_AWS_PROFILE} profile (aws login --profile ${DEFAULT_AWS_PROFILE})"
-for var in AWS_PROFILE AWS_DEFAULT_PROFILE; do
-  if [[ -n "${!var:-}" && "${!var}" != "$SC_AWS_PROFILE" ]]; then
-    die 4 "$var=${!var} conflicts with SC_AWS_PROFILE=$SC_AWS_PROFILE; unset it or set it to $SC_AWS_PROFILE"
+for var in AWS_REGION AWS_DEFAULT_REGION; do
+  if [[ -n "${!var:-}" && "${!var}" != "$SC_AWS_REGION" ]]; then
+    die 4 "$var=${!var} is refused; only ${DEFAULT_AWS_REGION} is allowed"
   fi
 done
+export AWS_REGION="$SC_AWS_REGION" AWS_DEFAULT_REGION="$SC_AWS_REGION"
+if [[ -n "${SC_AWS_PROFILE:-}" ]]; then
+  warn "SC_AWS_PROFILE is ignored: no profile is passed to AWS calls; the exported temporary credentials are used"
+fi
+if [[ -n "${AWS_PROFILE:-}${AWS_DEFAULT_PROFILE:-}" ]]; then
+  warn "AWS_PROFILE or AWS_DEFAULT_PROFILE is set; it is unset for this run"
+fi
+unset AWS_PROFILE AWS_DEFAULT_PROFILE
+# Credential values are never printed; only their presence and key type are checked.
+if [[ "${AWS_ACCESS_KEY_ID:-}" == AKIA* ]]; then
+  die 4 "a static long-term access key (AKIA...) is refused; export temporary credentials (aws configure export-credentials --profile scholarchain --format env)"
+fi
 for var in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
-  if [[ -n "${!var:-}" ]]; then
+  if [[ -z "${!var:-}" ]]; then
     if [[ "$EXECUTE" == true ]]; then
-      die 4 "$var is set in the environment; unset static credentials and use aws login --profile $SC_AWS_PROFILE"
+      die 4 "$var is not set; export temporary credentials (aws configure export-credentials --profile scholarchain --format env)"
     fi
-    warn "$var is set in the environment; --execute would refuse (only the $SC_AWS_PROFILE login profile is used)"
+    warn "$var is not set; --execute would refuse"
   fi
 done
-log "aws profile=$SC_AWS_PROFILE region=$SC_AWS_REGION"
+log "credentials=exported temporary credentials (values not printed) region=$SC_AWS_REGION"
 check SC_PIPELINE_BUCKET "$BUCKET_RE"
 check SC_PIPELINE_PREFIX "$PREFIX_RE"
 check SC_EMR_APPLICATIONS "$APPS_RE"
@@ -535,6 +677,13 @@ check SC_EMR_LOG_URI "$LOG_URI_RE"
 check SC_EMR_SERVICE_ROLE "$ROLE_RE"
 check SC_EMR_INSTANCE_PROFILE "$ROLE_RE"
 check SC_EMR_SECURITY_CONFIGURATION "$SAFE_RE" optional
+# The Terraform EMR security groups (tagged for AmazonEMRServicePolicy_v2) are always passed
+# explicitly: from the Terraform output emr_security_group_ids with --terraform-outputs, or as
+# configured IDs without it.
+check SC_EMR_PRIMARY_SG_ID "$SG_RE"
+check SC_EMR_CORE_SG_ID "$SG_RE"
+check SC_EMR_SERVICE_ACCESS_SG_ID "$SG_RE"
+check SC_PROJECT_CAP_USD "$DECIMAL_RE"
 check SC_EMR_STEP_TIMEOUT_SECONDS "$INT_RE"
 check SC_EMR_MAX_RUNTIME_SECONDS "$INT_RE"
 check SC_POLL_INTERVAL_SECONDS "$INT_RE"
@@ -583,6 +732,11 @@ if ! is_placeholder SC_COST_CAP_USD; then
   if awk -v c="$SC_COST_CAP_USD" -v h="$HARD_MAX_COST_CAP_USD" 'BEGIN { exit !(c > h) }'; then
     die 4 "SC_COST_CAP_USD=$SC_COST_CAP_USD exceeds the hard cap of $HARD_MAX_COST_CAP_USD USD"
   fi
+fi
+
+if is_placeholder SC_PROJECT_CAP_USD; then die 4 "SC_PROJECT_CAP_USD must be a number, not a placeholder"; fi
+if awk -v c="$SC_PROJECT_CAP_USD" -v h="$HARD_MAX_PROJECT_CAP_USD" 'BEGIN { exit !(c > h) }'; then
+  die 4 "SC_PROJECT_CAP_USD=$SC_PROJECT_CAP_USD exceeds the project cap of $HARD_MAX_PROJECT_CAP_USD USD"
 fi
 
 if (( ${#PLACEHOLDERS[@]} > 0 )); then
@@ -790,7 +944,9 @@ ${MARK} ===== HUMAN APPROVAL CHECKLIST =====
 ${MARK}   environment           : ${ENV_NAME}
 ${MARK}   account               : ${SC_AWS_ACCOUNT_ID}
 ${MARK}   region                : ${SC_AWS_REGION} (allowed: ${ALLOWED_AWS_REGIONS[*]})
-${MARK}   aws profile           : ${SC_AWS_PROFILE} (temporary aws login credentials; no static keys)
+${MARK}   credentials           : exported temporary credentials (no profile; AKIA keys refused)
+${MARK}   security groups       : primary ${SC_EMR_PRIMARY_SG_ID} / core ${SC_EMR_CORE_SG_ID} / service access ${SC_EMR_SERVICE_ACCESS_SG_ID}
+${MARK}   cost ledger           : ${COST_LEDGER} (project cap ${SC_PROJECT_CAP_USD} USD; checked in the budget step before any AWS call)
 ${MARK}   EMR release label     : ${SC_EMR_RELEASE_LABEL} (applications: ${SC_EMR_APPLICATIONS}; job URI scheme: ${SC_JOB_URI_SCHEME})
 ${MARK}   instances             : primary ${PRIMARY_INSTANCE_COUNT} x ${SC_EMR_PRIMARY_INSTANCE_TYPE}, core ${SC_EMR_CORE_INSTANCE_COUNT} x ${SC_EMR_CORE_INSTANCE_TYPE} (hard maximum: 1 primary + ${HARD_MAX_CORE_INSTANCES} core)
 ${MARK}   step timeout          : ${SC_EMR_STEP_TIMEOUT_SECONDS} s (hard maximum ${HARD_MAX_STEP_TIMEOUT_SECONDS} s), jar fetch ${FETCH_STEP_TIMEOUT_SECONDS} s
@@ -813,6 +969,44 @@ ${MARK}   user classpath first  : ${SC_USER_CLASSPATH_FIRST}
 ${MARK}   approval reference    : ${APPROVAL_REF:-none (dry run)}
 ${MARK} =====================================
 EOF
+
+# ---------------------------------------------------------------------------
+# Budget (P12-R7, Phase 11 gate): before any AWS call, upload, or mutation, in dry run too.
+# ---------------------------------------------------------------------------
+step "budget"
+[[ -f "$COST_LEDGER" && ! -L "$COST_LEDGER" ]] || die 4 "cost ledger $COST_LEDGER is missing or a symbolic link"
+LEDGER_MATCHES=0
+LEDGER_MENTIONS=0
+CUMULATIVE_SPEND=""
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="${line%$'\r'}"
+  if [[ "$line" == *CUMULATIVE_AWS_SPEND_USD* ]]; then
+    LEDGER_MENTIONS=$((LEDGER_MENTIONS + 1))
+  fi
+  if [[ "$line" =~ $LEDGER_LINE_RE ]]; then
+    LEDGER_MATCHES=$((LEDGER_MATCHES + 1))
+    CUMULATIVE_SPEND="${BASH_REMATCH[1]}"
+  fi
+done < "$COST_LEDGER"
+if (( LEDGER_MENTIONS == 0 )); then
+  die 4 "cost ledger $COST_LEDGER has no CUMULATIVE_AWS_SPEND_USD=<decimal> line"
+fi
+if (( LEDGER_MATCHES != 1 || LEDGER_MENTIONS != 1 )); then
+  die 4 "cost ledger $COST_LEDGER is malformed or ambiguous: $LEDGER_MENTIONS line(s) mention CUMULATIVE_AWS_SPEND_USD, $LEDGER_MATCHES match CUMULATIVE_AWS_SPEND_USD=<decimal>; exactly one is required"
+fi
+if [[ "$COST_BOUND" =~ $DECIMAL_RE ]]; then
+  RUN_ESTIMATE="$COST_BOUND"
+  ESTIMATE_SOURCE="estimated cost bound"
+else
+  RUN_ESTIMATE="$HARD_MAX_COST_CAP_USD"
+  ESTIMATE_SOURCE="per-run hard cap (the estimate is unknown)"
+fi
+REMAINING_BUDGET="$(awk -v c="$SC_PROJECT_CAP_USD" -v s="$CUMULATIVE_SPEND" 'BEGIN { printf "%.2f", c - s }')"
+log "budget: project cap ${SC_PROJECT_CAP_USD} USD - cumulative spend ${CUMULATIVE_SPEND} USD = remaining ${REMAINING_BUDGET} USD; run estimate ${RUN_ESTIMATE} USD (${ESTIMATE_SOURCE})"
+if awk -v e="$RUN_ESTIMATE" -v r="$REMAINING_BUDGET" 'BEGIN { exit !(e > r) }'; then
+  die 4 "the run estimate ${RUN_ESTIMATE} USD exceeds the remaining project budget ${REMAINING_BUDGET} USD (cap ${SC_PROJECT_CAP_USD} - spend ${CUMULATIVE_SPEND})"
+fi
+log "RESULT budget ok: ${RUN_ESTIMATE} USD <= ${REMAINING_BUDGET} USD remaining"
 
 # ---------------------------------------------------------------------------
 # EMR steps
@@ -863,7 +1057,9 @@ fi
 
 TAG_ARGS=("Project=${SC_PROJECT_TAG}" "Environment=${ENV_NAME}" "RunLabel=${RUN_LABEL}" "GitSha=${GIT_SHA}"
   "Stage=${STAGE}" "DatasetSnapshot=${SNAPSHOT_TAG}" "ManagedBy=scripts/run-bounded-pipeline.sh"
-  "ApprovalRef=${APPROVAL_REF:-dry-run}")
+  "ApprovalRef=${APPROVAL_REF:-dry-run}"
+  "for-use-with-amazon-emr-managed-policies=true")
+# The last tag lets AmazonEMRServicePolicy_v2 (the Terraform EMR service role) act on the cluster.
 # A derived run ID is not known before the step; only a given run ID is tagged.
 if [[ "$RUN_ID_SOURCE" == given ]]; then TAG_ARGS+=("RunId=${RUN_ID}"); fi
 
@@ -918,7 +1114,7 @@ aws_capture CLUSTER_ID emr create-cluster --region "$SC_AWS_REGION" \
   --instance-groups \
   "InstanceGroupType=MASTER,InstanceCount=${PRIMARY_INSTANCE_COUNT},InstanceType=${SC_EMR_PRIMARY_INSTANCE_TYPE}" \
   "InstanceGroupType=CORE,InstanceCount=${SC_EMR_CORE_INSTANCE_COUNT},InstanceType=${SC_EMR_CORE_INSTANCE_TYPE}" \
-  --ec2-attributes "SubnetId=${SC_EMR_SUBNET_ID},InstanceProfile=${SC_EMR_INSTANCE_PROFILE}" \
+  --ec2-attributes "SubnetId=${SC_EMR_SUBNET_ID},InstanceProfile=${SC_EMR_INSTANCE_PROFILE},EmrManagedMasterSecurityGroup=${SC_EMR_PRIMARY_SG_ID},EmrManagedSlaveSecurityGroup=${SC_EMR_CORE_SG_ID},ServiceAccessSecurityGroup=${SC_EMR_SERVICE_ACCESS_SG_ID}" \
   --service-role "$SC_EMR_SERVICE_ROLE" \
   --log-uri "$LOG_URI" \
   ${SECURITY_ARGS[@]+"${SECURITY_ARGS[@]}"} \
@@ -964,7 +1160,7 @@ if [[ "$EXECUTE" == true ]]; then
     sleep "$SC_POLL_INTERVAL_SECONDS"
   done
 else
-  print_cmd DRY-RUN aws --profile "$SC_AWS_PROFILE" emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
+  print_cmd DRY-RUN aws emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
     --step-id "$RUN_STEP_ID" --query Step.Status.State --output text
   log "dry run: would poll every ${SC_POLL_INTERVAL_SECONDS}s for at most ${SC_EMR_MAX_RUNTIME_SECONDS}s, then terminate only cluster <dry-run>"
 fi
@@ -982,7 +1178,7 @@ STEP_LOG_URI="${LOG_URI}${CLUSTER_ID}/steps/${RUN_STEP_ID}/"
 log "step logs=${STEP_LOG_URI} (stdout.gz holds the pipeline summary with job counters; logs can lag by minutes)"
 STEP_STDOUT=""
 for f in stdout.gz stderr.gz; do
-  print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" -
+  print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" -
   if [[ "$EXECUTE" == true ]]; then
     # Captured (for the RUN_ID= fallback below) and then printed in full; never hidden.
     if LOG_TEXT="$(awsp s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" - | gzip -dc)"; then
@@ -1017,7 +1213,7 @@ if [[ "$EXECUTE" == true ]]; then
     if [[ "$INDEX_REST" != "${FOUND_RUN_ID}/dataset_snapshot=${SNAPSHOT_TAG}.json" || ! "$FOUND_RUN_ID" =~ $RUN_ID_RE ]]; then
       die 1 "unexpected label index entry s3://${B}/${INDEX_KEY} (expected ${INDEX_LABEL_KEY}/run_id=run-<32 hex>/dataset_snapshot=${SNAPSHOT_TAG}.json)"
     fi
-    print_cmd AWS aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -
+    print_cmd AWS aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -
     INDEX_BODY="$(awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${INDEX_KEY}" -)"
     printf '%s\n' "$INDEX_BODY"
     [[ "$INDEX_BODY" == *"$FOUND_RUN_ID"* ]] \
@@ -1038,14 +1234,14 @@ if [[ "$EXECUTE" == true ]]; then
   log "RESULT run-id ${RUN_ID}"
   log "RESULT run-label ${RUN_LABEL} run-id-source ${RUN_ID_SOURCE} run-id-from ${RUN_ID_FROM} run-prefix s3://${B}/${RUN_KEY}/"
 else
-  print_cmd DRY-RUN aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" \
+  print_cmd DRY-RUN aws s3 cp --region "$SC_AWS_REGION" \
     "s3://${B}/${INDEX_LABEL_KEY}/run_id=${RUN_ID}/dataset_snapshot=${SNAPSHOT_TAG}.json" -
   log "dry run: would print RESULT run-id <id> from the single label index entry and use it for the checks below"
 fi
 
 MANIFEST_OK=false
 MANIFEST_COMMIT_MATCH=false
-print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -
+print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -
 if [[ "$EXECUTE" == true ]]; then
   if MANIFEST_BODY="$(awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -)"; then
     printf '%s\n' "$MANIFEST_BODY"
@@ -1061,7 +1257,7 @@ if [[ "$EXECUTE" == true ]]; then
 fi
 
 SUMMARY_OK=false
-print_cmd "$(mode_label)" aws --profile "$SC_AWS_PROFILE" s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -
+print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -
 if [[ "$EXECUTE" == true ]]; then
   if awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -; then
     SUMMARY_OK=true
@@ -1082,6 +1278,7 @@ if [[ "$EXECUTE" == true && -n "$EXPORT_KEY" && "$EXPORT_KEY" != "None" ]]; then
 step "13 result"
 if [[ "$EXECUTE" != true ]]; then
   log "RESULT dry-run complete; no AWS call was made. Re-run with --execute --approval-ref <ref> after human approval."
+  step_ok
   exit 0
 fi
 
@@ -1094,8 +1291,9 @@ if [[ "$STEP_STATE" == COMPLETED && "$EXPORT_OK" == true && "$SUMMARY_OK" == tru
   && "$MANIFEST_OK" == true && "$RUN_ID_FROM" == index ]]; then
   log "RESULT carry-over-1 PROVEN: a Hadoop job jar ran J01..J07 on ${SC_EMR_RELEASE_LABEL} (applications ${SC_EMR_APPLICATIONS}, scheme ${SC_JOB_URI_SCHEME})"
   log "RESULT carry-over-2 OBSERVED: the run succeeded with user-classpath-first=${SC_USER_CLASSPATH_FIRST}"
+  step_ok
   exit 0
 fi
 log "RESULT carry-over-1 NOT PROVEN on ${SC_EMR_RELEASE_LABEL}; read the step logs at ${STEP_LOG_URI}"
 log "RESULT carry-over-2 user-classpath-first=${SC_USER_CLASSPATH_FIRST}; a scala.* NoSuchMethodError or LinkageError in the logs points to the classpath conflict"
-exit 1
+die 1 "the run is not proven (step state $STEP_STATE, j07-export $EXPORT_OK, summary $SUMMARY_OK, manifest $MANIFEST_OK, run id from $RUN_ID_FROM)"

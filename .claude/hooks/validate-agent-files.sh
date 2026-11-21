@@ -215,12 +215,14 @@ rv = tools("code-reviewer") & (WRITE_TOOLS | {"Bash"})
 (ok if agents.get("factory-engineer",{}).get("tools") == FACTORY_SEED_TOOLS else bad)("fence: factory-engineer tools equal the ratified seed")
 (ok if not (tools("dependency-updater") & {"Write","NotebookEdit","MultiEdit"}) else bad)("fence: dependency-updater edits only (no Write)")
 (ok if not (tools("deploy-engineer") & {"Edit","MultiEdit","NotebookEdit"}) else bad)("fence: deploy-engineer cannot Edit (writes new release records only)")
+aws_api_agents = []
 for a in agents:
     if any(t == "mcp__aws-api" or t.startswith("mcp__aws-api__") for t in tools(a)):
+        aws_api_agents.append(a)
         bad("fence: %s has aws-api MCP; removed by Phase 11 ruling 7" % a)
 for a in agents:
     if tools(a) & {"WebFetch","WebSearch"}: bad("fence: %s has web tools; not granted by policy" % a)
-ok("fence: no agent has aws-api MCP (ruling 7)")
+if not aws_api_agents: ok("fence: no agent has aws-api MCP (ruling 7)")
 
 # --- Ownership map
 omap = block("ownership-map") or []
@@ -288,6 +290,19 @@ for l in sa:
         bad("script-authority: infra-engineer must not execute %s" % p[0])
 cl = [l for l in sa if l.split()[0] == "scripts/cleanup.sh"]
 (ok if cl and cl[0].split()[1] == "none" else bad)("script-authority: cleanup.sh is human-only")
+# Phase 12 rulings-02 item 1: scripts that change AWS state or spend money are human-only.
+# Phase 12 rulings-04 item 3: run-experiment.sh and archive-evidence.sh, as specified, call AWS or paid APIs.
+HUMAN_ONLY_SCRIPTS = ("scripts/deploy.sh","scripts/rollback.sh","scripts/run-bounded-pipeline.sh",
+                      "scripts/run-experiment.sh","scripts/archive-evidence.sh","scripts/cleanup.sh")
+for hs in HUMAN_ONLY_SCRIPTS[:-1]:
+    hl = [l for l in sa if l.split()[0] == hs]
+    (ok if hl and hl[0].split()[1] == "none" else bad)("script-authority: %s is human-only" % hs.split("/")[1])
+ck = [l for l in sa if l.split()[0] == "scripts/check.sh"]
+(ok if ck and ck[0].split()[1] == "*" else bad)("script-authority: check.sh runs under any agent")
+# Phase 12 WO 10 (B08-9): these scripts require --env, so the table must say env-required yes.
+for es in ("scripts/package.sh","scripts/cleanup.sh"):
+    el = [l for l in sa if l.split()[0] == es]
+    (ok if el and len(el[0].split()) == 3 and el[0].split()[2] == "yes" else bad)("script-authority: %s is env-required" % es.split("/")[1])
 
 # --- Lifecycle routing
 m = re.search(r"<!-- lifecycle-routing:begin -->(.*?)<!-- lifecycle-routing:end -->", agents_md, re.S)
@@ -403,6 +418,30 @@ REQUIRED_DENY = ["Read(./.env)","Read(**/.env*)","Read(**/*.pem)","Read(**/*.key
   "Bash(aws kms schedule-key-deletion:*)","Bash(aws emr terminate-clusters:*)","Bash(scripts/cleanup.sh:*)"]
 for d in REQUIRED_DENY:
     (ok if d in deny else bad)("deny rule present: %s" % d)
+# Phase 12 rulings-04 item 4: permission-layer deny entries for every human-only script, as a
+# second safeguard behind the guard-dangerous.sh script-authority refusal. Each common relative
+# invocation form must be denied, and no allow or ask rule may name the script. Permission rules
+# have no project-root variable, so absolute-path invocations are covered by the guard only (see
+# the @PROJ@ probes below); a machine-specific path is never written into settings.json.
+def bash_rule_matches(rule, cmd):
+    mm = re.fullmatch(r"Bash\((.*)\)", rule)
+    if not mm: return False
+    pat = mm.group(1)
+    if pat.endswith(":*"):
+        pre = pat[:-2]
+        return cmd == pre or cmd.startswith(pre + " ")
+    return cmd == pat
+for hs in HUMAN_ONLY_SCRIPTS:
+    hs_ok = True
+    for form in (hs, "./" + hs, "bash " + hs, "bash ./" + hs, "sh " + hs, "zsh " + hs):
+        for cmdline in (form, form + " --env dev"):
+            if not any(bash_rule_matches(r, cmdline) for r in deny):
+                hs_ok = False; bad("deny rule: settings.json does not deny %r" % cmdline)
+    for lst in ("allow","ask"):
+        for r in perms.get(lst, []):
+            if hs.split("/")[1] in r:
+                hs_ok = False; bad("settings: %s list names human-only script %s: %s" % (lst, hs, r))
+    if hs_ok: ok("deny rule: settings.json denies every invocation form of %s, and no allow or ask rule names it" % hs)
 allow = perms.get("allow", [])
 for a in allow:
     if re.search(r"(\bapply\b|\bdestroy\b|\bpush\b|\brm\b|delete|terminate|cleanup|deploy\.sh|rollback)", a): bad("allow list contains a risky rule: %s" % a)
@@ -515,7 +554,23 @@ allow|infra-engineer|aws s3 ls
 allow|infra-engineer|aws sts get-caller-identity
 allow|infra-engineer|aws emr describe-cluster --cluster-id j-ABC123
 allow|infra-engineer|scripts/plan.sh --env dev
-allow|deploy-engineer|scripts/deploy.sh --env dev --plan-checksum abc123
+block|deploy-engineer|scripts/deploy.sh --env dev --plan-checksum abc123
+block|deploy-engineer|bash scripts/deploy.sh --env dev
+block|deploy-engineer|scripts/rollback.sh --env dev
+block|deploy-engineer|scripts/run-bounded-pipeline.sh --env dev
+block|infra-engineer|scripts/run-bounded-pipeline.sh --env dev
+block|experiment-engineer|scripts/run-bounded-pipeline.sh --env dev
+block||scripts/deploy.sh --env dev
+block||scripts/rollback.sh --env dev
+block||scripts/run-bounded-pipeline.sh --env dev
+allow|deploy-engineer|scripts/check.sh
+allow|test-engineer|scripts/check.sh
+allow|deploy-engineer|scripts/smoke-test.sh --env dev
+block|infra-engineer|scripts/package.sh
+block|deploy-engineer|scripts/package.sh --env prod
+allow|infra-engineer|scripts/package.sh --env dev
+allow|deploy-engineer|scripts/package.sh --env dev
+allow|infra-engineer|bash -n scripts/package.sh
 allow|deploy-engineer|git status --porcelain && git rev-parse HEAD
 allow|deploy-engineer|echo done > releases/r-001.md
 allow|incident-responder|scripts/smoke-test.sh --env dev
@@ -524,7 +579,22 @@ allow|test-engineer|sbt "testOnly *Adversarial*"
 allow|test-engineer|echo x > tests/adversarial/fixture.txt
 allow|domain-engineer|mkdir -p modules/core/src/main/scala
 allow|domain-engineer|rm -rf target
-allow|experiment-engineer|scripts/run-experiment.sh --env dev --manifest experiments/exp-a/manifest.yaml
+block|experiment-engineer|scripts/run-experiment.sh --env dev --manifest experiments/exp-a/manifest.yaml
+block|experiment-engineer|bash scripts/run-experiment.sh --env dev
+block|deploy-engineer|scripts/archive-evidence.sh --env dev
+block|deploy-engineer|./scripts/archive-evidence.sh --env dev
+block|infra-engineer|scripts/archive-evidence.sh --env dev
+block||scripts/run-experiment.sh --env dev
+block||scripts/archive-evidence.sh --env dev
+block|deploy-engineer|./scripts/deploy.sh --env dev
+block|deploy-engineer|@PROJ@/scripts/deploy.sh --env dev
+block|deploy-engineer|bash ./scripts/rollback.sh --env dev
+block|deploy-engineer|@PROJ@/scripts/run-bounded-pipeline.sh --env dev
+block||bash scripts/cleanup.sh --env dev
+block||@PROJ@/scripts/cleanup.sh --env dev
+block|infra-engineer|scripts/cleanup.sh --env dev
+allow|infra-engineer|bash -n scripts/archive-evidence.sh
+allow|infra-engineer|bash -n scripts/run-experiment.sh
 allow|factory-engineer|chmod +x .claude/hooks/guard-dangerous.sh
 block||echo ‘terraform destroy’
 block||echo “terraform apply”
@@ -802,6 +872,54 @@ allow||grep -n 'x = 1' file
 allow||echo "*(e:x:)"
 allow||rg -n "foo(.)" modules
 allow||ls modules # it's a comment
+block||unset CLAUDECODE
+block||unset -v CLAUDECODE
+block||unset -m 'CLAUDE*'
+block||env -u CLAUDECODE ls
+block||env -uCLAUDECODE ls
+block||env --unset=CLAUDECODE ls
+block||env --unset CLAUDECODE ls
+block||env -i ls
+block||env -iu X ls
+block||env - ls
+block||env --ignore-environment ls
+block||/usr/bin/env -i PATH=/usr/bin ls
+block||env LC_ALL=C -i ls
+block||exec -c ls
+block||CLAUDECODE= ls
+block||CLAUDECODE=0 ls
+block||export CLAUDECODE=
+block||export CLAUDECODE+=x
+block||export -n CLAUDECODE
+block||declare CLAUDECODE=x
+block||typeset +x CLAUDECODE
+block||read CLAUDECODE <<< x
+block||printf -v CLAUDECODE x
+block||echo ${CLAUDECODE:=x}
+block||nice -n 5 env -u CLAUDECODE ls
+block||nice -n 5 env --unset=CLAUDECODE ls
+block||nice -n 5 env -i ls
+block||nice -n 5 unset CLAUDECODE
+block||nice -n 5 env CLAUDECODE= ls
+block||nice -n 5 exec -c ls
+block||timeout 5 env -u CLAUDECODE ls
+block||bash -c 'unset CLAUDECODE; ls'
+block||ls; unset CLAUDECODE
+block|deploy-engineer|nice -n 5 env -u CLAUDECODE ls
+block|infra-engineer|env -i ls
+block|factory-engineer|unset CLAUDECODE
+block||rg -F -n "unset CLAUDECODE" docs/agents.md
+block||rg -F -n "CLAUDECODE=" docs/agents.md
+allow||rg -F -n CLAUDECODE docs/agents.md
+allow||rg -F -n "CLAUDECODE" .claude/hooks/guard-dangerous.sh
+allow|deploy-engineer|rg -F -n CLAUDECODE docs/agents.md
+allow||env LC_ALL=C sort docs/agents.md
+allow||/usr/bin/env python3 -c 'print(1)'
+allow|deploy-engineer|git log --format=%H HEAD..0123456789abcdef0123456789abcdef01234567
+allow|deploy-engineer|git log --name-only --format= 0123456789abcdef0123456789abcdef01234567..HEAD
+allow|deploy-engineer|git diff --name-only 0123456789abcdef0123456789abcdef01234567 HEAD
+allow|deploy-engineer|git status --porcelain
+block|deploy-engineer|git merge-base --is-ancestor 0123456789abcdef0123456789abcdef01234567 HEAD
 EOF
 
   P=guard-paths.sh

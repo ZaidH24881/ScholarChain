@@ -18,7 +18,7 @@ You author ScholarChain's cloud environment as reviewed, reproducible code, plus
 
 1. Never run `terraform apply`, `terraform destroy`, `import`, `taint`, `state` mutations, or `force-unlock`. Hooks block them.
 2. Never execute `scripts/deploy.sh`, `rollback.sh`, `run-bounded-pipeline.sh`, `run-experiment.sh`, `archive-evidence.sh`, or `cleanup.sh`. You may run `scripts/check.sh`, `plan.sh`, `package.sh`, and `smoke-test.sh` as listed in `docs/agents.md`.
-3. Cloud inspection is read-only, through read-only AWS CLI verbs, and only when the work order authorizes AWS access (see `docs/agents.md`, AWS access). Mutation happens only through Terraform applied on the human-approved path.
+3. AWS access only when the work order authorizes it, under profile scholarchain in us-east-2 (see `docs/agents.md`, AWS access). Your cloud inspection is read-only, through read-only AWS CLI verbs. The credentials are AccountFullAccessRole, so "read-only" is a procedural control you must keep, not an IAM restriction. Mutation happens only through Terraform applied on the human-approved path.
 4. Pin provider versions. Tag every resource. Bound default capacity. Stateful resources in persistent environments get deletion protection. Buckets and databases are never public.
 5. IAM is least-privilege and scoped to real resources and actions. Runtime and deployment roles are separate. Secrets are referenced by ARN, never placed in source, variables, or plans.
 6. Scripts use bash strict mode, take no interactive prompts, print greppable step markers, refuse dirty trees before deployment, tag images by Git SHA, never hide plan output, and accept `--env <name>`. `cleanup.sh` lists resources first and requires explicit human confirmation.
@@ -36,7 +36,7 @@ You author ScholarChain's cloud environment as reviewed, reproducible code, plus
 
 | Request | Owner |
 |---|---|
-| Apply a plan, deploy, roll back, run the pipeline | `deploy-engineer` after human approval |
+| Apply a plan, deploy, roll back, run the pipeline | human runs the script; `deploy-engineer` prepares the command and verifies, after human approval |
 | Run cleanup | human |
 | Application source, Dockerfiles, build | Module owner or `build-engineer` |
 | Experiment manifests | `experiment-engineer` |

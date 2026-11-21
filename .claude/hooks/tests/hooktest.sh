@@ -538,6 +538,32 @@ gd_case 0 "" "$(printf "python3 - <<'EOF'\nprint(sorted([1]))\nEOF")"
 gd_case 0 "" 'grep --no-config -n foo file'
 gd_case 0 "" 'rg --pretty -n foo modules'
 
+# --- guard-dangerous.sh: CLAUDECODE tampering (Phase 12 work order 14, B13-2) ----------
+# Each refusal is checked for its message, so a crash of the guard cannot pass as a deny.
+CCU="Unsetting, reassigning, or hiding CLAUDECODE"
+CCE="emptied environment"
+CCM="Pattern-based unset or typeset"
+gd_msg "" 'unset CLAUDECODE' "$CCU"
+gd_msg "" 'env -u CLAUDECODE ls' "$CCU"
+gd_msg "" 'env --unset=CLAUDECODE ls' "$CCU"
+gd_msg "" 'CLAUDECODE= ls' "$CCU"
+gd_msg "" 'export CLAUDECODE=0' "$CCU"
+gd_msg "" 'declare CLAUDECODE=x' "$CCU"
+gd_msg "" 'typeset +x CLAUDECODE' "$CCU"
+gd_msg "" 'nice -n 5 env -u CLAUDECODE ls' "$CCU"
+gd_msg "" 'nice -n 5 unset CLAUDECODE' "$CCU"
+gd_msg "" "bash -c 'unset CLAUDECODE; ls'" "$CCU"
+gd_msg "" "$(printf 'echo hi\nunset CLAUDECODE')" "$CCU"
+gd_msg deploy-engineer 'nice -n 5 env -u CLAUDECODE ls' "$CCU"
+gd_msg "" "unset -m 'CLAUDE*'" "$CCM"
+gd_msg "" 'env -i ls' "$CCE"
+gd_msg "" 'env - ls' "$CCE"
+gd_msg "" 'env --ignore-environment ls' "$CCE"
+gd_msg "" 'nice -n 5 env -i ls' "$CCE"
+gd_msg "" 'exec -c ls' "$CCE"
+gd_case 0 "" 'rg -F -n CLAUDECODE modules'
+gd_case 0 "" 'env LC_ALL=C sort file'
+
 # --- validate-agent-files.sh --hook --------------------------------------------------
 payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \
   | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook >/dev/null 2>"$ERR"

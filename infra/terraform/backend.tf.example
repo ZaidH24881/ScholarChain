@@ -1,0 +1,17 @@
+# Remote state design (not active in Phase 12; Phase 12 plans with local state).
+#
+# Bootstrap (Phase 14, after human sign-off): a separate one-time configuration creates the state
+# bucket with versioning, SSE-S3 default encryption, all public access blocked, bucket-owner-
+# enforced ownership, a TLS-only bucket policy, and noncurrent-version expiry. Then copy this file
+# to backend.tf, fill in the bucket name, and migrate the local state (init -migrate-state) on the
+# human-approved path. No DynamoDB lock table: the S3 backend's native lockfile is used.
+#
+# terraform {
+#   backend "s3" {
+#     bucket       = "scholarchain-tfstate-CHANGE_ME"   # <project>-tfstate-<account id>
+#     key          = "dev/scholarchain.tfstate"        # one key per environment
+#     region       = "us-east-2"
+#     encrypt      = true
+#     use_lockfile = true
+#   }
+# }

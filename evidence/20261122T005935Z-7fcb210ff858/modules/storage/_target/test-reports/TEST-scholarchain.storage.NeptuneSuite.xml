@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.storage.NeptuneSuite" tests="27" errors="0" failures="0" skipped="0" time="0.565" timestamp="2026-11-21T05:35:36">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.storage.NeptuneSuite" name="the expected header of every label equals its golden file and passes the N1 rules" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="every staged header is the golden export header plus runId:String, which the export never has" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a staged file keeps every export value byte for byte and adds the run to every row" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a header with a space or a type outside N1 is rejected" time="0.013">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a valid manifest passes: quoted commas, quotes, and newlines; nulls; the logical hash" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="an edge endpoint missing from the Researcher file is rejected" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a self-loop is rejected" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="firstYear after lastYear, or a zero count, is rejected" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a missing or malformed coauthorEdgeId is rejected" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="an evidence pointer that disagrees with the DynamoDB coauthor-edge record is rejected" time="0.018">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a duplicate edge ID is rejected" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="an unexpected file under the source prefix, or a row-count mismatch, is rejected" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="the loader request matches its golden JSON; nodes are submitted before edges, which depend on them" time="0.024">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="without queueRequest the edges are submitted only after the node loads completed" time="0.108">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="the same run is skipped on reload; a new run reloads every entry, to re-stamp it, with updateSingleCardinalityProperties" time="0.047">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a rejected manifest submits nothing, and an export root outside the graph area is refused" time="0.015">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a throttled submit is retried; a load that never finishes is reported after the poll bound" time="0.018">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="with no registry CURRENT (a job that outlived polling), the reload still sends updateSingleCardinalityProperties TRUE" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a different export under the same run conflicts at staging and is never loaded" time="0.015">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="no pointer: every graph read fails closed and sends no query" time="0.008">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="two runs: after the pointer moves, every graph template returns only run 2's elements" time="0.039">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="a run whose load fails part-way does not move the pointer, and graph reads fail closed (ruling 4)" time="0.036">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="B35b-1: after a partial R2 graph load, an R1 reload reloads every entry before COMPLETE; every R1 element reads" time="0.065">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="B35b-2: a graph load that begins between the state check and the query fails the read closed" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="the graph load state is COMPLETE only at the expected count; the pointer needs COMPLETE" time="0.034">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="B03-12: a COMPLETE graph load lists exactly its staged copies for cleanup, never exports" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.storage.NeptuneSuite" name="CSV parsing follows RFC 4180" time="0.002">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

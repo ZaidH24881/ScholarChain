@@ -121,7 +121,8 @@ cannot share them, and a restart loses jobs, replay protection, and query record
 
 Common to all three tables:
 
-- Billing on demand; server-side encryption with the project KMS key; no local secondary index.
+- Billing on demand; server-side encryption with the DynamoDB default AWS-owned key (no
+  customer-managed key, Phase 12 ruling P12-R4a; see section 5); no local secondary index.
 - TTL attribute `expiresAt`: a Number, epoch **seconds** (DynamoDB TTL requires epoch seconds).
   DynamoDB deletes expired items in the background, at a time it does not guarantee. So every read
   and every condition treats `expiresAt <= now` as absent. Correctness never depends on the
@@ -214,7 +215,22 @@ Conditional-write rules:
 
 ## 4. Existing tables (unchanged)
 
-`run-ledger`, `entity-link-cache` (GSI `by-target`), `query-session`, `evidence-bundle`, and
-`artifact-registry` keep the key schemas in `RuntimeTableSpecs`
+`run-ledger`, `entity-link-cache` (GSI `entity-link-by-target`, the logical name
+`EntityLinkCache.ByTargetIndex`; physical name `dynamodb.index-prefix` + that name),
+`query-session`, `evidence-bundle`, and `artifact-registry` keep the key schemas in
+`RuntimeTableSpecs`
 ([`RuntimeTables.scala`](../src/main/scala/scholarchain/storage/RuntimeTables.scala)). The load
 states (section 1) and active-run pointers live in `artifact-registry` and need no new table.
+
+## 5. Encryption at rest (Phase 12 ruling P12-R4a)
+
+No store uses a customer-managed KMS key. Each store uses the AWS-managed or AWS-owned encryption
+below, as set in the Terraform modules (`infra-engineer`):
+
+| Store | Encryption at rest | Terraform source |
+|---|---|---|
+| S3 (data-lake buckets: raw, curated, graph, rag, artifacts, reports, logs) | SSE-S3 (`sse_algorithm = "AES256"`) | `infra/terraform/modules/data-lake/main.tf` (`aws_s3_bucket_server_side_encryption_configuration`) |
+| DynamoDB (every table of sections 3 and 4 and the analytics tables) | DynamoDB default encryption with an AWS-owned key (no `server_side_encryption` block is set) | `infra/terraform/modules/dynamodb/main.tf` (`aws_dynamodb_table`) |
+| S3 Vectors (vector bucket and every index) | SSE-S3 (`sse_type = "AES256"`) | `infra/terraform/modules/s3-vectors/main.tf` (`aws_s3vectors_vector_bucket`, `aws_s3vectors_index`) |
+| Neptune | `storage_encrypted = true` with no `kms_key_arn`, so the AWS-managed key | `infra/terraform/modules/neptune/main.tf` (`aws_neptune_cluster`) |
+| Secrets Manager (secret containers read by the services) | AWS-managed key `aws/secretsmanager` (no `kms_key_id` is set) | `infra/terraform/modules/identity/main.tf` (`aws_secretsmanager_secret`) |

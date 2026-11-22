@@ -1,0 +1,63 @@
+STEP args START
+[smoke-test] dry_run=true require_query=true api_key=present (value not printed) researcher=Ada Lovelace
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[smoke-test] region=us-east-2
+STEP region OK
+STEP credentials START
+WARN AWS_ACCESS_KEY_ID is not set; the real run would refuse (export temporary credentials first)
+WARN AWS_SECRET_ACCESS_KEY is not set; the real run would refuse (export temporary credentials first)
+WARN AWS_SESSION_TOKEN is not set; the real run would refuse (export temporary credentials first)
+[smoke-test] credentials: temporary, from the environment (values not printed)
+STEP credentials OK
+STEP outputs START
+[smoke-test] api=https://exampleapi0.execute-api.us-east-2.amazonaws.com cluster=scholarchain-dev service=scholarchain-dev-query neptune=scholarchain-dev-graph vector bucket=scholarchain-dev-000000000000-vectors
+STEP outputs OK
+STEP http-healthz START
+STEP http-healthz DRY-RUN GET https://exampleapi0.execute-api.us-east-2.amazonaws.com/healthz headers: none
+STEP http-healthz OK
+STEP http-readyz START
+STEP http-readyz DRY-RUN GET https://exampleapi0.execute-api.us-east-2.amazonaws.com/readyz headers: none
+STEP http-readyz OK
+STEP ecs START
+STEP ecs DRY-RUN aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --output json
+STEP ecs DRY-RUN aws ecs describe-task-definition, list-tasks, describe-tasks (image tag not checked)
+STEP ecs OK
+STEP neptune START
+STEP neptune DRY-RUN aws neptune describe-db-clusters --region us-east-2 --db-cluster-identifier scholarchain-dev-graph --query DBClusters\[0\].Status --output text
+STEP neptune DRY-RUN aws neptune describe-db-instances --region us-east-2 --filters Name=db-cluster-id\,Values=scholarchain-dev-graph --output json
+STEP neptune OK
+STEP dynamodb START
+STEP dynamodb DRY-RUN aws dynamodb describe-table --region us-east-2 --table-name <each of dynamodb_table_names: scholarchain-dev-jobs>
+STEP dynamodb OK
+STEP s3-vectors START
+STEP s3-vectors DRY-RUN aws s3vectors get-vector-bucket --region us-east-2 --vector-bucket-name scholarchain-dev-000000000000-vectors --output json
+STEP s3-vectors DRY-RUN aws s3vectors list-indexes and get-index for each of vector_index_names: example-index
+STEP s3-vectors OK
+STEP query START
+STEP query DRY-RUN POST https://exampleapi0.execute-api.us-east-2.amazonaws.com/v1/query headers: X-Api-Key: <redacted>; Content-Type: application/json; Idempotency-Key: smoke-20261122T005106Z-61de5367c81cc51a;  body: {"question":"Who are the five most frequent direct coauthors of Ada Lovelace, and how many joint publications does each share with them?","mode":"sync"}
+STEP query DRY-RUN on 504 DEADLINE_EXCEEDED: at most 12 x GET https://exampleapi0.execute-api.us-east-2.amazonaws.com/v1/jobs/<jobId>/result (X-Api-Key: <redacted>), 5 s apart
+STEP query OK
+STEP evidence START
+STEP evidence DRY-RUN GET https://exampleapi0.execute-api.us-east-2.amazonaws.com/v1/evidence/<first evidence ID of the answer> headers: X-Api-Key: <redacted>; 
+STEP evidence OK
+STEP idempotency START
+STEP idempotency DRY-RUN POST https://exampleapi0.execute-api.us-east-2.amazonaws.com/v1/query headers: X-Api-Key: <redacted>; Content-Type: application/json; Idempotency-Key: smoke-20261122T005106Z-61de5367c81cc51a;  body: {"question":"Who are the five most frequent direct coauthors of Ada Lovelace, and how many joint publications does each share with them?","mode":"sync"}
+STEP idempotency DRY-RUN expect the same status, jobId, and queryId, and the header Idempotent-Replayed: true
+STEP idempotency OK
+STEP error-path START
+STEP error-path DRY-RUN POST https://exampleapi0.execute-api.us-east-2.amazonaws.com/v1/query headers: Content-Type: application/json;  body: {}
+STEP error-path DRY-RUN expect 401 with error.code UNAUTHORIZED, error.requestId, error.traceId, and an X-Trace-Id header
+STEP error-path OK
+STEP emr-network-leftovers START
+STEP emr-network-leftovers DRY-RUN aws emr list-clusters --region us-east-2 --active --query Clusters\[\].\[Id\,Name\,Status.State\] --output json
+STEP emr-network-leftovers DRY-RUN aws ec2 describe-vpc-endpoints --region us-east-2 --filters Name=vpc-id\,Values=vpc-00000000000000000 --output json
+STEP emr-network-leftovers DRY-RUN aws ec2 describe-security-groups --region us-east-2 --filters Name=vpc-id\,Values=vpc-00000000000000000 --output json
+STEP emr-network-leftovers OK
+STEP result START
+STEP result OK
+RESULT dry run complete: inputs valid; no request was sent and no AWS call was made
+RESULT smoke=dry-run
+exit=0

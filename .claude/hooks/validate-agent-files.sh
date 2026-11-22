@@ -267,6 +267,15 @@ for carve in ["docs/agents.md","docs/agent-runs/**","docs/incidents/**","docs/sp
         (ok if order.index(carve) < order.index("docs/**") else bad)("ownership precedence: %s before docs/**" % carve)
 if "project/Versions.scala" in order and "project/**" in order:
     (ok if order.index("project/Versions.scala") < order.index("project/**") else bad)("ownership precedence: ledger before project/**")
+# Phase 13 human rulings Q2 (3) and (4): approval records are human-owned and take precedence
+# over releases/**; evidence/** is written only by scripts/collect-evidence.sh (evidence/<utc>-<sha12>/)
+# and the human-run scripts/archive-evidence.sh (evidence/<name>-cloudwatch/); no tool call writes either.
+(ok if seen.get("releases/approvals/**") == "human" else bad)("ownership: releases/approvals/** -> human")
+if "releases/approvals/**" in order and "releases/**" in order:
+    (ok if order.index("releases/approvals/**") < order.index("releases/**") else bad)("ownership precedence: releases/approvals/** before releases/**")
+else:
+    bad("ownership precedence: releases/approvals/** and releases/** must both be in the map")
+(ok if seen.get("evidence/**") == "generated" else bad)("ownership: evidence/** -> generated")
 
 # Agent bodies must name their owned map globs.
 for a in agents:
@@ -299,6 +308,13 @@ for hs in HUMAN_ONLY_SCRIPTS[:-1]:
     (ok if hl and hl[0].split()[1] == "none" else bad)("script-authority: %s is human-only" % hs.split("/")[1])
 ck = [l for l in sa if l.split()[0] == "scripts/check.sh"]
 (ok if ck and ck[0].split()[1] == "*" else bad)("script-authority: check.sh runs under any agent")
+# Phase 13 human rulings Q2 (1) and (2): the local-only evidence collector runs under any agent;
+# the read-only release-tree check runs only under deploy-engineer and infra-engineer.
+ce = [l for l in sa if l.split()[0] == "scripts/collect-evidence.sh"]
+(ok if ce and len(ce[0].split()) == 3 and ce[0].split()[1] == "*" else bad)("script-authority: collect-evidence.sh runs under any agent (*)")
+vr = [l for l in sa if l.split()[0] == "scripts/verify-release-tree.sh"]
+(ok if vr and len(vr[0].split()) == 3 and vr[0].split()[1] == "deploy-engineer,infra-engineer" and vr[0].split()[2] == "yes" else bad)(
+    "script-authority: verify-release-tree.sh executors are exactly deploy-engineer,infra-engineer, env-required yes")
 # Phase 12 WO 10 (B08-9): these scripts require --env, so the table must say env-required yes.
 for es in ("scripts/package.sh","scripts/cleanup.sh"):
     el = [l for l in sa if l.split()[0] == es]
@@ -920,6 +936,24 @@ allow|deploy-engineer|git log --name-only --format= 0123456789abcdef0123456789ab
 allow|deploy-engineer|git diff --name-only 0123456789abcdef0123456789abcdef01234567 HEAD
 allow|deploy-engineer|git status --porcelain
 block|deploy-engineer|git merge-base --is-ancestor 0123456789abcdef0123456789abcdef01234567 HEAD
+allow||scripts/collect-evidence.sh
+allow||scripts/collect-evidence.sh --phase 13
+allow|test-engineer|scripts/collect-evidence.sh
+allow|deploy-engineer|scripts/collect-evidence.sh --phase 13
+allow|deploy-engineer|scripts/verify-release-tree.sh --env dev --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+allow|infra-engineer|scripts/verify-release-tree.sh --env dev --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+block|rag-engineer|scripts/verify-release-tree.sh --env dev --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+block|incident-responder|scripts/verify-release-tree.sh --env dev --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+block||scripts/verify-release-tree.sh --env dev --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+block|deploy-engineer|scripts/verify-release-tree.sh --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+block|deploy-engineer|scripts/verify-release-tree.sh --env prod --source-sha 0123456789abcdef0123456789abcdef01234567 --plan-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+block|deploy-engineer|scripts/deploy.sh --dry-run --env dev
+block||scripts/deploy.sh --dry-run --env dev
+block||scripts/cleanup.sh --help
+block|deploy-engineer|echo x > releases/approvals/dev-000000000000.md
+block||echo x > releases/approvals/dev-000000000000.md
+block|domain-engineer|echo x > evidence/x/y.txt
+block||echo x > evidence/x/y.txt
 EOF
 
   P=guard-paths.sh
@@ -1014,6 +1048,15 @@ allow|Write||TMP:notes..md
 allow|Edit|domain-engineer|TMP:notes.md
 allow|Read|general-purpose|/tmp/../..@PROJ@/docs/agents.md
 block|Read|general-purpose|/tmp/../..@PROJ@/.env
+block|Write|deploy-engineer|releases/approvals/dev-000000000000.md
+block|Edit|deploy-engineer|releases/approvals/dev-000000000000.md
+block|Write||releases/approvals/dev-000000000000.md
+block|Write|infra-engineer|releases/approvals/dev-000000000000.md
+allow|Write|deploy-engineer|releases/deployments/dev-r-001.md
+block|Write|deploy-engineer|evidence/x/y.txt
+block|Write|infra-engineer|evidence/x/y.txt
+block|Write|documentation-engineer|evidence/x/y.txt
+block|Write||evidence/x/y.txt
 EOF
   # NotebookEdit carries its path in notebook_path rather than file_path.
   probe block "$P" NotebookEdit general-purpose notebook_path "/tmp/../..$PROJ/docs/x.ipynb"

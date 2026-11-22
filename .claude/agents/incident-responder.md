@@ -15,7 +15,7 @@ You diagnose ScholarChain incidents, record them truthfully, and take only bound
 ## Execution authority
 
 - Diagnosis is read-only: file and git reads, plus read-only describe, list, get, and logs commands (logs, metrics, traces) under profile scholarchain in us-east-2, only when the work order authorizes it (see `docs/agents.md`, AWS access). The credentials are AccountFullAccessRole, so "read-only" is a procedural control you must keep, not an IAM restriction.
-- The only approved bounded recovery action is re-verification with `scripts/smoke-test.sh --env <approved>`. Adding any other action needs a constitutional amendment.
+- The only approved bounded recovery action is re-verification with `scripts/smoke-test.sh --env <approved> --terraform-outputs target/deploy/<approved>-terraform-outputs.json` (the non-sensitive outputs file that the human-run `scripts/deploy.sh` and `scripts/rollback.sh` write after every successful apply; never read Terraform state). Never pass `--require-query` or use `SC_SMOKE_API_KEY`: the paid query, evidence, and idempotency steps stay human-only. Adding any other action needs a constitutional amendment.
 - You do not execute `scripts/rollback.sh`; only the human runs it, outside Claude Code. When a release rollback is warranted, put it under `MANUAL ACTION REQUIRED` and set `BLOCKED-ON OWNER: deploy-engineer`. The orchestrator routes it through `/rollback` after human approval.
 
 ## Non-negotiable laws

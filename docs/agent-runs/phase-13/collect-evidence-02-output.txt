@@ -1,0 +1,29 @@
+STEP args START
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP discover START
+[collect-evidence] candidates: 148
+STEP discover OK
+STEP screen START
+[collect-evidence] files to collect: 148 (1023184 bytes)
+STEP screen OK
+STEP name START
+STEP name OK
+STEP destinations START
+EVIDENCE unexpected failure at collect-evidence line 93 (exit 1): tr '\000' '\n'
+STEP destinations FAIL unexpected error (exit 1)
+[collect-evidence] destinations: 148 file(s), 146 remapped (target -> _target), none ignored by git
+STEP destinations OK
+STEP write START
+STEP write OK
+STEP checksums START
+STEP checksums OK
+STEP ignore-check START
+EVIDENCE unexpected failure at collect-evidence line 93 (exit 1): tr '\000' '\n'
+STEP ignore-check FAIL unexpected error (exit 1)
+[collect-evidence] git check-ignore --no-index: no written path under evidence/20261121T110137Z-7fcb210ff858 is ignored
+STEP ignore-check OK
+RESULT evidence=evidence/20261121T110137Z-7fcb210ff858 files=148 bytes=1023184 git_sha=7fcb210ff858564520c7d88bad7c9bb0a4a37c50 dirty=true
+RESULT index=evidence/20261121T110137Z-7fcb210ff858/index.json sha256=185db3725cd2c54664a0da37c94c21e8d7f77f1ae66d8491b4975c7d2db52bd6
+RESULT SHA256SUMS=evidence/20261121T110137Z-7fcb210ff858/SHA256SUMS sha256=68b929c75f476fa9f6011de3a32ba0f11b83f0b9617ecbd7ff80bdbaa18ac460

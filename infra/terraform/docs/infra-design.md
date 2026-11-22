@@ -282,11 +282,27 @@ Security-group chain: `vpc-link` egress 8080 -> `query` ingress 8080; `query` an
 egress 8182 -> `neptune` ingress 8182; `query` and `worker` egress 443 to 0.0.0.0/0 (the
 external model APIs have no fixed ranges). No security group has ingress from a CIDR range.
 
-## 5. Remote state
+## 5. Terraform state
 
-See `infra/terraform/README.md`, "Remote state design": S3 backend with the native lockfile,
-versioned, SSE-S3, public-access blocked, TLS-only, one key per environment; bootstrap in
-Phase 14 after sign-off; the state bucket lives outside this root.
+**dev: local state (human ruling Q3, Phase 13).** The `dev` environment uses LOCAL Terraform state
+on the human's machine for the whole course window. Rationale, as the human ruled it: a single
+operator and a short-lived environment; the Phase 12 gate requires the remote-state design to be
+documented, which it is (below), as the path for persistent environments. The state file
+`infra/terraform/terraform.tfstate` stays gitignored and is never read by agents.
+`scripts/deploy.sh` and `scripts/rollback.sh` back it up after every apply, and
+`scripts/cleanup.sh` before its destroy, to
+`~/scholarchain-tfstate-backups/<env>-<utc>-<git-sha12>-<script>.tfstate` (mode 600) and print
+the backup path and sha256. `scripts/cleanup.sh` uses the local state and finds leftovers by the
+`Project` tag as a fallback. There is no remote-state bootstrap step for `dev`; the first-deploy
+order is Q3 (d): the ECR bootstrap plan (extended by `scripts/plan.sh` to the 3 secret
+containers), `scripts/deploy.sh --bootstrap-ecr` (which also creates the EMR service-linked role),
+the human puts the secret values, then the full plan, the approval record, and the apply.
+
+**Persistent environments: remote state (design).** See `infra/terraform/README.md`, "Remote state
+design (persistent environments)": S3 backend with the native lockfile, versioned, SSE-S3,
+public-access blocked, TLS-only, one key per environment; the state bucket lives outside this
+root and is bootstrapped once, after human sign-off, before the first apply of such an
+environment.
 
 ## 6. Name mapping (infra name -> contract or configuration key)
 

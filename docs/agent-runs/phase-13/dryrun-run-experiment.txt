@@ -1,0 +1,12 @@
+STEP args START
+[run-experiment] mode=dry-run env=dev manifest=experiments/manifests/example-query-load.json runner=v1
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP manifest-structure START
+[run-experiment] experiment_id=example-query-load kind=query-load spec_experiment=D approval=not-approved
+STEP manifest-structure OK
+STEP manifest-approval START
+EVIDENCE approval.status is 'not-approved': only approved manifests are executed (P13-R9)
+STEP manifest-approval FAIL refused: approval.status is 'not-approved': only approved manifests are executed (P13-R9)
+exit=4

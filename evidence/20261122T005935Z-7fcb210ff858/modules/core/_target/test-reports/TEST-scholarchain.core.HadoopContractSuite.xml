@@ -1,0 +1,152 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.core.HadoopContractSuite" tests="71" errors="0" failures="0" skipped="0" time="0.355" timestamp="2026-11-21T05:35:40">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.core.HadoopContractSuite" name="representative mention-level records are valid" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="mention ID known answer for position 2" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="known answer: OpenAlex mention ID used by the match-candidate example" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="known answer: MatchCandidateId of the frozen match-candidate example" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="known answer: IdentifierLinkId of the frozen identifier-link example" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="known answer: RejectId and raw-input hash of the frozen reject example" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="representative pipeline records are valid" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="a team must list mentions in author-position order" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="a team mention from another source record is rejected" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="duplicate, malformed, and miscounted team members are rejected" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="expectedPairCount is n * (n - 1) / 2 in Long arithmetic" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="pairExpansion must agree with team size" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 4: PairExpansion has no suppressing value" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 4: every team of 2 or more, of any size, must be FULL with n(n-1)/2 pairs" time="0.256">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="a team without a valid run ID or snapshot is rejected (provenance)" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="an author-paper mention ID must match its position" time="0.013">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="mention pairs must be canonically ordered by mention ID, not by position" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="a mention self-pair is rejected" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="pair positions must match the mention IDs and lie inside the team" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="a pair with a researcher ID instead of a mention ID is rejected" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MentionPair.of orders by ordinal mention ID; ordered rejects reversed input" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="an unknown pairExpansion value fails decoding" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ROR: resolver prefix stripped, lower-cased, MOD 97-10 checksum enforced" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ISSN: hyphenated, upper-case X, MOD 11 check enforced" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ISBN: ISBN-10 converted to ISBN-13, checks enforced" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="DBLP key: trimmed, otherwise opaque and case-sensitive" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="DBLP person name keeps the homonym number and collapses whitespace" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="GRID and Ringgold" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="every identifier normalizer is idempotent and has a join key namespace" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="join keys for DOI, arXiv, and DBLP keys equal the corresponding work IDs" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="new wire enums use stable upper-case strings" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: a reversed pair is rejected as unordered" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: a self-pair is rejected" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: subject IDs must fit the entity type" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: blockKeys must be non-empty, non-blank, sorted, and distinct" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: features must be non-empty and finite" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: provenance.policyVersion is required" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="MatchCandidate: candidateId must follow its formula" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="IdentifierLink: a non-normalized or malformed value is rejected" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="IdentifierLink: linkId must follow its formula" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="IdentifierLink: subject ID must fit the subject type; rawValue must not be blank" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1: links that differ only in source record ID get distinct IDs" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1: links that differ only in derivation get distinct IDs" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1: links that differ only in source dataset still get distinct IDs" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="RejectRecord: provenance.sourceRecordId must equal the locator" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="RejectRecord: neither a source record ID nor a byte offset is rejected" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 10: a reasonCode outside the pattern is MalformedValue, a blank one BlankField" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="RejectRecord: provenance.contentHash is required and well-formed (requireHash)" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="RejectRecord: excerptTruncated needs an excerpt; an excerpt must not be empty" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="RejectRecord: stage, inputPath, detail, byteOffset, and rejectId rules" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 4: the same source record ID in two input files gives two reject IDs" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 4: the same source record ID at two offsets, or with and without one, differs" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 2: excerpt exactly at the configured limit is valid; one over is rejected" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 2: the excerpt bound counts code points, so a surrogate pair counts once" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 2: the validator takes its limit from the loaded configuration" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 5: contentHash over raw bytes; known answers and non-UTF-8 input" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 9: ISBN with an 'ISBN' label and no colon" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 9: ISSN with an 'ISSN' label and no colon" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 9: ROR without the URL scheme" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 9: no-break and other Unicode spaces in DBLP person names" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 9: a DBLP person name with spaces has a valid, injective join key" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="finding 9: the join key of every normalized sample is a valid namespaced ID" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1a: IdentifierLink provenance with blank runId and snapshot and a foreign version" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1b: MatchCandidate with an unsupported schemaVersion is rejected by the validator" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1b: IdentifierLink with an unsupported schemaVersion is rejected by the validator" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1b: RejectRecord with an unsupported schemaVersion is rejected by the validator" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1c: a malformed rejectId is MalformedId and Inconsistent" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 1d: a blank RejectRecord sourceRecordId is BlankField" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 2: same-record links differing only in rawValue share one ID and both validate" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 3: leading or trailing control characters are rejected, unlike String.trim" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.HadoopContractSuite" name="ruling 3: ordinary ASCII and Unicode spaces at the ends are still stripped" time="0.001">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

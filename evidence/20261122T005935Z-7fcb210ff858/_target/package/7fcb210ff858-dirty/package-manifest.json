@@ -1,0 +1,38 @@
+{
+  "created_utc": "2026-11-21T09:44:02Z",
+  "dirty": true,
+  "env": "dev",
+  "git_sha": "7fcb210ff858564520c7d88bad7c9bb0a4a37c50",
+  "images": [
+    {
+      "image_id": "sha256:2b4aaeea854b4c4716d3ca64838cc3feeb00e1b91e366c48d385e4f4449e59a5",
+      "name_tag": "scholarchain-dev-services:7fcb210ff858564520c7d88bad7c9bb0a4a37c50-dirty",
+      "platform": "linux/arm64",
+      "repo_digest": null
+    }
+  ],
+  "jars": [
+    {
+      "bytes": 13703030,
+      "path": "modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar",
+      "sha256": "136e637190682262117afa6b90daae6eaab45c87d94f10337c4a067e580e6c92"
+    },
+    {
+      "bytes": 5977154,
+      "path": "modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar",
+      "sha256": "91919f73c8ccf793609f51850ff366497f0c3797cfa7dc551f3c8e17292ba30f"
+    },
+    {
+      "bytes": 39395811,
+      "path": "modules/services/target/scala-3.3.7/scholarchain-services-assembly.jar",
+      "sha256": "fef52d12225c6bdac4a2499b7a20a8a4dfddca8d13b8de9238db1427f7aea26e"
+    }
+  ],
+  "releasable": false,
+  "schema_version": "scholarchain.package-manifest/1",
+  "versions": {
+    "docker": "29.4.0",
+    "java": "17.0.21+9",
+    "sbt": "1.13.1"
+  }
+}

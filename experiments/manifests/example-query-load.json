@@ -1,0 +1,85 @@
+{
+  "schema_version": "scholarchain.experiment-manifest/1",
+  "experiment_id": "example-query-load",
+  "title": "EXAMPLE ONLY, NOT APPROVED: query-load smoke manifest (spec experiment D)",
+  "description": "Example manifest for spec experiment D (query load). It shows the shape of a query-load manifest at the smallest bounds: one concurrency level of 1 client and at most 5 requests against the dev HTTP API. It is not approved and scripts/run-experiment.sh must refuse it. Phase 15 writes the real experiment D manifest with at least four concurrency levels, adjusted for budget.",
+  "spec_experiment": "D",
+  "kind": "query-load",
+  "env": "dev",
+  "region": "us-east-2",
+  "dataset_snapshot": "dblp snapshot_date=2026-11-01 (example placeholder; Phase 15 pins the loaded graph build)",
+  "approval": {
+    "status": "not-approved"
+  },
+  "resource_limits": {
+    "max_duration_minutes": 10,
+    "max_emr_instances": 0,
+    "max_ecs_tasks": 2,
+    "max_concurrency": 1,
+    "max_requests": 5,
+    "max_llm_calls": 5,
+    "max_cost_usd": 0.5
+  },
+  "cost_estimate_usd": 0.1,
+  "parameters": {
+    "concurrency_levels": [1],
+    "question_set": "smoke",
+    "requests_per_level": 5,
+    "warmup_requests": 0,
+    "think_time_ms": 1000,
+    "request_timeout_seconds": 30
+  },
+  "metrics": [
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-query"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-query"
+      },
+      "stat": "Maximum",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "Latency",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "p50",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "Latency",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "p95",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "Latency",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "p99",
+      "period_seconds": 60
+    }
+  ],
+  "notes": "Dimension values come from infra/terraform/locals.tf with environment dev: ECS cluster scholarchain-dev (local.ecs_cluster_name) and query service scholarchain-dev-query (local.query_service_name). HTTP API metrics in AWS/ApiGateway are keyed by ApiId and Stage (as in modules/observability), not by the API name scholarchain-dev-api. The ApiId is assigned by AWS at creation, is not a root Terraform output (only api_endpoint is), and is unknown until deployment, so the ApiId value here is a deliberate placeholder. Phase 15 must replace it with the deployed id before approval."
+}

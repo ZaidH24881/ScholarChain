@@ -14,7 +14,7 @@ You are the orchestrator. Do not diagnose inline. Delegate one work order to `in
 ## Gates
 
 1. The environment is an approved environment in `docs/agents.md`.
-2. Diagnosis is read-only. The only approved recovery action is re-verification with `scripts/smoke-test.sh --env <env>`.
+2. Diagnosis is read-only. The only approved recovery action is re-verification with `scripts/smoke-test.sh --env <env> --terraform-outputs target/deploy/<env>-terraform-outputs.json` (the non-sensitive outputs file that the human-run `scripts/deploy.sh` and `scripts/rollback.sh` write after every successful apply; without it the script refuses with exit 4 under an agent). The paid query, evidence, and idempotency steps stay human-only: the human runs `--require-query` with `SC_SMOKE_API_KEY` outside Claude Code.
 3. Escalate to the human before any action touching data integrity, security, or destructive operations.
 4. Never manufacture a destructive incident in a live shared course account.
 

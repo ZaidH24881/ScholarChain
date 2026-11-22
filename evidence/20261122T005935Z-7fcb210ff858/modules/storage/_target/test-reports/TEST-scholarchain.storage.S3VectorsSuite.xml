@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.storage.S3VectorsSuite" tests="27" errors="0" failures="0" skipped="0" time="2.172" timestamp="2026-11-21T05:35:36">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.storage.S3VectorsSuite" name="metadata and the semantic-context sidecar round-trip" time="0.094">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="missing and malformed metadata are rejected, at read time and at load time" time="0.06">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="filterable metadata over the configured bound is rejected" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a key on two lines rejects both lines; nothing is last-writer-wins" time="0.031">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a reload of the same run writes and embeds nothing; a new run with the same texts re-stamps without embedding" time="0.088">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="changed text under the same key is re-embedded, replaced, and recorded" time="0.082">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="if PutVectors keeps the old vector, the load fails instead of drifting silently" time="0.071">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="same run, new embedding model: every vector is replaced, none skipped; an unchanged-model rerun skips with no embedding" time="0.157">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a search over an index holding another model's vectors fails closed" time="0.051">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="vectors are written in batches of at most 500, paced per index" time="1.055">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a ValidationException is isolated to the bad vector; the load is partial and a reload retries it" time="0.099">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a truncated part file plus one malformed line within max-rejects fails before any write" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a load with scan rejects is not skipped on reload of the same manifest" time="0.032">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="429 then success: the put is retried under the policy" time="0.017">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="NaN, wrong-dimension, and all-zero embeddings are never cached; the loader rejects them" time="0.022">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="the filter compiler emits S2 operators and bounds $in sizes and constraints" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="index specifications follow the S5 and S6 name rules, and a live index is verified against its spec" time="0.008">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="search is bounded, filters by researcher, and returns text references that resolve" time="0.026">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="no pointer: vector search fails closed" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="two runs: after the pointer moves, search returns only run 2's vectors; an unchanged key is not re-embedded" time="0.024">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="a run with rejects does not move the pointer; search keeps returning the previous run" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="ruling 4: a vector load that fails part-way makes search fail closed; states and searchInRun" time="0.042">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="work order 34: a new-model reload with nothing embedded writes nothing and leaves run 1 COMPLETE and served" time="0.015">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="B35b-1: after a partial R2 re-stamp, an R1 reload re-stamps the index before COMPLETE; every R1 vector is found" time="0.069">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="B35b-2: a vector load that begins between the state check and the query fails search closed" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="the run clause is a top-level conjunct: raw caller filters naming another run or using $or cannot widen it" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.storage.S3VectorsSuite" name="settings are validated against the service limits, and OpenSearch fails fast when enabled" time="0.017">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

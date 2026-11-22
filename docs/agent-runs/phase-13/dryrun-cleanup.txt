@@ -1,0 +1,91 @@
+STEP args START
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[cleanup] region=us-east-2
+STEP region OK
+STEP credentials START
+WARN AWS_ACCESS_KEY_ID is not set; the real run would refuse (export temporary credentials first)
+WARN AWS_SECRET_ACCESS_KEY is not set; the real run would refuse (export temporary credentials first)
+WARN AWS_SESSION_TOKEN is not set; the real run would refuse (export temporary credentials first)
+[cleanup] credentials: temporary, from the environment (values not printed)
+STEP credentials OK
+STEP account START
+STEP account DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP account DRY-RUN check: the caller account equals --confirm-account 653749717498
+STEP account OK
+STEP names START
+STEP names DRY-RUN terraform -chdir=infra/terraform init -input=false -lockfile=readonly
+STEP names DRY-RUN terraform -chdir=infra/terraform output -json
+STEP names DRY-RUN fallback names (infra/terraform/locals.tf): prefix scholarchain-dev, buckets scholarchain-dev-653749717498-<area>, ECR scholarchain-dev-services, vector bucket scholarchain-dev-653749717498-vectors
+STEP names DRY-RUN aws s3api list-buckets --region us-east-2 --query Buckets\[\?starts_with\(Name\,\ \'scholarchain-dev-653749717498-\'\)\].Name --output json
+STEP names DRY-RUN aws ec2 describe-vpcs --region us-east-2 --filters Name=tag:Project\,Values=scholarchain Name=tag:Environment\,Values=dev --query Vpcs\[\].VpcId --output json
+STEP names OK
+STEP inventory-tagged START
+STEP inventory-tagged DRY-RUN aws resourcegroupstaggingapi get-resources --region us-east-2 --tag-filters Key=Project\,Values=scholarchain Key=Environment\,Values=dev --query ResourceTagMappingList\[\].ResourceARN --output json
+STEP inventory-tagged OK
+STEP inventory-destroy-plan START
+STEP inventory-destroy-plan DRY-RUN terraform -chdir=infra/terraform plan -destroy -input=false -var-file=environments/dev.tfvars -var image_tag=\<output\ image_tag\> -var allowed_account_ids=\[\"653749717498\"\] -var deployment_trusted_role_arns=\<output\ deployment_trusted_role_arns\> -out=\<temporary\ destroy\ plan\>
+STEP inventory-destroy-plan OK
+STEP inventory-ecr START
+STEP inventory-ecr DRY-RUN aws ecr list-images --region us-east-2 --repository-name scholarchain-dev-services --query imageIds --output json
+STEP inventory-ecr OK
+STEP inventory-s3 START
+STEP inventory-s3 DRY-RUN per project bucket: aws s3api list-object-versions (counts) and list-objects-v2 (first 20 keys)
+STEP inventory-s3 OK
+STEP inventory-neptune-staging START
+STEP inventory-neptune-staging DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-graph --prefix \<output\ neptune_staging_prefix\>
+STEP inventory-neptune-staging OK
+STEP inventory-spark-checkpoints START
+STEP inventory-spark-checkpoints DRY-RUN per project bucket: the _run-summary.json keys (at most 50 read with aws s3 cp ... -) and their checkpoints entries
+STEP inventory-spark-checkpoints OK
+STEP inventory-s3-vectors START
+STEP inventory-s3-vectors DRY-RUN aws s3vectors get-vector-bucket --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --output json
+STEP inventory-s3-vectors OK
+STEP inventory-emr START
+STEP inventory-emr DRY-RUN aws emr list-clusters --region us-east-2 --active --query Clusters\[\].\[Id\,Name\,Status.State\] --output json
+STEP inventory-emr OK
+STEP inventory-emr-network START
+STEP inventory-emr-network DRY-RUN per project VPC: aws ec2 describe-vpc-endpoints and describe-security-groups (EMR-created endpoints and groups as LEFTOVER lines)
+STEP inventory-emr-network OK
+STEP inventory-log-groups START
+STEP inventory-log-groups DRY-RUN aws logs describe-log-groups for the prefixes /aws/emr /aws/vendedlogs/states /aws/ecs /ecs/ /aws/lambda /aws/apigateway /aws/neptune /scholarchain/dev/
+STEP inventory-log-groups OK
+STEP inventory-neptune-snapshots START
+STEP inventory-neptune-snapshots DRY-RUN aws neptune describe-db-cluster-snapshots --region us-east-2 --snapshot-type manual --output json
+STEP inventory-neptune-snapshots OK
+STEP confirm START
+STEP confirm DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP confirm OK
+STEP state-backup START
+STEP state-backup DRY-RUN copy infra/terraform/terraform.tfstate to ~/scholarchain-tfstate-backups/dev-<utc>-7fcb210ff858-cleanup.tfstate (mode 600, directory 700); RESULT state_backup=<path> sha256=<hex>
+STEP state-backup OK
+STEP preserve-reports START
+STEP preserve-reports DRY-RUN aws s3 sync --region us-east-2 s3://scholarchain-dev-653749717498-reports/reports/ /Users/zaidhaidry/scholarchain-cleanup-preserve/\<utc\>/reports/
+STEP preserve-reports OK
+STEP empty-buckets START
+STEP empty-buckets DRY-RUN per project bucket (logs bucket last): aws s3api list-object-versions --max-items 500, then aws s3api delete-objects (all versions and delete markers), at most 2000 pages
+STEP empty-buckets OK
+STEP delete-images START
+STEP delete-images DRY-RUN aws ecr batch-delete-image --region us-east-2 --repository-name scholarchain-dev-services --image-ids \<up\ to\ 100\ image\ ids\ per\ call\>
+STEP delete-images OK
+STEP terminate-emr START
+STEP terminate-emr DRY-RUN aws emr terminate-clusters --cluster-ids <project clusters>, then aws emr wait cluster-terminated (each)
+STEP terminate-emr OK
+STEP remove-emr-network START
+STEP remove-emr-network DRY-RUN aws ec2 delete-vpc-endpoints (EMR-created), bounded wait; aws ec2 revoke-security-group-ingress|egress (cross-group rules); aws ec2 delete-security-group (EMR-managed; bounded retry on DependencyViolation)
+STEP remove-emr-network OK
+STEP terraform-destroy START
+STEP terraform-destroy DRY-RUN terraform -chdir=infra/terraform apply -input=false \<the\ destroy\ plan\ above\>
+STEP terraform-destroy DRY-RUN on expiry SIGTERM only (no SIGKILL); then copy infra/terraform/terraform.tfstate to ~/scholarchain-tfstate-backups/dev-<utc>-<sha12>-cleanup-destroy.tfstate, after a successful, failed, or timed-out apply
+STEP terraform-destroy OK
+STEP remove-leftovers START
+STEP remove-leftovers DRY-RUN aws logs delete-log-group for each project log group (after the export decision is recorded)
+STEP remove-leftovers DRY-RUN aws neptune delete-db-cluster-snapshot (manual project snapshots); aws s3vectors delete-index and delete-vector-bucket; aws s3api delete-bucket (leftover project buckets)
+STEP remove-leftovers OK
+STEP verify START
+STEP verify DRY-RUN read-only checks that nothing billable remains: NAT gateways, Elastic IPs, Neptune clusters, ECS services, EMR clusters, VPC endpoints, EMR security groups and VPCs, vector buckets, buckets, secrets, DynamoDB tables, ECR repositories, Cloud Map namespaces, alarms, dashboards, log groups, HTTP APIs, VPC links, state machines, and resources tagged Project=scholarchain Environment=dev (REMAINING lines)
+STEP verify OK
+RESULT dry run complete: no AWS call was made; the local evidence/ directory is never touched
+exit=0

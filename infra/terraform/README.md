@@ -17,7 +17,7 @@ infra/terraform/
   locals.tf               every derived name (buckets, tables, services, log groups, ARNs)
   main.tf                 module composition
   outputs.tf              everything the scripts and the Phase 14 configuration need
-  backend.tf.example      remote-state design (inactive in Phase 12)
+  backend.tf.example      remote-state design for persistent environments (inactive; dev uses local state, Q3)
   .terraform.lock.hcl     dependency lock file (committed)
   environments/
     dev.tfvars                    the course cleanup-mode environment (planned in Phase 12)
@@ -67,17 +67,26 @@ terraform -chdir=infra/terraform version -json
 terraform -chdir=infra/terraform show -json <the plan file>
 ```
 
-- `init` uses local state (no backend block in Phase 12) and `-lockfile=readonly`: it fails
+- `init` uses local state (no backend block; the `dev` decision of human ruling Q3, section
+  "Terraform state for dev" below) and `-lockfile=readonly`: it fails
   instead of changing `.terraform.lock.hcl`. The committed lock holds the `h1:` hash of the
   `darwin_arm64` package (installed on the human's Mac) and the 16 `zh:` package hashes from the
   provider's signed `SHA256SUMS` for `hashicorp/aws` 6.70.0 (every platform the release
   publishes), so a fresh registry download on darwin_arm64 or Linux verifies against the lock.
 - `--target ecr-bootstrap` adds `-target=module.runtime.aws_ecr_repository.services
-  -target=module.runtime.aws_ecr_lifecycle_policy.services` (first deploy, `scripts/deploy.sh`).
+  -target=module.runtime.aws_ecr_lifecycle_policy.services
+  -target=module.identity.aws_secretsmanager_secret.this` (first deploy, human ruling Q3 (d)):
+  the ECR repository, its lifecycle policy, and the 3 secret containers, with no secret version
+  or value. The secret containers reference only module variables, so the target adds nothing
+  else; `scripts/deploy.sh --bootstrap-ecr` refuses a bootstrap plan with any other change.
 - The full init and plan output goes to the terminal and to
   `docs/agent-runs/phase-<NN>/plan-output-NN.txt` (or `<out-dir>/...`); `plan-summary-NN.txt`
-  holds the counts, deletes and replacements, IAM changes, the plan sha256, the Git SHA, the dirty
-  flags, the deployment trust ARN, account, and Region. `-no-color` drops only ANSI colour codes.
+  holds the counts, deletes and replacements, IAM changes, `plan_file_sha256=`,
+  `plan_normalized_digest=`, the Git SHA, the dirty flags, the deployment trust ARN, account, and
+  Region; `plan-normalized-NN.txt` holds the per-resource `address<TAB>actions<TAB>value-hash`
+  lines whose sha256 is the normalized digest (P13-R4: equal for two plans of the same commit,
+  env, account, and state). `--plan-number NN` refuses a taken number. `-no-color` drops only
+  ANSI colour codes.
 - Deployment trust (B08-1): `deployment_trusted_role_arns` has no default and refuses `:root`,
   `*`, and anything that is not `arn:aws:iam::<12 digits>:role/...`. plan.sh takes the role name
   from `aws sts get-caller-identity` (`assumed-role/<name>/<session>`), reads the ARN with its path
@@ -95,23 +104,31 @@ committed. No tfvars file holds a secret, credential, profile, or account ID.
 
 1. The human commits the change to be deployed, so `git status` shows nothing outside
    `docs/agent-runs/`.
-2. The human runs `scripts/plan.sh --env dev --phase <NN>`. The plan records
+2. The human runs `scripts/plan.sh --env dev --phase <NN> --expect-account <id>`. The plan records
    `source_git_sha` = HEAD and `source_git_clean` = true; the summary shows both. A plan made with
    other changes in the tree records `source_git_clean = false` and is refused by deploy.sh and
    rollback.sh (it is still useful for review, as in Phase 12).
-3. The human reviews `plan-summary-NN.txt` and `plan-output-NN.txt`, approves the commit SHA,
-   plan checksum, and environment, and commits the evidence under `docs/agent-runs/phase-<NN>/`.
-   HEAD now differs from the planned commit, but only under `docs/agent-runs/`.
-4. `deploy-engineer` prepares the exact command; the human runs
-   `scripts/deploy.sh --env dev --plan-file <plan> --plan-sha256 <sha256> --expect-account <id>`
-   outside Claude Code. deploy.sh accepts HEAD equal to `source_git_sha`, or a descendant in which
-   every commit and the net diff (`git diff --name-only <sha> HEAD`) touch only
-   `docs/agent-runs/`, and modified or untracked files only under `docs/agent-runs/`. Anything else
-   is refused. It requires `image_tag` = `source_git_sha`, builds the image from a detached
-   `git worktree` of that commit in a temporary directory (never from HEAD or uncommitted files),
-   pushes it, and applies exactly the approved plan file; it never plans again.
-5. `rollback.sh` applies the same Git rule to the rollback plan's `source_git_sha` (the
-   configuration commit) and requires `image_tag` = `--to-sha`; it builds nothing.
+3. At the same commit, `scripts/package.sh --env dev` writes a releasable package manifest
+   (`target/package/<sha12>/package-manifest.json`) and the local image `<sha>`.
+4. The human reviews `plan-summary-NN.txt` and `plan-output-NN.txt`, and writes and commits the
+   approval record `releases/approvals/dev-<plan-sha12>.md` (P13-R3; lines `plan_sha256`, `env`,
+   `account`, `region`, `source_git_sha`, `approved_by`, `approved_utc`; see
+   `scripts/README.md`), optionally with the evidence under `docs/agent-runs/phase-<NN>/`. HEAD now
+   differs from the planned commit only under `docs/agent-runs/` and in that record.
+5. `deploy-engineer` runs `scripts/verify-release-tree.sh --env dev --source-sha <sha>
+   --plan-sha256 <sha256>` (the same function deploy.sh uses) and prepares the exact command; the
+   human runs `scripts/deploy.sh --env dev --plan-file <plan> --approved-plan-sha256 <sha256>
+   --package-manifest <manifest> --expect-account <id>` outside Claude Code. deploy.sh accepts HEAD
+   equal to `source_git_sha`, or a descendant in which every commit and the net diff touch only
+   `docs/agent-runs/` and exactly that approval record, with modified or untracked files only under
+   `docs/agent-runs/`. Anything else is refused (exit 4). It requires `image_tag` =
+   `source_git_sha` and a releasable package manifest of that commit, pushes the packaged image
+   (re-tagged with the ECR URI and the SHA; no rebuild), applies exactly the approved plan file
+   (it never plans again), backs up the local state, verifies the revision, and writes
+   `releases/deployments/<env>-<utc>-<sha12>.json`, which the human commits before the next plan.
+6. `rollback.sh` applies the same approval mechanism and Git rule to the rollback plan's
+   `source_git_sha` (the configuration commit) and requires `image_tag` = `--to-sha`; it builds
+   nothing.
 
 Checks an agent may run (P12-R8): `terraform fmt -check -recursive infra/terraform`,
 `terraform -chdir=infra/terraform init -backend=false`, `terraform -chdir=infra/terraform validate`,
@@ -162,9 +179,29 @@ While stopped, Neptune bills only storage and backups, not instance hours. Neptu
 stopped cluster again by itself after seven days. Source:
 https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-stop-start.html.
 
-## Remote state design
+## Terraform state for dev (human ruling Q3, Phase 13)
 
-Phase 12 plans with local state (no backend block). The remote design, in `backend.tf.example`:
+Decision: the `dev` environment uses LOCAL Terraform state on the human's machine for the whole
+course window. Rationale (the human's ruling): a single operator and a short-lived environment;
+the Phase 12 gate requires the remote-state design to be documented, and it is (below), as the
+path for persistent environments. Requirements:
+
+- `infra/terraform/terraform.tfstate` stays gitignored (`*.tfstate*`) and is never read by agents.
+- `scripts/deploy.sh` and `scripts/rollback.sh` copy the state after every apply (successful or
+  failed), and `scripts/cleanup.sh` before it deletes anything, to
+  `~/scholarchain-tfstate-backups/<env>-<utc>-<git-sha12>-<script>.tfstate` (directory 700, file
+  600), and print the backup path and its sha256 (never the content).
+- `scripts/cleanup.sh` uses this local state and, as a fallback, finds leftovers by the `Project`
+  tag (Resource Groups Tagging API, read-only).
+- First deploy (Q3 (d)): the ECR bootstrap plan, extended to create the 3 secret containers
+  (script change only; no Terraform change); then `scripts/deploy.sh --bootstrap-ecr` (which also
+  creates the EMR service-linked role); then the human puts the secret values; then the full plan,
+  the approval record, and the apply. There is no remote-state bootstrap for `dev`.
+
+## Remote state design (persistent environments)
+
+`dev` uses local state (above). The remote design, for persistent environments, in
+`backend.tf.example`:
 
 - Backend `s3` with the native lockfile (`use_lockfile = true`); no DynamoDB lock table.
 - State bucket `scholarchain-tfstate-<account id>` in us-east-2: versioning on, SSE-S3 default
@@ -173,11 +210,11 @@ Phase 12 plans with local state (no backend block). The remote design, in `backe
 - One state key per environment (`dev/scholarchain.tfstate`, `persistent/...`).
 - Access: only the human operator's session reads or writes state; no agent reads state.
 
-Bootstrap (Phase 14, after human sign-off): a small one-time configuration (or a reviewed script)
-creates the state bucket with the settings above; then `backend.tf.example` is copied to
-`backend.tf` with the bucket name filled in and the local state is migrated
-(`init -migrate-state`) on the approved path. The bootstrap bucket is outside this root so that a
-cleanup of the `dev` environment never deletes the state that records it.
+Bootstrap of a persistent environment (not done for `dev`; after human sign-off): a small one-time
+configuration (or a reviewed script) creates the state bucket with the settings above; then
+`backend.tf.example` is copied to `backend.tf` with the bucket name filled in and the local state
+is migrated (`init -migrate-state`) on the approved path. The bootstrap bucket is outside this
+root so that a cleanup of an environment never deletes the state that records it.
 
 ## Phase 14 runbook additions (human-rulings-02)
 
@@ -206,6 +243,7 @@ cleanup of the `dev` environment never deletes the state that records it.
 - Phase 14 decision on the worker queue (ruling Q1, `docs/infra-design.md` section 3).
 - Cost-allocation tag activation (`enable_cost_allocation_tags`): possibly unavailable in this
   account (advanced features not activated). Human action / not available in this account.
-- Put the secret values (Anthropic, Voyage, API auth token) in out of band in Phase 14.
+- Put the secret values (Anthropic, Voyage, API auth token) in out of band in Phase 14, after
+  `scripts/deploy.sh --bootstrap-ecr` has created the 3 secret containers (Q3 (d)).
 - Set `embedding_model_version` (placeholder `CHANGE_ME`) to the version token of the loaded run
   in Phase 14.

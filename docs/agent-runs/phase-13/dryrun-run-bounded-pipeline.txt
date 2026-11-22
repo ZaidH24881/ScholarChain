@@ -1,0 +1,134 @@
+STEP 00-arguments START
+[run-bounded-pipeline] mode=dry-run env=dev stage=hadoop
+STEP 00-arguments OK
+STEP 01-tools START
+STEP 01-tools OK
+STEP 02-configuration START
+[run-bounded-pipeline] config=scripts/config/bounded-pipeline.dev.example.conf inputs=scripts/config/bounded-pipeline.inputs.conf
+[run-bounded-pipeline] WARN config file scripts/config/bounded-pipeline.dev.example.conf is inside the repository; --execute would refuse
+[run-bounded-pipeline] terraform outputs from scripts/config/terraform-outputs.dev.example.json
+[run-bounded-pipeline] SC_PIPELINE_BUCKET=scholarchain-dev-000000000000-artifacts (terraform output)
+[run-bounded-pipeline] SC_EMR_SUBNET_ID=subnet-00000000000000001 (terraform output)
+[run-bounded-pipeline] SC_EMR_LOG_URI=s3://scholarchain-dev-000000000000-logs/emr-logs/ (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ROLE=scholarchain-dev-emr-service (terraform output)
+[run-bounded-pipeline] SC_EMR_INSTANCE_PROFILE=scholarchain-dev-emr-instance (terraform output)
+[run-bounded-pipeline] SC_EMR_SECURITY_CONFIGURATION=scholarchain-dev-emr (terraform output)
+[run-bounded-pipeline] SC_EMR_PRIMARY_SG_ID=sg-00000000000000001 (terraform output)
+[run-bounded-pipeline] SC_EMR_CORE_SG_ID=sg-00000000000000002 (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ACCESS_SG_ID=sg-00000000000000003 (terraform output)
+[run-bounded-pipeline] WARN AWS_ACCESS_KEY_ID is not set; --execute would refuse
+[run-bounded-pipeline] WARN AWS_SECRET_ACCESS_KEY is not set; --execute would refuse
+[run-bounded-pipeline] WARN AWS_SESSION_TOKEN is not set; --execute would refuse
+[run-bounded-pipeline] credentials=exported temporary credentials (values not printed) region=us-east-2
+[run-bounded-pipeline] WARN placeholder (CHANGE_ME) values, shown unresolved in this dry run: SC_AWS_ACCOUNT_ID
+SC_COST_USD_PER_INSTANCE_HOUR
+SC_COST_CAP_USD
+STEP 02-configuration OK
+STEP 03-inputs START
+[run-bounded-pipeline] input dblp-dtd datasets/samples/dblp/dblp-2023-06-28.dtd bytes=13134 sha256=03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d
+[run-bounded-pipeline] input dblp datasets/samples/dblp/dblp-2026-11-01-excerpt.xml bytes=3713 sha256=0ceece561ab7165ed242821f2de519c1e6eaaf7ed6f0518a74de3282cb53428c
+[run-bounded-pipeline] input dblp datasets/samples/dblp/dblp-synthetic-types.xml bytes=2318 sha256=fa12eb1f20f99a041b1084b70b8524146ff6fbb1e9e17954da793f1ff86251d1
+[run-bounded-pipeline] input openalex-works datasets/samples/openalex/works.jsonl bytes=60579 sha256=22c760b2c5db9efd613d9dc0116f2a73785cf7aa9b13d7725f9e3a46cc13c24e
+[run-bounded-pipeline] input openalex-authors datasets/samples/openalex/authors.jsonl bytes=15339 sha256=c1dd9a91861d6721ed2506108049dd1483719173488a0717b09ca8ecf8a89b97
+[run-bounded-pipeline] input crossref datasets/samples/crossref/works.jsonl bytes=38287 sha256=cbd26b8c91f97d53233ddc6fd75f0e8d911528e84f1beb7b6d1ba8979e6cfcfb
+[run-bounded-pipeline] input orcid datasets/samples/orcid/0000-0001-5045-1000.xml bytes=61383 sha256=77aa2f7eb8dfd89efeccc8ba4888aa000879fef355facb437dd2da41f252a2a2
+[run-bounded-pipeline] input orcid datasets/samples/orcid/0000-0001-5022-4000.xml bytes=4314 sha256=1f025412b9539ea84119e131c3c1129c086ca719467f2818f38ed07aaccd76f2
+[run-bounded-pipeline] inputs total bytes=199067 (hard maximum 1048576)
+[run-bounded-pipeline] dataset snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+STEP 03-inputs OK
+STEP 04-git-and-jar START
+[run-bounded-pipeline] WARN the Git tree is dirty; --execute would refuse
+[run-bounded-pipeline] git sha=7fcb210ff858564520c7d88bad7c9bb0a4a37c50 tree=dirty
+[run-bounded-pipeline] jar=modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar sha256=136e637190682262117afa6b90daae6eaab45c87d94f10337c4a067e580e6c92 manifest-main-class=scholarchain.hadoop.HadoopPipelineMain
+STEP 04-git-and-jar OK
+STEP 05-run-identity START
+[run-bounded-pipeline] run label=smoke-dev-20261122T005103Z-7fcb210ff858
+[run-bounded-pipeline] run id=<derived-after-step> (source derived)
+[run-bounded-pipeline] staging prefix=s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] label index prefix=s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_run-index/label=smoke-dev-20261122T005103Z-7fcb210ff858/
+[run-bounded-pipeline] run prefix=s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=<derived-after-step>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] job output root=s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop (the job writes s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/<job>/)
+[run-bounded-pipeline] job input root=s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input
+STEP 05-run-identity OK
+STEP 06-approval-checklist START
+[run-bounded-pipeline] ===== HUMAN APPROVAL CHECKLIST =====
+[run-bounded-pipeline]   environment           : dev
+[run-bounded-pipeline]   account               : CHANGE_ME
+[run-bounded-pipeline]   region                : us-east-2 (allowed: us-east-2)
+[run-bounded-pipeline]   credentials           : exported temporary credentials (no profile; AKIA keys refused)
+[run-bounded-pipeline]   security groups       : primary sg-00000000000000001 / core sg-00000000000000002 / service access sg-00000000000000003
+[run-bounded-pipeline]   cost ledger           : docs/agent-runs/phase-13/cost-ledger.md (project cap 24 USD; checked in the budget step before any AWS call)
+[run-bounded-pipeline]   EMR release label     : emr-spark-8.0.0 (applications: Spark; job URI scheme: s3a)
+[run-bounded-pipeline]   instances             : primary 1 x m7g.xlarge, core 1 x m7g.xlarge (hard maximum: 1 primary + 2 core)
+[run-bounded-pipeline]   step timeout          : 3600 s (hard maximum 7200 s), jar fetch 600 s
+[run-bounded-pipeline]   maximum runtime       : 5400 s (hard maximum 10800 s); then this run's cluster is terminated
+[run-bounded-pipeline]   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step; idle auto-termination after 900 s (hard maximum 3600 s)
+[run-bounded-pipeline]   estimated cost bound  : unknown (placeholder rate or cap) USD = 2 instances x 2 h x (CHANGE_ME EC2 + EMR rate supplied by the human + 0.02 EBS allowance) USD per instance-hour + 1.00 USD S3 and log allowance; hours = maximum runtime + idle timeout, rounded up
+[run-bounded-pipeline]   cost cap              : CHANGE_ME USD (hard cap 8 USD; account spend limit 24 USD per month)
+[run-bounded-pipeline]   subnet / roles        : subnet-00000000000000001 / service scholarchain-dev-emr-service / instance profile scholarchain-dev-emr-instance
+[run-bounded-pipeline]   log URI               : s3://scholarchain-dev-000000000000-logs/emr-logs/
+[run-bounded-pipeline]   run label             : smoke-dev-20261122T005103Z-7fcb210ff858 (passed to the job as --run-id; cluster name and tags use it)
+[run-bounded-pipeline]   run ID                : <derived-after-step> (source derived; a derived ID is read from the label index after the step)
+[run-bounded-pipeline]   dataset snapshot      : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[run-bounded-pipeline]   staging prefix        : s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/ (must not exist; the derived run ID depends on these URIs)
+[run-bounded-pipeline]   label index prefix    : s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_run-index/label=smoke-dev-20261122T005103Z-7fcb210ff858/ (must not exist; the job writes exactly one entry)
+[run-bounded-pipeline]   run prefix            : s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=<derived-after-step>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/ (written by the job; nothing is deleted or overwritten)
+[run-bounded-pipeline]   bounded inputs        : 8 committed sample files, 199067 bytes
+[run-bounded-pipeline]   git sha / tree        : 7fcb210ff858564520c7d88bad7c9bb0a4a37c50 / dirty
+[run-bounded-pipeline]   job jar               : modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar sha256 136e637190682262117afa6b90daae6eaab45c87d94f10337c4a067e580e6c92
+[run-bounded-pipeline]   user classpath first  : false
+[run-bounded-pipeline]   approval reference    : none (dry run)
+[run-bounded-pipeline] =====================================
+STEP 06-approval-checklist OK
+STEP budget START
+[run-bounded-pipeline] budget: project cap 24 USD - cumulative spend 0.00 USD = remaining 24.00 USD; run estimate 8 USD (per-run hard cap (the estimate is unknown))
+[run-bounded-pipeline] RESULT budget ok: 8 USD <= 24.00 USD remaining
+STEP budget OK
+STEP 07-emr-steps START
+[run-bounded-pipeline] steps json=[{"Type":"CUSTOM_JAR","Name":"scholarchain-fetch-job-jar","ActionOnFailure":"TERMINATE_CLUSTER","Jar":"command-runner.jar","Args":["timeout","--kill-after=120","600","hadoop","fs","-copyToLocal","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/job/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar","/home/hadoop/smoke-dev-20261122T005103Z-7fcb210ff858-scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar"]},{"Type":"CUSTOM_JAR","Name":"scholarchain-hadoop-pipeline","ActionOnFailure":"TERMINATE_CLUSTER","Jar":"command-runner.jar","Args":["timeout","--kill-after=120","3600","hadoop","jar","/home/hadoop/smoke-dev-20261122T005103Z-7fcb210ff858-scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar","--run-id","smoke-dev-20261122T005103Z-7fcb210ff858","--output-root","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop","--input-root","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input","--dblp-dtd","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd","--dblp","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01-excerpt.xml","--dblp","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-synthetic-types.xml","--openalex-works","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl","--openalex-authors","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl","--crossref","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl","--orcid","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml","--orcid","s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml","--snapshot","DBLP=2026-11-01","--snapshot","OPENALEX=2026-11-12","--snapshot","CROSSREF=2026-11-12","--snapshot","ORCID=2026-10-13"]}]
+STEP 07-emr-steps OK
+STEP 08-preflight START
+STEP 08-preflight DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP 08-preflight DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --prefix smoke/hadoop/_run-index/label=smoke-dev-20261122T005103Z-7fcb210ff858/ --max-items 1 --expected-bucket-owner CHANGE_ME --query Contents\[0\].Key --output text
+STEP 08-preflight DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --prefix smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/ --max-items 1 --expected-bucket-owner CHANGE_ME --query Contents\[0\].Key --output text
+STEP 08-preflight OK
+STEP 09-upload START
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/job/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar --body modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd --body datasets/samples/dblp/dblp-2023-06-28.dtd --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01-excerpt.xml --body datasets/samples/dblp/dblp-2026-11-01-excerpt.xml --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-synthetic-types.xml --body datasets/samples/dblp/dblp-synthetic-types.xml --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl --body datasets/samples/openalex/works.jsonl --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl --body datasets/samples/openalex/authors.jsonl --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl --body datasets/samples/crossref/works.jsonl --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml --body datasets/samples/orcid/0000-0001-5045-1000.xml --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --key smoke/hadoop/_staging/label=smoke-dev-20261122T005103Z-7fcb210ff858/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml --body datasets/samples/orcid/0000-0001-5022-4000.xml --if-none-match \* --expected-bucket-owner CHANGE_ME --query ETag --output text
+STEP 09-upload OK
+STEP 10-create-cluster START
+STEP 10-create-cluster DRY-RUN aws emr create-cluster --region us-east-2 --name scholarchain-dev-bounded-hadoop-smoke-dev-20261122T005103Z-7fcb210ff858 --release-label emr-spark-8.0.0 --applications Name=Spark --instance-groups InstanceGroupType=MASTER\,InstanceCount=1\,InstanceType=m7g.xlarge InstanceGroupType=CORE\,InstanceCount=1\,InstanceType=m7g.xlarge --ec2-attributes SubnetId=subnet-00000000000000001\,InstanceProfile=scholarchain-dev-emr-instance\,EmrManagedMasterSecurityGroup=sg-00000000000000001\,EmrManagedSlaveSecurityGroup=sg-00000000000000002\,ServiceAccessSecurityGroup=sg-00000000000000003 --service-role scholarchain-dev-emr-service --log-uri s3://scholarchain-dev-000000000000-logs/emr-logs/ --security-configuration scholarchain-dev-emr --auto-terminate --auto-termination-policy IdleTimeout=900 --step-concurrency-level 1 --steps file://\<temporary\ steps\ file\ written\ at\ execution\> --tags Project=scholarchain Environment=dev RunLabel=smoke-dev-20261122T005103Z-7fcb210ff858 GitSha=7fcb210ff858564520c7d88bad7c9bb0a4a37c50 Stage=hadoop DatasetSnapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13 ManagedBy=scripts/run-bounded-pipeline.sh ApprovalRef=dry-run for-use-with-amazon-emr-managed-policies=true --query ClusterId --output text
+[run-bounded-pipeline] cluster id=<dry-run>
+STEP 10-create-cluster DRY-RUN aws emr list-steps --region us-east-2 --cluster-id \<dry-run\> --query Steps\[\].\[Name\,Id\] --output text
+[run-bounded-pipeline] pipeline step id=<dry-run>
+STEP 10-create-cluster OK
+STEP 11-wait START
+STEP 11-wait DRY-RUN aws emr describe-step --region us-east-2 --cluster-id \<dry-run\> --step-id \<dry-run\> --query Step.Status.State --output text
+[run-bounded-pipeline] dry run: would poll every 60s for at most 5400s, then terminate only cluster <dry-run>
+STEP 11-wait OK
+STEP 12-evidence START
+STEP 12-evidence DRY-RUN aws emr describe-step --region us-east-2 --cluster-id \<dry-run\> --step-id \<dry-run\> --query Step.Status --output json
+STEP 12-evidence DRY-RUN aws emr describe-cluster --region us-east-2 --cluster-id \<dry-run\> --query Cluster.\{State:Status.State\,Reason:Status.StateChangeReason\,ReleaseLabel:ReleaseLabel\,LogUri:LogUri\,Tags:Tags\} --output json
+[run-bounded-pipeline] step logs=s3://scholarchain-dev-000000000000-logs/emr-logs/<dry-run>/steps/<dry-run>/ (stdout.gz holds the pipeline summary with job counters; logs can lag by minutes)
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-000000000000-logs/emr-logs/\<dry-run\>/steps/\<dry-run\>/stdout.gz -
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-000000000000-logs/emr-logs/\<dry-run\>/steps/\<dry-run\>/stderr.gz -
+[run-bounded-pipeline] run-id lookup: label index s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_run-index/label=smoke-dev-20261122T005103Z-7fcb210ff858/ (expected exactly one entry run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json)
+STEP 12-evidence DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --prefix smoke/hadoop/_run-index/label=smoke-dev-20261122T005103Z-7fcb210ff858/ --expected-bucket-owner CHANGE_ME --query Contents\[\].Key --output text
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_run-index/label=smoke-dev-20261122T005103Z-7fcb210ff858/run_id=\<derived-after-step\>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json -
+[run-bounded-pipeline] dry run: would print RESULT run-id <id> from the single label index entry and use it for the checks below
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=\<derived-after-step\>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json -
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=\<derived-after-step\>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-summary.json -
+STEP 12-evidence DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-000000000000-artifacts --prefix smoke/hadoop/run_id=\<derived-after-step\>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/ --max-items 1 --expected-bucket-owner CHANGE_ME --query Contents\[0\].Key --output text
+STEP 12-evidence OK
+STEP 13-result START
+STEP 13-result DRY-RUN write the run record releases/pipeline-runs/dev-smoke-dev-20261122T005103Z-7fcb210ff858.json (dataset snapshot, run label and ID, cluster and step IDs, configuration, inputs, jar, output locations, start and end UTC)
+[run-bounded-pipeline] RESULT dry-run complete; no AWS, network, or terraform call was made. Re-run with --execute --approval-ref <ref> after human approval.
+STEP 13-result OK
+exit=0

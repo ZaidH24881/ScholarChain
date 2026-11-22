@@ -1,0 +1,54 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" tests="22" errors="0" failures="0" skipped="0" time="0.267" timestamp="2026-11-21T05:41:10">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="15. a Neptune timeout on every attempt ends after max-attempts; no partial rows" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="15. one Neptune timeout then success returns the full row set after one retry" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="15. TimeLimitExceeded (the server-side query budget) is final: one query, no retry" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="15. the retry deadline stops a slow Neptune before max-attempts" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="15. B03-9: a client-side API-call timeout of a Neptune query is final (one query-timeout bound)" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="15. B03-9 (related): a Neptune response that fails after the status line is final, not a timeout" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="10. a Researcher row without name or counts decodes to empty fields; a link without its window fails" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="16. an ambiguous timeout after a successful run start replays as AlreadyStarted" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="16. an ambiguous timeout after a successful transition replays as AlreadyInState" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="16. a conflicting concurrent transition is a Conflict; the stored terminal state is kept" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="16. B03-11: an ambiguous timeout after a successful progress write is not reported as a conflict" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="16. query plans: an ambiguous retry replays Unchanged; another plan under the same key is a Conflict" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="16. B03-11: a query-session item without planHash gives an error, never an exception" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="11. the same vector key in two part files rejects every copy; nothing is written or activated" time="0.113">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="11. byte-identical duplicate lines are rejected too, never silently collapsed" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="11. a stale-model reload without new embeddings is partial; the old run stays active; new-model search fails closed" time="0.048">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="17. throttling on every PutVectors attempt fails the load; nothing becomes CURRENT or active; a reload resumes" time="0.016">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="17. throttling on GetVectors during the compare step fails the load before any write" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="17. a transient 503 on QueryVectors is retried; a persistent one fails the search with no partial hits" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="B03b-8. a vector index that lags a reload never returns the previous run's vectors" time="0.013">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="R3. a run whose loaded count no longer matches the manifest's expected count is not COMPLETE and is never served" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.StorageFailureAdversarialSuite" name="R3/R4. a reload that dies after part of its vectors is INCOMPLETE (0 of 3); the mixed index is never read" time="0.013">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

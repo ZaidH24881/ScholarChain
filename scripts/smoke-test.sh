@@ -1,39 +1,71 @@
 #!/usr/bin/env bash
-# scripts/smoke-test.sh: read-only smoke test of a deployed environment.
+# scripts/smoke-test.sh: smoke test of a deployed environment (work order item 5).
 #
 # Owner (author): infra-engineer. Executors (docs/agents.md): infra-engineer, deploy-engineer,
-# incident-responder, with --env. The read-only checks (describe, list, get, and HTTP GETs) have
-# no CLAUDECODE refusal (P12-R7 as clarified by human-rulings-02 item 1), so agents may run them.
-# The one paid step, the optional POST /v1/query (LLM and embedding calls), is refused when
-# CLAUDECODE is set (B08-5, human-rulings-03): with SC_SMOKE_API_KEY set under CLAUDECODE the step
-# prints "STEP query FAIL refused under CLAUDECODE ...", sends nothing, and the script exits
-# non-zero. Only the human runs the query step, outside Claude Code.
+# incident-responder, with --env. The read-only checks (AWS describe, list, and get calls; GET
+# /healthz and /readyz) and the unauthenticated error-path request have no CLAUDECODE refusal, so
+# agents may run them. The paid steps (query, evidence, idempotency: POST /v1/query runs the LLM
+# and embedding calls) are refused when CLAUDECODE is set (B08-5, human-rulings-03): with
+# SC_SMOKE_API_KEY set under CLAUDECODE the step prints "STEP query FAIL refused under CLAUDECODE
+# ...", sends nothing, and the script exits non-zero. Only the human runs the paid steps.
 #
-# Checks (every check runs; the script exits 0 only when all pass):
-#   http-healthz, http-readyz   GET /healthz and /readyz through the API endpoint answer 200
-#   ecs                          the query service is ACTIVE with at least 1 running task; its task
-#                                definition image tag (and every running task's image) equals
-#                                --expect-sha when given
-#   neptune                      the Neptune cluster and its instances are "available"
-#   dynamodb                     every table of the Terraform output dynamodb_table_names is ACTIVE
-#   s3-vectors                   the vector bucket exists and every index of vector_index_names
-#                                exists (list-indexes and get-index only)
-#   query (optional, paid)       when SC_SMOKE_API_KEY is set: one authenticated POST /v1/query
-#                                with a fixed, bounded question answers 200; the key is passed in a
-#                                temporary header file and never printed. Under CLAUDECODE the step
-#                                fails without sending the request (B08-5)
-#   emr-network-leftovers        (human-rulings-02 item 5) when no project EMR cluster is active:
-#                                every VPC endpoint in the project VPC that is not a gateway
-#                                endpoint (the EMR-created service endpoint) and every EMR-managed
-#                                security group (ElasticMapReduce-* or an aws:elasticmapreduce:*
-#                                tag key; the three Terraform EMR groups excluded). Each is printed
-#                                as WARN and LEFTOVER; the step ends with
-#                                "STEP emr-network-leftovers WARN <n> leftover(s)" and the summary
-#                                flag "RESULT emr_network_leftovers=<n>" (non-zero means cleanup.sh
-#                                must remove them). It does not change the exit status. While a
-#                                project cluster is active the step only lists them (expected).
+# Steps (markers STEP <name> START | OK | FAIL <reason> | DRY-RUN <request>):
+#   args, tools, region, credentials, outputs
+#   http-healthz, http-readyz  GET /healthz and /readyz answer 200 (3 attempts, 10 s each)
+#   ecs, neptune, dynamodb, s3-vectors  read-only AWS checks (timed, retried reads)
+#   query        (paid; human only; needs SC_SMOKE_API_KEY and --researcher) one authenticated
+#                POST /v1/query, mode sync, with the request model of
+#                modules/services/.../QueryService.scala (top-level keys question, mode,
+#                sessionId, constraints only). The researcher goes into the question text; the API
+#                has no client-side result-count or depth field (unknown fields are a 400), so the
+#                bounds are the server's configured graph depth, result limits, and synchronous
+#                deadline; the client bounds are one request, --max-time 90 s, and a 1 MiB
+#                response. Header Idempotency-Key: smoke-<utc>-<random>. A 200 with status
+#                ANSWERED and at least one evidence ID passes; a 504 DEADLINE_EXCEEDED is followed
+#                by at most 12 GETs of /v1/jobs/<jobId>/result (5 s apart)
+#   evidence     (paid run's evidence) GET /v1/evidence/<first evidence ID of the answer>
+#                answers 200 and names that ID
+#   idempotency  the same POST with the same Idempotency-Key and body: the API replays the stored
+#                response (QueryService.idempotent: same status, the same body byte for byte for a
+#                success, header Idempotent-Replayed: true), so the status, jobId, and queryId
+#                must match and the header must be present
+#   error-path   POST /v1/query with no API key and the body {} answers 401 with the typed error
+#                body {"error": {"code": "UNAUTHORIZED", ..., "requestId", "traceId"}} and an
+#                X-Trace-Id header. Authentication runs before the body is read, so no workflow
+#                and no LLM or embedding call can start; it costs one API Gateway request. So it
+#                runs under agents too (decision: it is as cheap and side-effect free as /healthz)
+#   emr-network-leftovers  (human-rulings-02 item 5) EMR-created VPC endpoints and security
+#                groups left while no project cluster is active: WARN and LEFTOVER lines and
+#                RESULT emr_network_leftovers=<n>; it does not change the exit status
+#   result
 #
-# Names come from terraform output -json (local state; run scripts/plan.sh's init first).
+# Inputs: names from --terraform-outputs <file>: the sanctioned source is
+# target/deploy/<env>-terraform-outputs.json, which deploy.sh and rollback.sh (human-run) write
+# after every successful apply with the non-sensitive outputs only (P13-1-B08-4). --api-endpoint
+# <url> overrides the endpoint. Without --terraform-outputs, the human's run reads
+# terraform -chdir=infra/terraform output -json (local state, timed). Under CLAUDECODE (an agent)
+# that path is refused with exit 4 before any terraform command (human ruling Q3 (a): no agent
+# reads the state): agents pass --terraform-outputs target/deploy/<env>-terraform-outputs.json or
+# --api-endpoint <url>. With --api-endpoint and no outputs file, the AWS checks (ecs, neptune,
+# dynamodb, s3-vectors, emr-network-leftovers) are not run and the result is partial.
+#
+# Result (P13-1-B08-13): the last line is RESULT smoke=full only when the query, evidence, and
+# idempotency steps all ran and passed and the AWS checks ran; otherwise
+# RESULT smoke=partial (<what was not run>), for example RESULT smoke=partial (query not run).
+# --require-query makes a partial result a failure (exit 1); docs/reproduce.md uses it for the
+# release gate. A dry run ends RESULT smoke=dry-run.
+#
+# --dry-run: validates the inputs (endpoint from --terraform-outputs <file> or --api-endpoint,
+# whether SC_SMOKE_API_KEY is present (never its value), --researcher) and prints every request it
+# would send (method, URL, headers with the key redacted, body) and every AWS call as STEP <name>
+# DRY-RUN. It sends nothing and runs no terraform command. Exit 0, or 2 on bad input.
+#
+# Exit codes: 0 all checks that ran passed (RESULT smoke=full or smoke=partial); 1 a check failed
+# (including the CLAUDECODE refusal of the paid query) or, with --require-query, the result is
+# partial; 2 usage (including --require-query without SC_SMOKE_API_KEY); 3 missing prerequisite;
+# 4 refused (environment, Region, static key, or the terraform output path under CLAUDECODE).
+# Environment variables (names only): SC_SMOKE_API_KEY (optional; enables the paid steps; never
+# printed), AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (not for --dry-run).
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -43,78 +75,171 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
-readonly SMOKE_QUESTION="Which researchers have the most distinct coauthors?"
-readonly QUERY_TIMEOUT_SECONDS=60
+readonly QUERY_MAX_TIME=90
+readonly MAX_RESPONSE_BYTES=1048576
+readonly RESULT_POLLS=12
+readonly RESULT_POLL_SECONDS=5
+readonly RESEARCHER_RE="^[A-Za-z0-9][A-Za-z0-9 .,'_:/()-]{0,119}$"
+readonly API_RE='^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'
 
 usage() {
   cat <<'EOF'
-Usage: scripts/smoke-test.sh --env <name> [--expect-sha <40-hex>]
+Usage: scripts/smoke-test.sh --env <name> [options]
 
 Required:
-  --env <name>          approved environment (dev)
+  --env <name>                approved environment (dev)
 
 Options:
-  --expect-sha <sha>    the image tag the query service must run
-  -h, --help            this help
+  --terraform-outputs <file>  saved "terraform output -json": target/deploy/<env>-terraform-outputs.json
+                              (written by deploy.sh and rollback.sh). Without it the human's run
+                              reads the local state; under CLAUDECODE that is refused (exit 4)
+  --api-endpoint <url>        HTTPS base URL of the API (overrides the output api_endpoint);
+                              without an outputs file the AWS checks are not run (partial)
+  --researcher <id-or-name>   the researcher of the bounded collaboration query (required for the
+                              paid query step, that is when SC_SMOKE_API_KEY is set)
+  --expect-sha <sha>          the image tag the query service must run
+  --require-query             a partial result (query, evidence, idempotency, or the AWS checks
+                              not run) is a failure (exit 1); use it for the release gate
+  --dry-run                   validate the inputs and print every request; send nothing
+  -h, --help                  this help
 
 Environment:
-  SC_SMOKE_API_KEY      optional; enables one authenticated, paid POST /v1/query (never
-                        printed). Refused (STEP query FAIL, non-zero exit) when CLAUDECODE is set.
+  SC_SMOKE_API_KEY            optional; enables the paid query, evidence, and idempotency steps
+                              (never printed). Refused (STEP query FAIL, non-zero exit) when
+                              CLAUDECODE is set.
 
-Markers: STEP <name> START | STEP <name> OK | STEP <name> FAIL <reason>; RESULT lines.
-Read-only except the optional query step.
+Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <request>; RESULT lines; the last
+line is RESULT smoke=full, RESULT smoke=partial (<what was not run>), or RESULT smoke=dry-run.
+Exit codes: 0 OK, 1 a check failed (or partial with --require-query), 2 usage, 3 missing
+prerequisite, 4 refused.
 EOF
 }
 
 ENV_NAME=""
 EXPECT_SHA=""
+OUTPUTS_ARG=""
+API_ARG=""
+RESEARCHER=""
+REQUIRE_QUERY=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --env)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
-    --expect-sha) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; EXPECT_SHA="$2"; shift 2 ;;
-    -h|--help)    usage; exit 0 ;;
-    *)            usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
+    --require-query)     REQUIRE_QUERY=true; shift ;;
+    --env)               [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
+    --expect-sha)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; EXPECT_SHA="$2"; shift 2 ;;
+    --terraform-outputs) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; OUTPUTS_ARG="$2"; shift 2 ;;
+    --api-endpoint)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; API_ARG="$2"; shift 2 ;;
+    --researcher)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; RESEARCHER="$2"; shift 2 ;;
+    --dry-run)           SC_DRY_RUN=true; shift ;;
+    -h|--help)           usage; exit 0 ;;
+    *)                   usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
 done
 
 sc_init
+
+KEY_SET=false
+if [[ -n "${SC_SMOKE_API_KEY:-}" ]]; then KEY_SET=true; fi
+UNDER_AGENT=false
+if [[ -n "${CLAUDECODE+x}" ]]; then UNDER_AGENT=true; fi
 
 sc_step args
 sc_check_env "$ENV_NAME"
 if [[ -n "$EXPECT_SHA" && ! "$EXPECT_SHA" =~ $SC_SHA_RE ]]; then
   sc_fail "--expect-sha must be a full 40-character lower-case Git SHA" 2
 fi
+if [[ -n "$RESEARCHER" && ! "$RESEARCHER" =~ $RESEARCHER_RE ]]; then
+  sc_fail "--researcher must be 1 to 120 characters of letters, digits, spaces, and . , ' _ : / ( ) -" 2
+fi
+if [[ "$KEY_SET" == true && "$UNDER_AGENT" != true && -z "$RESEARCHER" ]]; then
+  sc_fail "SC_SMOKE_API_KEY is set: --researcher <id-or-name> is required for the bounded query" 2
+fi
+if [[ -n "$API_ARG" && ! "$API_ARG" =~ $API_RE ]]; then
+  sc_fail "--api-endpoint must be an https:// URL" 2
+fi
+if [[ "$SC_DRY_RUN" == true && -z "$OUTPUTS_ARG" && -z "$API_ARG" ]]; then
+  sc_fail "--dry-run needs --terraform-outputs <file> or --api-endpoint <url> (a dry run runs no terraform command)" 2
+fi
+# B08-4, Q3 (a): an agent never reaches the terraform output path (no agent reads the state).
+if [[ "$UNDER_AGENT" == true && -z "$OUTPUTS_ARG" && -z "$API_ARG" ]]; then
+  sc_fail "refused under CLAUDECODE: without --terraform-outputs or --api-endpoint this script would read the local Terraform state (terraform output -json), which no agent may do (human ruling Q3 (a)); pass --terraform-outputs $(sc_outputs_file_path "${ENV_NAME:-dev}") (written by deploy.sh) or --api-endpoint <url>" 4
+fi
+if [[ "$REQUIRE_QUERY" == true && "$KEY_SET" != true ]]; then
+  sc_fail "--require-query needs SC_SMOKE_API_KEY: without it the query, evidence, and idempotency steps cannot run and the result would be partial" 2
+fi
+sc_log "dry_run=$SC_DRY_RUN require_query=$REQUIRE_QUERY api_key=$(if [[ "$KEY_SET" == true ]]; then printf 'present (value not printed)'; else printf absent; fi) researcher=${RESEARCHER:-none}"
+
+# Whether the AWS checks run: they need the resource names from Terraform outputs. A human run
+# without --terraform-outputs reads them from the local state; with only --api-endpoint they are
+# not run under an agent.
+AWS_CHECKS=true
+if [[ -z "$OUTPUTS_ARG" && ( "$UNDER_AGENT" == true || "$SC_DRY_RUN" == true ) ]]; then
+  AWS_CHECKS=false
+fi
 
 sc_step tools
-sc_require_tools terraform jq aws curl
+sc_require_tools jq curl
+if [[ "$SC_DRY_RUN" != true ]]; then
+  if [[ "$AWS_CHECKS" == true ]]; then sc_require_tools aws; fi
+  if [[ -z "$OUTPUTS_ARG" && "$UNDER_AGENT" != true ]]; then sc_require_tools terraform; fi
+fi
 
 sc_step region
 sc_guard_region
 
 sc_step credentials
-sc_guard_credentials
+if [[ "$SC_DRY_RUN" == true ]]; then
+  sc_guard_credentials dry-run
+else
+  sc_guard_credentials
+fi
 
 sc_step outputs
-if [[ ! -d "$SC_TF_DIR/.terraform" ]]; then
-  sc_fail "$SC_TF_DIR is not initialized; run scripts/plan.sh first"
-fi
 OUTPUTS="$(sc_tmpfile outputs)"
-sc_tf_outputs "$OUTPUTS"
-OUT_ENV="$(sc_out "$OUTPUTS" environment)"
-if [[ "$OUT_ENV" != "$ENV_NAME" ]]; then
-  sc_fail "the Terraform state is for environment '$OUT_ENV', not '$ENV_NAME'"
+HAVE_OUTPUTS=false
+if [[ -n "$OUTPUTS_ARG" ]]; then
+  sc_outputs_file "$OUTPUTS_ARG" "$OUTPUTS"
+  HAVE_OUTPUTS=true
+elif [[ "$UNDER_AGENT" == true ]]; then
+  # Never terraform output under an agent (B08-4); only --api-endpoint was given.
+  sc_warn "no --terraform-outputs under CLAUDECODE: the AWS checks are not run (pass $(sc_outputs_file_path "$ENV_NAME") to run them)"
+elif [[ "$SC_DRY_RUN" != true ]]; then
+  if [[ ! -d "$SC_TF_DIR/.terraform" ]]; then
+    sc_fail "$SC_TF_DIR is not initialized; run scripts/plan.sh first, or pass --terraform-outputs <file>"
+  fi
+  sc_tf_outputs "$OUTPUTS"
+  HAVE_OUTPUTS=true
 fi
-API="$(sc_out "$OUTPUTS" api_endpoint)"
-CLUSTER="$(sc_out "$OUTPUTS" ecs_cluster_name)"
-SERVICE="$(sc_out "$OUTPUTS" query_service_name)"
-NEPTUNE_ID="$(sc_out "$OUTPUTS" neptune_cluster_identifier)"
-VECTOR_BUCKET="$(sc_out "$OUTPUTS" vector_bucket_name)"
-TABLES="$(sc_out "$OUTPUTS" dynamodb_table_names '[.[]] | sort | .[]')"
-INDEXES="$(sc_out "$OUTPUTS" vector_index_names '[.[]] | sort | .[]')"
-VPC_ID="$(sc_out "$OUTPUTS" vpc_id)"
-TF_EMR_SGS="$(sc_out "$OUTPUTS" emr_security_group_ids '[.[]] | sort | .[]')"
-sc_log "api=$API cluster=$CLUSTER service=$SERVICE neptune=$NEPTUNE_ID vector bucket=$VECTOR_BUCKET"
+if [[ "$HAVE_OUTPUTS" == true ]]; then
+  OUT_ENV="$(sc_out "$OUTPUTS" environment)"
+  if [[ "$OUT_ENV" != "$ENV_NAME" ]]; then
+    sc_fail "the Terraform outputs are for environment '$OUT_ENV', not '$ENV_NAME'" 4
+  fi
+fi
+if [[ -n "$API_ARG" ]]; then
+  API="$API_ARG"
+else
+  API="$(sc_out "$OUTPUTS" api_endpoint)"
+fi
+if [[ ! "$API" =~ $API_RE ]]; then
+  sc_fail "the API endpoint '$API' is not an https:// URL" 2
+fi
+API="${API%/}"
+NAMES_OK=false
+if [[ "$HAVE_OUTPUTS" == true ]]; then
+  CLUSTER="$(sc_out "$OUTPUTS" ecs_cluster_name)"
+  SERVICE="$(sc_out "$OUTPUTS" query_service_name)"
+  NEPTUNE_ID="$(sc_out "$OUTPUTS" neptune_cluster_identifier)"
+  VECTOR_BUCKET="$(sc_out "$OUTPUTS" vector_bucket_name)"
+  TABLES="$(sc_out "$OUTPUTS" dynamodb_table_names '[.[]] | sort | .[]')"
+  INDEXES="$(sc_out "$OUTPUTS" vector_index_names '[.[]] | sort | .[]')"
+  VPC_ID="$(sc_out "$OUTPUTS" vpc_id)"
+  TF_EMR_SGS="$(sc_out "$OUTPUTS" emr_security_group_ids '[.[]] | sort | .[]')"
+  NAMES_OK=true
+  sc_log "api=$API cluster=$CLUSTER service=$SERVICE neptune=$NEPTUNE_ID vector bucket=$VECTOR_BUCKET"
+else
+  sc_log "api=$API (no Terraform outputs: the AWS checks are shown with placeholders)"
+fi
 sc_step_done
 
 FAILED=()
@@ -124,209 +249,419 @@ check_fail() {
   SC_STEP=""
 }
 
+# Request material. The key is written only to a mode-600 header file in the script's temporary
+# directory (removed at exit) and passed to curl with -H @file, so it is never in a command line,
+# a log line, or the dry-run output.
+HEADER_FILE=""
+if [[ "$KEY_SET" == true && "$UNDER_AGENT" != true && "$SC_DRY_RUN" != true ]]; then
+  HEADER_FILE="$(sc_tmpfile header)"
+  chmod 600 "$HEADER_FILE"
+  printf 'X-Api-Key: %s\n' "$SC_SMOKE_API_KEY" >"$HEADER_FILE"
+fi
+RAND="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+IDEMPOTENCY_KEY="smoke-$(sc_utc_compact)-${RAND}"
+QUERY_BODY="$(sc_tmpfile query-body)"
+QUESTION="Who are the five most frequent direct coauthors of ${RESEARCHER:-<researcher>}, and how many joint publications does each share with them?"
+jq -n --arg q "$QUESTION" '{question: $q, mode: "sync"}' >"$QUERY_BODY"
+ERROR_BODY="$(sc_tmpfile error-body)"
+printf '{}' >"$ERROR_BODY"
+
+# show_request <method> <url> <auth: key|none> [body file] [extra header]: the dry-run form.
+show_request() {
+  local m="$1" u="$2" auth="$3" body="${4:-}" extra="${5:-}" hdr=""
+  if [[ "$auth" == key ]]; then hdr="X-Api-Key: <redacted>; "; fi
+  if [[ -n "$body" ]]; then hdr+="Content-Type: application/json; "; fi
+  if [[ -n "$extra" ]]; then hdr+="$extra; "; fi
+  sc_dry_note "$m $u headers: ${hdr:-none}${body:+ body: $(jq -c . "$body")}"
+}
+
+# http <method> <url> <auth: key|none> <body file or ""> <response body file> <response headers
+# file> [extra header]: one request; prints the status code (000 on a client error). Bounded:
+# --max-time, --max-filesize. Never prints the key.
+http() {
+  local m="$1" u="$2" auth="$3" body="$4" out="$5" hdrs="$6" extra="${7:-}"
+  local -a args=(-sS -X "$m" -o "$out" -D "$hdrs" -w '%{http_code}' --max-time "$QUERY_MAX_TIME" --max-filesize "$MAX_RESPONSE_BYTES")
+  local -a shown=("${args[@]}")
+  sc_dry_run_guard curl "$m" "$u"
+  if [[ "$auth" == key ]]; then
+    args+=(-H "@$HEADER_FILE")
+    shown+=(-H "@<header file: X-Api-Key redacted>")
+  fi
+  if [[ -n "$body" ]]; then
+    args+=(-H "Content-Type: application/json" --data-binary "@$body")
+    shown+=(-H "Content-Type: application/json" --data-binary "@$body")
+  fi
+  if [[ -n "$extra" ]]; then
+    args+=(-H "$extra")
+    shown+=(-H "$extra")
+  fi
+  sc_cmd_line curl "${shown[@]}" "$u" >&2
+  curl "${args[@]}" "$u" || printf '000'
+}
+
+# header_value <headers file> <name>: the last value of a response header (case-insensitive).
+header_value() {
+  awk -v n="$(tr '[:upper:]' '[:lower:]' <<<"$2")" -F': *' '{ k = tolower($1); sub(/\r$/, "", $2) } k == n { v = $2 } END { print v }' "$1"
+}
+
 # --- HTTP -----------------------------------------------------------------------------------
 for path in healthz readyz; do
   sc_step "http-$path"
-  if sc_http_expect "${API%/}/$path" 200 3; then
+  if [[ "$SC_DRY_RUN" == true ]]; then
+    show_request GET "$API/$path" none
+    sc_step_done
+  elif sc_http_expect "$API/$path" 200 3; then
     sc_step_done
   else
     check_fail "http-$path" "GET /$path did not answer 200"
   fi
 done
 
-# --- ECS ------------------------------------------------------------------------------------
-sc_step ecs
-ecs_check() {
-  local svc out err td image status running tasks bad
-  if ! sc_try svc err aws ecs describe-services --region "$SC_REGION" --cluster "$CLUSTER" --services "$SERVICE" --output json; then
-    printf 'EVIDENCE %s\n' "$err" >&2
-    return 1
-  fi
-  status="$(jq -r '.services[0].status // "MISSING"' <<<"$svc")"
-  running="$(jq -r '.services[0].runningCount // 0' <<<"$svc")"
-  td="$(jq -r '.services[0].taskDefinition // empty' <<<"$svc")"
-  sc_log "service $SERVICE status=$status running=$running taskDefinition=$td"
-  if [[ "$status" != ACTIVE || "$running" -lt 1 || -z "$td" ]]; then
-    printf 'EVIDENCE service status=%s running=%s taskDefinition=%s\n' "$status" "$running" "$td" >&2
-    return 1
-  fi
-  if ! sc_try image err aws ecs describe-task-definition --region "$SC_REGION" --task-definition "$td" \
-    --query 'taskDefinition.containerDefinitions[0].image' --output text; then
-    printf 'EVIDENCE %s\n' "$err" >&2
-    return 1
-  fi
-  sc_log "task definition image=$image"
-  if [[ -n "$EXPECT_SHA" && "$image" != *":$EXPECT_SHA" ]]; then
-    printf 'EVIDENCE task definition image %s does not have tag %s\n' "$image" "$EXPECT_SHA" >&2
-    return 1
-  fi
-  if ! sc_try out err aws ecs list-tasks --region "$SC_REGION" --cluster "$CLUSTER" --service-name "$SERVICE" \
-    --desired-status RUNNING --query taskArns --output json; then
-    printf 'EVIDENCE %s\n' "$err" >&2
-    return 1
-  fi
-  local -a arns=()
-  local a
-  while IFS= read -r a; do
-    if [[ -n "$a" ]]; then arns+=("$a"); fi
-  done < <(jq -r '.[]' <<<"$out")
-  if [[ "${#arns[@]}" -lt 1 ]]; then
-    printf 'EVIDENCE no RUNNING task\n' >&2
-    return 1
-  fi
-  if ! sc_try tasks err aws ecs describe-tasks --region "$SC_REGION" --cluster "$CLUSTER" --tasks "${arns[@]}" --output json; then
-    printf 'EVIDENCE %s\n' "$err" >&2
-    return 1
-  fi
-  sc_log "running task images: $(jq -c '[.tasks[].containers[].image]' <<<"$tasks")"
-  if [[ -n "$EXPECT_SHA" ]]; then
-    bad="$(jq -r --arg sha "$EXPECT_SHA" '[.tasks[].containers[] | select((.image | endswith(":" + $sha)) | not)] | length' <<<"$tasks")"
-    if [[ "$bad" != 0 ]]; then
-      printf 'EVIDENCE %s container(s) do not run tag %s\n' "$bad" "$EXPECT_SHA" >&2
+# --- Read-only AWS checks -------------------------------------------------------------------
+dry_aws_checks() {
+  local c="${CLUSTER:-<ecs_cluster_name>}" s="${SERVICE:-<query_service_name>}" n="${NEPTUNE_ID:-<neptune_cluster_identifier>}" v="${VECTOR_BUCKET:-<vector_bucket_name>}"
+  sc_step ecs
+  sc_dry_cmd aws ecs describe-services --region "$SC_REGION" --cluster "$c" --services "$s" --output json
+  sc_dry_note "aws ecs describe-task-definition, list-tasks, describe-tasks (image tag ${EXPECT_SHA:-not checked})"
+  sc_step neptune
+  sc_dry_cmd aws neptune describe-db-clusters --region "$SC_REGION" --db-cluster-identifier "$n" --query 'DBClusters[0].Status' --output text
+  sc_dry_cmd aws neptune describe-db-instances --region "$SC_REGION" --filters "Name=db-cluster-id,Values=$n" --output json
+  sc_step dynamodb
+  sc_dry_note "aws dynamodb describe-table --region $SC_REGION --table-name <each of dynamodb_table_names: ${TABLES//$'\n'/ }>"
+  sc_step s3-vectors
+  sc_dry_cmd aws s3vectors get-vector-bucket --region "$SC_REGION" --vector-bucket-name "$v" --output json
+  sc_dry_note "aws s3vectors list-indexes and get-index for each of vector_index_names: ${INDEXES//$'\n'/ }"
+  sc_step_done
+}
+TABLES="${TABLES:-}"
+INDEXES="${INDEXES:-}"
+
+if [[ "$SC_DRY_RUN" == true ]]; then
+  dry_aws_checks
+elif [[ "$NAMES_OK" != true ]]; then
+  AWS_CHECKS=false
+  sc_log "no Terraform outputs: the ecs, neptune, dynamodb, and s3-vectors checks are not run (result: partial)"
+else
+  sc_step ecs
+  ecs_check() {
+    local svc out err td image status running tasks bad
+    if ! sc_try svc err aws ecs describe-services --region "$SC_REGION" --cluster "$CLUSTER" --services "$SERVICE" --output json; then
+      printf 'EVIDENCE %s\n' "$err" >&2
       return 1
     fi
-  fi
-  return 0
-}
-if ecs_check; then sc_step_done; else check_fail ecs "the query service is not ACTIVE on the expected image with a running task"; fi
+    status="$(jq -r '.services[0].status // "MISSING"' <<<"$svc")"
+    running="$(jq -r '.services[0].runningCount // 0' <<<"$svc")"
+    td="$(jq -r '.services[0].taskDefinition // empty' <<<"$svc")"
+    sc_log "service $SERVICE status=$status running=$running taskDefinition=$td"
+    if [[ "$status" != ACTIVE || "$running" -lt 1 || -z "$td" ]]; then
+      printf 'EVIDENCE service status=%s running=%s taskDefinition=%s\n' "$status" "$running" "$td" >&2
+      return 1
+    fi
+    if ! sc_try image err aws ecs describe-task-definition --region "$SC_REGION" --task-definition "$td" \
+      --query 'taskDefinition.containerDefinitions[0].image' --output text; then
+      printf 'EVIDENCE %s\n' "$err" >&2
+      return 1
+    fi
+    sc_log "task definition image=$image"
+    if [[ -n "$EXPECT_SHA" && "$image" != *":$EXPECT_SHA" ]]; then
+      printf 'EVIDENCE task definition image %s does not have tag %s\n' "$image" "$EXPECT_SHA" >&2
+      return 1
+    fi
+    if ! sc_try out err aws ecs list-tasks --region "$SC_REGION" --cluster "$CLUSTER" --service-name "$SERVICE" \
+      --desired-status RUNNING --query taskArns --output json; then
+      printf 'EVIDENCE %s\n' "$err" >&2
+      return 1
+    fi
+    local -a arns=()
+    local a
+    while IFS= read -r a; do
+      if [[ -n "$a" ]]; then arns+=("$a"); fi
+    done < <(jq -r '.[]' <<<"$out")
+    if [[ "${#arns[@]}" -lt 1 ]]; then
+      printf 'EVIDENCE no RUNNING task\n' >&2
+      return 1
+    fi
+    if ! sc_try tasks err aws ecs describe-tasks --region "$SC_REGION" --cluster "$CLUSTER" --tasks "${arns[@]}" --output json; then
+      printf 'EVIDENCE %s\n' "$err" >&2
+      return 1
+    fi
+    sc_log "running task images: $(jq -c '[.tasks[].containers[].image]' <<<"$tasks")"
+    if [[ -n "$EXPECT_SHA" ]]; then
+      bad="$(jq -r --arg sha "$EXPECT_SHA" '[.tasks[].containers[] | select((.image | endswith(":" + $sha)) | not)] | length' <<<"$tasks")"
+      if [[ "$bad" != 0 ]]; then
+        printf 'EVIDENCE %s container(s) do not run tag %s\n' "$bad" "$EXPECT_SHA" >&2
+        return 1
+      fi
+    fi
+    return 0
+  }
+  if ecs_check; then sc_step_done; else check_fail ecs "the query service is not ACTIVE on the expected image with a running task"; fi
 
-# --- Neptune --------------------------------------------------------------------------------
-sc_step neptune
-neptune_check() {
-  local out err status bad
-  if ! sc_try status err aws neptune describe-db-clusters --region "$SC_REGION" \
-    --db-cluster-identifier "$NEPTUNE_ID" --query 'DBClusters[0].Status' --output text; then
-    printf 'EVIDENCE %s\n' "$err" >&2
-    return 1
-  fi
-  sc_log "neptune cluster $NEPTUNE_ID status=$status"
-  if [[ "$status" != available ]]; then
-    return 1
-  fi
-  if ! sc_try out err aws neptune describe-db-instances --region "$SC_REGION" \
-    --filters "Name=db-cluster-id,Values=$NEPTUNE_ID" --output json; then
-    printf 'EVIDENCE %s\n' "$err" >&2
-    return 1
-  fi
-  sc_log "neptune instances: $(jq -c '[.DBInstances[] | {id: .DBInstanceIdentifier, status: .DBInstanceStatus, class: .DBInstanceClass}]' <<<"$out")"
-  bad="$(jq -r '[.DBInstances[] | select(.DBInstanceStatus != "available")] | length' <<<"$out")"
-  if [[ "$(jq -r '.DBInstances | length' <<<"$out")" == 0 || "$bad" != 0 ]]; then
-    return 1
-  fi
-  return 0
-}
-if neptune_check; then sc_step_done; else check_fail neptune "the Neptune cluster or an instance is not available (a stopped cluster also fails)"; fi
+  sc_step neptune
+  neptune_check() {
+    local out err status bad
+    if ! sc_try status err aws neptune describe-db-clusters --region "$SC_REGION" \
+      --db-cluster-identifier "$NEPTUNE_ID" --query 'DBClusters[0].Status' --output text; then
+      printf 'EVIDENCE %s\n' "$err" >&2
+      return 1
+    fi
+    sc_log "neptune cluster $NEPTUNE_ID status=$status"
+    if [[ "$status" != available ]]; then
+      return 1
+    fi
+    if ! sc_try out err aws neptune describe-db-instances --region "$SC_REGION" \
+      --filters "Name=db-cluster-id,Values=$NEPTUNE_ID" --output json; then
+      printf 'EVIDENCE %s\n' "$err" >&2
+      return 1
+    fi
+    sc_log "neptune instances: $(jq -c '[.DBInstances[] | {id: .DBInstanceIdentifier, status: .DBInstanceStatus, class: .DBInstanceClass}]' <<<"$out")"
+    bad="$(jq -r '[.DBInstances[] | select(.DBInstanceStatus != "available")] | length' <<<"$out")"
+    if [[ "$(jq -r '.DBInstances | length' <<<"$out")" == 0 || "$bad" != 0 ]]; then
+      return 1
+    fi
+    return 0
+  }
+  if neptune_check; then sc_step_done; else check_fail neptune "the Neptune cluster or an instance is not available (a stopped cluster also fails)"; fi
 
-# --- DynamoDB -------------------------------------------------------------------------------
-sc_step dynamodb
-DDB_BAD=0
-st=""
-err=""
-while IFS= read -r t; do
-  if [[ -z "$t" ]]; then continue; fi
-  if sc_try st err aws dynamodb describe-table --region "$SC_REGION" --table-name "$t" \
-    --query Table.TableStatus --output text; then
-    sc_log "table $t status=$st"
-    if [[ "$st" != ACTIVE ]]; then DDB_BAD=$((DDB_BAD + 1)); fi
-  else
-    printf 'EVIDENCE %s\n' "$err" >&2
-    DDB_BAD=$((DDB_BAD + 1))
-  fi
-done <<<"$TABLES"
-if [[ "$DDB_BAD" == 0 ]]; then sc_step_done; else check_fail dynamodb "$DDB_BAD table(s) missing or not ACTIVE"; fi
+  sc_step dynamodb
+  DDB_BAD=0
+  st=""
+  err=""
+  while IFS= read -r t; do
+    if [[ -z "$t" ]]; then continue; fi
+    if sc_try st err aws dynamodb describe-table --region "$SC_REGION" --table-name "$t" \
+      --query Table.TableStatus --output text; then
+      sc_log "table $t status=$st"
+      if [[ "$st" != ACTIVE ]]; then DDB_BAD=$((DDB_BAD + 1)); fi
+    else
+      printf 'EVIDENCE %s\n' "$err" >&2
+      DDB_BAD=$((DDB_BAD + 1))
+    fi
+  done <<<"$TABLES"
+  if [[ "$DDB_BAD" == 0 ]]; then sc_step_done; else check_fail dynamodb "$DDB_BAD table(s) missing or not ACTIVE"; fi
 
-# --- S3 Vectors -----------------------------------------------------------------------------
-sc_step s3-vectors
-VEC_BAD=0
-if sc_try out err aws s3vectors get-vector-bucket --region "$SC_REGION" --vector-bucket-name "$VECTOR_BUCKET" --output json; then
-  sc_log "vector bucket $VECTOR_BUCKET exists"
-else
-  printf 'EVIDENCE %s\n' "$err" >&2
-  VEC_BAD=$((VEC_BAD + 1))
-fi
-if sc_try out err aws s3vectors list-indexes --region "$SC_REGION" --vector-bucket-name "$VECTOR_BUCKET" \
-  --query 'indexes[].indexName' --output json; then
-  sc_log "listed indexes: $(jq -c '.' <<<"$out")"
-else
-  printf 'EVIDENCE %s\n' "$err" >&2
-  VEC_BAD=$((VEC_BAD + 1))
-fi
-while IFS= read -r ix; do
-  if [[ -z "$ix" ]]; then continue; fi
-  if sc_try out err aws s3vectors get-index --region "$SC_REGION" --vector-bucket-name "$VECTOR_BUCKET" \
-    --index-name "$ix" --output json; then
-    sc_log "index $ix dimension=$(jq -r '.index.dimension' <<<"$out") metric=$(jq -r '.index.distanceMetric' <<<"$out")"
+  sc_step s3-vectors
+  VEC_BAD=0
+  out=""
+  if sc_try out err aws s3vectors get-vector-bucket --region "$SC_REGION" --vector-bucket-name "$VECTOR_BUCKET" --output json; then
+    sc_log "vector bucket $VECTOR_BUCKET exists"
   else
     printf 'EVIDENCE %s\n' "$err" >&2
     VEC_BAD=$((VEC_BAD + 1))
   fi
-done <<<"$INDEXES"
-if [[ "$VEC_BAD" == 0 ]]; then sc_step_done; else check_fail s3-vectors "$VEC_BAD vector bucket or index check(s) failed"; fi
+  if sc_try out err aws s3vectors list-indexes --region "$SC_REGION" --vector-bucket-name "$VECTOR_BUCKET" \
+    --query 'indexes[].indexName' --output json; then
+    sc_log "listed indexes: $(jq -c '.' <<<"$out")"
+  else
+    printf 'EVIDENCE %s\n' "$err" >&2
+    VEC_BAD=$((VEC_BAD + 1))
+  fi
+  while IFS= read -r ix; do
+    if [[ -z "$ix" ]]; then continue; fi
+    if sc_try out err aws s3vectors get-index --region "$SC_REGION" --vector-bucket-name "$VECTOR_BUCKET" \
+      --index-name "$ix" --output json; then
+      sc_log "index $ix dimension=$(jq -r '.index.dimension' <<<"$out") metric=$(jq -r '.index.distanceMetric' <<<"$out")"
+    else
+      printf 'EVIDENCE %s\n' "$err" >&2
+      VEC_BAD=$((VEC_BAD + 1))
+    fi
+  done <<<"$INDEXES"
+  if [[ "$VEC_BAD" == 0 ]]; then sc_step_done; else check_fail s3-vectors "$VEC_BAD vector bucket or index check(s) failed"; fi
+fi
 
-# --- Optional authenticated query (paid; human only) ------------------------------------------
-if [[ -n "${SC_SMOKE_API_KEY:-}" && -n "${CLAUDECODE+x}" ]]; then
+# --- Paid steps: query, evidence, idempotency (human only, B08-5) -----------------------------
+QUERY_DONE=false
+EVIDENCE_DONE=false
+IDEMPOTENCY_DONE=false
+if [[ "$KEY_SET" == true && "$UNDER_AGENT" == true ]]; then
   sc_step query
   check_fail query "refused under CLAUDECODE: POST /v1/query spends LLM and embedding money; only the human runs it, outside Claude Code (B08-5); no request was sent"
-elif [[ -n "${SC_SMOKE_API_KEY:-}" ]]; then
+elif [[ "$KEY_SET" == true && "$SC_DRY_RUN" == true ]]; then
   sc_step query
-  HEADER_FILE="$(sc_tmpfile header)"
-  BODY_FILE="$(sc_tmpfile body)"
-  RESP_FILE="$(sc_tmpfile response)"
-  printf 'X-Api-Key: %s\n' "$SC_SMOKE_API_KEY" >"$HEADER_FILE"
-  jq -n --arg q "$SMOKE_QUESTION" '{question: $q, mode: "sync"}' >"$BODY_FILE"
-  sc_cmd_line curl -sS -X POST -H @"<header file: X-Api-Key redacted>" -H "Content-Type: application/json" \
-    --data-binary @"$BODY_FILE" --max-time "$QUERY_TIMEOUT_SECONDS" -o "$RESP_FILE" -w '%{http_code}' "${API%/}/v1/query"
-  CODE="$(curl -sS -X POST -H @"$HEADER_FILE" -H "Content-Type: application/json" \
-    --data-binary @"$BODY_FILE" --max-time "$QUERY_TIMEOUT_SECONDS" -o "$RESP_FILE" -w '%{http_code}' "${API%/}/v1/query" || true)"
-  rm -f -- "$HEADER_FILE"
-  sc_log "POST /v1/query status=$CODE"
-  cat -- "$RESP_FILE"
+  show_request POST "$API/v1/query" key "$QUERY_BODY" "Idempotency-Key: $IDEMPOTENCY_KEY"
+  sc_dry_note "on 504 DEADLINE_EXCEEDED: at most $RESULT_POLLS x GET $API/v1/jobs/<jobId>/result (X-Api-Key: <redacted>), $RESULT_POLL_SECONDS s apart"
+  sc_step evidence
+  show_request GET "$API/v1/evidence/<first evidence ID of the answer>" key
+  sc_step idempotency
+  show_request POST "$API/v1/query" key "$QUERY_BODY" "Idempotency-Key: $IDEMPOTENCY_KEY"
+  sc_dry_note "expect the same status, jobId, and queryId, and the header Idempotent-Replayed: true"
+  sc_step_done
+elif [[ "$KEY_SET" == true ]]; then
+  sc_step query
+  R1="$(sc_tmpfile query-response)"
+  H1="$(sc_tmpfile query-headers)"
+  CODE="$(http POST "$API/v1/query" key "$QUERY_BODY" "$R1" "$H1" "Idempotency-Key: $IDEMPOTENCY_KEY")"
+  sc_log "POST /v1/query status=$CODE request_id=$(header_value "$H1" X-Request-Id) trace_id=$(header_value "$H1" X-Trace-Id)"
+  cat -- "$R1"
   printf '\n'
-  if [[ "$CODE" == 200 ]]; then sc_step_done; else check_fail query "POST /v1/query answered $CODE, expected 200"; fi
+  JOB_ID="$(jq -r '.jobId // .error.details.jobId // empty' "$R1" 2>/dev/null || true)"
+  FIRST_CODE="$CODE"
+  RESULT_BODY="$R1"
+  if [[ "$CODE" == 504 && -n "$JOB_ID" ]]; then
+    sc_log "the synchronous deadline passed; polling the job result (bounded)"
+    RP="$(sc_tmpfile job-result)"
+    HP="$(sc_tmpfile job-headers)"
+    for ((p = 1; p <= RESULT_POLLS; p++)); do
+      sleep "$RESULT_POLL_SECONDS"
+      PC="$(http GET "$API/v1/jobs/$JOB_ID/result" key "" "$RP" "$HP")"
+      sc_log "GET /v1/jobs/$JOB_ID/result poll $p/$RESULT_POLLS status=$PC"
+      if [[ "$PC" == 200 ]]; then RESULT_BODY="$RP"; CODE=200; break; fi
+    done
+  fi
+  EVIDENCE_ID="$(jq -r '.evidenceIds[0] // empty' "$RESULT_BODY" 2>/dev/null || true)"
+  STATUS="$(jq -r '.status // empty' "$RESULT_BODY" 2>/dev/null || true)"
+  if [[ "$CODE" == 200 && "$STATUS" == ANSWERED && -n "$EVIDENCE_ID" ]]; then
+    QUERY_DONE=true
+    sc_result "query answered: jobId=$JOB_ID queryId=$(jq -r '.queryId' "$RESULT_BODY") evidence_ids=$(jq -r '.evidenceIds | length' "$RESULT_BODY") verification=$(jq -r '.verificationStatus' "$RESULT_BODY")"
+    sc_step_done
+  else
+    check_fail query "POST /v1/query did not return an ANSWERED 200 with evidence (status $CODE, answer status ${STATUS:-none})"
+  fi
+
+  sc_step evidence
+  if [[ "$QUERY_DONE" == true ]]; then
+    RE="$(sc_tmpfile evidence)"
+    HE="$(sc_tmpfile evidence-headers)"
+    EC="$(http GET "$API/v1/evidence/$EVIDENCE_ID" key "" "$RE" "$HE")"
+    sc_log "GET /v1/evidence/$EVIDENCE_ID status=$EC"
+    cat -- "$RE"
+    printf '\n'
+    if [[ "$EC" == 200 ]] && grep -qF -- "$EVIDENCE_ID" "$RE"; then
+      EVIDENCE_DONE=true
+      sc_step_done
+    else
+      check_fail evidence "GET /v1/evidence/$EVIDENCE_ID answered $EC or did not name the evidence ID"
+    fi
+  else
+    check_fail evidence "no claim with evidence was returned by the query step"
+  fi
+
+  sc_step idempotency
+  # Only a stored response is replayed for free; a first request that was not stored (an error
+  # other than the 504 deadline) would make a replay run the paid workflow again, so it is skipped.
+  if [[ "$FIRST_CODE" == 200 || "$FIRST_CODE" == 202 || "$FIRST_CODE" == 504 ]]; then
+    R2="$(sc_tmpfile replay-response)"
+    H2="$(sc_tmpfile replay-headers)"
+    CODE2="$(http POST "$API/v1/query" key "$QUERY_BODY" "$R2" "$H2" "Idempotency-Key: $IDEMPOTENCY_KEY")"
+    REPLAYED="$(header_value "$H2" Idempotent-Replayed)"
+    J1="$(jq -r '.jobId // .error.details.jobId // empty' "$R1" 2>/dev/null || true)"
+    J2="$(jq -r '.jobId // .error.details.jobId // empty' "$R2" 2>/dev/null || true)"
+    Q1="$(jq -r '.queryId // .error.details.queryId // empty' "$R1" 2>/dev/null || true)"
+    Q2="$(jq -r '.queryId // .error.details.queryId // empty' "$R2" 2>/dev/null || true)"
+    sc_log "replay status=$CODE2 (first $FIRST_CODE) Idempotent-Replayed=${REPLAYED:-absent} jobId=$J2 (first $J1) queryId=$Q2 (first $Q1)"
+    if [[ "$CODE2" == "$FIRST_CODE" && "$REPLAYED" == true && -n "$J1" && "$J1" == "$J2" && "$Q1" == "$Q2" ]]; then
+      IDEMPOTENCY_DONE=true
+      sc_step_done
+    else
+      check_fail idempotency "the replay with the same Idempotency-Key did not return the stored response"
+    fi
+  else
+    check_fail idempotency "not run: the first response (status $FIRST_CODE) was not stored, so a replay would run the paid workflow again"
+  fi
 else
-  sc_log "SC_SMOKE_API_KEY is not set: the authenticated query check is skipped"
+  sc_log "SC_SMOKE_API_KEY is not set: the paid query, evidence, and idempotency steps are skipped"
+fi
+
+# --- Error path (no API key; no workflow starts) ----------------------------------------------
+sc_step error-path
+if [[ "$SC_DRY_RUN" == true ]]; then
+  show_request POST "$API/v1/query" none "$ERROR_BODY"
+  sc_dry_note "expect 401 with error.code UNAUTHORIZED, error.requestId, error.traceId, and an X-Trace-Id header"
+  sc_step_done
+else
+  RX="$(sc_tmpfile error-response)"
+  HX="$(sc_tmpfile error-headers)"
+  XC="$(http POST "$API/v1/query" none "$ERROR_BODY" "$RX" "$HX")"
+  cat -- "$RX"
+  printf '\n'
+  XT="$(header_value "$HX" X-Trace-Id)"
+  if [[ "$XC" == 401 ]] && jq -e '.error.code == "UNAUTHORIZED" and (.error.traceId | type == "string" and length > 0) and (.error.requestId | type == "string")' "$RX" >/dev/null 2>&1 && [[ -n "$XT" ]]; then
+    sc_log "error path: 401 UNAUTHORIZED trace_id=$XT"
+    sc_step_done
+  else
+    check_fail error-path "POST /v1/query without a key answered $XC, not the typed 401 UNAUTHORIZED with a trace ID"
+  fi
 fi
 
 # --- EMR-created network resources (read-only; human-rulings-02 item 5) ------------------------
 sc_step emr-network-leftovers
 LEFTOVERS=0
-TF_SG_ARGS=()
-while IFS= read -r g; do
-  if [[ -n "$g" ]]; then TF_SG_ARGS+=("$g"); fi
-done <<<"$TF_EMR_SGS"
-sc_project_emr_clusters ACTIVE_EMR "$ENV_NAME" "scholarchain-${ENV_NAME}" scholarchain
-sc_vpc_emr_endpoints EMR_EPS "$VPC_ID"
-sc_vpc_emr_security_groups EMR_SGS "$VPC_ID" ${TF_SG_ARGS[@]+"${TF_SG_ARGS[@]}"}
-if [[ -n "$ACTIVE_EMR" ]]; then
-  sc_log "an EMR cluster of the project is active (${ACTIVE_EMR//$'\n'/ }): its endpoint and groups are expected; listing only"
-  sc_log "vpc $VPC_ID: endpoints $(jq -c '.' <<<"$EMR_EPS"); EMR-managed groups $(jq -c '.' <<<"$EMR_SGS")"
+if [[ "$SC_DRY_RUN" == true ]]; then
+  sc_dry_cmd aws emr list-clusters --region "$SC_REGION" --active --query 'Clusters[].[Id,Name,Status.State]' --output json
+  sc_dry_cmd aws ec2 describe-vpc-endpoints --region "$SC_REGION" --filters "Name=vpc-id,Values=${VPC_ID:-<vpc_id>}" --output json
+  sc_dry_cmd aws ec2 describe-security-groups --region "$SC_REGION" --filters "Name=vpc-id,Values=${VPC_ID:-<vpc_id>}" --output json
   sc_step_done
-  sc_result "emr_network_leftovers=0 (not judged: cluster active)"
-else
-  while IFS= read -r x; do
-    if [[ -z "$x" ]]; then continue; fi
-    LEFTOVERS=$((LEFTOVERS + 1))
-    sc_warn "EMR-created VPC endpoint left after the cluster ended (billed per hour): $x"
-    printf 'LEFTOVER vpc-endpoint %s (vpc %s)\n' "$x" "$VPC_ID"
-  done < <(jq -r '.[] | "\(.id) type=\(.type) service=\(.service) state=\(.state)"' <<<"$EMR_EPS")
-  while IFS= read -r x; do
-    if [[ -z "$x" ]]; then continue; fi
-    LEFTOVERS=$((LEFTOVERS + 1))
-    sc_warn "EMR-managed security group left in the project VPC (blocks the VPC delete): $x"
-    printf 'LEFTOVER emr-security-group %s (vpc %s)\n' "$x" "$VPC_ID"
-  done < <(jq -r '.[] | "\(.id) name=\(.name)"' <<<"$EMR_SGS")
-  if [[ "$LEFTOVERS" -eq 0 ]]; then
+elif [[ "$NAMES_OK" == true ]]; then
+  TF_SG_ARGS=()
+  while IFS= read -r g; do
+    if [[ -n "$g" ]]; then TF_SG_ARGS+=("$g"); fi
+  done <<<"$TF_EMR_SGS"
+  sc_project_emr_clusters ACTIVE_EMR "$ENV_NAME" "scholarchain-${ENV_NAME}" scholarchain
+  sc_vpc_emr_endpoints EMR_EPS "$VPC_ID"
+  sc_vpc_emr_security_groups EMR_SGS "$VPC_ID" ${TF_SG_ARGS[@]+"${TF_SG_ARGS[@]}"}
+  if [[ -n "$ACTIVE_EMR" ]]; then
+    sc_log "an EMR cluster of the project is active (${ACTIVE_EMR//$'\n'/ }): its endpoint and groups are expected; listing only"
+    sc_log "vpc $VPC_ID: endpoints $(jq -c '.' <<<"$EMR_EPS"); EMR-managed groups $(jq -c '.' <<<"$EMR_SGS")"
     sc_step_done
+    sc_result "emr_network_leftovers=0 (not judged: cluster active)"
   else
-    printf 'STEP emr-network-leftovers WARN %s leftover(s); scripts/cleanup.sh removes them before the network teardown\n' "$LEFTOVERS"
-    SC_STEP=""
+    while IFS= read -r x; do
+      if [[ -z "$x" ]]; then continue; fi
+      LEFTOVERS=$((LEFTOVERS + 1))
+      sc_warn "EMR-created VPC endpoint left after the cluster ended (billed per hour): $x"
+      printf 'LEFTOVER vpc-endpoint %s (vpc %s)\n' "$x" "$VPC_ID"
+    done < <(jq -r '.[] | "\(.id) type=\(.type) service=\(.service) state=\(.state)"' <<<"$EMR_EPS")
+    while IFS= read -r x; do
+      if [[ -z "$x" ]]; then continue; fi
+      LEFTOVERS=$((LEFTOVERS + 1))
+      sc_warn "EMR-managed security group left in the project VPC (blocks the VPC delete): $x"
+      printf 'LEFTOVER emr-security-group %s (vpc %s)\n' "$x" "$VPC_ID"
+    done < <(jq -r '.[] | "\(.id) name=\(.name)"' <<<"$EMR_SGS")
+    if [[ "$LEFTOVERS" -eq 0 ]]; then
+      sc_step_done
+    else
+      printf 'STEP emr-network-leftovers WARN %s leftover(s); scripts/cleanup.sh removes them before the network teardown\n' "$LEFTOVERS"
+      SC_STEP=""
+    fi
+    sc_result "emr_network_leftovers=$LEFTOVERS"
   fi
-  sc_result "emr_network_leftovers=$LEFTOVERS"
+else
+  sc_log "no Terraform outputs: the EMR network leftover check is not run"
+  sc_step_done
 fi
 
 sc_step result
 if [[ "${#FAILED[@]}" -gt 0 ]]; then
   sc_fail "failed checks: ${FAILED[*]} (emr_network_leftovers=$LEFTOVERS)"
 fi
+if [[ "$SC_DRY_RUN" == true ]]; then
+  sc_step_done
+  sc_result "dry run complete: inputs valid; no request was sent and no AWS call was made"
+  sc_result "smoke=dry-run"
+  exit 0
+fi
+# B08-13: full only when the paid steps all ran and passed and the AWS checks ran.
+NOT_RUN=()
+if [[ "$QUERY_DONE" != true || "$EVIDENCE_DONE" != true || "$IDEMPOTENCY_DONE" != true ]]; then
+  NOT_RUN+=("query not run")
+fi
+if [[ "$AWS_CHECKS" != true ]]; then
+  NOT_RUN+=("aws checks not run")
+fi
+SUMMARY="env=$ENV_NAME api=$API${EXPECT_SHA:+ sha=$EXPECT_SHA} query=$QUERY_DONE evidence=$EVIDENCE_DONE idempotency=$IDEMPOTENCY_DONE aws_checks=$AWS_CHECKS emr_network_leftovers=$LEFTOVERS"
+if [[ "${#NOT_RUN[@]}" -gt 0 ]]; then
+  PARTIAL="$(printf '%s; ' "${NOT_RUN[@]}")"
+  PARTIAL="${PARTIAL%; }"
+  if [[ "$REQUIRE_QUERY" == true ]]; then
+    sc_result "$SUMMARY"
+    sc_result "smoke=partial ($PARTIAL)"
+    sc_fail "--require-query: the smoke test is partial ($PARTIAL)" 1
+  fi
+  sc_step_done
+  sc_result "smoke test passed the checks that ran: $SUMMARY"
+  sc_result "smoke=partial ($PARTIAL)"
+  exit 0
+fi
 sc_step_done
-sc_result "smoke test passed: env=$ENV_NAME api=$API${EXPECT_SHA:+ sha=$EXPECT_SHA} emr_network_leftovers=$LEFTOVERS"
+sc_result "smoke test passed: $SUMMARY"
+sc_result "smoke=full"

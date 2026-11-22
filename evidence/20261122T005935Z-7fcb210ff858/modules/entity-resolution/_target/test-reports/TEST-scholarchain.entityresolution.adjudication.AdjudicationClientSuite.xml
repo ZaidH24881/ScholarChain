@@ -1,0 +1,74 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" tests="32" errors="0" failures="0" skipped="0" time="0.254" timestamp="2026-11-21T05:35:41">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="call limit: N eligible pairs with limit K &lt; N give K calls and N-K limit abstentions" time="0.021">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the call limit is enforced in the client wrapper itself, not only by the run" time="0.039">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a call refused by a nested limit releases the outer slot" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a cache hit makes no call and does not count toward the limit" time="0.018">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a decision served from the cache carries LLM_CACHE_HIT; a fresh call does not" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="cost model: input tokens from UTF-8 bytes, and the run estimate, exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the run estimate counts uncached eligible pairs up to the limit, at the largest prompt" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the run refuses to start when the estimate exceeds cost.max-run-usd, with no call" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the run stops calling mid-run once actual spend reaches the cap" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a billable outcome without usage is charged its worst case" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="invalid, truncated, refused, and failed replies abstain, never decide, never cache" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a truncated reply is counted, charged, and asked again on the next run" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="an invalid reply is not cached, so the next run calls again" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="ModelAdjudicator: only end_turn is a complete reply" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a cited ID outside the allowed IDs abstains" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="provider selection follows the configuration" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a provider adjudicator needs the model ID and the cost keys" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a missing key variable fails the call without building a client; only the name is given" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="secret hygiene: the key value never reaches logs, errors, toString, summary, or cache" time="0.029">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="dry run reports the estimate and the eligible count without any call or key lookup" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="a run restricted to a candidate-ID set sees only those pairs, and reports its scope" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="--execute refuses while ANTHROPIC_LOG is set, before any directory or call" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="--execute with provider anthropic refuses a missing or blank key before any output" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the environment check looks up only the two variable names" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="execute records the estimate, actual tokens, and actual USD, and never overwrites" time="0.023">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="B02b-7: an --out-dir that is an existing file is refused before any call" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="B02b-7: a final write failure after paid calls keeps every reply for a rerun" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="B02b-7: the cache is persisted after every reply, and a failed persist stops the run" time="0.017">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="B02b-7: a leftover partial cache in --out-dir is never overwritten" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the export-reading entry point refers to no label, gold, or metrics code" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="main arguments: exactly one mode; --execute needs --out-dir" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.entityresolution.adjudication.AdjudicationClientSuite" name="the cache round-trips through JSON" time="0.0">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

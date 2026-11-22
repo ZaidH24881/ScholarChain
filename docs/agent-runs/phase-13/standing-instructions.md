@@ -1,0 +1,138 @@
+Standing instructions for Phase 13 (copied from docs/agent-runs/phase-12/standing-instructions.md by the orchestrator, 2026-11-21, with the Phase 13 rulings added at the end). Everything below remains in force, including the Phase 12 gate decisions and docs/agent-runs/phase-12/carry-forward.md. Where an earlier ruling conflicts with a Phase 13 ruling for this phase (for example P12-R7 "only plan.sh is run"), the Phase 13 ruling governs.
+
+---
+
+Standing instructions for Phase 12 (copied from docs/agent-runs/phase-11/standing-instructions.md by the orchestrator, 2026-11-20, with the Phase 12 rulings added at the end). Everything below remains in force. Where a Phase 11 ruling conflicts with a Phase 12 ruling for this phase (for example Phase 11 R1 "no Terraform"), the Phase 12 ruling governs.
+
+---
+
+Standing instructions for Phase 11 (copied from docs/agent-runs/phase-10/standing-instructions.md by the orchestrator, 2026-11-19, with the Phase 11 rulings added below).
+
+## Carried from Phase 10 (human, 2026-11-18, verbatim)
+
+Same process rules as Phases 6–9 (read-only tools for reading, narrow sbt for agents, the orchestrator runs the full check, one sbt at a time, no process tools, stop on refusal without retry). This Mac has 8 GB RAM: no parallel JVMs. Full check limit 480 s.
+First items, the carry-overs: the 41 missing core config keys (domain-engineer, Phase 7) and a services main class (Phase 2).
+HTTP library: one small, pinned library published for Scala 3 that works with uPickle (Cask suggested; the JDK HttpServer is acceptable), added through build-engineer. No Akka, Pekko, or other heavy frameworks.
+One container image; each service (query, jobs, evidence, graph, explain/audit) is selectable by entry point or configuration, so each can run as its own ECS service and scale independently in Phase 14. Health and readiness on every service.
+Authentication: an API key in a request header, read from Secrets Manager in AWS and an environment variable locally; compared in constant time; never logged or echoed. /healthz and /readyz are unauthenticated and expose no secrets or configuration.
+Tests: fakes and a deterministic stub LLM only; no paid calls. The end-to-end test reaches an evidence-backed answer through the real routes using bounded fixtures.
+Scope: one code-review round; afterwards only true majors get a repair. Do not commit.
+
+Phase 11 note (orchestrator): the Phase 10-specific scope lines above (carry-over first items, HTTP library, image, authentication design, one review round) are historical. For Phase 11 the process rules (first line), the 8 GB / no parallel JVMs / 480 s limit, fakes-only testing, and "Do not commit" stay in force; the review and repair scope is set by the Phase 11 prompt (repair loop until APPROVE or escalation, at most 3 rounds per finding).
+
+## Still in force (prompt, verbatim)
+
+All constitutional files, control rules (including 11 and 12), hooks, the one-sbt-at-a-time rule, and the banned-character re-issue rule remain in force.
+
+Banned-character re-issue rule (Phase 5 rulings-13 item 2, Phase 6 standing instructions): when the guard refuses a command only because a read-only search pattern contained a banned character (for example `>`, `(`, `$`), the orchestrator re-issues the work to a fresh agent with the ban restated, without asking the human, and records the case. Any other refusal stops for a human ruling.
+
+## Phase 11 human rulings (2026-11-19, verbatim)
+
+R1. No live AWS in Phase 11. No infrastructure exists until Phase 12, and the budget cap is $25. "Bounded AWS integration tests under the approved profile" are DEFERRED to Phases 14-15. No agent may run aws CLI commands, Terraform, or any live AWS SDK call in this phase, and no agent may read ~/.aws. Neptune timeout, DynamoDB conditional-write conflict, and S3 Vectors throttling/transient failure must be tested with fakes or stubs at the existing client seams. Record each deferred live test (e.g. storageAwsLive, PutVectors overwrite confirmation, EMR smoke runs) in the phase report as "deferred, profile scholarchain, Phase 14/15".
+
+R2. No live paid APIs. No calls to Voyage or Anthropic. Prompt injection, malformed JSON, fabricated identifiers, and unsupported-claim tests use fake embedding and LLM clients. Phase 11 external spend must be $0.00; record that in docs/agent-runs/phase-11/cost-ledger.md.
+
+R3. AWS account facts are now constitutional input: read docs/spec/aws-account-setup.md. The home region is us-east-2, and services outside it are denied. The code-reviewer must flag (under item 2 or 12) every hard-coded or default region of us-east-1, or any other region, in configuration, code, tests, or docs, with the owning agent. The approved profile name is scholarchain (aws login, temporary credentials). No IAM users or long-term access keys may be assumed anywhere.
+
+R4. Web-server dependency vulnerability review (Phase 10 carry-over). Have the dependency-updater agent perform a read-only review of the Cask runtime dependency chain (Undertow, xnio, Java-WebSocket, and any other transitive web-server artifacts): exact resolved versions from the build, known advisories or CVEs, whether ScholarChain's usage is exposed, and the recommended version or mitigation. It reports; it does not change build files in the review pass. Any bump goes through the repair loop to the owning agent, followed by the full check.
+
+R5. Phase 10 carry-overs must be included: the nested-decode carry-over and the seven Phase 10 minors (see docs/agent-runs/phase-10/phase-close-report.md and human-gate.md). The code-reviewer verifies whether each is still present, and each is either fixed in the repair loop or explicitly carried forward with a reason.
+
+R6. Test-engineer boundaries. Only test sources, test resources, and test fixtures may be added or changed. Any change under src/main, build definitions, configuration, or agent and hook files is an ownership violation. Every new failing test that exposes a production defect stays in place, tagged or reported, and goes to the owner. A test is never weakened to pass.
+
+R7. Coverage matrix. Produce docs/agent-runs/phase-11/coverage-matrix.md, mapping each of the 21 required categories, and each production behavior/module, to the test suites and test names that cover it. Mark any gap explicitly.
+
+R8. Evidence. Per rule 11, after each repair round the orchestrator verifies the test marker or the full check itself, and records the exact pass, fail, and ignored counts and the duration. The final full check must pass with zero failures. Record every finding with its id, severity, owner, fix commit range or file list, and rerun evidence in docs/agent-runs/phase-11/repair-log.md.
+
+R9. Escalation. Stop and escalate to me (do not loop more than 3 repair rounds on the same finding) for: any finding that needs a spec or contract change; any dependency major-version bump; any disagreement between the reviewer and an owner about severity; any refusal under rule 12.
+
+## Phase 11 gate carry-forwards (human-gate.md, 2026-11-20)
+
+The Phase 11 human gate decisions and docs/agent-runs/phase-11/carry-forward.md remain in force. Items targeted at Phase 12: B02-5 (region fixed at us-east-2 in Terraform and config), B05-10 (scripts/check.sh and scripts/package.sh; CLAUDE.md wording), B05-11, the R4 follow-ups, WO29-R1, the B03-12 infra part (cleanup inventory), B35a-2/B35a-3 (AWS CLI wording, now P12-R9), and B35a-8. The pipeline $8 per-run cap and the remaining-budget refusal are approved.
+
+## Phase 12 human rulings (2026-11-20, verbatim)
+
+P12-R1. Credentials and who runs plan. No agent has or obtains AWS credentials in this phase. No agent runs aws, terraform plan, or terraform apply, or reads ~/.aws. Agents may run terraform fmt, terraform init -backend=false, terraform validate, shellcheck, bash -n, and trivy config. The human runs the non-destructive plan in a separate terminal via scripts/plan.sh, which writes its complete, unfiltered output to docs/agent-runs/phase-12/plan-output-NN.txt and a summary (add/change/destroy counts) to plan-summary-NN.txt. When the code is ready for a plan, stop with STATUS: READY-FOR-HUMAN-PLAN and print the exact command for me to run. After I report the plan, read the files and continue. Any change after a plan requires a fresh human plan before the gate.
+
+P12-R2. Account facts (docs/spec/aws-account-setup.md). Region us-east-2 only; AZs chosen from us-east-2 (two). Profile scholarchain, temporary credentials exported into the environment by the human (aws configure export-credentials). The provider must not hard-code a profile or credentials, and must hard-code no region other than us-east-2 (region comes from a variable, default us-east-2). Advanced features are not activated, so avoid anything requiring AWS Organizations, IAM Identity Center, or management-account billing actions. Mark such items as "human action / not available in this account".
+
+P12-R3. Environments and state. Environment course (cleanup mode: deletion protection off, skip final snapshots, force_destroy on buckets, short log retention) in course.tfvars. A persistent.tfvars.example shows protection on. Phase 12 plans with local state. Document the remote-state design (S3 backend with native lockfile, versioning, encryption, public-access block) in infra/terraform/README.md. The bootstrap apply happens in Phase 14 after my sign-off. No secrets or account-specific credentials in any tfvars.
+
+P12-R4. Cost architecture. The whole project must stay under the $24 AWS spend limit, including Phase 15 pipeline runs. Make these choices unless you escalate with numbers:
+ a. Encryption: AWS-managed or AWS-owned keys (SSE-S3, service default encryption). No customer-managed KMS keys unless you justify the cost and a requirement.
+ b. Egress: private app and data subnets. One NAT gateway in a single AZ for the course env (document the single-AZ egress risk). It is needed for the Anthropic and Voyage APIs. Gateway endpoints for S3 and DynamoDB (free). No interface endpoints unless justified with their $/hour.
+ c. Ingress: HTTPS without a custom domain. Prefer an API Gateway HTTP API with a VPC link to the private service (Cloud Map or an internal ALB, with justification). No plaintext public HTTP endpoint for authenticated requests.
+ d. Compute: consolidation approved, if justified in a doc. One query-API Fargate service runs the query workflow stages in-process (graph retrieval, vector retrieval, ranking, synthesis, verification), plus one worker service fed by SQS for async jobs and loaders. Desired count 1, autoscaling max 2. Worker min 0 where feasible. ARM64 if the image supports it. Smallest task sizes that fit the JVM (state the memory basis).
+ e. Neptune: a single instance. Compare the smallest provisioned class supported for the chosen engine version in us-east-2 with serverless at minimum capacity; pick the cheaper one per hour and justify it. IAM database authentication on. Backup retention 1 day in course. Encrypted. Not publicly accessible.
+ f. EMR: no long-running cluster in Terraform. Terraform provides roles, instance profile, security configuration, security groups, log and bootstrap locations, and the Step Functions definition that creates a transient cluster per run with idle auto-termination of 15 minutes or less and terminates it at the end. Hadoop and Spark applications. Release label is a variable (default emr-spark-8.0.0, documented fallback emr-7.x; the Phase 14 smoke run confirms it). On-demand only: no Spot. Bounded instance count, with managed scaling max no more than 4 instances.
+ g. OpenSearch: not deployed (no hot or hybrid tier is implemented). Glue: only if code uses it; otherwise state "not used".
+ h. Observability within free-tier limits where possible: log retention 7 days (course), one dashboard, at most 10 alarms. Cover the metrics the work order lists.
+ i. Budgets: aws_budgets_budget behind a variable, default false, because the account already has a $24 spend limit with 50/75/90% alerts. Cost-allocation tag activation is a documented human action, possibly unavailable in this account.
+ j. Cost table (docs/agent-runs/phase-12/cost-estimate.md): $/hour and $/day for every always-on resource (NAT, Neptune, ingress, Fargate tasks, Secrets Manager, any endpoints), plus the estimated cost of one bounded pipeline run (EMR + loaders). Use published us-east-2 prices, cite source pages, and mark estimates. The projected cost of a 72-hour deployed window must be $12 or less, leaving headroom for pipeline runs. If it cannot be, stop and escalate with options.
+
+P12-R5. Data and contracts. Resource names, table keys and indexes, S3 Vectors index names, dimension 1024 and distance metric, bucket and prefix layout, and queue names must match the existing storage and service contracts and configuration keys exactly. That includes the DynamoDB jobs, idempotency and query-record table schemas written under Phase 11 ruling 5, and the run-manifest/COMPLETE gate (ruling 3). DynamoDB on-demand; PITR off in course (justify), on in persistent. Lifecycle expiry for logs and reports in course. The code-reviewer must check for drift between infra names and application config.
+
+P12-R6. Identity and secrets. Separate deployment and runtime roles. Runtime roles are read-only on data:
+ - Neptune: neptune-db read actions via IAM auth;
+ - DynamoDB: Get/Query/BatchGet on named tables and indexes, plus the specific conditional writes for the jobs/idempotency/query-record tables only;
+ - S3 Vectors: query/get on named indexes;
+ - S3: get on named prefixes.
+Loader roles are separate from runtime roles. No Resource "*" except where AWS requires it; document each exception. Terraform creates Secrets Manager secret containers only (Anthropic, Voyage, and the API auth token if the service needs one), with no versions or values. I put the values in out-of-band in Phase 14. Bedrock permissions only behind a variable, default off (the Anthropic API is the default provider).
+
+P12-R7. Scripts. Only plan.sh is run in Phase 12, by me. All others are written and checked (bash -n, shellcheck) but not executed.
+ - Every script refuses to run if CLAUDECODE is set in its environment (agent-invoked), except plan.sh and smoke-test.sh, which are read-only.
+ - deploy.sh refuses a dirty tree, builds and tags images by Git SHA, pushes to immutable ECR, and verifies the deployed revision.
+ - run-bounded-pipeline.sh enforces the $8 per-run cap and refuses to start if the estimate exceeds the remaining budget recorded in the cost ledger (Phase 11 gate).
+ - cleanup.sh is human-only and requires --env course --confirm-account <12-digit id>. It first prints terraform plan -destroy plus the non-Terraform leftovers (ECR images, S3 objects and versions, vector indexes, any EMR clusters, service-created log groups), then deletes. It ends by verifying that nothing billable remains.
+ - All scripts print greppable markers (for example "STEP <name> START/OK/FAIL").
+
+P12-R8. Checks. terraform fmt -check, terraform init -backend=false plus terraform validate, bash -n and shellcheck on every script, and trivy config on infra/terraform. Triage every trivy finding: fix, or accept with a written reason. A plan by me with zero errors. You may use the terraform and aws-docs MCP servers for provider and registry documentation only.
+
+P12-R9. Constitutional alignment (Phase 11 gate carry-forward). Update CLAUDE.md and the agent docs so AWS CLI access reads: AWS access occurs only through phase work orders, via the aws CLI or Terraform under profile scholarchain (temporary credentials, home region us-east-2), run by the human, or by the deploy and infra agents when a work order authorizes it. The experiment and incident-responder roles may run read-only describe/list/get/logs commands only when a work order authorizes it. The credentials are AccountFullAccessRole, so "read-only" is a procedural control, not an IAM restriction. I ratify this diff at the gate.
+
+P12-R10. Review and repair. The code-reviewer reviews the full infrastructure diff and the plan output against the gate and these rulings, read-only, and returns APPROVE or REQUEST_CHANGES with verified findings. The repair loop is as in Phase 11, with at most 3 rounds per finding. Escalate to me for: any ruling conflict, cost over the R4j bound, any service the account denies, any stateful replacement, any need for credentials.
+
+## Phase 13 still in force (prompt, verbatim)
+
+All constitutional files, control rules (including 11 and 12), hooks, permission denies, the one-sbt-at-a-time rule, the banned-character re-issue rule, and all Phase 11 and 12 rulings and carry-forwards remain in force.
+
+## Phase 13 human rulings (2026-11-21, verbatim)
+
+P13-R1. No AWS and no paid APIs in Phase 13. AWS spend $0.00 and external spend $0.00. As in Phase 12, no agent holds or obtains AWS credentials, runs aws, terraform plan/apply, or any AWS-mutating script, or reads ~/.aws. Real cloud runs of smoke-test.sh, run-bounded-pipeline.sh, run-experiment.sh, the archive upload, and cleanup.sh happen in Phases 14-15 with these same scripts. Record each as "first real run: Phase 14/15".
+
+P13-R2. Dry-run modes. deploy.sh, rollback.sh, run-bounded-pipeline.sh, run-experiment.sh, the archive upload script, and cleanup.sh each get a --dry-run mode that makes NO AWS calls and no network calls. It validates arguments, prerequisites, the approval inputs, the git state and the manifests, then prints the exact ordered steps it would take, with the same greppable STEP markers, and exits 0 or with the documented refusal code. smoke-test.sh gets a --dry-run that validates its inputs and prints the requests it would send. These scripts stay human-only (CLAUDECODE refusal plus the settings denies), so I run the dry-runs. When the scripts are ready, stop with STATUS: READY-FOR-HUMAN-DRY-RUN and print the exact commands. Each command must write its output to docs/agent-runs/phase-13/dryrun-<script>.txt (use tee in the printed command). Include at least one expected refusal, e.g. deploy.sh --dry-run refusing the dirty tree.
+
+P13-R3. Approval mechanism (deploy.sh). The approval is: a plan file produced by plan.sh from a CLEAN tree whose git SHA equals HEAD; the human passes --approved-plan-sha256 <sha>, which must equal the plan file's sha256; and an approval record releases/approvals/<env>-<plan-sha12>.md exists, written by the human and committed. deploy.sh refuses on any mismatch, a dirty tree, a different account or region, or a missing record. Document the exact steps in docs/reproduce.md. Agents never write approval records.
+
+P13-R4. Plan reproducibility. Plan files embed timestamps, so file checksums differ between runs. plan.sh must also record a normalized digest of the plan's resource changes (sorted address + action + a stable hash of the planned values, excluding unknowns and timestamps). Two plans of the same commit, env and account must produce the same normalized digest. plan.sh archives both checksums in the summary. After the changes are done, I will run one plan (plan-03) to confirm the summary includes the normalized digest. If Terraform files are unchanged since plan-02, the resource set must match plan-02 (173 creates).
+
+P13-R5. package.sh builds locally only (no push to ECR; pushing belongs to the human-run deploy.sh). It is agent-runnable, with no CLAUDECODE refusal. It builds the Hadoop and Spark artifacts and the service image(s) for linux/arm64 (the Fargate platform chosen in Phase 12), records sha256 checksums and image IDs/digests to a manifest, and tags images <git-sha>. On a dirty tree it tags <git-sha>-dirty and marks the manifest not-releasable; deploy.sh refuses non-releasable manifests. Docker must be running. If it isn't, package.sh fails loudly with that reason. Run package.sh once in Phase 13 and archive the manifest. My Mac has 8 GB RAM: never run docker builds concurrently with an sbt process (one heavy job at a time).
+
+P13-R6. check.sh. It covers every item in work-order section 1, including contract and schema validation and the agent-file validator, in a fixed documented order with STEP markers, and exits nonzero on the first failed gate. Hook tests run inside it. It must run with no AWS credentials and no network beyond dependency resolution. Run it in Phase 13 (orchestrator, rule 11) and record counts and duration.
+
+P13-R7. Clean-checkout proof. Agents cannot commit, so the clean-checkout run is mine at the gate: after I commit Phase 13 (before tagging), I clone the repo into a fresh temp directory and run scripts/check.sh there. Print the exact commands for that in the phase-close report, including the prerequisites to verify first (JDK 17 via JAVA_HOME, sbt, terraform, shellcheck, python3, jq, docker for package.sh only). Prerequisites, with versions, go in docs/reproduce.md.
+
+P13-R8. archive-evidence (split approved in Phase 12):
+ (a) scripts/collect-evidence.sh: agent-runnable, local only. It gathers test reports, plan summaries and checksums, package manifests, run and experiment manifests already on disk, and release metadata into evidence/<utc-timestamp>-<git-sha12>/ with a SHA256SUMS file. It never includes secrets, .env files, tfstate or .tfplan binaries.
+ (b) scripts/archive-evidence.sh: human-only. It optionally exports the selected CloudWatch metrics and uploads the collected directory to the approved reports/evidence prefix. Timeouts and idempotent retries only.
+ Run (a) once in Phase 13. Decide and document whether evidence/ is committed or gitignored: commit small text evidence; never commit binaries.
+
+P13-R9. run-experiment.sh is manifest-driven. It executes only manifests under experiments/manifests/ whose approval field references a committed approval record (same pattern as P13-R3), with resource limits, and enforces the $8 per-run cap and the remaining-budget check from the cost ledger (as run-bounded-pipeline.sh does). Phase 15 writes the actual experiment manifests; Phase 13 provides the runner, the manifest schema, and one example manifest marked not-approved.
+
+P13-R10. Cloud-operation robustness. Every aws and terraform call in every script has a timeout. Retries only for idempotent reads and idempotent puts, with bounded attempts and backoff, and each retry is logged. Exit codes are documented in docs/reproduce.md (a table per script). No script prints secret values. Secret values are read only inside AWS by the services, never by the scripts.
+
+P13-R11. Carry-forwards. Fix B16-2 (deploy-engineer's pre-deploy git check weaker than the script's: make them identical, or have deploy-engineer call the script's own check) and B16-3 (/deploy first-deploy bootstrap variant: remote-state bucket bootstrap, then the EMR service-linked role, then the human puts the secret values, then apply) here, since they are script and command work. Fix the storage-contract.md wording (by-target; "project KMS key" -> the AWS-managed encryption actually used), owner storage. Everything else on the Phase 12 carry-forward list stays for Phase 14.
+
+P13-R12. GitHub Actions: not used in this project. Document that the scripts are the reproducibility interface and that CI is optional and not configured. Do not add workflows.
+
+P13-R13. Documentation. Write docs/reproduce.md:
+ - prerequisites with versions;
+ - the one-time AWS setup facts (link to docs/spec/aws-account-setup.md);
+ - the exact ordered command sequence for the full lifecycle (check, package, plan, approve, deploy, smoke-test, pipeline, experiments, collect/archive evidence, cleanup), with who runs each (human or agent), the required environment variables by NAME only, the approval points, the evidence each writes, the exit codes and the rollback behaviour.
+ Phase 17's README will link to it and use the same commands. The README itself is not written in this phase.
+
+P13-R14. Review and repair. The code-reviewer reviews the full Phase 13 diff read-only (scripts, settings, docs, constitutional changes), checking strict mode, timeouts, retry safety, secret leakage, approval bypasses, dry-run purity (no AWS or network calls in dry-run paths) and the consistency of docs/reproduce.md with the actual scripts. It returns APPROVE or REQUEST_CHANGES with verified findings. The repair loop is as before, at most 3 rounds per finding. Escalate for ruling conflicts, any need for credentials, any constitutional change beyond R2/R5/R11, or a Terraform change (which requires a fresh human plan).
+
+## Orchestrator note on carry-forward numbering (2026-11-21)
+
+P13-R11 names "B16-2 (deploy-engineer's pre-deploy git check weaker than the script's)". In docs/agent-runs/phase-12/carry-forward.md that description is B16-1; B16-2 there is the CLAUDECODE-rule gap. The orchestrator follows the ruling's description (the pre-deploy git check, carry-forward B16-1) and leaves the CLAUDECODE-rule item (carry-forward B16-2) for Phase 14 unless the human rules otherwise. This is recorded as open question Q1 in human-rulings.md.

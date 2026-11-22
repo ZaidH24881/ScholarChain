@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.rag.RuntimeVerifierSubjectSuite" tests="31" errors="0" failures="0" skipped="0" time="0.197" timestamp="2026-11-21T05:35:38">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a membership claim with a NEIGHBOUR_COMMUNITY communityId is UNSUPPORTED" time="0.085">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: the neighbour ID is UNSUPPORTED, not CONFLICTING, beside the own community fact" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a neighbour claim that states its subject's links into the community is VERIFIED" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a communityId taken from the other subject's community fact is UNSUPPORTED" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a componentId taken from the other subject's component fact is UNSUPPORTED" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a componentId cited only from the other subject's metric fact is UNSUPPORTED" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a TEAM_SIZE work that is not in maximumTeamWorkIds is UNSUPPORTED" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a TEAM_SIZE work from maximumTeamWorkIds is VERIFIED, with the WORK fact's title" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a TEAM_SIZE work of the other subject's metric fact is UNSUPPORTED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F1: a PUBLICATION work matches only a WORK fact of a claim researcher" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F5: [Ada, Wen1] with Wen1's communityId is UNSUPPORTED" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F5: [Ada, Wen1] with Wen1's componentId is UNSUPPORTED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F5: [Ada, Wen1] with Wen1's TEAM_SIZE work is UNSUPPORTED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F5: [Ada, Wen1] with Wen1's PUBLICATION work is UNSUPPORTED; a shared work is VERIFIED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F5 control: two researchers of one community, each with a cited COMMUNITY fact, VERIFIED" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7: [Ada, Wen1] with Wen1's maximum-team work is UNSUPPORTED for every claim kind" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 control: a single researcher's own maximum-team work is VERIFIED for those kinds" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 pairwise control: an edge work on a cited EDGE between Ada and Alan is VERIFIED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 pairwise negative: an edge work whose other end is not in researcherIds is UNSUPPORTED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 path: a path verifies only when every researcher on it is in researcherIds" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 window: a windowName held by only one of [Ada, Wen1] is UNSUPPORTED" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 researcherIds: a NEIGHBOUR_COMMUNITY coauthor is not a subject of that fact" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 quantities: a quantity is compared only with a fact whose subject is its anchor" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F7 coverage: every fact kind has one tie mode and every checked value one tie" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F8 (a), fails without: a delta windowed outside the two compared windows is UNSUPPORTED" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F8 control: a delta with no window, or one of the two compared windows, is VERIFIED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F8 (b), fails without: an IDENTITY MENTION_COUNT with a quantity window is UNSUPPORTED" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="onAnchor pair branch, fails without: a pair quantity on a single-subject fact is UNSUPPORTED" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F8 guard: every field of ClaimValues and ClaimQuantity has exactly one declared tie" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F2: R7 removes a claim naming a bundle researcher who is not in its researcherIds" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.rag.RuntimeVerifierSubjectSuite" name="F2: R7 matches full names case- and accent-insensitively" time="0.004">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

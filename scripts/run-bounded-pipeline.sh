@@ -16,30 +16,48 @@
 # Budget (P12-R7, Phase 11 gate). --cost-ledger <path> is required, in dry run too. The ledger
 # must hold exactly one line CUMULATIVE_AWS_SPEND_USD=<decimal> (the project's AWS spend so far).
 # The project cap is SC_PROJECT_CAP_USD (default 24, maximum 24). The step "budget" refuses
-# (exit 4, STEP budget FAIL) when the ledger is missing, malformed, or ambiguous, or when the run's
-# estimated cost bound exceeds the cap minus the cumulative spend. It runs before any AWS call,
-# upload, or mutation. When the estimate is unknown (placeholder rate), the per-run hard cap
-# HARD_MAX_COST_CAP_USD is used as the estimate.
+# (exit 4, STEP budget FAIL) when the ledger is missing, malformed, or ambiguous, when the run's
+# estimate exceeds the per-run hard cap of 8 USD, or when it exceeds the cap minus the cumulative
+# spend. It runs before any AWS call, upload, or mutation. When the estimate is unknown
+# (placeholder rate), the per-run hard cap is used as the estimate. The cap and the ledger check
+# are the shared sc_budget_check of scripts/lib/common.sh (the same code as run-experiment.sh).
 #
-# Terraform outputs (--terraform-outputs). With this flag the script reads
-# terraform -chdir=infra/terraform output -json (local state; no AWS call) and takes from it the
-# work bucket (pipeline_work_uri), the subnet (app_subnet_ids[0]), the EMR log URI, the EMR
-# service role and instance profile names, the EMR security configuration name, and the three EMR
-# security group IDs (emr_security_group_ids.primary, .core, .service_access). A config value
-# of FROM_TERRAFORM, or an empty one, is filled from the output; a different configured value is
-# refused as a conflict. The account ID stays configuration: it is the human's expectation,
-# checked against the Terraform state account and the caller. The Terraform state machine
+# Terraform outputs (--terraform-outputs [<file>]). With this flag the script takes from the
+# Terraform outputs the work bucket (pipeline_work_uri), the subnet (app_subnet_ids[0]), the EMR
+# log URI, the EMR service role and instance profile names, the EMR security configuration name,
+# and the three EMR security group IDs (emr_security_group_ids.primary, .core, .service_access).
+# The outputs come from <file> (a saved "terraform output -json" document) when the next argument
+# is a file name, else from terraform -chdir=infra/terraform output -json (local state, timed;
+# execute mode only: a dry run never runs terraform, so there the values stay placeholders and the
+# would-be command is printed as DRY-RUN). A config value of FROM_TERRAFORM, or an empty one, is
+# filled from the output; a different configured value is refused as a conflict. The account ID
+# stays configuration: it is the human's expectation, checked against the Terraform state account
+# and the caller. The Terraform state machine
 # (pipeline_state_machine_arn) is not used here: this script is the bounded carry-over-1 smoke
 # run, whose proof needs its own steps (label index, conditional uploads, own-cluster timeout
 # termination); the state machine is the Phase 14/15 pipeline path.
 #
 # Implemented stages: hadoop (the MapReduce job graph J01..J07 through
-# scholarchain.hadoop.HadoopPipelineMain). Every other stage is refused with exit 3 until it
-# is implemented.
+# scholarchain.hadoop.HadoopPipelineMain). Every other stage is refused with exit 4 ("stage not
+# implemented by this runner") until it is implemented.
 #
-# DRY RUN IS THE DEFAULT. Without --execute the script makes no AWS call, uploads nothing, and
-# creates nothing: it validates configuration, prints the human approval checklist, and prints
-# every AWS command it would run with resolved values, then exits 0.
+# DRY RUN IS THE DEFAULT. Without --execute the script makes no AWS call, no network call, and no
+# terraform call, uploads nothing, and creates nothing: it validates configuration, prints the
+# human approval checklist, and prints every AWS command it would run as
+# STEP <nn-name> DRY-RUN <command>, then exits 0 (or 4 on a refusal). Every AWS call goes through
+# awsp, which calls sc_aws_stdout (scripts/lib/common.sh): its dry-run guard aborts with exit 1
+# if a dry run ever reaches it. Every AWS call is timed (120 s; s3 cp 1800 s); only the read-only
+# calls (sts get-caller-identity, list-*, describe-*, s3 cp from S3) are retried, at most 4
+# attempts on transient errors, each printed as RETRY. create-cluster (RunJobFlow), put-object,
+# and terminate-clusters are never retried. The polling loop is bounded by the maximum runtime.
+#
+# Run record (execute mode): releases/pipeline-runs/<env>-<run label>.json, written once at the
+# end, proven or not: dataset snapshot (tag and per-source dates), run label, run ID and its
+# source, cluster and step IDs, the step state, the non-secret configuration (release label,
+# applications, scheme, instance types and counts, time bounds, user-classpath-first, approval
+# reference, cost bound, remaining budget), the inputs with sha256, the jar sha256, the Git SHA,
+# and the output locations (staging, label index, and run prefixes, the EMR log URI and step log
+# URI), start and end UTC. The human commits it before the next run (the run needs a clean tree).
 #
 # Run identity. The script passes a run LABEL to HadoopPipelineMain --run-id. The job turns a
 # label into a run ID derived from its full run manifest (commit, dirty flag, versions, config,
@@ -105,16 +123,21 @@
 # per-run allowance for S3 storage and requests and for EMR logs in S3; see HARD_MAX_COST_CAP_USD.
 #
 # Exit codes: 0 success (dry run printed, or execution proved), 1 runtime failure,
-# 2 usage error, 3 stage not implemented, 4 refused precondition or invalid configuration.
+# 2 usage error, 3 missing prerequisite (a required tool), 4 refused precondition, invalid
+# configuration, budget, or a stage that is not implemented.
 
 set -Eeuo pipefail
 IFS=$'\n\t'
 
 if [[ -n "${CLAUDECODE+x}" ]]; then
   printf 'STEP guard START\n'
-  printf 'STEP guard FAIL CLAUDECODE is set: run-bounded-pipeline.sh refuses agent-invoked runs (P12-R7)\n' >&2
+  printf 'STEP guard FAIL CLAUDECODE is set: run-bounded-pipeline.sh is human-only and refuses agent-invoked runs in every mode, including --dry-run and --help (P12-R7, P13-R2)\n' >&2
   exit 4
 fi
+
+SC_SCRIPT=run-bounded-pipeline
+# shellcheck source-path=SCRIPTDIR source=lib/common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib/common.sh"
 
 readonly SCRIPT_NAME="run-bounded-pipeline"
 readonly MARK="[${SCRIPT_NAME}]"
@@ -140,11 +163,12 @@ readonly HARD_MAX_INPUT_BYTES=1048576   # datasets/dataset-manifest.yaml sample_
 # The worst case under the other hard bounds (3 instances x 4 billed hours, see MAX_HOURS, at an
 # assumed ~0.25 USD per instance-hour EC2 + EMR for the allowed xlarge types, plus the EBS and
 # S3/log allowances below) is 3 x 4 x (0.25 + 0.02) + 1.00 = 4.24 USD, so 8 USD also leaves room
-# for a higher human-supplied rate. Raising this value needs human approval.
-readonly HARD_MAX_COST_CAP_USD=8
+# for a higher human-supplied rate. Raising this value needs human approval. The value lives in
+# scripts/lib/common.sh (SC_MAX_RUN_COST_USD), shared with run-experiment.sh.
+readonly HARD_MAX_COST_CAP_USD="$SC_MAX_RUN_COST_USD"
 # Project AWS spend cap (P12-R4: the whole project stays under 24 USD). SC_PROJECT_CAP_USD may
-# lower it, never raise it.
-readonly HARD_MAX_PROJECT_CAP_USD=24
+# lower it, never raise it (common.sh SC_MAX_PROJECT_CAP_USD).
+readonly HARD_MAX_PROJECT_CAP_USD="$SC_MAX_PROJECT_CAP_USD"
 # Allowances added to the estimate. Configuration may raise them, never lower them.
 # EBS: up to 128 GiB of volumes per instance at <= 0.10 USD per GB-month (gp2; gp3 is cheaper)
 # over 730 h is ~0.0175 USD per instance-hour, rounded up to 0.02.
@@ -222,8 +246,6 @@ readonly RUN_ID_RE='^run-[0-9a-f]{32}$'
 readonly RUN_LABEL_RE='^[A-Za-z0-9._-]{1,128}$'
 readonly APPROVAL_RE='^[A-Za-z0-9._/:=+@,-]{1,200}$'
 readonly SG_RE='^sg-[0-9a-f]{8,17}$'
-# The single cumulative-spend line of the cost ledger.
-readonly LEDGER_LINE_RE='^CUMULATIVE_AWS_SPEND_USD=([0-9]+(\.[0-9]+)?)$'
 readonly FROM_TF=FROM_TERRAFORM
 
 # ---------------------------------------------------------------------------
@@ -269,8 +291,16 @@ on_err() {
 trap 'on_err "$?" "$LINENO" "$BASH_COMMAND"' ERR
 
 STEPS_FILE=""
+# The temporary directory of the shared helpers (timeout flags, captured output); removed at exit.
+SC_TMP="$(mktemp -d "${TMPDIR:-/tmp}/scholarchain-${SCRIPT_NAME}.XXXXXX")"
+chmod 700 "$SC_TMP"
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
-cleanup_tmp() { if [[ -n "$STEPS_FILE" && -f "$STEPS_FILE" ]]; then rm -f -- "$STEPS_FILE"; fi; }
+cleanup_tmp() {
+  # No timeout watchdog of the shared helpers outlives the script (P13-2-7).
+  sc_stop_watchdogs
+  if [[ -n "$STEPS_FILE" && -f "$STEPS_FILE" ]]; then rm -f -- "$STEPS_FILE"; fi
+  if [[ -n "$SC_TMP" && -d "$SC_TMP" ]]; then rm -rf -- "$SC_TMP"; fi
+}
 trap cleanup_tmp EXIT
 
 usage() {
@@ -284,9 +314,10 @@ Required:
                                (default and maximum 24) minus that spend (dry run too)
 
 Options:
-  --terraform-outputs          take the work bucket, subnet, EMR log URI, roles, security
-                               configuration, and the three EMR security groups from
-                               terraform output -json (no AWS call)
+  --terraform-outputs [<file>] take the work bucket, subnet, EMR log URI, roles, security
+                               configuration, and the three EMR security groups from <file> (a
+                               saved terraform output -json) or, with --execute and no file, from
+                               terraform output -json (local state; no AWS call)
   --stage <name>               stage to run; only "hadoop" is implemented (default: hadoop)
   --config <file>              environment config, outside the repository (default:
                                ${XDG_CONFIG_HOME:-$HOME/.config}/scholarchain/bounded-pipeline.<env>.conf);
@@ -306,10 +337,11 @@ Options:
   --approval-ref <text>        reference to the human approval record (required with --execute)
   -h, --help                   this help
 
-Dry run makes no AWS call. Execute mode never deletes or overwrites S3 data.
+Dry run makes no AWS, network, or terraform call. Execute mode never deletes or overwrites S3 data.
 Credentials: exported temporary credentials only (no profile; AKIA keys refused). Region us-east-2.
-Human-run only: refuses to run when CLAUDECODE is set (P12-R7).
-Markers: STEP <nn-name> START | STEP <nn-name> OK | STEP <nn-name> FAIL <reason>.
+Human-run only: refuses to run when CLAUDECODE is set (every mode, including --dry-run and --help).
+Markers: STEP <nn-name> START | OK | FAIL <reason> | DRY-RUN <command>; RETRY lines.
+Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
 EOF
 }
 
@@ -325,7 +357,11 @@ is_member() {
 print_cmd() {
   local label="$1"
   shift
-  printf '%s %s' "$MARK" "$label"
+  if [[ "$label" == DRY-RUN ]]; then
+    printf 'STEP %s DRY-RUN' "${CURRENT_STEP:-main}"
+  else
+    printf '%s %s' "$MARK" "$label"
+  fi
   printf ' %q' "$@"
   printf '\n'
 }
@@ -333,8 +369,9 @@ print_cmd() {
 mode_label() { if [[ "$EXECUTE" == true ]]; then printf 'AWS'; else printf 'DRY-RUN'; fi; }
 
 # Every AWS CLI call goes through awsp. No profile is passed: the exported temporary credentials
-# are used (checked in step 02, before any AWS call).
-awsp() { aws "$@"; }
+# are used (checked in step 02, before any AWS call). sc_aws_stdout applies the dry-run guard,
+# the per-call timeout, and the bounded retry of idempotent reads (scripts/lib/common.sh).
+awsp() { sc_aws_stdout "$@"; }
 
 # Print an AWS command; run it only in execute mode. Output is shown, never hidden.
 aws_run() {
@@ -441,6 +478,8 @@ SAW_DRY_RUN=false
 CLUSTER_ID=""
 COST_LEDGER=""
 USE_TF_OUTPUTS=false
+TF_OUTPUTS_FILE=""
+START_UTC="$(sc_utc)"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -452,7 +491,9 @@ while [[ $# -gt 0 ]]; do
     --label)        [[ $# -ge 2 ]] || die 2 "--label needs a value"; LABEL_ARG="$2"; shift 2 ;;
     --approval-ref) [[ $# -ge 2 ]] || die 2 "--approval-ref needs a value"; APPROVAL_REF="$2"; shift 2 ;;
     --cost-ledger)  [[ $# -ge 2 ]] || die 2 "--cost-ledger needs a value"; COST_LEDGER="$2"; shift 2 ;;
-    --terraform-outputs) USE_TF_OUTPUTS=true; shift ;;
+    --terraform-outputs)
+      USE_TF_OUTPUTS=true
+      if [[ $# -ge 2 && "$2" != -* ]]; then TF_OUTPUTS_FILE="$2"; shift 2; else shift; fi ;;
     --user-classpath-first)    UCF_ARG=true; shift ;;
     --no-user-classpath-first) UCF_ARG=false; shift ;;
     --execute)      EXECUTE=true; shift ;;
@@ -465,6 +506,7 @@ done
 if [[ "$EXECUTE" == true && "$SAW_DRY_RUN" == true ]]; then
   die 2 "--execute and --dry-run are mutually exclusive"
 fi
+if [[ "$EXECUTE" == true ]]; then SC_DRY_RUN=false; else SC_DRY_RUN=true; fi
 if [[ -n "$RUN_ID_ARG" && -n "$LABEL_ARG" ]]; then
   die 2 "--label and --run-id are mutually exclusive"
 fi
@@ -478,7 +520,7 @@ is_member "$ENV_NAME" "${APPROVED_ENVS[@]}" \
 case "$STAGE" in
   hadoop) ;;
   spark|graph|load|rag|all)
-    die 3 "stage '$STAGE' is not implemented yet; only --stage hadoop is available" ;;
+    die 4 "stage '$STAGE' is not implemented by this runner yet; only --stage hadoop is available" ;;
   *) die 2 "unknown stage '$STAGE' (implemented: hadoop)" ;;
 esac
 
@@ -498,18 +540,16 @@ log "mode=$(if [[ "$EXECUTE" == true ]]; then printf execute; else printf dry-ru
 # Tools
 # ---------------------------------------------------------------------------
 step "01 tools"
-for tool in git awk tr sort paste unzip date; do
-  command -v "$tool" >/dev/null 2>&1 || die 4 "required tool not found: $tool"
+for tool in git awk tr sort paste unzip date jq; do
+  command -v "$tool" >/dev/null 2>&1 || die 3 "required tool not found: $tool"
 done
 if [[ "$EXECUTE" == true ]]; then
   for tool in aws gzip mktemp; do
-    command -v "$tool" >/dev/null 2>&1 || die 4 "required tool not found: $tool"
+    command -v "$tool" >/dev/null 2>&1 || die 3 "required tool not found: $tool"
   done
-fi
-if [[ "$USE_TF_OUTPUTS" == true ]]; then
-  for tool in terraform jq; do
-    command -v "$tool" >/dev/null 2>&1 || die 4 "required tool not found: $tool"
-  done
+  if [[ "$USE_TF_OUTPUTS" == true && -z "$TF_OUTPUTS_FILE" ]]; then
+    command -v terraform >/dev/null 2>&1 || die 3 "required tool not found: terraform"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -551,7 +591,9 @@ fi
 load_conf "$CONFIG_FILE" "${ENV_KEYS[@]}"
 load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
 
-# Terraform outputs (--terraform-outputs): a local state read, no AWS call.
+# Terraform outputs (--terraform-outputs [<file>]): a saved outputs file, or (execute mode only)
+# a timed local state read. No AWS call. A dry run without a file runs no terraform: the values
+# stay placeholders and the command is printed as DRY-RUN.
 TF_JSON=""
 tf_out() { jq -r --arg n "$1" ".[\$n].value | ${2:-.} // empty" <<<"$TF_JSON"; }
 # from_tf KEY VALUE: fill KEY from an output; a different configured value is a conflict.
@@ -565,11 +607,32 @@ from_tf() {
     die 4 "$key=$cur conflicts with the terraform output value $val; set it to $FROM_TF or remove it"
   fi
 }
-if [[ "$USE_TF_OUTPUTS" == true ]]; then
+TF_READ=false
+if [[ "$USE_TF_OUTPUTS" == true && -n "$TF_OUTPUTS_FILE" ]]; then
+  [[ -f "$TF_OUTPUTS_FILE" && ! -L "$TF_OUTPUTS_FILE" ]] || die 2 "terraform outputs file not found or a symbolic link: $TF_OUTPUTS_FILE"
+  jq -e 'type == "object" and length > 0 and all(.[]; type == "object" and has("value"))' "$TF_OUTPUTS_FILE" >/dev/null 2>&1 \
+    || die 2 "$TF_OUTPUTS_FILE is not a terraform output -json document"
+  TF_JSON="$(cat -- "$TF_OUTPUTS_FILE")"
+  log "terraform outputs from $TF_OUTPUTS_FILE"
+  TF_READ=true
+elif [[ "$USE_TF_OUTPUTS" == true && "$EXECUTE" == true ]]; then
   print_cmd LOCAL terraform -chdir=infra/terraform output -json
-  TF_JSON="$(terraform -chdir=infra/terraform output -json)" \
-    || die 4 "terraform output -json failed (initialize with scripts/plan.sh and apply first)"
+  TF_FILE="$(sc_tmpfile tf-outputs)"
+  TF_ERR="$(sc_tmpfile tf-outputs-err)"
+  _sc_attempts "$TF_FILE" "$TF_ERR" terraform -chdir=infra/terraform output -json \
+    || { cat -- "$TF_ERR" >&2; die 4 "terraform output -json failed (initialize with scripts/plan.sh and apply first)"; }
+  TF_JSON="$(cat -- "$TF_FILE")"
   [[ "$(jq -r 'length' <<<"$TF_JSON")" != 0 ]] || die 4 "terraform output -json is empty: no applied state"
+  TF_READ=true
+elif [[ "$USE_TF_OUTPUTS" == true ]]; then
+  print_cmd DRY-RUN terraform -chdir=infra/terraform output -json
+  warn "dry run without an outputs file: the FROM_TERRAFORM values stay placeholders (pass --terraform-outputs <file> to resolve them)"
+  for key in SC_PIPELINE_BUCKET SC_EMR_SUBNET_ID SC_EMR_LOG_URI SC_EMR_SERVICE_ROLE SC_EMR_INSTANCE_PROFILE SC_EMR_SECURITY_CONFIGURATION \
+    SC_EMR_PRIMARY_SG_ID SC_EMR_CORE_SG_ID SC_EMR_SERVICE_ACCESS_SG_ID; do
+    if [[ -z "${!key:-}" || "${!key}" == "$FROM_TF" ]]; then printf -v "$key" '%s' "CHANGE_ME_FROM_TERRAFORM"; fi
+  done
+fi
+if [[ "$TF_READ" == true ]]; then
   [[ "$(tf_out environment)" == "$ENV_NAME" ]] \
     || die 4 "the Terraform state is for environment '$(tf_out environment)', not '$ENV_NAME'"
   TF_ACCOUNT="$(tf_out account_id)"
@@ -974,26 +1037,6 @@ EOF
 # Budget (P12-R7, Phase 11 gate): before any AWS call, upload, or mutation, in dry run too.
 # ---------------------------------------------------------------------------
 step "budget"
-[[ -f "$COST_LEDGER" && ! -L "$COST_LEDGER" ]] || die 4 "cost ledger $COST_LEDGER is missing or a symbolic link"
-LEDGER_MATCHES=0
-LEDGER_MENTIONS=0
-CUMULATIVE_SPEND=""
-while IFS= read -r line || [[ -n "$line" ]]; do
-  line="${line%$'\r'}"
-  if [[ "$line" == *CUMULATIVE_AWS_SPEND_USD* ]]; then
-    LEDGER_MENTIONS=$((LEDGER_MENTIONS + 1))
-  fi
-  if [[ "$line" =~ $LEDGER_LINE_RE ]]; then
-    LEDGER_MATCHES=$((LEDGER_MATCHES + 1))
-    CUMULATIVE_SPEND="${BASH_REMATCH[1]}"
-  fi
-done < "$COST_LEDGER"
-if (( LEDGER_MENTIONS == 0 )); then
-  die 4 "cost ledger $COST_LEDGER has no CUMULATIVE_AWS_SPEND_USD=<decimal> line"
-fi
-if (( LEDGER_MATCHES != 1 || LEDGER_MENTIONS != 1 )); then
-  die 4 "cost ledger $COST_LEDGER is malformed or ambiguous: $LEDGER_MENTIONS line(s) mention CUMULATIVE_AWS_SPEND_USD, $LEDGER_MATCHES match CUMULATIVE_AWS_SPEND_USD=<decimal>; exactly one is required"
-fi
 if [[ "$COST_BOUND" =~ $DECIMAL_RE ]]; then
   RUN_ESTIMATE="$COST_BOUND"
   ESTIMATE_SOURCE="estimated cost bound"
@@ -1001,11 +1044,11 @@ else
   RUN_ESTIMATE="$HARD_MAX_COST_CAP_USD"
   ESTIMATE_SOURCE="per-run hard cap (the estimate is unknown)"
 fi
-REMAINING_BUDGET="$(awk -v c="$SC_PROJECT_CAP_USD" -v s="$CUMULATIVE_SPEND" 'BEGIN { printf "%.2f", c - s }')"
+# The shared check (scripts/lib/common.sh): per-run cap 8 USD, project cap, and the ledger.
+sc_budget_check "$COST_LEDGER" "$RUN_ESTIMATE" "$SC_PROJECT_CAP_USD" || die 4 "$SC_BUDGET_ERR"
+REMAINING_BUDGET="$SC_BUDGET_REMAINING"
+CUMULATIVE_SPEND="$SC_BUDGET_SPEND"
 log "budget: project cap ${SC_PROJECT_CAP_USD} USD - cumulative spend ${CUMULATIVE_SPEND} USD = remaining ${REMAINING_BUDGET} USD; run estimate ${RUN_ESTIMATE} USD (${ESTIMATE_SOURCE})"
-if awk -v e="$RUN_ESTIMATE" -v r="$REMAINING_BUDGET" 'BEGIN { exit !(e > r) }'; then
-  die 4 "the run estimate ${RUN_ESTIMATE} USD exceeds the remaining project budget ${REMAINING_BUDGET} USD (cap ${SC_PROJECT_CAP_USD} - spend ${CUMULATIVE_SPEND})"
-fi
 log "RESULT budget ok: ${RUN_ESTIMATE} USD <= ${REMAINING_BUDGET} USD remaining"
 
 # ---------------------------------------------------------------------------
@@ -1181,7 +1224,14 @@ for f in stdout.gz stderr.gz; do
   print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" -
   if [[ "$EXECUTE" == true ]]; then
     # Captured (for the RUN_ID= fallback below) and then printed in full; never hidden.
-    if LOG_TEXT="$(awsp s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" - | gzip -dc)"; then
+    # P13-2-2: a missing log is an expected outcome, so the download and gunzip are plain
+    # commands in the condition writing temporary files, never a command substitution (where
+    # set -E would run the ERR trap on the expected failure and print a false STEP ... FAIL).
+    LOG_GZ="$(sc_tmpfile step-log-gz)"
+    LOG_TXT="$(sc_tmpfile step-log)"
+    if awsp s3 cp --region "$SC_AWS_REGION" "${STEP_LOG_URI}${f}" - >"$LOG_GZ" \
+      && gzip -dc <"$LOG_GZ" >"$LOG_TXT"; then
+      LOG_TEXT="$(<"$LOG_TXT")"
       printf '%s\n' "$LOG_TEXT"
       if [[ "$f" == stdout.gz ]]; then STEP_STDOUT="$LOG_TEXT"; fi
     else
@@ -1243,7 +1293,11 @@ MANIFEST_OK=false
 MANIFEST_COMMIT_MATCH=false
 print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -
 if [[ "$EXECUTE" == true ]]; then
-  if MANIFEST_BODY="$(awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -)"; then
+  # P13-2-2: a missing manifest is an expected outcome; plain command into a temporary file, no
+  # command substitution (see the step log download above).
+  MANIFEST_FILE="$(sc_tmpfile run-manifest)"
+  if awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" - >"$MANIFEST_FILE"; then
+    MANIFEST_BODY="$(<"$MANIFEST_FILE")"
     printf '%s\n' "$MANIFEST_BODY"
     MANIFEST_OK=true
     if [[ "$MANIFEST_BODY" == *"$GIT_SHORT"* ]]; then
@@ -1276,10 +1330,56 @@ if [[ "$EXECUTE" == true && -n "$EXPORT_KEY" && "$EXPORT_KEY" != "None" ]]; then
 # Result
 # ---------------------------------------------------------------------------
 step "13 result"
+RUN_RECORD="releases/pipeline-runs/${ENV_NAME}-${RUN_LABEL}.json"
 if [[ "$EXECUTE" != true ]]; then
-  log "RESULT dry-run complete; no AWS call was made. Re-run with --execute --approval-ref <ref> after human approval."
+  printf 'STEP %s DRY-RUN write the run record %s (dataset snapshot, run label and ID, cluster and step IDs, configuration, inputs, jar, output locations, start and end UTC)\n' "$CURRENT_STEP" "$RUN_RECORD"
+  log "RESULT dry-run complete; no AWS, network, or terraform call was made. Re-run with --execute --approval-ref <ref> after human approval."
   step_ok
   exit 0
+fi
+
+# Run record (execute mode, proven or not). No secret is in it: names, IDs, sizes, and hashes.
+INPUTS_JSON="[]"
+for i in "${!INPUT_PATH[@]}"; do
+  INPUTS_JSON="$(jq -c --arg s "${INPUT_SRC[$i]}" --arg p "${INPUT_PATH[$i]}" --arg h "$(sha256_of "${INPUT_PATH[$i]}")" \
+    --arg u "${JOB_INPUT_ROOT}/${INPUT_SRC[$i]}/${INPUT_PATH[$i]##*/}" '. + [{source: $s, path: $p, sha256: $h, staged_uri: $u}]' <<<"$INPUTS_JSON")"
+done
+RECORD_DOC="$(jq -n \
+  --arg env "$ENV_NAME" --arg region "$SC_AWS_REGION" --arg account "$SC_AWS_ACCOUNT_ID" --arg sha "$GIT_SHA" \
+  --arg label "$RUN_LABEL" --arg run_id "$RUN_ID" --arg src "$RUN_ID_SOURCE" --arg from "$RUN_ID_FROM" \
+  --arg cluster "$CLUSTER_ID" --arg stepid "$RUN_STEP_ID" --arg state "$STEP_STATE" --arg timed_out "$TIMED_OUT" \
+  --arg snapshot "$SNAPSHOT_TAG" --arg dblp "$SC_SNAPSHOT_DBLP" --arg openalex "$SC_SNAPSHOT_OPENALEX" \
+  --arg crossref "$SC_SNAPSHOT_CROSSREF" --arg orcid "$SC_SNAPSHOT_ORCID" \
+  --arg release "$SC_EMR_RELEASE_LABEL" --arg apps "$SC_EMR_APPLICATIONS" --arg scheme "$SC_JOB_URI_SCHEME" \
+  --arg ptype "$SC_EMR_PRIMARY_INSTANCE_TYPE" --arg ctype "$SC_EMR_CORE_INSTANCE_TYPE" --arg ccount "$SC_EMR_CORE_INSTANCE_COUNT" \
+  --arg steptimeout "$SC_EMR_STEP_TIMEOUT_SECONDS" --arg maxrt "$SC_EMR_MAX_RUNTIME_SECONDS" --arg idle "$SC_EMR_IDLE_TIMEOUT_SECONDS" \
+  --arg ucf "$SC_USER_CLASSPATH_FIRST" --arg approval "$APPROVAL_REF" --arg cost "$RUN_ESTIMATE" --arg remaining "$REMAINING_BUDGET" \
+  --arg jar "${JAR_PATH:-}" --arg jarsha "$JAR_SHA256" --argjson inputs "$INPUTS_JSON" \
+  --arg staging "s3://${B}/${STAGING_KEY}/" --arg index "s3://${B}/${INDEX_LABEL_KEY}/" --arg runprefix "s3://${B}/${RUN_KEY}/" \
+  --arg loguri "$LOG_URI" --arg steplog "$STEP_LOG_URI" --arg start "$START_UTC" --arg end "$(sc_utc)" \
+  --arg export_ok "$EXPORT_OK" --arg manifest_ok "$MANIFEST_OK" --arg summary_ok "$SUMMARY_OK" \
+  '{schema_version: "scholarchain.pipeline-run-record/1", script: "scripts/run-bounded-pipeline.sh", stage: "hadoop",
+    env: $env, region: $region, account: $account, git_sha: $sha,
+    run: {label: $label, run_id: $run_id, run_id_source: $src, run_id_from: $from, cluster_id: $cluster,
+          step_id: $stepid, step_state: $state, timed_out: ($timed_out == "true")},
+    dataset_snapshot: {tag: $snapshot, dblp: $dblp, openalex: $openalex, crossref: $crossref, orcid: $orcid},
+    configuration: {release_label: $release, applications: $apps, job_uri_scheme: $scheme,
+                    primary_instance_type: $ptype, core_instance_type: $ctype, core_instance_count: ($ccount | tonumber),
+                    step_timeout_seconds: ($steptimeout | tonumber), max_runtime_seconds: ($maxrt | tonumber),
+                    idle_timeout_seconds: ($idle | tonumber), user_classpath_first: ($ucf == "true"),
+                    approval_ref: $approval, cost_bound_usd: $cost, remaining_budget_usd: $remaining},
+    job_jar: {path: $jar, sha256: $jarsha}, inputs: $inputs,
+    outputs: {staging_prefix: $staging, label_index_prefix: $index, run_prefix: $runprefix,
+              emr_log_uri: $loguri, step_log_uri: $steplog,
+              j07_export_present: ($export_ok == "true"), run_manifest_present: ($manifest_ok == "true"),
+              run_summary_present: ($summary_ok == "true")},
+    start_utc: $start, end_utc: $end}')"
+if [[ -e "$RUN_RECORD" ]]; then
+  warn "run record $RUN_RECORD already exists; not overwritten"
+else
+  mkdir -p releases/pipeline-runs
+  (set -o noclobber && jq -S . <<<"$RECORD_DOC" >"$RUN_RECORD")
+  log "RESULT run record $RUN_RECORD sha256=$(sha256_of "$RUN_RECORD") (commit it before the next run)"
 fi
 
 log "RESULT run_label=$RUN_LABEL run_id=$RUN_ID run_id_source=$RUN_ID_SOURCE run_id_from=$RUN_ID_FROM cluster=$CLUSTER_ID step=$RUN_STEP_ID state=$STEP_STATE timed_out=$TIMED_OUT git_sha=$GIT_SHA jar_sha256=$JAR_SHA256"

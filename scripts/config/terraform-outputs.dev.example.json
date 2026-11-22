@@ -1,0 +1,58 @@
+{
+  "example_notice": {
+    "sensitive": false,
+    "type": "string",
+    "value": "EXAMPLE ONLY: placeholder values in the shape of terraform -chdir=infra/terraform output -json for env dev (infra/terraform/outputs.tf). No real account, ID, or ARN. Used by the --dry-run commands of smoke-test.sh, run-bounded-pipeline.sh, run-experiment.sh, and archive-evidence.sh. For a real run, save the real outputs outside the repository."
+  },
+  "environment": { "sensitive": false, "type": "string", "value": "dev" },
+  "region": { "sensitive": false, "type": "string", "value": "us-east-2" },
+  "account_id": { "sensitive": false, "type": "string", "value": "000000000000" },
+  "image_tag": { "sensitive": false, "type": "string", "value": "0000000000000000000000000000000000000000" },
+  "ecr_repository_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev-services" },
+  "ecr_repository_url": { "sensitive": false, "type": "string", "value": "000000000000.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services" },
+  "ecs_cluster_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev" },
+  "query_service_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev-query" },
+  "api_endpoint": { "sensitive": false, "type": "string", "value": "https://exampleapi0.execute-api.us-east-2.amazonaws.com" },
+  "pipeline_state_machine_arn": { "sensitive": false, "type": "string", "value": "arn:aws:states:us-east-2:000000000000:stateMachine:scholarchain-dev-emr-pipeline" },
+  "pipeline_work_uri": { "sensitive": false, "type": "string", "value": "s3://scholarchain-dev-000000000000-artifacts/smoke/" },
+  "emr_log_uri": { "sensitive": false, "type": "string", "value": "s3://scholarchain-dev-000000000000-logs/emr-logs/" },
+  "emr_service_role_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev-emr-service" },
+  "emr_instance_profile_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev-emr-instance" },
+  "emr_security_configuration_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev-emr" },
+  "emr_security_group_ids": {
+    "sensitive": false,
+    "type": ["object", { "core": "string", "primary": "string", "service_access": "string" }],
+    "value": { "primary": "sg-00000000000000001", "core": "sg-00000000000000002", "service_access": "sg-00000000000000003" }
+  },
+  "app_subnet_ids": { "sensitive": false, "type": ["list", "string"], "value": ["subnet-00000000000000001", "subnet-00000000000000002"] },
+  "vpc_id": { "sensitive": false, "type": "string", "value": "vpc-00000000000000000" },
+  "neptune_cluster_identifier": { "sensitive": false, "type": "string", "value": "scholarchain-dev-graph" },
+  "neptune_staging_prefix": { "sensitive": false, "type": "string", "value": "graph/neptune-staging/" },
+  "vector_bucket_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev-000000000000-vectors" },
+  "vector_index_names": { "sensitive": false, "type": ["map", "string"], "value": { "example": "example-index" } },
+  "dynamodb_table_names": { "sensitive": false, "type": ["map", "string"], "value": { "jobs": "scholarchain-dev-jobs" } },
+  "bucket_names": {
+    "sensitive": false,
+    "type": ["map", "string"],
+    "value": {
+      "artifacts": "scholarchain-dev-000000000000-artifacts",
+      "curated": "scholarchain-dev-000000000000-curated",
+      "graph": "scholarchain-dev-000000000000-graph",
+      "logs": "scholarchain-dev-000000000000-logs",
+      "rag": "scholarchain-dev-000000000000-rag",
+      "raw": "scholarchain-dev-000000000000-raw",
+      "reports": "scholarchain-dev-000000000000-reports"
+    }
+  },
+  "log_group_names": {
+    "sensitive": false,
+    "type": ["map", "string"],
+    "value": {
+      "query": "/scholarchain/dev/ecs/query",
+      "api_access": "/scholarchain/dev/apigw/access",
+      "pipeline": "/aws/vendedlogs/states/scholarchain-dev-emr-pipeline"
+    }
+  },
+  "dashboard_name": { "sensitive": false, "type": "string", "value": "scholarchain-dev" },
+  "alarm_names": { "sensitive": false, "type": ["list", "string"], "value": ["scholarchain-dev-example-alarm"] }
+}

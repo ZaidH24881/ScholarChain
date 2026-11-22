@@ -56,14 +56,55 @@
 # Without Terraform state (a rerun after a destroy), names follow the conventions of
 # infra/terraform/locals.tf: scholarchain-<env> and buckets scholarchain-<env>-<account>-<area>.
 #
-# Exit codes: 0 success, 1 failure, 2 usage error, 4 refused (CLAUDECODE).
+# Local state and the tag fallback (human ruling Q3 (c)): the names come from the LOCAL dev state
+# (terraform output -json; no agent reads the state). As a fallback, step inventory-tagged lists
+# every resource still tagged Project=scholarchain and Environment=<env> through the Resource
+# Groups Tagging API (aws resourcegroupstaggingapi get-resources, read-only, retried) as LEFTOVER
+# tagged-resource lines, and step verify lists any that remain as REMAINING (the tagging API can
+# lag a deletion by minutes; rerun the script to confirm).
+#
+# Cleanup policy (P13 work order 04, item 12; also in scripts/README.md):
+#   1. Before anything is deleted (step state-backup, right after the confirmation), the local
+#      state is copied to ~/scholarchain-tfstate-backups/<env>-<utc>-<sha12>-cleanup.tfstate
+#      (mode 600, directory 700); RESULT state_backup=<path> sha256=<hex>.
+#   2. The reports/ prefix of the reports bucket (reports/evidence/ included) is downloaded to
+#      ~/scholarchain-cleanup-preserve/<utc>/ (aws s3 sync, a read) before the buckets are emptied
+#      (step preserve-reports), unless --no-preserve-reports is given.
+#   3. Log groups keep their 7-day retention until the cleanup. Record the export decision first
+#      (export what is needed with scripts/archive-evidence.sh --export-metrics, or record that no
+#      export is needed, under docs/agent-runs/); then cleanup.sh deletes the project log groups.
+#      --keep-log-groups leaves them to expire by retention (they are then not counted as
+#      REMAINING).
+#   4. The local evidence/ directory is never touched.
+#
+# Confirmation: --env <env> --confirm-account <12 digits> (unchanged): the caller account must
+# equal it, checked before the inventory and again immediately before the first deletion.
+#
+# --dry-run (P13-R2): makes NO AWS call and no terraform call. It checks the arguments, tools, and
+# Region variables, then prints the ordered inventory, preserve, delete, and verify steps with
+# their commands as STEP <name> DRY-RUN (names from the conventions of locals.tf). Exit 0, or 4.
+# --list-only (real, read-only AWS calls) prints the real inventory and changes nothing.
+#
+# Timeouts: aws calls 120 s, aws s3 sync 1800 s, emr wait 3600 s, terraform plan 1800 s, apply
+# of the destroy plan 3600 s (scripts/lib/common.sh; on expiry the apply gets SIGTERM only, never
+# SIGKILL, so Terraform can write its state, P13-1-B08-7). The destroy apply goes through
+# sc_tf_apply, so the state is also backed up after it (<env>-<utc>-<sha12>-cleanup-destroy.tfstate),
+# whether it succeeded, failed, or timed out; a failed, timed-out, or interrupted destroy also
+# retires a previous target/deploy/<env>-terraform-outputs.json to <file>.stale-<utc> (P13-3-1),
+# and an interrupt exits 1 even when Terraform finished (WARN; remove-leftovers and verify do not
+# run, so run cleanup.sh again). Retries: read-only calls only (describe, get, list, s3 sync
+# download); no delete, terminate, revoke, or apply is retried (the security-group delete keeps
+# its bounded wait while network interfaces are released).
+#
+# Exit codes: 0 success, 1 failure, 2 usage error, 3 missing prerequisite, 4 refused (CLAUDECODE,
+# account or Region mismatch, static key).
 
 set -Eeuo pipefail
 IFS=$'\n\t'
 
 if [[ -n "${CLAUDECODE+x}" ]]; then
   printf 'STEP guard START\n'
-  printf 'STEP guard FAIL CLAUDECODE is set: cleanup.sh is human-only (executors: none) and refuses agent-invoked runs (P12-R7)\n' >&2
+  printf 'STEP guard FAIL CLAUDECODE is set: cleanup.sh is human-only (executors: none) and refuses agent-invoked runs in every mode, including --dry-run and --help (P12-R7, P13-R2)\n' >&2
   exit 4
 fi
 
@@ -81,31 +122,42 @@ readonly WAIT_SECONDS=10
 
 usage() {
   cat <<'EOF'
-Usage: scripts/cleanup.sh --env <name> --confirm-account <12 digits> [--list-only]
+Usage: scripts/cleanup.sh --env <name> --confirm-account <12 digits> [options]
 
 Required:
   --env <name>                 approved environment (dev)
   --confirm-account <id>       the 12-digit account to clean; must equal the caller account
 
 Options:
-  --list-only                  print the destroy plan and the leftover inventory, change nothing
+  --dry-run                    no AWS call: print the ordered inventory, preserve, delete, and
+                               verify steps
+  --list-only                  print the real destroy plan and leftover inventory, change nothing
+  --no-preserve-reports        do not download the reports/ prefix before emptying the buckets
+  --keep-log-groups            do not delete the project log groups (they expire by retention)
   -h, --help                   this help
 
-Human-only (executors: none in docs/agents.md). Refuses to run when CLAUDECODE is set.
-Markers: STEP <name> START | STEP <name> OK | STEP <name> FAIL <reason>; CMD, EVIDENCE, RESULT.
+Human-only (executors: none in docs/agents.md). Refuses to run when CLAUDECODE is set (every mode).
+Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <action>; CMD, EVIDENCE, RESULT, LEFTOVER,
+REMAINING, RETRY.
+Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
 EOF
 }
 
 ENV_NAME=""
 CONFIRM=""
 LIST_ONLY=false
+PRESERVE_REPORTS=true
+KEEP_LOG_GROUPS=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --env)             [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
-    --confirm-account) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; CONFIRM="$2"; shift 2 ;;
-    --list-only)       LIST_ONLY=true; shift ;;
-    -h|--help)         usage; exit 0 ;;
-    *)                 usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
+    --env)                 [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
+    --confirm-account)     [[ $# -ge 2 ]] || { usage >&2; exit 2; }; CONFIRM="$2"; shift 2 ;;
+    --list-only)           LIST_ONLY=true; shift ;;
+    --dry-run)             SC_DRY_RUN=true; shift ;;
+    --no-preserve-reports) PRESERVE_REPORTS=false; shift ;;
+    --keep-log-groups)     KEEP_LOG_GROUPS=true; shift ;;
+    -h|--help)             usage; exit 0 ;;
+    *)                     usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
 done
 
@@ -117,15 +169,93 @@ if [[ ! "$CONFIRM" =~ $SC_ACCOUNT_RE ]]; then
   usage >&2
   sc_fail "--confirm-account <12 digits> is required" 2
 fi
+if [[ "$SC_DRY_RUN" == true && "$LIST_ONLY" == true ]]; then
+  sc_fail "--dry-run and --list-only are exclusive" 2
+fi
 
 sc_step tools
-sc_require_tools terraform jq aws git awk
+sc_require_tools jq git awk
+if [[ "$SC_DRY_RUN" != true ]]; then sc_require_tools terraform aws; fi
 
 sc_step region
 sc_guard_region
 
 sc_step credentials
-sc_guard_credentials
+if [[ "$SC_DRY_RUN" == true ]]; then sc_guard_credentials dry-run; else sc_guard_credentials; fi
+
+# ---------------------------------------------------------------------------------------------
+# Dry run: the ordered steps, printed; no AWS call and no terraform call.
+# ---------------------------------------------------------------------------------------------
+if [[ "$SC_DRY_RUN" == true ]]; then
+  P="scholarchain-${ENV_NAME}"
+  BP="${P}-${CONFIRM}-"
+  GIT_SHA_DRY=""
+  sc_git_sha GIT_SHA_DRY
+  sc_step account
+  sc_dry_cmd aws sts get-caller-identity --region "$SC_REGION" --query Account --output text
+  sc_dry_note "check: the caller account equals --confirm-account $CONFIRM"
+  sc_step names
+  sc_dry_cmd terraform -chdir="$SC_TF_DIR" init -input=false -lockfile=readonly
+  sc_dry_cmd terraform -chdir="$SC_TF_DIR" output -json
+  sc_dry_note "fallback names (infra/terraform/locals.tf): prefix $P, buckets ${BP}<area>, ECR ${P}-services, vector bucket ${BP}vectors"
+  sc_dry_cmd aws s3api list-buckets --region "$SC_REGION" --query "Buckets[?starts_with(Name, '${BP}')].Name" --output json
+  sc_dry_cmd aws ec2 describe-vpcs --region "$SC_REGION" --filters "Name=tag:Project,Values=scholarchain" "Name=tag:Environment,Values=$ENV_NAME" --query 'Vpcs[].VpcId' --output json
+  sc_step inventory-tagged
+  sc_dry_cmd aws resourcegroupstaggingapi get-resources --region "$SC_REGION" --tag-filters "Key=Project,Values=scholarchain" "Key=Environment,Values=$ENV_NAME" --query 'ResourceTagMappingList[].ResourceARN' --output json
+  sc_step inventory-destroy-plan
+  sc_dry_cmd terraform -chdir="$SC_TF_DIR" plan -destroy -input=false "-var-file=environments/${ENV_NAME}.tfvars" -var "image_tag=<output image_tag>" -var "allowed_account_ids=[\"$CONFIRM\"]" -var "deployment_trusted_role_arns=<output deployment_trusted_role_arns>" "-out=<temporary destroy plan>"
+  sc_step inventory-ecr
+  sc_dry_cmd aws ecr list-images --region "$SC_REGION" --repository-name "${P}-services" --query imageIds --output json
+  sc_step inventory-s3
+  sc_dry_note "per project bucket: aws s3api list-object-versions (counts) and list-objects-v2 (first $LIST_SAMPLE keys)"
+  sc_step inventory-neptune-staging
+  sc_dry_cmd aws s3api list-objects-v2 --region "$SC_REGION" --bucket "${BP}graph" --prefix "<output neptune_staging_prefix>"
+  sc_step inventory-spark-checkpoints
+  sc_dry_note "per project bucket: the _run-summary.json keys (at most $MAX_SUMMARIES read with aws s3 cp ... -) and their checkpoints entries"
+  sc_step inventory-s3-vectors
+  sc_dry_cmd aws s3vectors get-vector-bucket --region "$SC_REGION" --vector-bucket-name "${BP}vectors" --output json
+  sc_step inventory-emr
+  sc_dry_cmd aws emr list-clusters --region "$SC_REGION" --active --query 'Clusters[].[Id,Name,Status.State]' --output json
+  sc_step inventory-emr-network
+  sc_dry_note "per project VPC: aws ec2 describe-vpc-endpoints and describe-security-groups (EMR-created endpoints and groups as LEFTOVER lines)"
+  sc_step inventory-log-groups
+  sc_dry_note "aws logs describe-log-groups for the prefixes /aws/emr /aws/vendedlogs/states /aws/ecs /ecs/ /aws/lambda /aws/apigateway /aws/neptune /scholarchain/${ENV_NAME}/"
+  sc_step inventory-neptune-snapshots
+  sc_dry_cmd aws neptune describe-db-cluster-snapshots --region "$SC_REGION" --snapshot-type manual --output json
+  sc_step confirm
+  sc_dry_cmd aws sts get-caller-identity --region "$SC_REGION" --query Account --output text
+  sc_step state-backup
+  sc_dry_note "copy $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-${GIT_SHA_DRY:0:12}-cleanup.tfstate (mode 600, directory 700); RESULT state_backup=<path> sha256=<hex>"
+  sc_step preserve-reports
+  if [[ "$PRESERVE_REPORTS" == true ]]; then
+    sc_dry_cmd aws s3 sync --region "$SC_REGION" "s3://${BP}reports/reports/" "$HOME/scholarchain-cleanup-preserve/<utc>/reports/"
+  else
+    sc_dry_note "skipped (--no-preserve-reports)"
+  fi
+  sc_step empty-buckets
+  sc_dry_note "per project bucket (logs bucket last): aws s3api list-object-versions --max-items 500, then aws s3api delete-objects (all versions and delete markers), at most $MAX_DELETE_PAGES pages"
+  sc_step delete-images
+  sc_dry_cmd aws ecr batch-delete-image --region "$SC_REGION" --repository-name "${P}-services" --image-ids "<up to 100 image ids per call>"
+  sc_step terminate-emr
+  sc_dry_note "aws emr terminate-clusters --cluster-ids <project clusters>, then aws emr wait cluster-terminated (each)"
+  sc_step remove-emr-network
+  sc_dry_note "aws ec2 delete-vpc-endpoints (EMR-created), bounded wait; aws ec2 revoke-security-group-ingress|egress (cross-group rules); aws ec2 delete-security-group (EMR-managed; bounded retry on DependencyViolation)"
+  sc_step terraform-destroy
+  sc_dry_cmd terraform -chdir="$SC_TF_DIR" apply -input=false "<the destroy plan above>"
+  sc_dry_note "on expiry SIGTERM only (no SIGKILL); then copy $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-<sha12>-cleanup-destroy.tfstate, after a successful, failed, or timed-out apply"
+  sc_step remove-leftovers
+  if [[ "$KEEP_LOG_GROUPS" == true ]]; then
+    sc_dry_note "log groups kept (--keep-log-groups; 7-day retention)"
+  else
+    sc_dry_note "aws logs delete-log-group for each project log group (after the export decision is recorded)"
+  fi
+  sc_dry_note "aws neptune delete-db-cluster-snapshot (manual project snapshots); aws s3vectors delete-index and delete-vector-bucket; aws s3api delete-bucket (leftover project buckets)"
+  sc_step verify
+  sc_dry_note "read-only checks that nothing billable remains: NAT gateways, Elastic IPs, Neptune clusters, ECS services, EMR clusters, VPC endpoints, EMR security groups and VPCs, vector buckets, buckets, secrets, DynamoDB tables, ECR repositories, Cloud Map namespaces, alarms, dashboards, log groups, HTTP APIs, VPC links, state machines, and resources tagged Project=scholarchain Environment=$ENV_NAME (REMAINING lines)"
+  sc_step_done
+  sc_result "dry run complete: no AWS call was made; the local evidence/ directory is never touched"
+  exit 0
+fi
 
 sc_step account
 sc_expect_account "$CONFIRM"
@@ -219,6 +349,33 @@ while IFS= read -r v; do
   if [[ -n "$v" ]]; then VPC_IDS+=("$v"); fi
 done < <(printf '%s\n%s\n' "$VPC_ID" "$TAGGED_VPCS" | LC_ALL=C sort -u)
 sc_log "project VPCs: ${VPC_IDS[*]:-none}"
+REPORTS_BUCKET="${BUCKET_PREFIX}reports"
+if [[ "$HAVE_STATE" == true ]]; then
+  REPORTS_BUCKET="$(sc_out "$OUTPUTS" bucket_names '.reports')"
+fi
+
+# tagged_resources <var>: ARNs (one per line) of every resource the Resource Groups Tagging API
+# still lists with Project=scholarchain and Environment=<env> (read-only; the fallback of Q3 (c)).
+tagged_resources() {
+  local __var="$1" out
+  sc_capture out aws resourcegroupstaggingapi get-resources --region "$SC_REGION" \
+    --tag-filters "Key=Project,Values=$PROJECT_TAG_VALUE" "Key=Environment,Values=$ENV_NAME" \
+    --query 'ResourceTagMappingList[].ResourceARN' --output json
+  printf -v "$__var" '%s' "$(jq -r '.[]?' <<<"$out")"
+}
+
+sc_step inventory-tagged
+TAGGED=""
+TAGGED_NOW=""
+tagged_resources TAGGED
+TAGGED_N=0
+while IFS= read -r x; do
+  if [[ -n "$x" ]]; then
+    TAGGED_N=$((TAGGED_N + 1))
+    printf 'LEFTOVER tagged-resource %s\n' "$x"
+  fi
+done <<<"$TAGGED"
+sc_log "resources tagged Project=$PROJECT_TAG_VALUE Environment=$ENV_NAME: $TAGGED_N (managed by Terraform or left over; all are removed below)"
 
 # ---------------------------------------------------------------------------------------------
 # Inventory (read-only)
@@ -416,6 +573,30 @@ fi
 sc_step confirm
 sc_expect_account "$CONFIRM"
 
+sc_step state-backup
+# Before anything is deleted (human ruling Q3; orchestrator default).
+STATE_SHA=""
+sc_git_sha STATE_SHA
+sc_backup_state "$ENV_NAME" "$STATE_SHA" cleanup
+
+sc_step preserve-reports
+if [[ "$PRESERVE_REPORTS" != true ]]; then
+  sc_log "skipped (--no-preserve-reports): the reports/ prefix is not downloaded"
+elif sc_member "$REPORTS_BUCKET" ${ORDERED_BUCKETS[@]+"${ORDERED_BUCKETS[@]}"}; then
+  PRESERVE_DIR="${HOME}/scholarchain-cleanup-preserve/$(sc_utc_compact)"
+  if [[ -e "$PRESERVE_DIR" ]]; then sc_fail "$PRESERVE_DIR already exists"; fi
+  mkdir -p -- "$PRESERVE_DIR/reports"
+  chmod 700 "$PRESERVE_DIR"
+  # A download (read; idempotent: sync copies only what is missing), so it is retried on transient
+  # errors.
+  SYNC_OUT=""
+  sc_capture SYNC_OUT aws s3 sync --region "$SC_REGION" --no-progress "s3://${REPORTS_BUCKET}/reports/" "$PRESERVE_DIR/reports/"
+  printf '%s\n' "$SYNC_OUT"
+  sc_result "preserved s3://${REPORTS_BUCKET}/reports/ (reports/evidence/ included) in $PRESERVE_DIR/reports ($(find "$PRESERVE_DIR/reports" -type f | wc -l | tr -d ' ') file(s))"
+else
+  sc_log "the reports bucket $REPORTS_BUCKET does not exist: nothing to preserve"
+fi
+
 empty_bucket() {
   local b="$1" i page del n f res
   for ((i = 1; i <= MAX_DELETE_PAGES; i++)); do
@@ -561,19 +742,24 @@ done
 
 sc_step terraform-destroy
 if [[ -n "$DESTROY_PLAN" ]]; then
-  # Exactly the destroy plan printed in the inventory (same var file and variables).
-  sc_run terraform -chdir="$SC_TF_DIR" apply -input=false "$DESTROY_PLAN"
+  # Exactly the destroy plan printed in the inventory (same var file and variables). sc_tf_apply:
+  # SIGTERM-only timeout, and the state is backed up after the apply, even a failed or timed-out one.
+  sc_tf_apply "$DESTROY_PLAN" "$ENV_NAME" "$STATE_SHA" cleanup-destroy
 else
   sc_log "no state: terraform destroy skipped"
 fi
 
 sc_step remove-leftovers
 project_log_groups LOG_GROUPS
-while IFS= read -r g; do
-  if [[ -n "$g" ]]; then
-    sc_run aws logs delete-log-group --region "$SC_REGION" --log-group-name "$g"
-  fi
-done <<<"$LOG_GROUPS"
+if [[ "$KEEP_LOG_GROUPS" == true ]]; then
+  sc_log "--keep-log-groups: the project log groups are kept and expire by their retention: ${LOG_GROUPS//$'\n'/ }"
+else
+  while IFS= read -r g; do
+    if [[ -n "$g" ]]; then
+      sc_run aws logs delete-log-group --region "$SC_REGION" --log-group-name "$g"
+    fi
+  done <<<"$LOG_GROUPS"
+fi
 project_snapshots SNAPSHOTS
 while IFS= read -r s; do
   if [[ -n "$s" ]]; then
@@ -715,7 +901,20 @@ sc_capture V aws cloudwatch list-dashboards --region "$SC_REGION" --dashboard-na
 while IFS= read -r x; do if [[ -n "$x" ]]; then remain "cloudwatch-dashboard $x"; fi; done < <(jq -r '.[]?' <<<"$V")
 
 project_log_groups LOG_GROUPS
-while IFS= read -r x; do if [[ -n "$x" ]]; then remain "log-group $x"; fi; done <<<"$LOG_GROUPS"
+if [[ "$KEEP_LOG_GROUPS" == true ]]; then
+  while IFS= read -r x; do if [[ -n "$x" ]]; then sc_warn "log group $x kept (--keep-log-groups; 7-day retention; not counted)"; fi; done <<<"$LOG_GROUPS"
+else
+  while IFS= read -r x; do if [[ -n "$x" ]]; then remain "log-group $x"; fi; done <<<"$LOG_GROUPS"
+fi
+
+# Fallback of Q3 (c): anything still tagged Project/Environment (the tagging API can lag a
+# deletion by minutes; a rerun confirms).
+tagged_resources TAGGED_NOW
+while IFS= read -r x; do
+  if [[ -z "$x" ]]; then continue; fi
+  if [[ "$KEEP_LOG_GROUPS" == true && "$x" == *":logs:"* ]]; then continue; fi
+  remain "tagged-resource $x"
+done <<<"$TAGGED_NOW"
 
 sc_capture V aws apigatewayv2 get-apis --region "$SC_REGION" \
   --query "Items[?starts_with(Name, '${NAME_PREFIX}')].[ApiId,Name]" --output json

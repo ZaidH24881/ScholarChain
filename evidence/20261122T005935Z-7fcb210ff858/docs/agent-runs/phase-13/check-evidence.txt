@@ -1,0 +1,42 @@
+Phase 13 check evidence (orchestrator; control rule 11, P13-R6)
+
+Command:    cd /Users/zaidhaidry/ScholarChain && scripts/check.sh 2>&1 | tee docs/agent-runs/phase-13/check-01-output.txt
+Run by:     orchestrator, alone (no other sbt or docker process started by this session)
+Start/end:  2026-11-21T08:38:24Z / 2026-11-21T08:46:23Z
+Exit:       0
+Duration:   RESULT duration_seconds=479
+Full output: docs/agent-runs/phase-13/check-01-output.txt
+
+Steps (fixed order, fail-fast), all OK:
+  args, tools, json-config (89 JSON files), hook-syntax (7 hook scripts), agent-files (validate-agent-files.sh incl. hook tests),
+  shell-syntax (13 scripts), shell-lint, terraform-fmt, terraform-init (-backend=false), terraform-validate,
+  schema-validation (7 JSON schemas; 1 experiment manifest, structure mode), sbt-check (sbt -batch check), test-report, result.
+
+Tests:      RESULT tests total=1809 passed=1808 failed=0 errors=0 skipped=1 (reports: 145)
+Marker:     .claude/.last-test-run written 2026-11-21 02:46 local (08:46Z), after all source changes in this phase
+            (only source-class change: modules/storage/docs/storage-contract.md, WO 02).
+Validator (WO 01 report): 555 shell-level passes, 0 failures; hooktest 334 passed, 0 failed.
+
+Re-run after WO 07 changed scripts/check.sh (new executable-bit gate):
+Command:    cd /Users/zaidhaidry/ScholarChain && scripts/check.sh > docs/agent-runs/phase-13/check-02-output.txt 2>&1
+Start/end:  2026-11-21T09:48:39Z / 2026-11-21T09:56:31Z; exit 0; RESULT duration_seconds=472
+Steps:      all OK; json-config 90 files; RESULT top-level scripts executable: 12; scripts checked: 13
+Tests:      RESULT tests total=1809 passed=1808 failed=0 errors=0 skipped=1 (reports: 145)
+Marker:     .claude/.last-test-run 2026-11-21 03:56 local (09:56Z)
+
+Re-run after repair round 1 (WO 09, 10, 11, 12):
+Command:    cd /Users/zaidhaidry/ScholarChain && scripts/check.sh > docs/agent-runs/phase-13/check-03-output.txt 2>&1
+Start/end:  2026-11-21T10:53:07Z / 2026-11-21T11:01:18Z; exit 0; RESULT duration_seconds=491
+Steps:      all OK; json-config 92 files; 12 top-level scripts executable; 13 scripts checked;
+            json schemas 7 (parse, $schema, structural meta-check); 1 manifest (structure)
+Tests:      RESULT tests total=1809 passed=1808 failed=0 errors=0 skipped=1 (reports: 145)
+Marker:     .claude/.last-test-run 2026-11-21 05:01 local (11:01Z)
+
+Re-run after repair round 2 (WO 14, 15, 16):
+Command:    cd /Users/zaidhaidry/ScholarChain && scripts/check.sh > docs/agent-runs/phase-13/check-04-output.txt 2>&1
+Start/end:  2026-11-21T11:33:23Z / 2026-11-21T11:41:14Z; exit 0; RESULT duration_seconds=471
+Steps:      all OK; no FAIL line; json-config 95 files; 12 top-level scripts executable; 13 scripts; 7 schemas (meta-check); 1 manifest
+Tests:      RESULT tests total=1809 passed=1808 failed=0 errors=0 skipped=1 (reports: 145)
+Marker:     .claude/.last-test-run 2026-11-21 05:41 local (11:41Z)
+
+AWS:        no credentials, no AWS call. Network: dependency resolution only.

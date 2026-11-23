@@ -167,6 +167,33 @@ unset SC_SECRET_VALUE
 ```
 Record only the ARN and version ID each put prints. Then follow the deploy.sh "next" line: commit the bootstrap evidence and the deployment JSON, make the full plan (expect add=168), package at the new commit, write its approval record, and deploy normally.
 
+## Stage C from ruling C1 onward (profile credential mode; supersedes the env export above for every later step)
+Ruling C1 (human-rulings.md): exported env credentials last about 15 minutes, but the full apply creates Neptune, which takes 15-25 minutes. From here on every script runs with `SC_AWS_PROFILE=scholarchain-process`. The scripts then export `AWS_PROFILE` themselves, clear any exported `AWS_*` keys for the run, check that the credentials are temporary (no AKIA key, a session token present) and check the account. Each script logs `[<script>] credential mode: profile (scholarchain-process)`, and the deployment record carries `"credential_mode": "profile:scholarchain-process"` (schema `scholarchain.deployment-record/3`). Plan 02 is void: it was never approved or committed.
+
+Session preamble, replacing the `eval "$(aws configure export-credentials ...)"` line. Keep `aws login`, because the credential_process profile reads that login session:
+```
+cd /Users/zaidhaidry/ScholarChain
+[ -z "${CLAUDECODE+x}" ] && echo OK-not-claude-code
+set -o pipefail
+L=~/scholarchain-runs/phase-14
+RUN=run-038f46c4fec96549c8eff2ff2e90d2d7
+R=target/spark-graph-p14/run_id=$RUN
+aws login --profile scholarchain
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION
+export SC_AWS_PROFILE=scholarchain-process AWS_PROFILE=scholarchain-process AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2
+aws sts get-caller-identity --query Account --output text      # must print 653749717498
+```
+Ad hoc aws calls, such as the secret puts above if any are still outstanding, then use the same profile through `AWS_PROFILE`.
+
+Order. Each script's log must show `credential mode: profile (scholarchain-process)`; stop if it shows `env`.
+1. Commit the C1 fix (the orchestrator gives the exact command), together with the bootstrap evidence and the generated `releases/deployments/dev-*-9db297c21f67.json` if they are not yet committed. Then `Y=$(git rev-parse HEAD)` and confirm `git status --porcelain --untracked-files=all` prints nothing. Y replaces X for every step below. Commit nothing else until step 5.
+2. Package at Y. This is the 4c pair with the same flags, which rebuilds the image for Y. Expect the same A and B values, `releasable=true dirty=false approval_match=true`, and git_sha Y. The load approval record stays valid, because it pins data, not a commit.
+3. Full plan at Y, NN 03: `F="$L/$(date -u +%Y%m%dT%H%M%SZ)-plan-full-03.txt"; scripts/plan.sh --env dev --phase 14 --plan-number 03 --expect-account 653749717498 2>&1 | tee "$F"; echo "exit=$?" | tee -a "$F"`. Use the same form as step 7 without `--target ecr-bootstrap`; if plan.sh needs further flags for the full plan, use the ones in its usage text and tell the orchestrator. Expect `git sha: <Y>`, `source_git_clean: true`, add=168 (or report the count), destroy=0, and 0 stateful deletes or replacements. Send the orchestrator NN, PSHA3 and the summary counts.
+4. Write the plan approval record `releases/approvals/dev-${PSHA3:0:12}.md` with `source_git_sha` Y (step 7 form). Commit it with `docs/agent-runs/` only.
+5. Release-tree check (deploy-engineer work order): `scripts/verify-release-tree.sh --env dev --source-sha <Y> --plan-sha256 <PSHA3>`.
+6. Normal-mode deploy dry run (no `--bootstrap-ecr`), prepared exactly by deploy-engineer after step 5. Expect `credential mode: profile (scholarchain-process)` and exit 0.
+7. The deploy, prepared by deploy-engineer after reading the step 6 log. It ends at READY-FOR-HUMAN-APPLY for the full apply.
+
 ## Notes
 - The D2 and rebuild commands in docs/reproduce.md 11.5 and in work-order-06/07 reports tee into `docs/agent-runs/`; this list replaces them with `~/scholarchain-runs/phase-14/`. (The scripts tolerate untracked files under `docs/agent-runs/`, so either works for release; outside the repo follows P14-R9.)
 - prep-interfaces.md section 8 still mentions a 300 s grace; ruling G1 superseded it (grace omitted).

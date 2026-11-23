@@ -89,7 +89,13 @@
 # partial; 2 usage (including --require-query without SC_SMOKE_API_KEY); 3 missing prerequisite;
 # 4 refused (environment, Region, static key, or the terraform output path under CLAUDECODE).
 # Environment variables (names only): SC_SMOKE_API_KEY (optional; enables the paid steps; never
-# printed), AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (not for --dry-run).
+# printed); SC_AWS_PROFILE (profile mode, human ruling C1: a credential_process profile name,
+# ^[A-Za-z0-9_.-]{1,64}$; AWS_PROFILE is exported and any exported keys are cleared for the run;
+# human runs only: refused with exit 4 under CLAUDECODE, because the aws CLI would read the
+# human's AWS configuration), or, without it (env mode), AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (not for --dry-run). Both modes: temporary credentials
+# only (AKIA refused, exit 4; a malformed SC_AWS_PROFILE exits 2), and the log prints
+# "[smoke-test] credential mode: profile (<name>)" or "[smoke-test] credential mode: env".
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -142,6 +148,10 @@ Environment:
   SC_SMOKE_API_KEY            optional; enables the paid query, evidence, and idempotency steps
                               (never printed). Refused (STEP query FAIL, non-zero exit) when
                               CLAUDECODE is set.
+  SC_AWS_PROFILE              optional; profile mode: a credential_process profile (AWS_PROFILE is
+                              exported, exported keys are cleared); refused under CLAUDECODE.
+                              Without it, exported temporary credentials (env mode).
+                              Log line: credential mode: profile (<name>) | env.
 
 Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <request>; RESULT lines; the last
 line is RESULT smoke=full, RESULT smoke=partial (<what was not run>), or RESULT smoke=dry-run.

@@ -74,10 +74,33 @@
 # run, it prints STEP <step> FAIL and exits 1. Dry-run paths print STEP <name> DRY-RUN lines
 # instead (sc_dry_cmd, sc_dry_note).
 #
-# Credentials: only temporary credentials exported into the environment by the human
-# (aws configure export-credentials --profile scholarchain --format env). No profile is ever
-# passed to an AWS call. Static long-term keys (AKIA...) are refused. No credential or secret value
-# is ever printed, logged, or read by a script.
+# Credentials (sc_guard_credentials, the one shared helper of every AWS script; human ruling C1):
+# two modes, temporary credentials only in both, static long-term keys (AKIA...) refused in both.
+#   env mode (SC_AWS_PROFILE unset or empty): temporary credentials exported into the environment
+#     by the human (aws configure export-credentials --profile scholarchain --format env).
+#     AWS_PROFILE and AWS_DEFAULT_PROFILE are unset for the run. These credentials last about
+#     15 minutes, too short for an apply that creates Neptune (15-25 minutes).
+#   profile mode (SC_AWS_PROFILE=<name>, name matching ^[A-Za-z0-9_.-]{1,64}$): AWS_PROFILE=<name>
+#     is exported for every aws and terraform call, and AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+#     AWS_SESSION_TOKEN, AWS_CREDENTIAL_EXPIRATION, and AWS_DEFAULT_PROFILE are unset for the run
+#     (environment credentials take precedence over AWS_PROFILE in the AWS CLI and the Terraform
+#     AWS provider, so a stale export would defeat the mode). The profile is meant to use
+#     credential_process, which the CLI and the provider re-invoke on expiry. Before any other AWS
+#     call (real runs only) the helper runs aws configure export-credentials --profile <name>
+#     --format env into a 0600 file under SC_TMP, checks that a session token is present and that
+#     the access key ID does not start with AKIA, then deletes the file and unsets the variables.
+#     That output is never echoed, logged, tee'd, or put in a STEP line, and xtrace is off while
+#     it is handled. Under CLAUDECODE (an agent running plan.sh or smoke-test.sh) profile mode is
+#     refused (exit 4), because the aws CLI would read the human's ~/.aws configuration; the only
+#     exception is AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE both inside the run's own
+#     SC_TMP (the in-process self-test, scripts/lib/test-credentials.sh).
+# Each script prints one line "[<script>] credential mode: profile (<name>)" or
+# "[<script>] credential mode: env" and sets SC_CREDENTIAL_MODE ("profile:<name>" or "env") for
+# its records. The account check (sts get-caller-identity = --expect-account) and the Region rule
+# (us-east-2 only) are the same in both modes. No credential or secret value is ever printed or
+# logged, and no script reads ~/.aws itself (the aws CLI and Terraform read the profile).
+# scripts/load-stores.sh (not authored yet) must call sc_guard_credentials and sc_expect_account
+# too, and write credential_mode into its load record, when it is written.
 
 if [[ -n "${SC_COMMON_LOADED:-}" ]]; then
   return 0
@@ -652,10 +675,151 @@ sc_guard_region() {
   sc_log "region=$SC_REGION"
 }
 
-# sc_guard_credentials [dry-run]: require exported temporary credentials; refuse static long-term
-# keys (exit 4). With "dry-run", missing credentials are only a warning. Prints no credential.
+# The profile names SC_AWS_PROFILE accepts (human ruling C1).
+readonly SC_AWS_PROFILE_RE='^[A-Za-z0-9_.-]{1,64}$'
+# "profile:<name>" or "env", set by sc_guard_credentials; written into the deployment, rollback,
+# and pipeline records as credential_mode.
+SC_CREDENTIAL_MODE=""
+
+# sc_guard_credentials [dry-run]: the one shared credential guard of every AWS script (header,
+# "Credentials"). SC_AWS_PROFILE set and non-empty selects profile mode, otherwise env mode.
+# Refusals: a malformed SC_AWS_PROFILE exits 2; every other refusal exits 4 (a static AKIA key,
+# no session token, missing credentials, a failed export-credentials check). With "dry-run" (or
+# SC_DRY_RUN=true) no AWS command runs: in env mode missing credentials are only a warning, and in
+# profile mode the export-credentials check is skipped with a note. Prints no credential value.
 sc_guard_credentials() {
-  local mode="${1:-}" v
+  local mode="${1:-}"
+  if [[ "$SC_DRY_RUN" == true ]]; then mode=dry-run; fi
+  if [[ -n "${SC_AWS_PROFILE:-}" ]]; then
+    _sc_guard_credentials_profile "$mode"
+  else
+    _sc_guard_credentials_env "$mode"
+  fi
+}
+
+# _sc_guard_credentials_profile <mode>: profile mode (human ruling C1).
+_sc_guard_credentials_profile() {
+  local mode="$1" name="${SC_AWS_PROFILE:-}" v cleared=""
+  if [[ ! "$name" =~ $SC_AWS_PROFILE_RE ]]; then
+    # The value is not printed (only its length): it may be anything the human pasted.
+    sc_fail "SC_AWS_PROFILE is not a valid profile name (${#name} characters; it must match $SC_AWS_PROFILE_RE)" 2
+  fi
+  # Under an agent (CLAUDECODE set; only plan.sh and smoke-test.sh run there) profile mode would
+  # make the aws CLI read the human's ~/.aws configuration, which no agent may do. It is refused,
+  # except when both AWS configuration files point into this run's own fresh SC_TMP, which only
+  # an in-process self-test (scripts/lib/test-credentials.sh) can arrange.
+  if [[ -n "${CLAUDECODE+x}" ]] && ! _sc_aws_files_in_tmp; then
+    sc_fail "SC_AWS_PROFILE (profile mode) is human-only: under CLAUDECODE it would make the aws CLI read the human's AWS configuration; unset it, or let the human run this script" 4
+  fi
+  if [[ -n "${AWS_PROFILE:-}" && "$AWS_PROFILE" != "$name" ]]; then
+    sc_warn "AWS_PROFILE named a different profile; it is replaced by SC_AWS_PROFILE ($name) for this run"
+  fi
+  # Environment credentials take precedence over AWS_PROFILE in the AWS CLI and the Terraform AWS
+  # provider, so a stale export would defeat the profile; they are cleared for this run.
+  for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION AWS_DEFAULT_PROFILE; do
+    if [[ -n "${!v+x}" ]]; then cleared="$cleared $v"; fi
+    unset "$v"
+  done
+  export AWS_PROFILE="$name"
+  SC_CREDENTIAL_MODE="profile:$name"
+  sc_log "credential mode: profile ($name)"
+  if [[ -n "$cleared" ]]; then
+    sc_log "cleared from this run's environment (values not printed):$cleared"
+  fi
+  if [[ "$mode" == dry-run ]]; then
+    sc_log "dry run: the temporary-credential check (aws configure export-credentials --profile $name --format env) is not run; the real run runs it before any other AWS call"
+    return 0
+  fi
+  _sc_check_profile_credentials "$name"
+  sc_log "credentials: temporary, from profile $name (re-read by the aws CLI and Terraform on expiry; values not printed)"
+}
+
+# _sc_aws_files_in_tmp: true when AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE are both set,
+# have no ".." segment, and lie under this run's SC_TMP.
+_sc_aws_files_in_tmp() {
+  local v p
+  if [[ -z "${SC_TMP:-}" || ! -d "$SC_TMP" ]]; then return 1; fi
+  for v in AWS_CONFIG_FILE AWS_SHARED_CREDENTIALS_FILE; do
+    p="${!v:-}"
+    if [[ -z "$p" || "$p" == *"/../"* || "$p" == *"/.." || "$p" != "$SC_TMP/"* ]]; then return 1; fi
+  done
+  return 0
+}
+
+# _sc_check_profile_credentials <profile>: aws configure export-credentials --profile <profile>
+# --format env into a 0600 file under SC_TMP (never to the terminal, a log, or a variable that is
+# printed); refuse (exit 4) a failed export, a missing access key ID, secret key, or session
+# token, and an AKIA key. xtrace is off while the output is handled. The file is deleted and every
+# captured variable is unset right after the check, before any refusal.
+_sc_check_profile_credentials() {
+  local name="$1" f e rc=0 line key val kid="" has_secret=false has_token=false expiry="" xtrace=false prefix=""
+  case "$-" in *x*) xtrace=true; set +x ;; esac
+  sc_dry_run_guard "aws configure export-credentials"
+  f="$(sc_tmpfile creds)"
+  e="$(sc_tmpfile creds-err)"
+  chmod 600 "$f" "$e"
+  sc_cmd_line aws configure export-credentials --profile "$name" --format env >&2
+  sc_timeout "$SC_AWS_TIMEOUT" aws configure export-credentials --profile "$name" --format env >"$f" 2>"$e" || rc=$?
+  if [[ "$rc" -eq 0 ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      line="${line#export }"
+      line="${line#set }"
+      if [[ "$line" != *=* ]]; then continue; fi
+      key="${line%%=*}"
+      val="${line#*=}"
+      val="${val#\"}"; val="${val%\"}"; val="${val#\'}"; val="${val%\'}"
+      case "$key" in
+        AWS_ACCESS_KEY_ID) kid="$val" ;;
+        AWS_SECRET_ACCESS_KEY) if [[ -n "$val" ]]; then has_secret=true; fi ;;
+        AWS_SESSION_TOKEN) if [[ -n "$val" ]]; then has_token=true; fi ;;
+        AWS_CREDENTIAL_EXPIRATION) if [[ "$val" =~ $SC_ISO8601_RE ]]; then expiry="$val"; fi ;;
+      esac
+    done <"$f"
+  fi
+  line=""
+  val=""
+  rm -f -- "$f"
+  # Only the key-type prefix is kept; the access key ID itself is dropped here.
+  prefix="${kid:0:4}"
+  kid=""
+  unset line val kid
+  if [[ "$rc" -ne 0 ]]; then
+    # The error text is shown with every long token redacted, so no credential fragment can reach
+    # the terminal even if the credential process printed one.
+    printf 'EVIDENCE aws configure export-credentials --profile %s exited %s; stderr (long tokens redacted):\n' "$name" "$rc" >&2
+    sed -E 's/[A-Za-z0-9/+=_-]{16,}/<redacted>/g' "$e" | head -n 20 >&2 || true
+    rm -f -- "$e"
+    if [[ "$xtrace" == true ]]; then set -x; fi
+    sc_fail "the temporary credentials of profile $name could not be read (aws configure export-credentials exited $rc); check the profile outside the script" 4
+  fi
+  rm -f -- "$e"
+  if [[ "$xtrace" == true ]]; then set -x; fi
+  if [[ -z "$prefix" ]]; then
+    sc_fail "profile $name gave no access key ID (aws configure export-credentials); temporary credentials are required" 4
+  fi
+  if [[ "$prefix" == AKIA ]]; then
+    sc_fail "profile $name resolves to a static long-term access key (AKIA...); it is refused; use a profile with temporary credentials" 4
+  fi
+  if [[ "$has_secret" != true ]]; then
+    sc_fail "profile $name gave no secret access key (aws configure export-credentials); temporary credentials are required" 4
+  fi
+  if [[ "$has_token" != true ]]; then
+    sc_fail "profile $name gave no session token, so its credentials are not temporary; it is refused" 4
+  fi
+  if [[ "$prefix" != ASIA ]]; then
+    sc_warn "the access key ID of profile $name does not have the temporary-credential prefix ASIA"
+  fi
+  if [[ -n "$expiry" ]]; then
+    sc_log "the current temporary credentials of profile $name expire at $expiry (the profile's credential_process renews them)"
+  fi
+}
+
+# _sc_guard_credentials_env <mode>: env mode, the behaviour before human ruling C1.
+_sc_guard_credentials_env() {
+  local mode="$1" v
+  SC_CREDENTIAL_MODE="env"
+  sc_log "credential mode: env"
   if [[ -n "${AWS_PROFILE:-}${AWS_DEFAULT_PROFILE:-}" ]]; then
     sc_warn "AWS_PROFILE or AWS_DEFAULT_PROFILE is set; it is unset for this run so only the exported credentials are used"
   fi
@@ -668,7 +832,7 @@ sc_guard_credentials() {
       if [[ "$mode" == dry-run ]]; then
         sc_warn "$v is not set; the real run would refuse (export temporary credentials first)"
       else
-        sc_fail "$v is not set; export temporary credentials first: eval \"\$(aws configure export-credentials --profile scholarchain --format env)\"" 4
+        sc_fail "$v is not set; export temporary credentials first: eval \"\$(aws configure export-credentials --profile scholarchain --format env)\", or use profile mode (SC_AWS_PROFILE=<credential_process profile>)" 4
       fi
     fi
   done

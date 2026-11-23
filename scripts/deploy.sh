@@ -117,7 +117,8 @@
 # sha256, the baked data (run ID, load manifest sha256, data index sha256, load approval record,
 # its approved_by and approved_utc), ECR repository, tag, and pushed image digest, the digest
 # verified on the running tasks, task definition ARN and revision, ECS
-# service and running task count, state backup path and sha256, start and end UTC. The human
+# service and running task count, state backup path and sha256, the credential mode
+# (credential_mode), start and end UTC. Schema scholarchain.deployment-record/3. The human
 # commits this record before the next plan and deploy: an untracked file outside docs/agent-runs/
 # makes the next plan source_git_clean=false and the release-tree rule refuses it.
 #
@@ -136,9 +137,18 @@
 # Exit codes: 0 success (or a clean dry run); 1 failure; 2 usage; 3 missing prerequisite;
 # 4 refused by policy.
 #
-# Environment variables (names only): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
-# (exported temporary credentials; not needed for --dry-run), optional AWS_REGION and
-# AWS_DEFAULT_REGION (only us-east-2), JAVA_HOME is not needed.
+# Environment variables (names only): SC_AWS_PROFILE (profile mode, human ruling C1: the name of
+# a credential_process profile, ^[A-Za-z0-9_.-]{1,64}$; AWS_PROFILE is exported for every aws and
+# terraform call and any exported AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, and
+# AWS_CREDENTIAL_EXPIRATION are cleared for the run; the CLI and the Terraform AWS provider renew
+# the credentials on expiry, which the full apply needs because Neptune takes 15-25 minutes and an
+# exported set lasts about 15), or, without it (env mode), AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (exported temporary credentials; not needed for
+# --dry-run); optional AWS_REGION and AWS_DEFAULT_REGION (only us-east-2); JAVA_HOME is not
+# needed. Both modes: temporary credentials only (AKIA refused, exit 4; in profile mode a missing
+# session token exits 4; a malformed SC_AWS_PROFILE exits 2), the caller account must equal
+# --expect-account (exit 4), and the log prints "[deploy] credential mode: profile (<name>)" or
+# "[deploy] credential mode: env". The record's credential_mode is "profile:<name>" or "env".
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -155,7 +165,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 # /2 (Phase 14, P14-1-6): adds the "data" block and image.running_digest_verified to /1.
-readonly RECORD_SCHEMA=scholarchain.deployment-record/2
+# /3 (Phase 14, human ruling C1): adds credential_mode ("profile:<name>" or "env").
+readonly RECORD_SCHEMA=scholarchain.deployment-record/3
 readonly PACKAGE_SCHEMA=scholarchain.package-manifest/2
 
 usage() {
@@ -183,6 +194,9 @@ Options:
 Human-run only: refuses to run when CLAUDECODE is set (every mode). Needs the committed approval
 record releases/approvals/<env>-<plan-sha12>.md and the committed load approval record
 releases/approvals/<env>-load-<run-id>.md matching the package manifest's data values.
+Credentials: SC_AWS_PROFILE=<profile> (profile mode: a credential_process profile, renewed during
+long applies; exported keys are cleared for the run) or exported temporary credentials (env
+mode). Temporary credentials only, AKIA refused. Log line: credential mode: profile (<name>) | env.
 Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <action>; CMD, EVIDENCE, RESULT, RETRY.
 Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
 EOF
@@ -513,7 +527,7 @@ record() {
   local path doc td_rev=""
   path="releases/deployments/${ENV_NAME}-$(sc_utc_compact)-${GIT_SHA:0:12}.json"
   if [[ "$SC_DRY_RUN" == true ]]; then
-    sc_dry_note "write $path ($RECORD_SCHEMA, kind $MODE): plan sha256, normalized digest, approval record $SC_APPROVAL_RECORD, package manifest sha256 $PKG_SHA256, data run_id $DATA_RUN load_manifest_sha256 $DATA_LMS data_index_sha256 $DATA_DIS (load approval record $SC_LOAD_APPROVAL_RECORD), ECR repository, tag $GIT_SHA, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC"
+    sc_dry_note "write $path ($RECORD_SCHEMA, kind $MODE): credential_mode $SC_CREDENTIAL_MODE, plan sha256, normalized digest, approval record $SC_APPROVAL_RECORD, package manifest sha256 $PKG_SHA256, data run_id $DATA_RUN load_manifest_sha256 $DATA_LMS data_index_sha256 $DATA_DIS (load approval record $SC_LOAD_APPROVAL_RECORD), ECR repository, tag $GIT_SHA, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC"
     return 0
   fi
   if [[ -n "$SC_VERIFY_TASK_DEFINITION" ]]; then td_rev="${SC_VERIFY_TASK_DEFINITION##*:}"; fi
@@ -529,11 +543,11 @@ record() {
     --arg outputs_file "$SC_OUTPUTS_FILE" --arg match "$SC_DIGEST_MATCH" \
     --arg drun "$DATA_RUN" --arg dlms "$DATA_LMS" --arg ddis "$DATA_DIS" \
     --arg drec "$SC_LOAD_APPROVAL_RECORD" --arg dby "$SC_LOAD_APPROVAL_BY" --arg dutc "$SC_LOAD_APPROVAL_UTC" \
-    --arg vdigest "$SC_VERIFY_DIGEST" \
+    --arg vdigest "$SC_VERIFY_DIGEST" --arg credential_mode "$SC_CREDENTIAL_MODE" \
     --arg start "$START_UTC" --arg end "$(sc_utc)" \
     'def nz: if . == "" then null else . end;
      {schema_version: $schema, kind: $kind, script: "scripts/deploy.sh", env: $env, account: $account,
-      region: $region, source_git_sha: $sha,
+      region: $region, source_git_sha: $sha, credential_mode: $credential_mode,
       plan: {file: $plan, file_sha256: $psha, normalized_digest: ($pdig | nz)},
       approval: {record: $rec, approved_by: $by, approved_utc: $autc},
       package_manifest: {path: $pkg, sha256: $pkgsha, image_id: $image_id},

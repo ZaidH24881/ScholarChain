@@ -28,6 +28,14 @@
 #                          work order 16) under /bin/bash explicitly (bash 3.2 on macOS), against
 #                          records committed in a throwaway Git repository in the temporary
 #                          directory; no AWS or network call, no repository write
+#   7c credential-modes    /bin/bash scripts/check.sh --credentials-selftest: the self-test of the
+#                          shared credential guard (scripts/lib/test-credentials.sh; human ruling
+#                          C1, Phase 14 work order 20): profile mode (SC_AWS_PROFILE) and env mode
+#                          of sc_guard_credentials plus sc_expect_account, against a stub aws first
+#                          on PATH in the temporary directory (PATH is <stub>:/usr/bin:/bin, so no
+#                          real aws runs), with AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE set
+#                          to nonexistent temporary paths (no read of ~/.aws); it also checks that
+#                          no fake credential value appears in any output
 #    8 terraform-fmt      terraform fmt -check -recursive infra/terraform
 #    9 terraform-init      terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
 #   10 terraform-validate  terraform -chdir=infra/terraform validate
@@ -97,12 +105,16 @@ usage() {
   cat <<'EOF'
 Usage: scripts/check.sh [--env <name>] [--skip-sbt]
        scripts/check.sh --records-selftest
+       scripts/check.sh --credentials-selftest
 
 Options:
   --env <name>   approved environment (dev); accepted for uniformity, nothing is environment-specific
   --skip-sbt     skip sbt check and the test report (the result is then marked partial)
   --records-selftest
                  run only the approval-record parsing regression test (step record-parsing) and exit
+  --credentials-selftest
+                 run only the credential-mode self-test (step credential-modes: SC_AWS_PROFILE
+                 profile mode and env mode against a stub aws; no AWS call) and exit
   -h, --help     this help
 
 Full non-cloud validation in a fixed order, stopping at the first failed gate. No AWS call, no
@@ -116,11 +128,13 @@ EOF
 ENV_NAME=""
 SKIP_SBT=false
 RECORDS_SELFTEST=false
+CREDENTIALS_SELFTEST=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
     --skip-sbt) SKIP_SBT=true; shift ;;
     --records-selftest) RECORDS_SELFTEST=true; shift ;;
+    --credentials-selftest) CREDENTIALS_SELFTEST=true; shift ;;
     -h|--help)  usage; exit 0 ;;
     *)          usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -136,6 +150,19 @@ if [[ "$RECORDS_SELFTEST" == true ]]; then
   source "$SCRIPT_DIR/lib/test-records.sh"
   if ! sc_selftest_approval_records; then
     sc_fail "approval-record parsing regression test failed (EVIDENCE lines above)"
+  fi
+  sc_step_done
+  exit 0
+fi
+
+# --credentials-selftest (Phase 14 work order 20, human ruling C1): only the credential-mode
+# self-test.
+if [[ "$CREDENTIALS_SELFTEST" == true ]]; then
+  sc_step credentials-selftest
+  # shellcheck source-path=SCRIPTDIR source=lib/test-credentials.sh
+  source "$SCRIPT_DIR/lib/test-credentials.sh"
+  if ! sc_selftest_credentials; then
+    sc_fail "credential-mode self-test failed (EVIDENCE lines above)"
   fi
   sc_step_done
   exit 0
@@ -264,6 +291,10 @@ if [[ ! -x /bin/bash ]]; then
   sc_fail "/bin/bash is required for the approval-record parsing regression test" 3
 fi
 gate /bin/bash "$SCRIPT_DIR/check.sh" --records-selftest
+
+# --- 7c -----------------------------------------------------------------------------------------
+sc_step credential-modes
+gate /bin/bash "$SCRIPT_DIR/check.sh" --credentials-selftest
 
 # --- 8 to 10 ------------------------------------------------------------------------------------
 sc_step terraform-fmt

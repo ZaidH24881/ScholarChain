@@ -13,10 +13,30 @@ these same scripts.
 - `#!/usr/bin/env bash`, `set -Eeuo pipefail`, an ERR trap that prints `STEP <current> FAIL`,
   `--help`, no interactive prompt; bash 3.2 compatible (the macOS `/bin/bash`).
 - `--env <name>`; any name other than `dev` is refused. Region `us-east-2` only (any other
-  `AWS_REGION` or `AWS_DEFAULT_REGION` is refused). No profile is passed to any AWS call:
-  credentials are the temporary credentials the human exports
-  (`eval "$(aws configure export-credentials --profile scholarchain --format env)"`), and a static
-  key (access key ID starting with `AKIA`) is refused.
+  `AWS_REGION` or `AWS_DEFAULT_REGION` is refused). Credentials (one shared guard,
+  `sc_guard_credentials` in `lib/common.sh`; human ruling C1), temporary credentials only, in one
+  of two modes:
+  - **profile mode**, `SC_AWS_PROFILE=<name>` (name `^[A-Za-z0-9_.-]{1,64}$`, otherwise exit 2):
+    `AWS_PROFILE=<name>` is exported for every `aws` and `terraform` call, and any exported
+    `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_CREDENTIAL_EXPIRATION`,
+    and `AWS_DEFAULT_PROFILE` are unset for the run (environment credentials take precedence over
+    `AWS_PROFILE` in the CLI and the Terraform provider). A real run first checks, with
+    `aws configure export-credentials --profile <name> --format env` into a mode-600 file in the
+    script's temporary directory (never printed), that a session token is present and the key is
+    not `AKIA` (exit 4 otherwise). Use a `credential_process` profile (the human's
+    `scholarchain-process`), which the CLI and the provider renew on expiry: exported
+    credentials last about 15 minutes, and the full apply (Neptune, 15-25 minutes) outlives them.
+    Refused under `CLAUDECODE` (exit 4), so no agent-run `plan.sh` or `smoke-test.sh` makes the
+    CLI read the human's AWS configuration;
+  - **env mode** (no `SC_AWS_PROFILE`): the temporary credentials the human exports
+    (`eval "$(aws configure export-credentials --profile scholarchain --format env)"`);
+    `AWS_PROFILE` and `AWS_DEFAULT_PROFILE` are unset for the run.
+
+  A static key (access key ID starting with `AKIA`) is refused in both modes (exit 4), the caller
+  account must equal `--expect-account` (exit 4), and every script prints
+  `[<script>] credential mode: profile (<name>)` or `[<script>] credential mode: env`. The
+  deployment and rollback records (`scholarchain.deployment-record/3`) and the pipeline run record
+  (`scholarchain.pipeline-run-record/2`) carry `credential_mode` (`"profile:<name>"` or `"env"`).
 - No secret value is printed, logged, or read by a script. `SC_SMOKE_API_KEY` and
   `SC_EXPERIMENT_API_KEY` are read from the environment, written only to a mode-600 header file in
   the script's temporary directory, passed to curl as `-H @file`, and shown as `<redacted>`.
@@ -268,8 +288,9 @@ for the outputs of the current state.
   `releases/approvals/<env>-load-<run-id>.md` and the image's data labels; exit 4 otherwise; dry
   runs and bootstrap too), `account`, then `image-push`, `emr-service-linked-role`, `apply`,
   `outputs`, `verify` (every running container: tag `<sha>` and `imageDigest` = the pushed
-  digest), `record` (`scholarchain.deployment-record/2`: adds the `data` block and
-  `image.running_digest_verified`; rollback.sh writes the same schema with `data: null`)
+  digest), `record` (`scholarchain.deployment-record/3`: `/2` added the `data` block and
+  `image.running_digest_verified`, `/3` adds `credential_mode`; rollback.sh writes the same schema
+  with `data: null`)
   (bootstrap: `emr-service-linked-role`, `apply`, `outputs`, `image-push`, `record`).
 - `rollback.sh`: `args`, `tools`, `region`, `credentials`, `git-tree`, `plan-checksum` (private
   copy, as deploy.sh), `plan-verify`, `release-tree`, `account`, `image-check`, `apply`, `outputs`,

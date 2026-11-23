@@ -8,7 +8,10 @@ observed Phase 13 dry-run and plan results, the work order 18 script changes (P1
 and the gate rulings 2, 5, 6, and 8 (work order 19), 2026-11-22 (UTC). Updated for Phase 14
 (Stage A prep, work order 14: the baked serving data of the E1 ruling, Option C, and the Phase 14
 script changes of work order 12), 2026-11-21: sections 11 to 14 are new, and steps 3, 7, 8, 9,
-11a, and 12 and sections 5, 6, and 8 are updated.
+11a, and 12 and sections 5, 6, and 8 are updated. Updated for human ruling C1 (Phase 14, work
+order 21; the script changes of work order 20), 2026-11-23: section 3.1 (AWS credential modes) is
+new; sections 3, 5 (shared variables, steps 4, 7, 9, 12, 13), 6, 12.2, 12.3, 12.6, and 13 are
+updated, and the deployment record is now schema `/3` and the pipeline run record `/2`.
 
 **Commands verified by: the human dry runs (Phase 13, observed; section 10) and the clean-checkout check.sh run; cloud steps first run in Phase 14/15. The Phase 14 commands of sections 11 and 13 have not been run yet (section 11.6).**
 
@@ -26,6 +29,7 @@ Contents:
 1. [Purpose](#1-purpose)
 2. [Prerequisites with versions](#2-prerequisites-with-versions)
 3. [One-time AWS setup facts](#3-one-time-aws-setup-facts)
+   - 3.1 [AWS credential modes (human ruling C1)](#31-aws-credential-modes-human-ruling-c1)
 4. [Terraform state](#4-terraform-state)
 5. [Lifecycle, as an ordered command sequence](#5-lifecycle-as-an-ordered-command-sequence)
 6. [Exit codes](#6-exit-codes)
@@ -120,20 +124,170 @@ Summary:
   AccountFullAccessRole. Re-run it when the session expires.
 - **No IAM users and no long-term access keys.** The scripts refuse a static key (an access key ID
   that starts with `AKIA`, exit 4) and warn when the key ID does not start with `ASIA`.
-- Tools that do not read login credentials directly (Terraform, the scripts) get them through the
-  human's shell:
-
-  ```text
-  eval "$(aws configure export-credentials --profile scholarchain --format env)"
-  ```
-
-  This sets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (and, when available,
-  `AWS_CREDENTIAL_EXPIRATION`). No script passes a profile to any AWS call: the scripts unset
-  `AWS_PROFILE` and `AWS_DEFAULT_PROFILE` and use only the exported credentials.
+- Tools that do not read login credentials directly (Terraform, the scripts) get them in one of
+  two **credential modes**, env mode or profile mode. Section 3.1 covers both. Profile mode is
+  required for every run that applies the full plan (human ruling C1).
 - The account has a $24 per month spend limit. The pipeline and experiment runners enforce an 8 USD
   per-run cap and a remaining-budget check against the cost ledger (section 5, steps 9 and 10).
 - No agent holds or obtains AWS credentials (P13-R1). Every cloud step on this page is run by the
   human.
+
+### 3.1 AWS credential modes (human ruling C1)
+
+Sources:
+- [`human-rulings.md`](agent-runs/phase-14/human-rulings.md), "Ruling C1";
+- the [work order 20 report](agent-runs/phase-14/work-order-20-report.md);
+- the "Credentials" section of the header of `scripts/lib/common.sh` and its functions
+  `sc_guard_credentials`, `_sc_guard_credentials_profile`, `_sc_check_profile_credentials`, and
+  `_sc_guard_credentials_env` (read 2026-11-23);
+- [`scripts/README.md`](../scripts/README.md), "Rules every script follows".
+
+Every AWS script calls one shared guard, `sc_guard_credentials`. It selects the mode as follows:
+**profile mode** when `SC_AWS_PROFILE` is set and not empty, otherwise **env mode**. Both modes
+accept temporary credentials only.
+
+**Env mode** (`SC_AWS_PROFILE` unset or empty; the behaviour before ruling C1, unchanged). The
+human exports temporary credentials into the shell:
+
+```text
+eval "$(aws configure export-credentials --profile scholarchain --format env)"
+```
+
+This sets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, and, when available,
+`AWS_CREDENTIAL_EXPIRATION`. The scripts unset `AWS_PROFILE` and `AWS_DEFAULT_PROFILE` for the
+run and use only the exported values.
+
+- **Lifetime: about 15 minutes.** Observed in Stage C: an export at 01:47:02Z on 2026-11-23
+  expired at 02:01:56Z ([`human-rulings.md`](agent-runs/phase-14/human-rulings.md), "Ruling C1").
+  The exported values are a snapshot. Nothing renews them during a run.
+
+**Why profile mode is required for long runs.** The full apply creates the Neptune cluster, which
+takes 15 to 25 minutes (ruling C1). That outlives the exported credentials, so in env mode the
+apply would fail midway and could leave Neptune tainted. Role chaining was tried as a way to get a
+1-hour session (`sts:AssumeRole` on AccountFullAccessRole); it was denied with `AccessDenied`
+(ruling C1). **Use profile mode for every full apply** (`deploy.sh` without `--bootstrap-ecr`), for
+a `rollback.sh` apply, and for any other run that may last longer than the exported credentials.
+Since ruling C1 the human runs every Stage C step in profile mode (session preamble below).
+
+**Profile mode** (`SC_AWS_PROFILE=<name>`). The human creates a `credential_process` profile in
+their own AWS config file, outside the repository. No agent reads or writes that file. Shape only:
+
+```text
+[profile <process-profile>]
+credential_process = aws configure export-credentials --profile <login-profile> --format process
+region = us-east-2
+```
+
+In this project, `<login-profile>` is `scholarchain` (the `aws login` profile of section 3).
+The human named the process profile `scholarchain-process` (ruling C1). The profile reads the
+login session, so `aws login --profile <login-profile>` still comes first.
+
+- **Renewal.** The AWS CLI User Guide says that when the process output has an `Expiration`, the
+  credentials "are refreshed automatically by rerunning the `credential_process` command before
+  they expire". The same page also says the CLI does not cache process credentials
+  (https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sourcing-external.html, checked
+  2026-11-23). The ruling states that the Terraform AWS provider also re-runs the process on
+  expiry. This page has not checked that against provider documentation. No live run has used
+  this path yet; plan 03 is the first (work order 20 report, risk 1).
+- **Name rule.** `SC_AWS_PROFILE` must match `^[A-Za-z0-9_.-]{1,64}$`. Otherwise the script
+  exits 2, and the message gives only the length, never the value.
+- **What the script does with the environment.** It unsets `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_CREDENTIAL_EXPIRATION`, and
+  `AWS_DEFAULT_PROFILE` for the run, then exports `AWS_PROFILE=<name>` for every `aws` and
+  `terraform` call. Exported keys are cleared because environment credentials take precedence
+  over `AWS_PROFILE` in the AWS CLI and the Terraform AWS provider (`scripts/lib/common.sh`,
+  "Credentials"), so a stale export would defeat the mode. An `AWS_PROFILE` that names another
+  profile is replaced, with a `WARN`.
+- **Temporary-credential check** (real runs only, before any other AWS call). The script runs
+  `aws configure export-credentials --profile <name> --format env` into a mode-600 file in its
+  temporary directory, with xtrace off. It parses the file without `eval`, then deletes the file
+  and unsets the variables. That output is never echoed, logged, or tee'd. A dry run makes no
+  `aws` call and skips this check, with a note.
+- **Pipeline configuration files.** An `SC_AWS_PROFILE` line in a `run-bounded-pipeline.sh` config
+  file is ignored with a `WARN` (work order 20 report). Set the variable in the shell.
+
+**Safety checks kept in both modes** (ruling C1; work order 20 report, "Behaviour"):
+
+- the account check: `sts get-caller-identity` must equal `--expect-account` (exit 4);
+- Region `us-east-2` only (exit 4 for any other `AWS_REGION` or `AWS_DEFAULT_REGION`);
+- temporary credentials only: an access key ID that starts with `AKIA` is refused, and a session
+  token is required (exit 4). A key ID without the `ASIA` prefix gets a `WARN`;
+- no credential or secret value is printed or logged. No script reads `~/.aws` itself; the
+  `aws` CLI and Terraform read the profile. When `aws configure export-credentials` fails, its
+  stderr is shown with every token of 16 or more characters replaced by `<redacted>`;
+- **profile mode is refused under `CLAUDECODE`** (exit 4), because the `aws` CLI would read the
+  human's AWS configuration. This matters for the agent-runnable `plan.sh` and `smoke-test.sh`,
+  so agent runs stay in env mode (work order 20 report, risk 2). The only exception is the
+  in-process self-test (`scripts/check.sh --credentials-selftest`), whose AWS config paths are
+  inside its own temporary directory.
+
+**Log lines.** Every AWS script prints exactly one of these mode lines (`scripts/README.md`;
+`scripts/lib/common.sh`):
+
+```text
+[<script>] credential mode: profile (<name>)
+[<script>] credential mode: env
+```
+
+Other lines in profile mode, in order when they occur:
+- `cleared from this run's environment (values not printed): <variable names>`;
+- in a dry run: `dry run: the temporary-credential check (aws configure export-credentials --profile <name> --format env) is not run; the real run runs it before any other AWS call`;
+- `the current temporary credentials of profile <name> expire at <ISO-8601> (the profile's credential_process renews them)`, when the export gave an expiry;
+- `credentials: temporary, from profile <name> (re-read by the aws CLI and Terraform on expiry; values not printed)`.
+
+In env mode the last line is `credentials: temporary, from the environment (values not printed)`.
+**Stop if a Stage C log shows `credential mode: env`** ([`stage-b-commands.md`](agent-runs/phase-14/stage-b-commands.md),
+"Stage C from ruling C1 onward").
+
+**Exit codes of the credential step** (step `credentials`; work order 20 report;
+`scripts/lib/common.sh`):
+
+| Exit | Mode | Cause |
+|---|---|---|
+| 2 | profile | `SC_AWS_PROFILE` does not match `^[A-Za-z0-9_.-]{1,64}$` |
+| 4 | profile | run under `CLAUDECODE` (except the self-test) |
+| 4 | profile | `aws configure export-credentials` failed (its stderr shown with long tokens redacted) |
+| 4 | profile | no access key ID, an `AKIA` key, no secret access key, or no session token |
+| 4 | env | an `AKIA` key; or, in a real run, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, or `AWS_SESSION_TOKEN` not set (a dry run only warns) |
+| 4 | both | caller account differs from `--expect-account` (step `account`) |
+
+**Record field `credential_mode`.** The guard sets `SC_CREDENTIAL_MODE` to `"profile:<name>"` or
+`"env"`. Records store the profile name only, never a credential:
+- the deployment and rollback records (`deploy.sh`, `rollback.sh`; schema
+  `scholarchain.deployment-record/3`) carry it as `credential_mode`;
+- so does the pipeline run record (`run-bounded-pipeline.sh`; schema
+  `scholarchain.pipeline-run-record/2`).
+
+The experiment run record has no `credential_mode` field; its log prints the mode (work order 20
+report, risk 3). `scripts/load-stores.sh` is not authored yet; when it is, it must call the same
+guard and record the field (`scripts/lib/common.sh`, "Credentials").
+
+**Self-test.** `scripts/check.sh` has gate `credential-modes`, and the option
+`--credentials-selftest` runs that gate alone. It uses a stub `aws` and AWS config paths that
+point to files that do not exist. Work order 20 recorded `passed=37 failed=0` on bash 3.2.57,
+with none of the 7 fake secret values in any output (work order 20 report, "Tests and checks").
+The documentation agent did not run it.
+
+**Session preamble for profile mode.** This replaces the `eval "$(aws configure export-credentials ...)"`
+line for every Stage C step. It is copied from [`stage-b-commands.md`](agent-runs/phase-14/stage-b-commands.md),
+section "Stage C from ruling C1 onward", with the repository path and the account ID replaced by
+placeholders. Keep `aws login`, because the `credential_process` profile reads that login session:
+
+```text
+cd <repository root>
+[ -z "${CLAUDECODE+x}" ] && echo OK-not-claude-code
+set -o pipefail
+L=~/scholarchain-runs/phase-14
+RUN=run-038f46c4fec96549c8eff2ff2e90d2d7
+R=target/spark-graph-p14/run_id=$RUN
+aws login --profile scholarchain
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION
+export SC_AWS_PROFILE=scholarchain-process AWS_PROFILE=scholarchain-process AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2
+aws sts get-caller-identity --query Account --output text      # must print <12-digit account id>
+```
+
+Ad hoc `aws` calls in the same shell, such as the secret puts of section 13, then use the same
+profile through `AWS_PROFILE`.
 
 ## 4. Terraform state
 
@@ -250,12 +404,20 @@ brackets are filled by the human; this page never writes the account ID and uses
 writes it into the plan summaries, and the recorded cleanup dry run prints it.) Environment
 variables are given by name only.
 
-Shared environment variables of every cloud step (the "AWS session variables" below):
-`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (required for real runs, not for
-dry runs), `AWS_CREDENTIAL_EXPIRATION` (optional, logged only), `AWS_REGION` and
-`AWS_DEFAULT_REGION` (optional; if set, they must be `us-east-2`). `AWS_PROFILE` and
-`AWS_DEFAULT_PROFILE` are unset by the scripts. Scripts that write outside the repository also use
-`HOME`.
+Shared environment variables of every cloud step (the "AWS session variables" below; the two
+credential modes are in section 3.1):
+
+- **Profile mode** (required for a full apply): `SC_AWS_PROFILE=<credential_process profile>`.
+  The script exports `AWS_PROFILE` itself and unsets any exported `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_CREDENTIAL_EXPIRATION`, and
+  `AWS_DEFAULT_PROFILE` for the run.
+- **Env mode** (`SC_AWS_PROFILE` unset): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and
+  `AWS_SESSION_TOKEN` (required for real runs, not for dry runs); `AWS_CREDENTIAL_EXPIRATION`
+  (optional, logged only). `AWS_PROFILE` and `AWS_DEFAULT_PROFILE` are unset by the scripts. The
+  exported credentials last about 15 minutes.
+- Both modes: `AWS_REGION` and `AWS_DEFAULT_REGION` (optional; if set, they must be `us-east-2`).
+
+Scripts that write outside the repository also use `HOME`.
 
 ### Recording the output of a command
 
@@ -466,7 +628,11 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
   step 7).
 - **Precondition:** commit first, so nothing outside `docs/agent-runs/` is modified or untracked.
   Otherwise the plan records `source_git_clean=false` and `deploy.sh` and `rollback.sh` refuse it.
-- **Environment variables:** the AWS session variables.
+- **Environment variables:** the AWS session variables. **Since ruling C1 the human runs plan.sh in
+  profile mode** (`SC_AWS_PROFILE`, session preamble in section 3.1). The plan itself applies
+  nothing, but the full apply that follows needs profile mode, and the Stage C steps use one
+  profile-mode shell throughout. Profile mode is refused under `CLAUDECODE`, so an agent run of
+  `plan.sh` stays in env mode.
 - **Approval points:** the human reviews the summary and output before step 5.
 - **Evidence written:**
   - `docs/agent-runs/phase-<NN>/plan-output-<NN>.txt`: the complete init and plan output;
@@ -545,7 +711,10 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
   Docker push, apply, outputs, and HTTP step as `STEP <name> DRY-RUN`. It takes the planned commit
   from the record's `source_git_sha`; the plan's contents are checked only in the real run.
 - **Environment variables:** the AWS session variables (not needed for `--dry-run`); `HOME` (state
-  backup).
+  backup). **Profile mode is required for a full apply** (section 3.1): the full plan creates
+  Neptune (15 to 25 minutes), which outlives env-mode credentials (about 15 minutes). Run the
+  session preamble of section 3.1 first and check that the log shows
+  `[deploy] credential mode: profile (<name>)`. A dry run in profile mode makes no `aws` call.
 - **Private plan copy** (P13-1-B08-5): at step `plan-checksum` the `--plan-file` is copied **once**
   into a mode-700 directory in the run's temporary directory (file mode 600). The checksum,
   `terraform show -json`, and `terraform apply` all use that copy, so a change to the original
@@ -672,8 +841,9 @@ configuration load, however long the open takes (section 11.1; the bind time is 
 - **Approval points:** the committed approval record and `--approved-plan-sha256`.
   `--allow-stateful-destroy` only with the human's explicit approval of each stateful replacement.
 - **Evidence written:** `releases/deployments/dev-<utc>-<sha12>.json` (schema
-  `scholarchain.deployment-record/2` since Phase 14 (review finding P14-1-6; `/1` before), kind
-  `deploy` or `bootstrap-ecr`: plan file and sha256 and
+  `scholarchain.deployment-record/3` since ruling C1 (work order 20; `/2` from review finding
+  P14-1-6, `/1` before), kind `deploy` or `bootstrap-ecr`: `credential_mode` (`"profile:<name>"`
+  or `"env"`; section 3.1), plan file and sha256 and
   normalized digest, approval record, package manifest path, sha256, and image ID, the baked data
   (`data`: `run_id`, `load_manifest_sha256`, `data_index_sha256`, `approval_record`,
   `approved_by`, `approved_utc`; Phase 14), ECR repository, repository URI, tag, pushed digest
@@ -825,8 +995,9 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   `docs/agent-runs/` would make the run refuse (exit 4). Copy the file into
   `docs/agent-runs/phase-<NN>/` after the run. The dry run has no clean-tree check, so its output
   may go to `docs/agent-runs/` directly.
-- **Evidence written** (execute mode): `releases/pipeline-runs/dev-<run label>.json` (dataset
-  snapshot, run label and run ID, cluster and step IDs, non-secret configuration, inputs with
+- **Evidence written** (execute mode): `releases/pipeline-runs/dev-<run label>.json` (schema
+  `scholarchain.pipeline-run-record/2` since ruling C1, work order 20: `credential_mode`
+  (`"profile:<name>"` or `"env"`; section 3.1), dataset snapshot, run label and run ID, cluster and step IDs, non-secret configuration, inputs with
   sha256, jar sha256, Git SHA, output locations, start and end UTC), written once at the end whether
   or not the run proved out; the human commits it before the next run. In S3: the label-based
   staging prefix and the job's `run_id=<id>/` outputs.
@@ -979,9 +1150,12 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   image's package manifest against its load approval record. Step `verify` now also requires
   every container of every RUNNING task to report the ECR digest of the `--to-sha` tag read at
   step `image-check` (a mismatch exits 1). The record is schema
-  `scholarchain.deployment-record/2` (P14-1-6), with `data: null` (no baked data is checked) and
-  `image.running_digest_verified`.
-- **Environment variables:** the AWS session variables (not for `--dry-run`); `HOME`.
+  `scholarchain.deployment-record/3` (ruling C1, work order 20; `/2` from P14-1-6), with
+  `credential_mode`, `data: null` (no baked data is checked), and `image.running_digest_verified`.
+- **Environment variables:** the AWS session variables (not for `--dry-run`); `HOME`. **Use profile
+  mode** (section 3.1). A rollback apply waits for the ECS service to stabilize (up to 1200 s)
+  and runs the post-apply checks, which can outlive env-mode credentials of about 15 minutes.
+  Check for `[rollback] credential mode: profile (<name>)` in the log.
 - **Evidence written:** `releases/deployments/dev-<utc>-<to-sha12>.json` (kind `rollback`), which the
   human commits before the next plan; the state backup
   `~/scholarchain-tfstate-backups/dev-<utc>-<to-sha12>-rollback.tfstate`; and, after a successful
@@ -1038,7 +1212,9 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   `REMAINING` lines and `STEP verify FAIL`). During the destroy apply: wait; do not press Ctrl-C
   again after a first Ctrl-C; if you must stop, first copy `infra/terraform/terraform.tfstate` to a
   safe place.
-- **Environment variables:** the AWS session variables (not for `--dry-run`); `HOME`.
+- **Environment variables:** the AWS session variables (not for `--dry-run`); `HOME`. Use profile
+  mode (section 3.1). The destroy apply removes Neptune and every other resource, and it can
+  outlive env-mode credentials. The destroy time has not been measured.
 - **Evidence written:** the state backups, the preserved reports, and the terminal output, which the
   human tees to `~/scholarchain-runs/<phase>/` and copies under `docs/agent-runs/phase-<NN>/`
   (section 5, "Recording the output of a command").
@@ -1060,7 +1236,9 @@ Shared meaning (headers of every script and `scripts/lib/common.sh`; P13-R10):
 
 An unapproved `--env` value exits 4 in every script. A missing `--env` exits 2 where it is
 required (every script except `check.sh` and `collect-evidence.sh`, where it is optional).
-`sc_fail` without an explicit code exits 1. An unexpected error is reported by the ERR trap
+The credential step (section 3.1) exits 2 for a malformed `SC_AWS_PROFILE` and 4 for every
+credential refusal (`AKIA` key, no session token, a failed export, profile mode under
+`CLAUDECODE`), in every AWS script. `sc_fail` without an explicit code exits 1. An unexpected error is reported by the ERR trap
 (`EVIDENCE unexpected failure at <script> line <n> (exit <rc>): <command>`, then
 `STEP <name> FAIL unexpected error (exit <rc>; the script exits 1)`). **Since Phase 14 (work
 order 12, review finding P13-3-2) the trap always exits 1**, so every script stays inside the
@@ -1850,10 +2028,14 @@ A non-matching load approval record is **not** an error for `package.sh`: it exi
 - **`RESULT` lines:** unchanged in form; the last line of a normal deploy is
   `RESULT deploy complete: env=<env> sha=<sha> plan_sha256=<hex> image_digest=<digest> api=<url>`;
   `verify` prints `RESULT deployed revision verified: image tag <sha>, image digest <digest>, <n> running task(s), /healthz 200`.
-- **Record** schema `scholarchain.deployment-record/2` (bumped from `/1` by P14-1-6). New fields:
+- **Record** schema `scholarchain.deployment-record/3` (bumped from `/2` by ruling C1, work
+  order 20; `/2` was bumped from `/1` by P14-1-6). New fields:
   - the `data` block: `run_id`, `load_manifest_sha256`, `data_index_sha256`, `approval_record`,
-    `approved_by`, `approved_utc`;
-  - `image.running_digest_verified`.
+    `approved_by`, `approved_utc` (`/2`);
+  - `image.running_digest_verified` (`/2`);
+  - `credential_mode`: `"profile:<name>"` or `"env"` (`/3`; section 3.1).
+- **Credentials:** profile mode (section 3.1) is required for the full deploy. The log line is
+  `[deploy] credential mode: profile (<name>)`.
 
   The `rollback.sh` record uses the same schema with `data: null`.
 - **Bootstrap "next" line** (P14-1-4). After `--bootstrap-ecr` the script prints
@@ -1878,8 +2060,9 @@ A non-matching load approval record is **not** an error for `package.sh`: it exi
   `plan-checksum`, `plan-verify`, `release-tree`, `account`, `image-check`, `apply`, `outputs`,
   `verify`, `record`). No package or load check (it builds nothing).
 - **Digest check** in `verify`: every running container must report the ECR digest of the
-  `--to-sha` tag (step 12). The record is schema `scholarchain.deployment-record/2` with
-  `data: null` and `image.running_digest_verified`.
+  `--to-sha` tag (step 12). The record is schema `scholarchain.deployment-record/3` (ruling C1)
+  with `credential_mode`, `data: null`, and `image.running_digest_verified`. Use profile mode
+  (section 3.1).
 
 | Exit | `rollback.sh` (Phase 14) |
 |---|---|
@@ -1983,6 +2166,10 @@ A non-matching load approval record is **not** an error for `package.sh`: it exi
   bounded input, sorted by path (`LC_ALL=C`). With `--execute` a missing or mismatched record
   exits 4; a dry run only warns ("--execute would refuse").
 - The `WARN` line wrap is fixed (`join_words`), and the script's `on_err` exits 1.
+- **Credentials (ruling C1, work order 20):** the script's own credential code is replaced by the
+  shared guard (section 3.1), so both modes work. An `SC_AWS_PROFILE` line in the config file is
+  ignored with a `WARN`. The run record is schema `scholarchain.pipeline-run-record/2`, with
+  `credential_mode`.
 
 | Exit | `run-bounded-pipeline.sh` (Phase 14) |
 |---|---|
@@ -2005,6 +2192,18 @@ AWS-mutating step is run by the human, outside Claude Code. No step of this sect
 yet (section 11.6). Record every human run with `2>&1 | tee` as in section 5. Approval records
 under `releases/approvals/` are written and committed by the human only.
 
+**Credentials (ruling C1).** From ruling C1 onward, every human-run AWS step of this table runs in
+profile mode with `SC_AWS_PROFILE=scholarchain-process`, after the session preamble of section
+3.1. That covers the full plan (step 10), the deploy (step 11), and the smoke tests and Neptune
+commands that follow. Each script log must show `credential mode: profile (scholarchain-process)`;
+stop if it shows `env`. Env mode (about 15 minutes) cannot carry the full apply, which creates
+Neptune (15 to 25 minutes). Plan 02 is void: it was never approved or committed
+([`human-rulings.md`](agent-runs/phase-14/human-rulings.md), "Ruling C1", orchestrator notes).
+The ruling's own order after the C1 commit is in
+[`stage-b-commands.md`](agent-runs/phase-14/stage-b-commands.md), "Stage C from ruling C1
+onward": package at the new commit, full plan 03, approval record, release-tree check, a
+normal-mode deploy dry run, then the deploy.
+
 | # | Step | Who | Command or action |
 |---|---|---|---|
 | 1 | D2 regeneration | human (`spark-engineer` prepared) | section 11.5.1 |
@@ -2016,8 +2215,8 @@ under `releases/approvals/` are written and committed by the human only.
 | 7 | ECR bootstrap plan and approval | human | at X: `scripts/plan.sh --env dev --phase 14 --target ecr-bootstrap --expect-account <12-digit account id>` (step 4); review; write and commit `releases/approvals/dev-<plan-sha12>.md` (step 5); `deploy-engineer` runs `scripts/verify-release-tree.sh --env dev --source-sha <X> --plan-sha256 <plan_file_sha256>` (step 6) |
 | 8 | Bootstrap deploy | human (`deploy-engineer` prepares) | `scripts/deploy.sh --env dev --bootstrap-ecr ...` (step 7a), with the step 5 package manifest |
 | 9 | Secret puts | human | "Secret puts" below |
-| 10 | Full plan and approval | human | commit the bootstrap evidence and the deployment record (HEAD Y); at Y: `scripts/plan.sh --env dev --phase 14 --expect-account <12-digit account id>`; `scripts/package.sh` at Y (step 5 command; the load record is already committed, so it is releasable); write and commit the approval record; `verify-release-tree.sh` against Y |
-| 11 | Deploy | human (`deploy-engineer` prepares) | `scripts/deploy.sh --env dev ...` (step 7b) |
+| 10 | Full plan and approval | human, profile mode (section 3.1) | commit the bootstrap evidence and the deployment record (HEAD Y); at Y: `scripts/plan.sh --env dev --phase 14 --expect-account <12-digit account id>`; `scripts/package.sh` at Y (step 5 command; the load record is already committed, so it is releasable); write and commit the approval record; `verify-release-tree.sh` against Y |
+| 11 | Deploy | human (`deploy-engineer` prepares), profile mode required (section 3.1) | normal-mode `--dry-run` first, then `scripts/deploy.sh --env dev ...` (step 7b) |
 | 12 | Readiness smoke | `deploy-engineer` (read-only, under a work order that authorizes read-only AWS access) or the human; no `SC_SMOKE_API_KEY` | `scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --expect-sha <Y> --expect-digest <pushed_digest> --expect-unready` |
 | 13 | Full smoke test with alarms | human | step 8 release-gate command (`--researcher "Mengying Zhao" --require-query`); if step 6 measured `startupMs` above 240000, add `--readyz-wait` of at least ceil(`startupMs`/1000) + 60, at most 900 (P14-2-3, P14-3-1); the `alarms` step runs in it; only `RESULT smoke=full` with exit 0 passes |
 | 14 | Neptune stop and start | human | "Neptune stop and start" below |
@@ -2182,8 +2381,10 @@ owner.
 
 ### Secret puts (step 9)
 
-The human runs each line on its own, in their own terminal (not Claude Code), with the scholarchain
-temporary credentials exported and `AWS_REGION=us-east-2`. `read -s` reads a value without
+The human runs each line on its own, in their own terminal (not Claude Code), with
+`AWS_REGION=us-east-2`. The credentials are either the scholarchain temporary credentials
+exported (env mode) or, since ruling C1, the profile-mode shell of the section 3.1 preamble,
+through `AWS_PROFILE`. `read -s` reads a value without
 echoing it; no value is echoed, written to a log, or given to an agent. Record only the ARN and
 version ID that each put prints.
 

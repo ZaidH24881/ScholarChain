@@ -57,7 +57,9 @@
 # applications, scheme, instance types and counts, time bounds, user-classpath-first, approval
 # reference, cost bound, remaining budget), the inputs with sha256, the jar sha256, the Git SHA,
 # and the output locations (staging, label index, and run prefixes, the EMR log URI and step log
-# URI), start and end UTC. The human commits it before the next run (the run needs a clean tree).
+# URI), the credential mode (credential_mode: "profile:<name>" or "env"; schema
+# scholarchain.pipeline-run-record/2 since human ruling C1, /1 before), start and end UTC. The
+# human commits it before the next run (the run needs a clean tree).
 #
 # Run identity. The script passes a run LABEL to HadoopPipelineMain --run-id. The job turns a
 # label into a run ID derived from its full run manifest (commit, dirty flag, versions, config,
@@ -122,12 +124,25 @@
 # Region and credentials (docs/spec/aws-account-setup.md; Phase 12 work order 04). The account's
 # home Region is us-east-2 and AWS denies Regional services elsewhere, so SC_AWS_REGION defaults
 # to us-east-2 and the configuration step refuses any other value, and any other AWS_REGION or
-# AWS_DEFAULT_REGION, before any AWS call or upload. No profile is passed to any AWS call:
-# credentials are the temporary credentials the human exports into the environment
-# (aws configure export-credentials --profile scholarchain --format env). --execute requires
-# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_SESSION_TOKEN; a static long-term key (an
-# access key ID starting with AKIA) is refused in every mode. AWS_PROFILE and AWS_DEFAULT_PROFILE
-# are unset for the run. No credential value is printed. SC_AWS_PROFILE is no longer used.
+# AWS_DEFAULT_REGION, before any AWS call or upload. Credentials come from the shared guard
+# sc_guard_credentials of scripts/lib/common.sh (human ruling C1), in one of two modes:
+#   profile mode: the environment variable SC_AWS_PROFILE=<name> (^[A-Za-z0-9_.-]{1,64}$; a
+#     malformed name exits 2) exports AWS_PROFILE=<name> for every aws call and unsets
+#     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_CREDENTIAL_EXPIRATION, and
+#     AWS_DEFAULT_PROFILE for the run; --execute first checks with aws configure export-credentials
+#     --profile <name> --format env (output kept in a 0600 file under SC_TMP, never printed) that
+#     a session token is present and the key is not AKIA (exit 4 otherwise). A credential_process
+#     profile is renewed by the aws CLI on expiry, so long runs do not outlive their credentials.
+#     SC_AWS_PROFILE in the config file is accepted for old files and ignored: only the
+#     environment variable selects profile mode;
+#   env mode (SC_AWS_PROFILE unset): --execute requires the exported temporary credentials
+#     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_SESSION_TOKEN (aws configure
+#     export-credentials --profile scholarchain --format env); AWS_PROFILE and AWS_DEFAULT_PROFILE
+#     are unset for the run.
+# A static long-term key (an access key ID starting with AKIA) is refused in every mode. The log
+# prints "[run-bounded-pipeline] credential mode: profile (<name>)" or "... credential mode: env",
+# and the run record (schema scholarchain.pipeline-run-record/2) has credential_mode
+# ("profile:<name>" or "env"). No credential value is printed.
 #
 # Cost (docs/spec/aws-account-setup.md: $24/month spend limit; the project pauses at the limit).
 # The estimate covers EC2 + EMR instance-hours, an EBS allowance per instance-hour, and a fixed
@@ -203,7 +218,7 @@ readonly DEFAULT_AWS_REGION=us-east-2
 readonly -a ALLOWED_AWS_REGIONS=(us-east-2)
 
 # Keys accepted from the environment config file. SC_AWS_PROFILE is accepted for old config
-# files and ignored (no profile is passed to AWS calls).
+# files and ignored there: profile mode is selected only by the environment variable.
 readonly -a ENV_KEYS=(
   SC_AWS_ACCOUNT_ID SC_AWS_REGION SC_AWS_PROFILE
   SC_PIPELINE_BUCKET SC_PIPELINE_PREFIX
@@ -354,7 +369,9 @@ Options:
   -h, --help                   this help
 
 Dry run makes no AWS, network, or terraform call. Execute mode never deletes or overwrites S3 data.
-Credentials: exported temporary credentials only (no profile; AKIA keys refused). Region us-east-2.
+Credentials: SC_AWS_PROFILE=<profile> in the environment (profile mode: AWS_PROFILE is exported,
+exported keys are cleared, a session token is required) or exported temporary credentials (env
+mode); AKIA keys are refused in both. Region us-east-2.
 Human-run only: refuses to run when CLAUDECODE is set (every mode, including --dry-run and --help).
 Markers: STEP <nn-name> START | OK | FAIL <reason> | DRY-RUN <command>; RETRY lines.
 Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
@@ -384,8 +401,9 @@ print_cmd() {
 
 mode_label() { if [[ "$EXECUTE" == true ]]; then printf 'AWS'; else printf 'DRY-RUN'; fi; }
 
-# Every AWS CLI call goes through awsp. No profile is passed: the exported temporary credentials
-# are used (checked in step 02, before any AWS call). sc_aws_stdout applies the dry-run guard,
+# Every AWS CLI call goes through awsp. No --profile option is passed: the call uses AWS_PROFILE
+# (profile mode) or the exported temporary credentials (env mode), checked in step 02 before any
+# AWS call. sc_aws_stdout applies the dry-run guard,
 # the per-call timeout, and the bounded retry of idempotent reads (scripts/lib/common.sh).
 awsp() { sc_aws_stdout "$@"; }
 
@@ -614,8 +632,16 @@ if [[ -L "$CONFIG_FILE" ]]; then
   fi
   warn "config file $CONFIG_FILE is a symbolic link; --execute would refuse"
 fi
+# SC_AWS_PROFILE (human ruling C1) is taken from the environment only: an old config file line
+# SC_AWS_PROFILE=... is still accepted but ignored, so a stale file cannot switch the credential
+# mode.
+SC_AWS_PROFILE_FROM_ENV="${SC_AWS_PROFILE:-}"
 load_conf "$CONFIG_FILE" "${ENV_KEYS[@]}"
 load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
+if [[ -z "$SC_AWS_PROFILE_FROM_ENV" && -n "${SC_AWS_PROFILE:-}" ]]; then
+  warn "SC_AWS_PROFILE in $CONFIG_FILE is ignored; profile mode is selected only by the environment variable SC_AWS_PROFILE"
+fi
+SC_AWS_PROFILE="$SC_AWS_PROFILE_FROM_ENV"
 
 # Terraform outputs (--terraform-outputs [<file>]): a saved outputs file, or (execute mode only)
 # a timed local state read. No AWS call. A dry run without a file runs no terraform: the values
@@ -734,26 +760,17 @@ for var in AWS_REGION AWS_DEFAULT_REGION; do
   fi
 done
 export AWS_REGION="$SC_AWS_REGION" AWS_DEFAULT_REGION="$SC_AWS_REGION"
-if [[ -n "${SC_AWS_PROFILE:-}" ]]; then
-  warn "SC_AWS_PROFILE is ignored: no profile is passed to AWS calls; the exported temporary credentials are used"
+# Credentials: the shared guard of scripts/lib/common.sh (human ruling C1), the same in every AWS
+# script. Profile mode (SC_AWS_PROFILE=<name>) exports AWS_PROFILE and clears any exported
+# credentials; env mode needs the exported temporary credentials. AKIA keys are refused in both.
+# A dry run makes no AWS call: env mode only warns about missing credentials, and profile mode
+# skips the export-credentials check. Credential values are never printed.
+if [[ "$EXECUTE" == true ]]; then
+  sc_guard_credentials
+else
+  sc_guard_credentials dry-run
 fi
-if [[ -n "${AWS_PROFILE:-}${AWS_DEFAULT_PROFILE:-}" ]]; then
-  warn "AWS_PROFILE or AWS_DEFAULT_PROFILE is set; it is unset for this run"
-fi
-unset AWS_PROFILE AWS_DEFAULT_PROFILE
-# Credential values are never printed; only their presence and key type are checked.
-if [[ "${AWS_ACCESS_KEY_ID:-}" == AKIA* ]]; then
-  die 4 "a static long-term access key (AKIA...) is refused; export temporary credentials (aws configure export-credentials --profile scholarchain --format env)"
-fi
-for var in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
-  if [[ -z "${!var:-}" ]]; then
-    if [[ "$EXECUTE" == true ]]; then
-      die 4 "$var is not set; export temporary credentials (aws configure export-credentials --profile scholarchain --format env)"
-    fi
-    warn "$var is not set; --execute would refuse"
-  fi
-done
-log "credentials=exported temporary credentials (values not printed) region=$SC_AWS_REGION"
+log "credentials=$SC_CREDENTIAL_MODE (values not printed) region=$SC_AWS_REGION"
 check SC_PIPELINE_BUCKET "$BUCKET_RE"
 check SC_PIPELINE_PREFIX "$PREFIX_RE"
 check SC_EMR_APPLICATIONS "$APPS_RE"
@@ -1036,7 +1053,7 @@ ${MARK} ===== HUMAN APPROVAL CHECKLIST =====
 ${MARK}   environment           : ${ENV_NAME}
 ${MARK}   account               : ${SC_AWS_ACCOUNT_ID}
 ${MARK}   region                : ${SC_AWS_REGION} (allowed: ${ALLOWED_AWS_REGIONS[*]})
-${MARK}   credentials           : exported temporary credentials (no profile; AKIA keys refused)
+${MARK}   credentials           : ${SC_CREDENTIAL_MODE} (temporary credentials only; AKIA keys refused)
 ${MARK}   security groups       : primary ${SC_EMR_PRIMARY_SG_ID} / core ${SC_EMR_CORE_SG_ID} / service access ${SC_EMR_SERVICE_ACCESS_SG_ID}
 ${MARK}   cost ledger           : ${COST_LEDGER} (project cap ${SC_PROJECT_CAP_USD} USD; checked in the budget step before any AWS call)
 ${MARK}   EMR release label     : ${SC_EMR_RELEASE_LABEL} (applications: ${SC_EMR_APPLICATIONS}; job URI scheme: ${SC_JOB_URI_SCHEME})
@@ -1471,8 +1488,9 @@ RECORD_DOC="$(jq -n \
   --arg staging "s3://${B}/${STAGING_KEY}/" --arg index "s3://${B}/${INDEX_LABEL_KEY}/" --arg runprefix "s3://${B}/${RUN_KEY}/" \
   --arg loguri "$LOG_URI" --arg steplog "$STEP_LOG_URI" --arg start "$START_UTC" --arg end "$(sc_utc)" \
   --arg export_ok "$EXPORT_OK" --arg manifest_ok "$MANIFEST_OK" --arg summary_ok "$SUMMARY_OK" \
-  '{schema_version: "scholarchain.pipeline-run-record/1", script: "scripts/run-bounded-pipeline.sh", stage: "hadoop",
-    env: $env, region: $region, account: $account, git_sha: $sha,
+  --arg credential_mode "$SC_CREDENTIAL_MODE" \
+  '{schema_version: "scholarchain.pipeline-run-record/2", script: "scripts/run-bounded-pipeline.sh", stage: "hadoop",
+    env: $env, region: $region, account: $account, git_sha: $sha, credential_mode: $credential_mode,
     run: {label: $label, run_id: $run_id, run_id_source: $src, run_id_from: $from, cluster_id: $cluster,
           step_id: $stepid, step_state: $state, timed_out: ($timed_out == "true")},
     dataset_snapshot: {tag: $snapshot, dblp: $dblp, openalex: $openalex, crossref: $crossref, orcid: $orcid},

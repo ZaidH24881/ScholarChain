@@ -52,8 +52,14 @@
 #
 # Exit codes: 0 OK; 1 failure; 2 usage; 3 missing prerequisite; 4 refused (CLAUDECODE, checksum
 # mismatch, existing export directory, overwrite with different bytes, account or Region).
-# Environment variables (names only): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
-# (--execute).
+# Environment variables (names only): SC_AWS_PROFILE (profile mode, human ruling C1: a
+# credential_process profile name, ^[A-Za-z0-9_.-]{1,64}$; AWS_PROFILE is exported and any
+# exported AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, and
+# AWS_CREDENTIAL_EXPIRATION are cleared for the run), or, without it (env mode),
+# AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (--execute). Temporary credentials
+# only in both modes (AKIA refused, exit 4; a missing session token in profile mode exits 4; a
+# malformed SC_AWS_PROFILE exits 2); the log prints "[archive-evidence] credential mode: profile
+# (<name>)" or "[archive-evidence] credential mode: env".
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -98,6 +104,9 @@ Options:
   -h, --help                   this help
 
 Human-run only: refuses to run when CLAUDECODE is set (every mode).
+Credentials: SC_AWS_PROFILE=<profile> (profile mode: a credential_process profile; exported keys
+are cleared for the run) or exported temporary credentials (env mode). Temporary credentials only,
+AKIA refused. Log line: credential mode: profile (<name>) | env.
 Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
 EOF
 }

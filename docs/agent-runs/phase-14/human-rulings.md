@@ -88,6 +88,22 @@ Secret-put ruling: use the --secret-string file:///dev/stdin form only; remove t
 
 Orchestrator note: applied in stage-b-commands.md (Stage C secret puts) and readiness-plan.md section 6 (marked superseded); docs/reproduce.md:2194-2201 is routed to documentation-engineer. The value is passed as `printf '%s' "$SC_SECRET_VALUE" | aws secretsmanager put-secret-value ... --secret-string file:///dev/stdin` (printf is a shell builtin, so the value never appears in any process's argv; `'%s'` adds no trailing newline).
 
+## Ruling C1: credential_process profile mode (verbatim, 2026-11-23)
+
+Stage C blocker before the full apply. The aws login credentials exported for the scripts last only ~15 minutes (export at 01:47:02Z expired 02:01:56Z), but the full apply creates Neptune (15-25 min), so the apply would fail mid-way with expired credentials and could leave Neptune tainted. sts:AssumeRole on AccountFullAccessRole (role chaining for a 1-hour session) is denied (AccessDenied).
+Human ruling C1: support a credential_process profile. I created profile scholarchain-process in my ~/.aws/config (credential_process = aws configure export-credentials --profile scholarchain --format process, region us-east-2); aws sts get-caller-identity --profile scholarchain-process works. The CLI and the Terraform AWS provider re-invoke credential_process automatically on expiry.
+Route to infra-engineer (scripts/lib/common.sh and every human-run AWS script: plan.sh, deploy.sh, rollback.sh, smoke-test.sh, cleanup.sh, run-bounded-pipeline.sh, run-experiment.sh, archive-evidence.sh, load-stores.sh if present):
+- Accept a new mode, SC_AWS_PROFILE=<name>: the scripts export AWS_PROFILE=<name> for aws and terraform, and do not require or export static env credentials. Keep the existing env-credential mode working.
+- Keep every safety check: account = --expect-account via sts get-caller-identity; region us-east-2 only; temporary credentials only (verify via aws configure export-credentials --profile <name> --format env that a session token is present; refuse AKIA long-term keys); credential values never printed; no agent reads ~/.aws.
+- Print the credential mode in the logs and the deployment record (profile name only).
+- Tests for both modes; bash -n, shellcheck, the script test harness; a quick code-reviewer pass on this diff only.
+- Update stage-b-commands.md, docs/reproduce.md (the 15-minute lifetime, why profile mode is required for long applies), and the Stage C commands: from here on I run with SC_AWS_PROFILE=scholarchain-process.
+Then give me the commit command. After it: a new full plan (NN 03), package at that commit, the approval record, the release-tree check, a normal-mode deploy dry run, then the deploy. Nothing is committed or approved for plan-02.
+
+Orchestrator notes:
+- Owners: infra-engineer for the scripts (work order 20), documentation-engineer for docs/reproduce.md (work order 21), the orchestrator for stage-b-commands.md, and code-reviewer for the review (work order 22).
+- Plan 02 is void: no approval record, nothing committed. The bootstrap state is recorded with the bootstrap evidence.
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

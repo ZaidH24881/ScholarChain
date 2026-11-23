@@ -7,8 +7,13 @@
 # apply, no write), so it has no CLAUDECODE refusal. It never applies.
 #
 # Steps:
-#   1. guards: approved environment (dev), Region us-east-2 only, exported temporary credentials
-#      (static AKIA keys refused), caller account (optionally checked against --expect-account);
+#   1. guards: approved environment (dev), Region us-east-2 only, temporary credentials (static
+#      AKIA keys refused) in one of two modes (scripts/lib/common.sh, sc_guard_credentials; human
+#      ruling C1): profile mode with SC_AWS_PROFILE=<credential_process profile> (AWS_PROFILE is
+#      exported for aws and terraform, exported keys are cleared, a session token is required)
+#      or env mode with exported AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN; the
+#      log prints "[plan] credential mode: profile (<name>)" or "[plan] credential mode: env";
+#      caller account (optionally checked against --expect-account);
 #   2. deployment trust (B08-1): the human's role ARN, resolved read-only: the role name from
 #      sts get-caller-identity (assumed-role/<name>/<session>), then iam get-role --role-name
 #      <name> --query Role.Arn (the ARN with its path); printed. --deployment-trust-role-arn
@@ -61,8 +66,13 @@
 # so. Every terraform and aws call is timed (scripts/lib/common.sh); none is retried except the
 # read-only AWS calls (sts, iam get-role).
 #
-# Exit codes: 0 OK; 1 failure (including a failed plan); 2 usage; 3 missing prerequisite;
-# 4 refused (environment, Region, static key, account mismatch, plan number taken).
+# Exit codes: 0 OK; 1 failure (including a failed plan); 2 usage (including a malformed
+# SC_AWS_PROFILE); 3 missing prerequisite; 4 refused (environment, Region, static key, no session
+# token in profile mode, account mismatch, plan number taken).
+#
+# Environment variables (names only): SC_AWS_PROFILE (profile mode), or AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (env mode); optional AWS_REGION and AWS_DEFAULT_REGION
+# (only us-east-2).
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -96,7 +106,9 @@ Options:
   -h, --help                this help
 
 Markers: STEP <name> START | STEP <name> OK | STEP <name> FAIL <reason>; RESULT lines.
-Read-only on AWS. Credentials: exported temporary credentials only. Never applies.
+Read-only on AWS. Never applies. Credentials: SC_AWS_PROFILE=<profile> (profile mode: a
+credential_process profile; exported keys are cleared for the run) or exported temporary
+credentials (env mode). Temporary credentials only, AKIA refused.
 Exit codes: 0 OK, 1 failure (including a failed plan), 2 usage, 3 missing prerequisite, 4 refused.
 EOF
 }

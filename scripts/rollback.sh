@@ -60,8 +60,9 @@
 # --to-sha AND report the ECR digest of that tag read at step image-check
 # (containers[].imageDigest), not only a matching tag suffix.
 #
-# Record: releases/deployments/<env>-<utc>-<to-sha12>.json, kind "rollback". The human commits it
-# before the next plan.
+# Record: releases/deployments/<env>-<utc>-<to-sha12>.json, kind "rollback", schema
+# scholarchain.deployment-record/3 (with credential_mode: "profile:<name>" or "env"). The human
+# commits it before the next plan.
 #
 # --dry-run: every local check (arguments, tools, Region variables, dirty tree, plan sha256,
 # approval record, release tree) runs; terraform show, AWS calls, the apply, and HTTP requests are
@@ -71,8 +72,15 @@
 # up); the human re-plans from the current HEAD and approves a new plan. Nothing is retried.
 #
 # Exit codes: 0 success; 1 failure; 2 usage; 3 missing prerequisite; 4 refused by policy.
-# Environment variables (names only): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
-# (not needed for --dry-run); AWS_REGION and AWS_DEFAULT_REGION, if set, must be us-east-2.
+# Environment variables (names only): SC_AWS_PROFILE (profile mode, human ruling C1: a
+# credential_process profile name, ^[A-Za-z0-9_.-]{1,64}$; AWS_PROFILE is exported for every aws
+# and terraform call and any exported AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+# AWS_SESSION_TOKEN, and AWS_CREDENTIAL_EXPIRATION are cleared for the run), or, without it (env
+# mode), AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (not needed for --dry-run);
+# AWS_REGION and AWS_DEFAULT_REGION, if set, must be us-east-2. Both modes: temporary credentials
+# only (AKIA refused, exit 4; in profile mode a missing session token exits 4; a malformed
+# SC_AWS_PROFILE exits 2), the caller account must equal --expect-account (exit 4), and the log
+# prints "[rollback] credential mode: profile (<name>)" or "[rollback] credential mode: env".
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -90,7 +98,8 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 # /2 (Phase 14, P14-1-6): the same schema as deploy.sh's records; adds "data" (null here:
 # rollback.sh packages nothing) and image.running_digest_verified to /1.
-readonly RECORD_SCHEMA=scholarchain.deployment-record/2
+# /3 (Phase 14, human ruling C1): adds credential_mode ("profile:<name>" or "env").
+readonly RECORD_SCHEMA=scholarchain.deployment-record/3
 
 usage() {
   cat <<'EOF'
@@ -110,6 +119,9 @@ Options:
 
 Human-run only: refuses to run when CLAUDECODE is set (every mode). Needs the committed approval
 record releases/approvals/<env>-<plan-sha12>.md.
+Credentials: SC_AWS_PROFILE=<profile> (profile mode: a credential_process profile; exported keys
+are cleared for the run) or exported temporary credentials (env mode). Temporary credentials only,
+AKIA refused. Log line: credential mode: profile (<name>) | env.
 Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
 EOF
 }
@@ -289,7 +301,7 @@ fi
 sc_step record
 RECORD="releases/deployments/${ENV_NAME}-$(sc_utc_compact)-${TO_SHA:0:12}.json"
 if [[ "$SC_DRY_RUN" == true ]]; then
-  sc_dry_note "write $RECORD ($RECORD_SCHEMA, kind rollback)"
+  sc_dry_note "write $RECORD ($RECORD_SCHEMA, kind rollback, credential_mode $SC_CREDENTIAL_MODE)"
   sc_step_done
   sc_result "dry run complete (rollback): every local check passed; nothing was sent or applied"
   exit 0
@@ -305,10 +317,11 @@ DOC="$(jq -n \
   --arg cluster "$CLUSTER" --arg service "$SERVICE" --arg running "$SC_VERIFY_RUNNING" --arg api "$API" \
   --arg backup "$SC_STATE_BACKUP_PATH" --arg backupsha "$SC_STATE_BACKUP_SHA256" \
   --arg outputs_file "$SC_OUTPUTS_FILE" --arg vdigest "$SC_VERIFY_DIGEST" \
+  --arg credential_mode "$SC_CREDENTIAL_MODE" \
   --arg start "$START_UTC" --arg end "$(sc_utc)" \
   'def nz: if . == "" then null else . end;
    {schema_version: $schema, kind: "rollback", script: "scripts/rollback.sh", env: $env, account: $account,
-    region: $region, source_git_sha: $sha,
+    region: $region, source_git_sha: $sha, credential_mode: $credential_mode,
     plan: {file: $plan, file_sha256: $psha, normalized_digest: ($pdig | nz)},
     approval: {record: $rec, approved_by: $by, approved_utc: $autc},
     package_manifest: null,

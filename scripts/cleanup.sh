@@ -100,8 +100,18 @@
 # download); no delete, terminate, revoke, or apply is retried (the security-group delete keeps
 # its bounded wait while network interfaces are released).
 #
-# Exit codes: 0 success, 1 failure, 2 usage error, 3 missing prerequisite, 4 refused (CLAUDECODE,
-# account or Region mismatch, static key).
+# Exit codes: 0 success, 1 failure, 2 usage error (including a malformed SC_AWS_PROFILE),
+# 3 missing prerequisite, 4 refused (CLAUDECODE, account or Region mismatch, static key, no session
+# token in profile mode).
+#
+# Environment variables (names only): SC_AWS_PROFILE (profile mode, human ruling C1: a
+# credential_process profile name, ^[A-Za-z0-9_.-]{1,64}$; AWS_PROFILE is exported for every aws
+# and terraform call and any exported AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN,
+# and AWS_CREDENTIAL_EXPIRATION are cleared for the run; a long destroy then outlives the about
+# 15-minute lifetime of an exported set), or, without it (env mode), AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (not for --dry-run). Temporary credentials only in both
+# modes; the log prints "[cleanup] credential mode: profile (<name>)" or
+# "[cleanup] credential mode: env".
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -141,6 +151,9 @@ Options:
   -h, --help                   this help
 
 Human-only (executors: none in docs/agents.md). Refuses to run when CLAUDECODE is set (every mode).
+Credentials: SC_AWS_PROFILE=<profile> (profile mode: a credential_process profile; exported keys
+are cleared for the run) or exported temporary credentials (env mode). Temporary credentials only,
+AKIA refused. Log line: credential mode: profile (<name>) | env.
 Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <action>; CMD, EVIDENCE, RESULT, LEFTOVER,
 REMAINING, RETRY.
 Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.

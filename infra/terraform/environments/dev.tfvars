@@ -50,6 +50,12 @@ query_health_check_grace_period_seconds = 0                           # 0: not s
 query_serving_backend                   = "image-standin"             # SCHOLARCHAIN_SERVING_BACKEND (Track 1)
 query_prompts_dir                       = "/opt/scholarchain/prompts" # SCHOLARCHAIN_PROMPTS_DIR (the image copy)
 
+# Embedding model identity of the baked run's vector data (ruling F3). Provider voyage and model
+# voyage-4-lite are the variable defaults; the version token is the one every vector in the baked
+# stand-in store carries (target/rag-store-p14, 6039 of 6039) and the rebuild reported
+# (EMBEDDING ... provider=voyage model=voyage-4-lite version=ems1-8904872500bf63ee).
+embedding_model_version = "ems1-8904872500bf63ee" # SCHOLARCHAIN_EMBEDDING_MODEL_VERSION
+
 # EMR: on-demand only, bounded.
 emr_release_label         = "emr-spark-8.0.0"
 emr_primary_instance_type = "m7g.xlarge"

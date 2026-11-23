@@ -659,6 +659,13 @@ output "query_task_definition_family" {
   value = aws_ecs_task_definition.query.family
 }
 
+# The rendered query container environment (names and values; configuration keys only, never a
+# secret value: secrets are in the separate `secrets` list as ARNs). Read by the offline gate
+# tests/query-task-env.tftest.hcl (ruling F3); not exported by the root module.
+output "query_container_environment" {
+  value = { for e in jsondecode(aws_ecs_task_definition.query.container_definitions)[0].environment : e.name => e.value }
+}
+
 output "worker_service_name" {
   value = var.worker_enabled ? aws_ecs_service.worker[0].name : null
 }

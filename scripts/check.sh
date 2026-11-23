@@ -48,6 +48,14 @@
 #                          array: [Namespace, MetricName, dimension name/value pairs, optional
 #                          trailing options object] or [{expression}]; also a valid period, view,
 #                          and stat, and the ECS live task count and NAT widgets
+#  10c query-task-env      terraform -chdir=infra/terraform test -filter=tests/query-task-env.tftest.hcl
+#                          -var-file=environments/dev.tfvars (human ruling F3, Phase 14 work order
+#                          32): renders the root module offline (mock AWS provider, plan only,
+#                          in-memory test state) and asserts that the query container environment
+#                          sets the variable of every key in ConfigLoader.RequiredKeys and
+#                          ConfigLoader.RuntimeRequiredKeys (extracted from ConfigLoader.scala at
+#                          check time through ConfigLoader.EnvBindings) and has no blank or
+#                          CHANGE_ME value
 #   11 schema-validation  (a) every JSON Schema file (a *.json under prompts/schemas/,
 #                          experiments/schema/, or a src/main/resources tree whose name contains
 #                          "schema") parses and declares "$schema"; (b) a structural meta-check
@@ -317,6 +325,9 @@ gate terraform -chdir="$SC_TF_DIR" validate -no-color
 
 sc_step dashboard-shape
 gate terraform -chdir="$SC_TF_DIR" test -no-color -filter=tests/dashboard.tftest.hcl
+
+sc_step query-task-env
+gate terraform -chdir="$SC_TF_DIR" test -no-color -filter=tests/query-task-env.tftest.hcl -var-file=environments/dev.tfvars
 
 # --- 11 -----------------------------------------------------------------------------------------
 sc_step schema-validation

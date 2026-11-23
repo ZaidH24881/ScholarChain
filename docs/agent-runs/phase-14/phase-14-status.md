@@ -1,6 +1,17 @@
 # Phase 14 status (orchestrator)
 
-STATUS: READY-FOR-HUMAN-APPLY (full deploy, plan 03). 2026-11-23.
+STATUS: READY-FOR-HUMAN-APPLY (deploy of plan 07). 2026-11-23.
+
+## Stage C after deploy-03
+- Deploy-03 failed at the dashboard (ruling F1): 167 of 168 resources created. Fixed in work orders 25 and 26.
+- Plan 04 was rejected for a Cloud Map replace (ruling F2). Fixed in work orders 27 and 28.
+- Plans 04, 05 and 06 are void.
+- Plan 07 at Z d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f: PSHA7 3ae45c822e89d29bd14d22623a8eb1c5a7b6363a09e9fda3ac909b660f59f880, add=2 change=1 destroy=1, stateful 0.
+- Work orders 29 and 30: release tree OK (twice); dry run 07 exit 0 with no WARN; deploy-engineer AGREE.
+- Next: the human runs deploy C (work-order-29-report.md), then the verification work order (smoke test, deployment report).
+- Open for the human: the control-gap decision on the state-read slip (work-order-27-report.md).
+
+## Earlier: plan 03 (superseded)
 
 ## Stage C so far
 - The bootstrap deploy, the secret puts and their evidence were done by the human and committed.

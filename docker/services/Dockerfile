@@ -47,6 +47,18 @@ COPY --chown=10001:10001 --chmod=0555 prompts/ /opt/scholarchain/prompts/
 # Root-owned and read-only; the runtime user can read it but not modify it.
 COPY --chown=root:root --chmod=0444 app.jar /opt/scholarchain/app.jar
 
+# Writable scratch under a read-only root filesystem (Phase 14, ruling F4).
+# /tmp is 1777 and holds the audit root /tmp/scholarchain/audit (default of
+# services.runtime.image-standin.audit-root), owned by the runtime user. The
+# VOLUME path equals the ECS task volume's containerPath, so ECS (and Docker,
+# for a new anonymous volume) copies this content and ownership into the
+# volume instead of creating it root-owned 0755. The RUN must precede VOLUME:
+# build-time changes to a declared volume path are discarded.
+RUN mkdir -p /tmp/scholarchain/audit \
+ && chmod 1777 /tmp \
+ && chown -R 10001:10001 /tmp/scholarchain
+VOLUME ["/tmp"]
+
 USER 10001:10001
 
 # Percentage-based heap sizing so the JVM follows the container memory limit

@@ -541,7 +541,7 @@ variable "embedding_model_id" {
 }
 
 variable "embedding_model_version" {
-  description = "models.embedding-model-version: the EmbeddingModelSpec version token of the loaded run. Placeholder CHANGE_ME until Phase 14."
+  description = "models.embedding-model-version: the EmbeddingModelSpec version token of the loaded run. Placeholder CHANGE_ME, which the services refuse at startup; each environment's tfvars sets the real token (dev: environments/dev.tfvars). Gate: tests/query-task-env.tftest.hcl."
   type        = string
   default     = "CHANGE_ME"
 }

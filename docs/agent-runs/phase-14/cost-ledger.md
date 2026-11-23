@@ -35,6 +35,8 @@ Apply start/end timestamps, hourly burn, Neptune stop/start times, LLM and Voyag
 
 | 2026-11-23 morning | F6 local raw capture: 3 calls (planner, v3 synthesis, v2 fallback) on claude-haiku-5-5, run locally | 0.00 | 0.0039853 | human report; ruling F7 |
 
+| 2026-11-23 morning | F7 local confirmation: 2 calls (planner, v4 synthesis), both ACCEPTED, answerStatus PARTIALLY_SUPPORTED | 0.00 | 0.0027531 | human report |
+
 D08 verified (human, ruling F5 record): task definition :3, Fargate startup 118493 ms, keySource secrets-manager, ready=true. That proves the /tmp fix (F4).
 
 CUMULATIVE_AWS_SPEND_USD stays at its recorded value above until the human reads the Billing console. It is not estimated here.

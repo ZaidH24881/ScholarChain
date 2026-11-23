@@ -826,16 +826,21 @@ sc_git_committed_unmodified() {
 
 # _sc_record_value <var> <content> <key>: the value of the single line "<key>: <value>" (trailing
 # spaces and CR removed). Returns 1 unless exactly one such line exists.
+# Phase 14 work order 16: the locals carry the __sc_rv_ prefix, which no caller uses as <var>.
+# Every caller passes the name v; with a local named v here, "printf -v v" (dynamic scoping)
+# assigned this function's own v, never the caller's, so the caller's v stayed empty, or unset
+# under bash 3.2 when its "local v" shadows an outer v, and set -u stopped the script
+# ("v: unbound variable" in sc_check_load_approval at Stage B).
 _sc_record_value() {
-  local __var="$1" content="$2" key="$3" n v
-  n="$(awk -v k="$key" 'index($0, k ": ") == 1 { c++ } END { print c + 0 }' <<<"$content")"
-  if [[ "$n" != 1 ]]; then
-    printf -v "$__var" '%s' ""
+  local __sc_rv_var="$1" __sc_rv_content="$2" __sc_rv_key="$3" __sc_rv_n __sc_rv_val
+  __sc_rv_n="$(awk -v k="$__sc_rv_key" 'index($0, k ": ") == 1 { c++ } END { print c + 0 }' <<<"$__sc_rv_content")"
+  if [[ "$__sc_rv_n" != 1 ]]; then
+    printf -v "$__sc_rv_var" '%s' ""
     return 1
   fi
-  v="$(awk -v k="$key" 'index($0, k ": ") == 1 { sub(/\r$/, ""); print substr($0, length(k) + 3); exit }' <<<"$content")"
-  v="${v%"${v##*[![:space:]]}"}"
-  printf -v "$__var" '%s' "$v"
+  __sc_rv_val="$(awk -v k="$__sc_rv_key" 'index($0, k ": ") == 1 { sub(/\r$/, ""); print substr($0, length(k) + 3); exit }' <<<"$__sc_rv_content")"
+  __sc_rv_val="${__sc_rv_val%"${__sc_rv_val##*[![:space:]]}"}"
+  printf -v "$__sc_rv_var" '%s' "$__sc_rv_val"
 }
 
 # sc_verify_release_tree <env> <source sha> <plan sha256>: the release-tree rule (B08-3 as amended

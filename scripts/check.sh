@@ -23,7 +23,12 @@
 #                          executable in the working tree and, when tracked, has git index mode
 #                          100755 (scripts/lib/*.sh is sourced and exempt)
 #    7 shell-lint          shellcheck -x on every scripts/**/*.sh
-#    8 terraform-fmt       terraform fmt -check -recursive infra/terraform
+#   7b record-parsing      /bin/bash scripts/check.sh --records-selftest: the regression test of
+#                          the approval-record parsing (scripts/lib/test-records.sh; Phase 14
+#                          work order 16) under /bin/bash explicitly (bash 3.2 on macOS), against
+#                          records committed in a throwaway Git repository in the temporary
+#                          directory; no AWS or network call, no repository write
+#    8 terraform-fmt      terraform fmt -check -recursive infra/terraform
 #    9 terraform-init      terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
 #   10 terraform-validate  terraform -chdir=infra/terraform validate
 #   11 schema-validation   (a) every JSON Schema file (a *.json under prompts/schemas/,
@@ -91,10 +96,13 @@ source "$SCRIPT_DIR/lib/common.sh"
 usage() {
   cat <<'EOF'
 Usage: scripts/check.sh [--env <name>] [--skip-sbt]
+       scripts/check.sh --records-selftest
 
 Options:
   --env <name>   approved environment (dev); accepted for uniformity, nothing is environment-specific
   --skip-sbt     skip sbt check and the test report (the result is then marked partial)
+  --records-selftest
+                 run only the approval-record parsing regression test (step record-parsing) and exit
   -h, --help     this help
 
 Full non-cloud validation in a fixed order, stopping at the first failed gate. No AWS call, no
@@ -107,10 +115,12 @@ EOF
 
 ENV_NAME=""
 SKIP_SBT=false
+RECORDS_SELFTEST=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
     --skip-sbt) SKIP_SBT=true; shift ;;
+    --records-selftest) RECORDS_SELFTEST=true; shift ;;
     -h|--help)  usage; exit 0 ;;
     *)          usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -118,6 +128,18 @@ done
 
 sc_init
 START_EPOCH="$(date +%s)"
+
+# --records-selftest (Phase 14 work order 16): only the approval-record parsing regression test.
+if [[ "$RECORDS_SELFTEST" == true ]]; then
+  sc_step records-selftest
+  # shellcheck source-path=SCRIPTDIR source=lib/test-records.sh
+  source "$SCRIPT_DIR/lib/test-records.sh"
+  if ! sc_selftest_approval_records; then
+    sc_fail "approval-record parsing regression test failed (EVIDENCE lines above)"
+  fi
+  sc_step_done
+  exit 0
+fi
 
 # gate <command...>: run one command of the open step, stream its output, and fail the step (and
 # the script) when it exits non-zero.
@@ -235,6 +257,13 @@ sc_result "top-level scripts executable: $TOP_SCRIPTS"
 # --- 7 ------------------------------------------------------------------------------------------
 sc_step shell-lint
 gate shellcheck -x "${SCRIPTS[@]}"
+
+# --- 7b -----------------------------------------------------------------------------------------
+sc_step record-parsing
+if [[ ! -x /bin/bash ]]; then
+  sc_fail "/bin/bash is required for the approval-record parsing regression test" 3
+fi
+gate /bin/bash "$SCRIPT_DIR/check.sh" --records-selftest
 
 # --- 8 to 10 ------------------------------------------------------------------------------------
 sc_step terraform-fmt

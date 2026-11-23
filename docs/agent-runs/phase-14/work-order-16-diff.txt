@@ -1,0 +1,111 @@
+diff --git a/scripts/check.sh b/scripts/check.sh
+index f736345..8d4470b 100755
+--- a/scripts/check.sh
++++ b/scripts/check.sh
+@@ -23,7 +23,12 @@
+ #                          executable in the working tree and, when tracked, has git index mode
+ #                          100755 (scripts/lib/*.sh is sourced and exempt)
+ #    7 shell-lint          shellcheck -x on every scripts/**/*.sh
+-#    8 terraform-fmt       terraform fmt -check -recursive infra/terraform
++#   7b record-parsing      /bin/bash scripts/check.sh --records-selftest: the regression test of
++#                          the approval-record parsing (scripts/lib/test-records.sh; Phase 14
++#                          work order 16) under /bin/bash explicitly (bash 3.2 on macOS), against
++#                          records committed in a throwaway Git repository in the temporary
++#                          directory; no AWS or network call, no repository write
++#    8 terraform-fmt      terraform fmt -check -recursive infra/terraform
+ #    9 terraform-init      terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
+ #   10 terraform-validate  terraform -chdir=infra/terraform validate
+ #   11 schema-validation   (a) every JSON Schema file (a *.json under prompts/schemas/,
+@@ -91,10 +96,13 @@ source "$SCRIPT_DIR/lib/common.sh"
+ usage() {
+   cat <<'EOF'
+ Usage: scripts/check.sh [--env <name>] [--skip-sbt]
++       scripts/check.sh --records-selftest
+ 
+ Options:
+   --env <name>   approved environment (dev); accepted for uniformity, nothing is environment-specific
+   --skip-sbt     skip sbt check and the test report (the result is then marked partial)
++  --records-selftest
++                 run only the approval-record parsing regression test (step record-parsing) and exit
+   -h, --help     this help
+ 
+ Full non-cloud validation in a fixed order, stopping at the first failed gate. No AWS call, no
+@@ -107,10 +115,12 @@ EOF
+ 
+ ENV_NAME=""
+ SKIP_SBT=false
++RECORDS_SELFTEST=false
+ while [[ $# -gt 0 ]]; do
+   case "$1" in
+     --env)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
+     --skip-sbt) SKIP_SBT=true; shift ;;
++    --records-selftest) RECORDS_SELFTEST=true; shift ;;
+     -h|--help)  usage; exit 0 ;;
+     *)          usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
+   esac
+@@ -119,6 +129,18 @@ done
+ sc_init
+ START_EPOCH="$(date +%s)"
+ 
++# --records-selftest (Phase 14 work order 16): only the approval-record parsing regression test.
++if [[ "$RECORDS_SELFTEST" == true ]]; then
++  sc_step records-selftest
++  # shellcheck source-path=SCRIPTDIR source=lib/test-records.sh
++  source "$SCRIPT_DIR/lib/test-records.sh"
++  if ! sc_selftest_approval_records; then
++    sc_fail "approval-record parsing regression test failed (EVIDENCE lines above)"
++  fi
++  sc_step_done
++  exit 0
++fi
++
+ # gate <command...>: run one command of the open step, stream its output, and fail the step (and
+ # the script) when it exits non-zero.
+ gate() {
+@@ -236,6 +258,13 @@ sc_result "top-level scripts executable: $TOP_SCRIPTS"
+ sc_step shell-lint
+ gate shellcheck -x "${SCRIPTS[@]}"
+ 
++# --- 7b -----------------------------------------------------------------------------------------
++sc_step record-parsing
++if [[ ! -x /bin/bash ]]; then
++  sc_fail "/bin/bash is required for the approval-record parsing regression test" 3
++fi
++gate /bin/bash "$SCRIPT_DIR/check.sh" --records-selftest
++
+ # --- 8 to 10 ------------------------------------------------------------------------------------
+ sc_step terraform-fmt
+ gate terraform fmt -check -recursive "$SC_TF_DIR"
+diff --git a/scripts/lib/common.sh b/scripts/lib/common.sh
+index 6bfb447..a29b148 100644
+--- a/scripts/lib/common.sh
++++ b/scripts/lib/common.sh
+@@ -826,16 +826,21 @@ sc_git_committed_unmodified() {
+ 
+ # _sc_record_value <var> <content> <key>: the value of the single line "<key>: <value>" (trailing
+ # spaces and CR removed). Returns 1 unless exactly one such line exists.
++# Phase 14 work order 16: the locals carry the __sc_rv_ prefix, which no caller uses as <var>.
++# Every caller passes the name v; with a local named v here, "printf -v v" (dynamic scoping)
++# assigned this function's own v, never the caller's, so the caller's v stayed empty, or unset
++# under bash 3.2 when its "local v" shadows an outer v, and set -u stopped the script
++# ("v: unbound variable" in sc_check_load_approval at Stage B).
+ _sc_record_value() {
+-  local __var="$1" content="$2" key="$3" n v
+-  n="$(awk -v k="$key" 'index($0, k ": ") == 1 { c++ } END { print c + 0 }' <<<"$content")"
+-  if [[ "$n" != 1 ]]; then
+-    printf -v "$__var" '%s' ""
++  local __sc_rv_var="$1" __sc_rv_content="$2" __sc_rv_key="$3" __sc_rv_n __sc_rv_val
++  __sc_rv_n="$(awk -v k="$__sc_rv_key" 'index($0, k ": ") == 1 { c++ } END { print c + 0 }' <<<"$__sc_rv_content")"
++  if [[ "$__sc_rv_n" != 1 ]]; then
++    printf -v "$__sc_rv_var" '%s' ""
+     return 1
+   fi
+-  v="$(awk -v k="$key" 'index($0, k ": ") == 1 { sub(/\r$/, ""); print substr($0, length(k) + 3); exit }' <<<"$content")"
+-  v="${v%"${v##*[![:space:]]}"}"
+-  printf -v "$__var" '%s' "$v"
++  __sc_rv_val="$(awk -v k="$__sc_rv_key" 'index($0, k ": ") == 1 { sub(/\r$/, ""); print substr($0, length(k) + 3); exit }' <<<"$__sc_rv_content")"
++  __sc_rv_val="${__sc_rv_val%"${__sc_rv_val##*[![:space:]]}"}"
++  printf -v "$__sc_rv_var" '%s' "$__sc_rv_val"
+ }
+ 
+ # sc_verify_release_tree <env> <source sha> <plan sha256>: the release-tree rule (B08-3 as amended

@@ -1,0 +1,59 @@
+plan-summary-03 (scripts/plan.sh)
+status: OK (terraform plan exit 0; errored=false)
+environment: dev
+account: 653749717498
+region: us-east-2
+git sha: 0aef78df98a47db4023bcf6f85a7f19ab6f19e4b
+git dirty: false
+git clean outside docs/agent-runs (source_git_clean): true
+image tag: 0aef78df98a47db4023bcf6f85a7f19ab6f19e4b
+deployment trusted role arns: arn:aws:iam::653749717498:role/managed/AccountFullAccessRole
+target: none
+var file: infra/terraform/environments/dev.tfvars
+terraform version: 1.17.2
+provider versions: registry.terraform.io/hashicorp/aws=6.70.0
+plan output: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-output-03.txt
+utc: 2026-11-23T02:21:54Z
+plan file: /Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-03-0aef78df98a4.tfplan
+plan sha256: 348afc237ffd4508e9ac02ac23639111d4c985308a4c0affebeae65f3a68abbd
+plan_file_sha256=348afc237ffd4508e9ac02ac23639111d4c985308a4c0affebeae65f3a68abbd
+plan_normalized_digest=2c49d200f05aadefa2f8e4d5943ba56aa26c6943327ec6b4ea0c36ade3eabc32
+plan normalized: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-normalized-03.txt (188 resource changes; address, actions, and value hashes; unknown values excluded; no other exclusion)
+counts (terraform show -json, jq): add=168 change=0 destroy=0
+stateful deletes or replacements: 0
+deleted or replaced resources:
+  none
+IAM resource changes:
+  module.data_lake.data.aws_iam_policy_document.bucket["artifacts"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["curated"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["graph"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["logs"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["rag"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["raw"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["reports"] actions=read
+  module.emr.data.aws_iam_policy_document.instance actions=read
+  module.emr.data.aws_iam_policy_document.service_pass_role actions=read
+  module.emr.aws_iam_instance_profile.instance actions=create
+  module.emr.aws_iam_role.instance actions=create
+  module.emr.aws_iam_role.service actions=create
+  module.emr.aws_iam_role_policy.instance actions=create
+  module.emr.aws_iam_role_policy.service_pass_role actions=create
+  module.emr.aws_iam_role_policy_attachment.service_managed actions=create
+  module.identity.data.aws_iam_policy_document.deployment actions=read
+  module.identity.data.aws_iam_policy_document.loader actions=read
+  module.identity.data.aws_iam_policy_document.query_task actions=read
+  module.identity.aws_iam_role.deployment actions=create
+  module.identity.aws_iam_role.ecs_execution actions=create
+  module.identity.aws_iam_role.loader actions=create
+  module.identity.aws_iam_role.query_task actions=create
+  module.identity.aws_iam_role_policy.deployment actions=create
+  module.identity.aws_iam_role_policy.ecs_execution actions=create
+  module.identity.aws_iam_role_policy.loader actions=create
+  module.identity.aws_iam_role_policy.query_task actions=create
+  module.neptune.data.aws_iam_policy_document.loader actions=read
+  module.neptune.aws_iam_role.loader actions=create
+  module.neptune.aws_iam_role_policy.loader actions=create
+  module.s3_vectors.data.aws_iam_policy_document.bucket actions=read
+  module.workflow.data.aws_iam_policy_document.states actions=read
+  module.workflow.aws_iam_role.states actions=create
+  module.workflow.aws_iam_role_policy.states actions=create

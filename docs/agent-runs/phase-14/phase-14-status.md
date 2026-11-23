@@ -1,6 +1,16 @@
 # Phase 14 status (orchestrator)
 
-STATUS: READY-FOR-HUMAN-APPLY (deploy of plan 07). 2026-11-23.
+STATUS: READY-FOR-HUMAN-APPLY (deploy of plan 08). 2026-11-23.
+
+## After deploy-07
+- Deploy-07 applied, but every task exited 1: models.embedding-model-version was CHANGE_ME (ruling F3). The /tmp audit root was also likely unwritable on Fargate (ruling F4).
+- F3 was fixed in work orders 31-33, with the query-task-env gate. F4 was fixed in work orders 34-35 (Dockerfile VOLUME /tmp), confirmed against the AWS bind-mount doc.
+- The human committed Z 633efd9d4b1ebd0bec7223a785a6082e40d07392. The F4 local check passed: volume /tmp, audit dir owned by 10001, readyz 200, startup 200615 ms.
+- Plan 08: PSHA8 cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988, add=1 change=1 destroy=1, stateful 0.
+- Work orders 36-37: release tree OK (twice); dry run 08 exit 0, no WARN; deploy-engineer AGREE.
+- Next: the human runs deploy C (work-order-36-report.md), then the verification work order (smoke test with /readyz; deployment report).
+
+## Earlier: plan 07 (superseded)
 
 ## Stage C after deploy-03
 - Deploy-03 failed at the dashboard (ruling F1): 167 of 168 resources created. Fixed in work orders 25 and 26.

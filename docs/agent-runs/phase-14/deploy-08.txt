@@ -1,0 +1,296 @@
+STEP args START
+[deploy] mode=deploy dry_run=false env=dev plan=infra/terraform/plans/dev-08-633efd9d4b1e.tfplan package_manifest=target/package/633efd9d4b1e/package-manifest.json
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[deploy] region=us-east-2
+STEP region OK
+STEP credentials START
+[deploy] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[deploy] the current temporary credentials of profile scholarchain-process expire at 2026-11-23T05:26:22+00:00 (the profile's credential_process renews them)
+[deploy] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP git-tree START
+[deploy] tree: no change outside docs/agent-runs/
+STEP git-tree OK
+STEP plan-checksum START
+[deploy] plan copied once to the private directory /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.1vBzvI/plan.pt6Rhi (mode 700); every later step uses that copy
+[deploy] plan sha256=cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988 (matches --approved-plan-sha256)
+STEP plan-checksum OK
+STEP plan-verify START
+CMD terraform -chdir=infra/terraform init -input=false -lockfile=readonly
+[0m[1mInitializing the backend...[0m
+
+[0m[1mInitializing modules...[0m
+
+[0m[1mInitializing provider plugins...[0m
+- Reusing version 6.70.0 of hashicorp/aws from the dependency lock file
+- Using previously-installed hashicorp/aws v6.70.0
+
+[0m[1m[32mTerraform has been successfully initialized![0m[32m[0m
+[0m[32m
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.[0m
+[deploy] plan sha256=cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988 (matches --approved-plan-sha256)
+CMD terraform -chdir=infra/terraform show -json /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.1vBzvI/plan.pt6Rhi/approved.tfplan
+[deploy] plan sha256=cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988 variables: image_tag=633efd9d4b1ebd0bec7223a785a6082e40d07392 environment=dev region=us-east-2 allowed_account_ids=653749717498 source_git_sha=633efd9d4b1ebd0bec7223a785a6082e40d07392 source_git_clean=true
+[deploy] plan deployment_trusted_role_arns: arn:aws:iam::653749717498:role/managed/AccountFullAccessRole
+[deploy] plan counts: add=1 change=1 destroy=1
+[deploy] planned commit (source_git_sha = image_tag)=633efd9d4b1ebd0bec7223a785a6082e40d07392
+RESULT plan deletes or replaces:
+module.runtime.aws_ecs_task_definition.query type=aws_ecs_task_definition actions=delete,create
+[deploy] ECR repository=scholarchain-dev-services cluster=scholarchain-dev service=scholarchain-dev-query plan_normalized_digest=f998578b11b14059daf7e028f9f83f732eb0d817cfa4e1da06399ff102680d4f
+STEP plan-verify OK
+STEP release-tree START
+[deploy] approval record: releases/approvals/dev-cdf8704e5615.md
+[deploy] tree: no change outside docs/agent-runs/
+[deploy] HEAD 11ef9c5b089dd2454740026ebc8502229b56894e descends from the planned commit 633efd9d4b1ebd0bec7223a785a6082e40d07392 through 1 commit(s) that touch only docs/agent-runs/ and releases/approvals/dev-cdf8704e5615.md
+[deploy] approval record releases/approvals/dev-cdf8704e5615.md: plan_sha256=cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988 env=dev account=653749717498 region=us-east-2 source_git_sha=633efd9d4b1ebd0bec7223a785a6082e40d07392 approved_by=Zaid Haidry approved_utc=2026-11-23T04:57:37Z
+STEP release-tree OK
+STEP package-manifest START
+CMD docker image inspect --format \{\{.Id\}\} sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2
+CMD docker image inspect --format \{\{.Id\}\} scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392
+[deploy] image sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2: releasable=true dirty=false git-sha=633efd9d4b1ebd0bec7223a785a6082e40d07392; local tag scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392 resolves to it
+[deploy] package manifest target/package/633efd9d4b1e/package-manifest.json sha256=1f3473a00cc095ffecb324559d22bfbb543ca9d5cb3bcf8d8b666c529681dd8f image=scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392 id=sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 releasable=true (manifest and image labels)
+STEP package-manifest OK
+STEP data-approval START
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2
+[deploy] image sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 data labels: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0
+[deploy] load approval record releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md matches the package: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 approved_by=Zaid Haidry approved_utc=2026-11-23T00:25:11Z
+STEP data-approval OK
+STEP account START
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[deploy] account=653749717498 (matches the expected account)
+STEP account OK
+STEP image-push START
+CMD aws ecr describe-repositories --region us-east-2 --repository-names scholarchain-dev-services --query repositories\[0\].repositoryUri --output text
+CMD aws ecr describe-images --region us-east-2 --repository-name scholarchain-dev-services --image-ids imageTag=633efd9d4b1ebd0bec7223a785a6082e40d07392 --query imageDetails\[0\].imageDigest --output text
+CMD docker tag sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392
+CMD aws ecr get-login-password --region us-east-2 \| docker --config /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.1vBzvI/docker-config.y32mXE login --username AWS --password-stdin 653749717498.dkr.ecr.us-east-2.amazonaws.com
+Login Succeeded
+CMD docker --config /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.1vBzvI/docker-config.y32mXE push 653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392
+The push refers to repository [653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services]
+2a24a769b508: Waiting
+3f136f1acd4d: Waiting
+3ad20269f0c7: Waiting
+0c4bd5a97149: Waiting
+8f219cc19163: Waiting
+8a38824eedc5: Waiting
+ed02ec821ab9: Waiting
+fa22e2aa811b: Waiting
+4f4fb700ef54: Waiting
+ad9270386801: Waiting
+29416c0e909d: Waiting
+7a5dfedbf412: Waiting
+fa22e2aa811b: Waiting
+4f4fb700ef54: Waiting
+ad9270386801: Waiting
+29416c0e909d: Waiting
+7a5dfedbf412: Waiting
+2a24a769b508: Waiting
+3f136f1acd4d: Waiting
+3ad20269f0c7: Waiting
+0c4bd5a97149: Waiting
+8f219cc19163: Waiting
+8a38824eedc5: Waiting
+ed02ec821ab9: Waiting
+ed02ec821ab9: Waiting
+fa22e2aa811b: Waiting
+4f4fb700ef54: Waiting
+ad9270386801: Waiting
+29416c0e909d: Waiting
+7a5dfedbf412: Waiting
+2a24a769b508: Layer already exists
+3f136f1acd4d: Waiting
+3ad20269f0c7: Layer already exists
+0c4bd5a97149: Waiting
+8f219cc19163: Waiting
+8a38824eedc5: Layer already exists
+fa22e2aa811b: Layer already exists
+4f4fb700ef54: Layer already exists
+ad9270386801: Layer already exists
+29416c0e909d: Layer already exists
+7a5dfedbf412: Layer already exists
+3f136f1acd4d: Layer already exists
+0c4bd5a97149: Waiting
+8f219cc19163: Waiting
+ed02ec821ab9: Layer already exists
+0c4bd5a97149: Pushed
+8f219cc19163: Pushed
+633efd9d4b1ebd0bec7223a785a6082e40d07392: digest: sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 size: 856
+CMD aws ecr describe-images --region us-east-2 --repository-name scholarchain-dev-services --image-ids imageTag=633efd9d4b1ebd0bec7223a785a6082e40d07392 --query imageDetails\[0\].imageDigest --output text
+CMD docker image inspect --format \{\{json\ .RepoDigests\}\} sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2
+[deploy] after the push: ECR 653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392 digest sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 is the packaged image sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 (match rule a)
+RESULT pushed 653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:633efd9d4b1ebd0bec7223a785a6082e40d07392 digest in ECR sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 (match rule a)
+STEP image-push OK
+STEP emr-service-linked-role START
+CMD aws iam create-service-linked-role --aws-service-name elasticmapreduce.amazonaws.com --output json
+[deploy] the service-linked role for elasticmapreduce.amazonaws.com already exists (InvalidInput: has been taken in this account); confirming read-only
+CMD aws iam get-role --role-name AWSServiceRoleForEMRCleanup --query \[Role.Arn\,Role.Path\] --output json
+RESULT EMR service-linked role present: arn:aws:iam::653749717498:role/aws-service-role/elasticmapreduce.amazonaws.com/AWSServiceRoleForEMRCleanup
+STEP emr-service-linked-role OK
+STEP apply START
+CMD terraform -chdir=infra/terraform apply -input=false /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.1vBzvI/plan.pt6Rhi/approved.tfplan
+[0m[1mmodule.runtime.aws_ecs_task_definition.query: Destroying... [id=scholarchain-dev-query][0m[0m
+[0m[1mmodule.runtime.aws_ecs_task_definition.query: Destruction complete after 0s[0m
+[0m[1mmodule.runtime.aws_ecs_task_definition.query: Creating...[0m[0m
+[0m[1mmodule.runtime.aws_ecs_task_definition.query: Creation complete after 1s [id=scholarchain-dev-query][0m
+[0m[1mmodule.runtime.aws_ecs_service.query: Modifying... [id=arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-query][0m[0m
+[0m[1mmodule.runtime.aws_ecs_service.query: Modifications complete after 0s [id=arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-query][0m
+[0m[1m[32m
+Apply complete! Resources: 1 added, 1 changed, 1 destroyed.[0m
+[0m[1m[32m
+Outputs:
+
+[0maccount_id = "653749717498"
+alarm_names = [
+  "scholarchain-dev-errors",
+  "scholarchain-dev-api-latency-p95",
+  "scholarchain-dev-query-memory",
+  "scholarchain-dev-neptune-cpu",
+  "scholarchain-dev-async-failures",
+  "scholarchain-dev-llm-budget-exhausted",
+]
+api_endpoint = "https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com"
+app_subnet_ids = [
+  "subnet-01e9cdde8b5288dcc",
+  "subnet-07fd172163a8a01f4",
+]
+bucket_names = {
+  "artifacts" = "scholarchain-dev-653749717498-artifacts"
+  "curated" = "scholarchain-dev-653749717498-curated"
+  "graph" = "scholarchain-dev-653749717498-graph"
+  "logs" = "scholarchain-dev-653749717498-logs"
+  "rag" = "scholarchain-dev-653749717498-rag"
+  "raw" = "scholarchain-dev-653749717498-raw"
+  "reports" = "scholarchain-dev-653749717498-reports"
+}
+dashboard_name = "scholarchain-dev"
+deployment_trusted_role_arns = tolist([
+  "arn:aws:iam::653749717498:role/managed/AccountFullAccessRole",
+])
+dynamodb_index_prefix = ""
+dynamodb_table_names = {
+  "artifact-registry" = "scholarchain-dev-artifact-registry"
+  "coauthor-edges" = "scholarchain-dev-coauthor-edges"
+  "communities" = "scholarchain-dev-communities"
+  "community-membership" = "scholarchain-dev-community-membership"
+  "components" = "scholarchain-dev-components"
+  "entity-link-cache" = "scholarchain-dev-entity-link-cache"
+  "evidence-bundle" = "scholarchain-dev-evidence-bundle"
+  "idempotency-keys" = "scholarchain-dev-idempotency-keys"
+  "path-hops" = "scholarchain-dev-path-hops"
+  "path-results" = "scholarchain-dev-path-results"
+  "query-records" = "scholarchain-dev-query-records"
+  "query-session" = "scholarchain-dev-query-session"
+  "researcher-bridges" = "scholarchain-dev-researcher-bridges"
+  "researcher-metrics" = "scholarchain-dev-researcher-metrics"
+  "run-ledger" = "scholarchain-dev-run-ledger"
+  "service-jobs" = "scholarchain-dev-service-jobs"
+}
+dynamodb_table_prefix = "scholarchain-dev-"
+ecr_repository_name = "scholarchain-dev-services"
+ecr_repository_url = "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services"
+ecs_cluster_name = "scholarchain-dev"
+emr_bootstrap_uri = "s3://scholarchain-dev-653749717498-artifacts/emr-bootstrap/"
+emr_instance_profile_name = "scholarchain-dev-emr-instance"
+emr_log_uri = "s3://scholarchain-dev-653749717498-logs/emr-logs/"
+emr_security_configuration_name = "scholarchain-dev-emr"
+emr_security_group_ids = {
+  "core" = "sg-084ba22cc4749fd27"
+  "primary" = "sg-0796ef377ab567239"
+  "service_access" = "sg-0738775ecb232228f"
+}
+emr_service_role_name = "scholarchain-dev-emr-service"
+environment = "dev"
+image_tag = "633efd9d4b1ebd0bec7223a785a6082e40d07392"
+job_jar_uri = "s3://scholarchain-dev-653749717498-artifacts/jars/"
+loader_security_group_id = "sg-0173de97b0fbfaad0"
+log_group_names = {
+  "api_access" = "/scholarchain/dev/apigw/access"
+  "neptune_audit" = "/aws/neptune/scholarchain-dev-graph/audit"
+  "pipeline" = "/aws/vendedlogs/states/scholarchain-dev-emr-pipeline"
+  "query" = "/scholarchain/dev/ecs/query"
+}
+nat_public_ips = [
+  "16.58.151.138",
+]
+neptune_cluster_identifier = "scholarchain-dev-graph"
+neptune_endpoint = "scholarchain-dev-graph.cluster-ch40msmg64vz.us-east-2.neptune.amazonaws.com"
+neptune_loader_role_arn = "arn:aws:iam::653749717498:role/scholarchain-dev-neptune-bulk-load"
+neptune_port = 8182
+neptune_reader_endpoint = "scholarchain-dev-graph.cluster-ro-ch40msmg64vz.us-east-2.neptune.amazonaws.com"
+neptune_staging_prefix = "graph/neptune-staging/"
+pipeline_state_machine_arn = "arn:aws:states:us-east-2:653749717498:stateMachine:scholarchain-dev-emr-pipeline"
+pipeline_work_uri = "s3://scholarchain-dev-653749717498-artifacts/smoke/"
+query_service_name = "scholarchain-dev-query"
+query_task_definition_family = "scholarchain-dev-query"
+region = "us-east-2"
+role_arns = {
+  "deployment" = "arn:aws:iam::653749717498:role/scholarchain-dev-deployment"
+  "ecs_execution" = "arn:aws:iam::653749717498:role/scholarchain-dev-ecs-execution"
+  "emr_instance" = "arn:aws:iam::653749717498:role/scholarchain-dev-emr-instance"
+  "emr_service" = "arn:aws:iam::653749717498:role/scholarchain-dev-emr-service"
+  "loader_task" = "arn:aws:iam::653749717498:role/scholarchain-dev-loader-task"
+  "neptune_bulk_load" = "arn:aws:iam::653749717498:role/scholarchain-dev-neptune-bulk-load"
+  "pipeline_execution" = "arn:aws:iam::653749717498:role/scholarchain-dev-emr-pipeline-states"
+  "query_task" = "arn:aws:iam::653749717498:role/scholarchain-dev-query-task"
+}
+secret_arns = {
+  "anthropic_api_key" = "arn:aws:secretsmanager:us-east-2:653749717498:secret:scholarchain-dev/anthropic-api-key-TYoIef"
+  "api_auth_token" = "arn:aws:secretsmanager:us-east-2:653749717498:secret:scholarchain-dev/api-auth-token-Ezzt12"
+  "voyage_api_key" = "arn:aws:secretsmanager:us-east-2:653749717498:secret:scholarchain-dev/voyage-api-key-OO7wKa"
+}
+service_discovery_namespace = "scholarchain-dev.internal"
+source_git_sha = "633efd9d4b1ebd0bec7223a785a6082e40d07392"
+storage_prefixes = {
+  "curated" = "curated/"
+  "graph" = "graph/"
+  "logs" = "logs/"
+  "rag" = "rag/"
+  "raw" = "raw/"
+  "reports" = "reports/"
+  "semantic_context" = "semantic-context/"
+}
+vector_bucket_name = "scholarchain-dev-653749717498-vectors"
+vector_index_names = {
+  "abstracts" = "paper-abstract-v1"
+  "communities" = "collaboration-community-v1"
+  "paths" = "collaboration-path-v1"
+  "researchers" = "researcher-profile-v1"
+  "topic-institutions" = "topic-institution-summary-v1"
+}
+vpc_id = "vpc-02794fd45371e8245"
+RESULT state_backup=/Users/zaidhaidry/scholarchain-tfstate-backups/dev-20261123T051147Z-633efd9d4b1e-deploy.tfstate sha256=30981780eebee159a0cfe108e175e56ac68d482df4ca82ff2aa0583580f4f71b
+STEP apply OK
+STEP outputs START
+CMD terraform -chdir=infra/terraform output -json
+RESULT terraform_outputs_file=target/deploy/dev-terraform-outputs.json outputs=44 dropped_sensitive= sha256=8e885666b0fb5c566aae169555156a79157b4fbc7bc82ce9401be41c86c1e007
+STEP outputs OK
+STEP verify START
+CMD aws ecs wait services-stable --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --output json
+[deploy] service scholarchain-dev-query taskDefinition=arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:3 runningCount=1 deployments=1
+CMD aws ecs describe-task-definition --region us-east-2 --task-definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:3 --query taskDefinition.containerDefinitions\[0\].image --output text
+CMD aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --service-name scholarchain-dev-query --desired-status RUNNING --query taskArns --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/37e0a5f7ce904c6ba1cadcfcbbb5789d --output json
+[deploy] running tasks: 1, all on arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:3 with image tag 633efd9d4b1ebd0bec7223a785a6082e40d07392
+[deploy] running tasks: every container reports imageDigest sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.1vBzvI/http.TlllHl -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/healthz
+[deploy] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/healthz attempt 1/10 status=200
+{"status":"ok"}
+RESULT deployed revision verified: image tag 633efd9d4b1ebd0bec7223a785a6082e40d07392, image digest sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2, 1 running task(s), /healthz 200
+STEP verify OK
+STEP record START
+RESULT deployment record releases/deployments/dev-20261123T051341Z-633efd9d4b1e.json sha256=ef992a413ef72fa9b31fc10800e80519c7a4a5882a12932a4640267ddf46e99c (commit it before the next plan and deploy)
+STEP record OK
+RESULT deploy complete: env=dev sha=633efd9d4b1ebd0bec7223a785a6082e40d07392 plan_sha256=cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988 image_digest=sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2 api=https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com
+exit=0

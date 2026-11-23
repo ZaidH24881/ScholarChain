@@ -28,6 +28,15 @@ All under $20 and $24; tail risk: CPU-credit worst case (+$14.40) to watch. Re-p
 ## From apply onward (Stage C)
 Apply start/end timestamps, hourly burn, Neptune stop/start times, LLM and Voyage cost of the smoke test: to be recorded here.
 
+| Date (UTC) | Item | AWS USD | External USD | Source |
+|---|---|---|---|---|
+| 2026-11-23 ~02:51 onward | Deploy-03 apply. Neptune, the NAT and the rest created (167/168). Hourly burn has run from about 02:51-03:02Z; amount pending the Billing console. | pending | 0.00 | deploy-03.txt; state-backup timestamp |
+| 2026-11-23 ~05:30 | Stage D smoke 1 (H4): one synthesis call on claude-haiku-5-5, abstained OUTPUT_LIMIT_REACHED. Voyage $0. | 0.00 | ~0.001 (human estimate; to be confirmed from the Anthropic console) | human report; ruling F5 |
+
+D08 verified (human, ruling F5 record): task definition :3, Fargate startup 118493 ms, keySource secrets-manager, ready=true. That proves the /tmp fix (F4).
+
+CUMULATIVE_AWS_SPEND_USD stays at its recorded value above until the human reads the Billing console. It is not estimated here.
+
 ## Verified prices (human, 2026-11-23T00:54:20Z, public AWS pricing pages, region US East (Ohio))
 - Neptune db.t4g.medium, Neptune Standard: $0.093/hour (I/O-Optimized $0.125/hour; not used)
 - NAT Gateway: $0.045/hour + $0.045/GB processed

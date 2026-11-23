@@ -139,6 +139,16 @@ Predict the plan-08 counts (expected: task definition replace plus ECS service i
 Question (orchestrator): the F3 fix is approved and the gates pass. But Fargate creates the /tmp task volume root-owned 0755, so UID 10001, with a read-only root filesystem, likely cannot create /tmp/scholarchain/audit, leaving the task at healthz 200 and readyz 503. The local check used a 1777 tmpfs. The proposed fix is in the Dockerfile (build-engineer): create /tmp/scholarchain/audit owned by 10001, set /tmp to 1777, and add VOLUME ["/tmp"]. Options: "Add Dockerfile fix now (Recommended)", "Commit F3 alone first", "Disable read-only rootfs".
 Answer: "Add Dockerfile fix now (Recommended)". build-engineer adds the Dockerfile change; the human reruns the local container check with a Docker volume at /tmp instead of a tmpfs; code-reviewer checks it; it goes into one commit with F3.
 
+## Ruling F5: synthesis output cap after the Stage D abstention (verbatim, 2026-11-23)
+
+Stage D smoke (H4) FAILED at the query step only: status 200, ABSTAINED, abstention.code OUTPUT_LIMIT_REACHED ("stop reason max_tokens"); 7 evidence items retrieved; latency 8522 ms; idempotency replay 200 (3 ms); error path 401 UNAUTHORIZED as expected; readyz=200; alarms PASS; neptune instance available. Service log: query.finished abstention=OUTPUT_LIMIT_REACHED evidence=7 auditErrors=0. Log: the stage-d-smoke file in ~/scholarchain-runs/phase-14/ (I will copy it into docs/agent-runs/phase-14/stage-d-smoke-1.txt).
+Ruling F5 (fix-forward, overnight; no rerun until fixed): the synthesis output cap (1500) is too low for real answers. This is the Phase 9 finding (run 4 needed synthesis-max-tokens 4096) and the "4096 default" carry-forward.
+1. rag-engineer: make the dev synthesis output cap 4096, by the minimal correct route (reference.conf default or task-definition env; justify). Check the planner cap (600) for the same risk. Thinking stays disabled for synthesis.
+2. Timeout budget: confirm that LLM timeout plus retrieval fits the server and workflow bounds (ruling 10), AND that a sync query exceeding API Gateway's 30 s HTTP-integration limit degrades to the documented 504 DEADLINE_EXCEEDED plus job-result polling, which smoke-test.sh already handles. If the budget needs a change, propose it with numbers. Do not exceed the per-query spend cap; recompute the cap check with 4096.
+3. Tests: a unit test pinning the dev cap, a test that a max_tokens stop still abstains (unchanged safety), check.sh, a code-reviewer pass on this diff.
+4. Prepare the full morning sequence: commit, package, plan NN 09 (predict the counts), approval, release tree, dry run, deploy, readiness checks, smoke (H4), and the evidence check (H5). Mark which steps need Neptune running.
+Also record: D08 verified (task definition :3, startup 118493 ms on Fargate, keySource secrets-manager, ready=true, /tmp fix proven), and the smoke LLM cost (one call, about $0.001; I will confirm from the Anthropic console).
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

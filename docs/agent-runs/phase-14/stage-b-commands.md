@@ -205,6 +205,23 @@ Deploy-03 failed at the dashboard (167 of 168 created). Neptune and the NAT are 
 5. Send the orchestrator Z, PSHA4 and the counts. deploy-engineer then runs the release-tree check and prepares the dry run and deploy (profile mode, normal mode).
 6. The dry run, then the deploy once the orchestrator declares READY-FOR-HUMAN-APPLY. The deploy replaces the task definition with the image for Z (a rolling ECS deployment) and creates the dashboard.
 
+## Morning sequence after ruling F5 (plan 09)
+Use the profile-mode preamble with `Z` set to the new commit. [N] marks a step that needs Neptune available. Only H4 needs it, because smoke-test.sh has a neptune step; plan, deploy and serving (image-standin) do not use Neptune.
+1. Commit the F5 fix with the evidence (the orchestrator gives the command), then `Z=$(git rev-parse HEAD)`. The tree must be clean. Commit nothing else until step 5.
+2. Package at Z, with the two 4c package.sh commands. Expect releasable, approval_match true, git_sha Z. The image changes because the baked rag config changed.
+3. Optional, recommended: the F4 local check (local-container-check-f4.md) at Z. Readiness is unchanged by F5; this only re-proves the new image. Never send POST /v1/query locally.
+4. Plan 09: `F="$L/$(date -u +%Y%m%dT%H%M%SZ)-plan-full-09.txt"; scripts/plan.sh --env dev --phase 14 --plan-number 09 --expect-account 653749717498 2>&1 | tee "$F"; echo "exit=$?" | tee -a "$F"`.
+   - Predicted: add=1 change=1 destroy=1, stateful 0 (the aws_ecs_task_definition.query replace for the new image tag, and aws_ecs_service.query in place). No Cloud Map, integration or dashboard change.
+   - Stop on anything else.
+5. Write and commit the approval record `releases/approvals/dev-${PSHA9:0:12}.md` (source_git_sha Z), with docs/agent-runs/ only. Send the orchestrator Z, PSHA9 and the counts.
+6. Release-tree check, run by deploy-engineer.
+7. Dry run (work order 36 form, with 09 values), read by deploy-engineer.
+8. READY-FOR-HUMAN-APPLY, then the deploy.
+9. Readiness: H1 (services.started ready=true), H2 (ECS running 1 on the new revision), H3 (alarms).
+10. [N] If Neptune is stopped, start it and wait for `available`: `aws neptune start-db-cluster --region us-east-2 --db-cluster-identifier scholarchain-dev-graph`, then poll describe-db-clusters. Then run H4, the Stage D smoke (paid, once). With 4096 output tokens the answer may take more than 15 s; the 504 DEADLINE_EXCEEDED plus job polling (up to 75 s) is the expected path.
+11. H5: every evidence ID resolves, and the answer names Zhenge Jia with 2 joint publications.
+12. N1 and N2: stop Neptune again unless Phase 15 starts within 2 h. Record the times and the LLM cost.
+
 ## Notes
 - The D2 and rebuild commands in docs/reproduce.md 11.5 and in work-order-06/07 reports tee into `docs/agent-runs/`; this list replaces them with `~/scholarchain-runs/phase-14/`. (The scripts tolerate untracked files under `docs/agent-runs/`, so either works for release; outside the repo follows P14-R9.)
 - prep-interfaces.md section 8 still mentions a 300 s grace; ruling G1 superseded it (grace omitted).

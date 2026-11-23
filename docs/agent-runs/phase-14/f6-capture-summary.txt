@@ -1,0 +1,64 @@
+RAW-CAPTURE mode=raw-capture provider_calls=3 spent_usd=0.0039853 abstention=MALFORMED_MODEL_OUTPUT fallback=MALFORMED_MODEL_OUTPUT exception=none (exit=0; sbt -J-Xmx3g required: default 1 GB OOMs in LocalErDecisions)
+null
+{
+  "exception": null,
+  "failure": null,
+  "queryId": "q:a3f1b3cf7101718efbc089ae64e8030b",
+  "abstention": {
+    "code": "MALFORMED_MODEL_OUTPUT",
+    "explanation": "The answer synthesis output failed validation (1 attempts; last: the reply is not one JSON object)."
+  },
+  "answerStatus": null,
+  "evidenceIds": 7,
+  "plannerErrors": [],
+  "synthesisErrors": [
+    "the reply is not one JSON object"
+  ],
+  "auditRef": null
+}
+{
+  "synthesisPrompt": "answer-synthesis-v2",
+  "synthesisSchema": "scholarchain/answer-synthesis-output-v2",
+  "errors": [
+    "schema: $.claims[0].uncertainty: longer than 300; $.claims[1].kind: not one of [\"IDENTITY\",\"METRIC_VALUE\",\"TEAM_SIZE\",\"PATH_HOP\",\"COMMUNITY\",\"BRIDGE\",\"TIME_WINDOW\",\"PUBLICATION\",\"COMPARISON\",\"SEMANTIC_DESCRIPTION\",\"MISSING_EVIDENCE\"]"
+  ],
+  "outcome": "MALFORMED_MODEL_OUTPUT",
+  "abstention": {
+    "code": "MALFORMED_MODEL_OUTPUT",
+    "explanation": "The answer synthesis output failed validation (1 attempts; last: schema: $.claims[0].uncertainty: longer than 300; $.claims[1].kind: not one of [\"IDENTITY\",\"METRIC_VALUE\",\"TEAM_SIZE\",\"PATH_HOP\",\"COMMUNITY\",\"BRIDGE\",\"TIME_WINDOW\",\"PUBLICATION\",\"COMPARISON\",\"SEMANTIC_DESCRIPTION\",\"MISSING_EVIDENCE\"])."
+  }
+}
+{
+  "index": 1,
+  "phase": "primary",
+  "stage": "planner",
+  "stopReason": "end_turn",
+  "outputTokens": 125,
+  "strict": "ACCEPTED",
+  "error": null,
+  "ifExtracted": null,
+  "fence": false
+}
+{
+  "index": 2,
+  "phase": "primary",
+  "stage": "synthesis",
+  "stopReason": "end_turn",
+  "outputTokens": 2044,
+  "strict": "JSON",
+  "error": "the reply is not one JSON object",
+  "ifExtracted": "ACCEPTED",
+  "fence": true
+}
+{
+  "index": 3,
+  "phase": "fallback",
+  "stage": "synthesis",
+  "stopReason": "end_turn",
+  "outputTokens": 523,
+  "strict": "SCHEMA",
+  "error": "2 schema error(s)",
+  "ifExtracted": null,
+  "fence": false
+}
+sk-ant count: 0

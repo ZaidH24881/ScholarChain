@@ -26,14 +26,14 @@ printf '%s\n' 'scholarchain-rag.runtime.prompts.synthesis = "runtime/answer-synt
 
 ## Step 1: dry run (no key, no provider call; no other sbt running)
 ```
-sbt -batch "rag/runMain scholarchain.rag.runtime.dev.RawCaptureMain --run-root $D/run --store $D/store --er-decisions $D/er --audit $R/audit-dry --question-file $R/question.txt --capture $R/capture-dry.json --max-calls 3 --budget-usd 0.05 --config $R/repro.conf --fallback-config $R/synthesis-v2.conf --dry-run"; echo "exit=$?"
+sbt -J-Xmx3g -batch "rag/runMain scholarchain.rag.runtime.dev.RawCaptureMain --run-root $D/run --store $D/store --er-decisions $D/er --audit $R/audit-dry --question-file $R/question.txt --capture $R/capture-dry.json --max-calls 3 --budget-usd 0.05 --config $R/repro.conf --fallback-config $R/synthesis-v2.conf --dry-run"; echo "exit=$?"
 ```
 Expect: `RAW-CAPTURE mode=dry-run provider_calls=<0 or 1> spent_usd=0 abstention=MODEL_UNAVAILABLE fallback=none exception=none capture=.../capture-dry.json`, then `exit=0`. Any other abstention or a refusal: stop and report.
 
 ## Step 2: paid run (once)
 ```
 read -s K
-ANTHROPIC_API_KEY="$K" sbt -batch "rag/runMain scholarchain.rag.runtime.dev.RawCaptureMain --run-root $D/run --store $D/store --er-decisions $D/er --audit $R/audit --question-file $R/question.txt --capture $R/capture.json --max-calls 3 --budget-usd 0.05 --config $R/repro.conf --fallback-config $R/synthesis-v2.conf"; echo "exit=$?"
+ANTHROPIC_API_KEY="$K" sbt -J-Xmx3g -batch "rag/runMain scholarchain.rag.runtime.dev.RawCaptureMain --run-root $D/run --store $D/store --er-decisions $D/er --audit $R/audit --question-file $R/question.txt --capture $R/capture.json --max-calls 3 --budget-usd 0.05 --config $R/repro.conf --fallback-config $R/synthesis-v2.conf"; echo "exit=$?"
 unset K
 ```
 Outcomes:

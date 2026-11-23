@@ -222,6 +222,18 @@ Use the profile-mode preamble with `Z` set to the new commit. [N] marks a step t
 11. H5: every evidence ID resolves, and the answer names Zhenge Jia with 2 joint publications.
 12. N1 and N2: stop Neptune again unless Phase 15 starts within 2 h. Record the times and the LLM cost.
 
+## Sequence after ruling F7 (plan 10)
+Use the profile-mode preamble with `Z` set to the new commit. Neptune has been running throughout; confirm it is `available` before H4.
+1. Commit the F7 change set (the orchestrator gives the command). Run `Z=$(git rev-parse HEAD)`; the tree must be clean.
+2. Optional, approved by the human in F7 point 4: a local RawCapture confirmation on the fixed code, with 2 calls (about $0.004). Commands are in f6-repro-commands.md, with `-J-Xmx3g`, new paths audit-f7 and capture-f7.json, `--max-calls 2`, and no fallback config. Expect `provider_calls=2 abstention=none`, both calls strict ACCEPTED, and synthesisPrompt answer-synthesis-v4. If it abstains, stop before deploying and report.
+3. Package at Z, using the 4c pair. Expect releasable, approval_match true, git_sha Z. The image changes (prompts and rag config are baked in).
+4. Plan 10: `F="$L/$(date -u +%Y%m%dT%H%M%SZ)-plan-full-10.txt"; scripts/plan.sh --env dev --phase 14 --plan-number 10 --expect-account 653749717498 2>&1 | tee "$F"; echo "exit=$?" | tee -a "$F"`. Expect add=1 change=1 destroy=1 (task definition replace, ECS service in place) and stateful 0. Stop on anything else.
+5. Commit the approval record `releases/approvals/dev-${PSHA10:0:12}.md`, together with docs/agent-runs/ only. Send the orchestrator Z, PSHA10 and the counts.
+6. Release-tree check and dry run, both read by deploy-engineer. Then READY-FOR-HUMAN-APPLY, then the deploy.
+7. H1 to H3: readiness, ECS, alarms.
+8. Confirm Neptune is available: `aws neptune describe-db-clusters --region us-east-2 --db-cluster-identifier scholarchain-dev-graph --query 'DBClusters[0].Status' --output text` must print `available`. Then H4 (smoke 3, paid, once) and H5.
+9. N1 and N2, unless Phase 15 starts within 2 h.
+
 ## Notes
 - The D2 and rebuild commands in docs/reproduce.md 11.5 and in work-order-06/07 reports tee into `docs/agent-runs/`; this list replaces them with `~/scholarchain-runs/phase-14/`. (The scripts tolerate untracked files under `docs/agent-runs/`, so either works for release; outside the repo follows P14-R9.)
 - prep-interfaces.md section 8 still mentions a 300 s grace; ruling G1 superseded it (grace omitted).

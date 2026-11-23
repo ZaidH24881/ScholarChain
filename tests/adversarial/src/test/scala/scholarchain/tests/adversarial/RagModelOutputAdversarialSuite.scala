@@ -41,13 +41,57 @@ class RagModelOutputAdversarialSuite extends munit.FunSuite:
     assert(o.result.audit("planner")("errors").arr.nonEmpty)
   }
 
-  test("13. planner: a fenced reply is rejected, then a valid plan recovers within the bound") {
-    val fenced = "```json\n" + AdaPlan + "\n```"
-    val o      = run(Profile, Vector(fenced, AdaPlan), (u, _) => valid(u), Reads())
-    assertEquals(o.code, None, o.summary)
-    assertEquals(o.llm.stages, Vector("planner", "planner", "synthesis"))
-    assert(o.llm.of("planner")(1).user.contains("Your previous output was rejected"))
-    assertEquals(o.statuses("c1"), Verified)
+  // Fence shapes that ruling F7 still refuses (Phase 14, human-rulings.md "Ruling F7", point 1):
+  // anything outside or beyond exactly one surrounding fence. Each wraps an otherwise valid reply.
+  private val F                                                     = "```"
+  private def refusedFences(body: String): Vector[(String, String)] = Vector(
+    "prose before a fence"    -> s"Here is the JSON:\n${F}json\n$body\n$F",
+    "prose after a fence"     -> s"${F}json\n$body\n$F\nHope this helps.",
+    "two fenced blocks"       -> s"${F}json\n$body\n$F\n${F}json\n$body\n$F",
+    "an unclosed fence"       -> s"${F}json\n$body",
+    "a nested fence"          -> s"$F\n${F}json\n$body\n$F\n$F",
+    "an upper-case tag"       -> s"${F}JSON\n$body\n$F",
+    "fence and JSON one line" -> s"${F}json $body $F"
+  )
+
+  test(
+    "13. planner: a refused fence shape is rejected, then a valid plan recovers within the bound"
+  ) {
+    assert(attempts >= 2, s"max-output-attempts $attempts leaves no room for a recovery")
+    refusedFences(AdaPlan).foreach { (shape, bad) =>
+      val o = run(Profile, Vector(bad, AdaPlan), (u, _) => valid(u), Reads())
+      assertEquals(o.code, None, s"$shape: ${o.summary}")
+      assertEquals(o.llm.stages, Vector("planner", "planner", "synthesis"), shape)
+      assert(o.llm.of("planner")(1).user.contains("Your previous output was rejected"), shape)
+      assertEquals(o.statuses("c1"), Verified, shape)
+    }
+  }
+
+  test(
+    "13. F7: one surrounding ```json or ``` fence around a plan is accepted on the first attempt"
+  ) {
+    Vector(
+      s"${F}json\n$AdaPlan\n$F",
+      s"$F\n$AdaPlan\n$F",
+      s"  \n${F}json  \n$AdaPlan\n$F \n\n"
+    ).foreach { fenced =>
+      val o = run(Profile, Vector(fenced), (u, _) => valid(u), Reads())
+      assertEquals(o.code, None, s"$fenced: ${o.summary}")
+      assertEquals(o.llm.stages, Vector("planner", "synthesis"), fenced)
+      assertEquals(o.sink.plans.size, 1, fenced)
+      assertEquals(o.statuses("c1"), Verified, fenced)
+    }
+  }
+
+  test(
+    "13. F7: prose plus a fenced plan on every attempt abstains within the bound; nothing stored"
+  ) {
+    val bad = s"Sure! Here is the plan:\n${F}json\n$AdaPlan\n$F"
+    val o   = run(Profile, Vector(bad), (_, _) => "{}", Reads())
+    abstainedMalformed(o)
+    assertEquals(o.llm.stages, Vector.fill(attempts)("planner"))
+    assertEquals(o.sink.plans, Vector.empty)
+    assertEquals(o.result.plan, None)
   }
 
   test(
@@ -114,6 +158,48 @@ class RagModelOutputAdversarialSuite extends munit.FunSuite:
     assertEquals(o.llm.stages, "planner" +: Vector.fill(attempts)("synthesis"))
     assert(!o.summary.contains("9999") && !ujson.write(o.result.audit).contains("9999"))
     assertEquals(o.result.verification, None)
+  }
+
+  test("13. F7: one surrounding fence around a synthesis reply is accepted on the first attempt") {
+    Vector[String => String](
+      u => s"${F}json\n${valid(u)}\n$F",
+      u => s"$F\n${valid(u)}\n$F"
+    ).foreach { f =>
+      val o = run(Profile, Vector(AdaPlan), (u, _) => f(u), Reads())
+      assertEquals(o.code, None, o.summary)
+      assertEquals(o.llm.stages, Vector("planner", "synthesis"))
+      assertEquals(o.statuses("c1"), Verified)
+    }
+  }
+
+  test("13. F7: every refused fence shape around a synthesis reply abstains within the bound") {
+    // The body is a valid synthesis, so only the fence shape can cause the abstention.
+    val shapes = refusedFences("BODY").map(_._1)
+    shapes.indices.foreach { i =>
+      val shape = shapes(i)
+      val o     = run(
+        Profile,
+        Vector(AdaPlan),
+        (u, _) => refusedFences(valid(u))(i)._2,
+        Reads()
+      )
+      abstainedMalformed(o)
+      assertEquals(o.llm.stages, "planner" +: Vector.fill(attempts)("synthesis"), shape)
+      assertEquals(o.result.verification, None, shape)
+    }
+  }
+
+  test("13. F7: a refused fence on synthesis attempt 1 recovers with a valid reply on attempt 2") {
+    assert(attempts >= 2, s"max-output-attempts $attempts leaves no room for a recovery")
+    val o = run(
+      Profile,
+      Vector(AdaPlan),
+      (u, n) => if n == 0 then s"Answer:\n${F}json\n${valid(u)}\n$F" else valid(u),
+      Reads()
+    )
+    assertEquals(o.code, None, o.summary)
+    assertEquals(o.llm.stages, Vector("planner", "synthesis", "synthesis"))
+    assertEquals(o.statuses("c1"), Verified)
   }
 
   test("13. B04-7: a synthesis failure is not reported as a planner failure") {

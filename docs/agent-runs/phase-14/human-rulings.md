@@ -160,6 +160,22 @@ Ruling F6 (overnight diagnosis; no rerun of H4 until fixed):
 
 Orchestrator record: D09 verified (ready=true, startupMs 152783, readyz 200, alarms PASS). The F5 cap is proven live: no OUTPUT_LIMIT_REACHED, a sync 504 at 15002 ms, then job polling 409 JOB_NOT_COMPLETE and 200.
 
+## Ruling F7: accept exactly one surrounding fence; unfence the v3 prompt (verbatim, 2026-11-23)
+
+F6 capture done (summary in docs/agent-runs/phase-14/f6-capture-summary.txt; capture at ~/scholarchain-runs/phase-14/raw-capture/capture.json; spent $0.0039853; sk-ant count 0). Note: RawCapture needs sbt -J-Xmx3g (default 1 GB OOMs in LocalErDecisions); fix the runbook.
+Findings: planner ACCEPTED (125 tokens). v3 synthesis: end_turn, 2044 output tokens, strict verdict "the reply is not one JSON object", containsFence=true, ifExtracted=ACCEPTED, so the content is valid and only the markdown fence breaks strict parsing. v2 fallback: 523 tokens, SCHEMA errors ($.claims[0].uncertainty longer than 300; $.claims[1].kind not in enum), so v2 is NOT a viable fallback.
+Ruling F7 (fix-forward):
+1. rag-engineer: the synthesis (and planner) parser accepts exactly one surrounding markdown fence (```json or ```, optional surrounding whitespace) and nothing else outside it; anything more (text before or after, two fences, nested) still abstains MALFORMED_MODEL_OUTPUT. All schema and claim-verification checks are unchanged.
+2. The v3 prompt states explicitly: output only the raw JSON object, no markdown or code fences. Remove any fenced example that invites fencing. If the prompt text changes, bump the prompt version (answer-synthesis-v3.1 or v4) and record it in provenance.
+3. Tests: the captured synthesis raw text as a fixture (public data) is ACCEPTED after the fix; negative tests (text plus fence, two fences, an unclosed fence) still abstain; the existing malformed-output tests unchanged. check.sh full, code-reviewer pass.
+4. Then the commit command and the morning sequence: package, plan 10 (expect add=1 change=1 destroy=1), approval, release tree, dry run, deploy, H1-H3, start Neptune before H4, smoke 3 (H4), H5. Optional: a second local RawCapture run on the fixed code to confirm ACCEPTED before deploying (one more call, about $0.004). I approve that run.
+Record the v2 schema failures as a Phase 16 note (v2 is not a fallback).
+
+Orchestrator notes:
+- Phase 16 note: answer-synthesis-v2 is not a viable fallback. On the F6 capture it failed the schema: $.claims[0].uncertainty was longer than 300, and $.claims[1].kind was not in the enum. F6 item 4's v2 fallback is withdrawn.
+- Runbook fix: f6-repro-commands.md steps 1-2 use `sbt -J-Xmx3g -batch` (applied).
+- Cost: F6 capture $0.0039853 (recorded in cost-ledger.md).
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

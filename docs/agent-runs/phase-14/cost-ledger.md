@@ -33,6 +33,8 @@ Apply start/end timestamps, hourly burn, Neptune stop/start times, LLM and Voyag
 | 2026-11-23 ~02:51 onward | Deploy-03 apply. Neptune, the NAT and the rest created (167/168). Hourly burn has run from about 02:51-03:02Z; amount pending the Billing console. | pending | 0.00 | deploy-03.txt; state-backup timestamp |
 | 2026-11-23 ~05:30 | Stage D smoke 1 (H4): one synthesis call on claude-haiku-5-5, abstained OUTPUT_LIMIT_REACHED. Voyage $0. | 0.00 | ~0.001 (human estimate; to be confirmed from the Anthropic console) | human report; ruling F5 |
 
+| 2026-11-23 morning | F6 local raw capture: 3 calls (planner, v3 synthesis, v2 fallback) on claude-haiku-5-5, run locally | 0.00 | 0.0039853 | human report; ruling F7 |
+
 D08 verified (human, ruling F5 record): task definition :3, Fargate startup 118493 ms, keySource secrets-manager, ready=true. That proves the /tmp fix (F4).
 
 CUMULATIVE_AWS_SPEND_USD stays at its recorded value above until the human reads the Billing console. It is not estimated here.

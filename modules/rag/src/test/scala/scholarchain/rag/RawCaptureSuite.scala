@@ -35,6 +35,10 @@ class RawCaptureSuite extends munit.FunSuite:
 
   private val fenced = "```json\n" + valid + "\n```"
 
+  // Ruling F7 (work order 46): one surrounding fence is now accepted, so the malformed primary
+  // reply of these tests has prose before its fence, which is still refused.
+  private val prosed = "Here is the JSON object:\n" + fenced
+
   private def setup(
       c: RuntimeConfig,
       fb: Option[PromptSet],
@@ -71,13 +75,16 @@ class RawCaptureSuite extends munit.FunSuite:
     )
     (doc, l)
 
-  // v3 fenced, v2 bare: the capture shows which prompt produced what.
+  // the configured v4 replies with prose and a fence, v2 bare: the capture shows which prompt
+  // produced what.
   private def byPrompt(r: LlmRequest): Either[LlmFailure, LlmReply] =
     if r.stage == "planner" then reply(plan)
-    else if r.system.startsWith("# answer-synthesis-v3") then reply(fenced)
+    else if r.system.startsWith("# answer-synthesis-v4") then reply(prosed)
     else reply(valid)
 
-  test("the raw replies are kept verbatim and a fenced reply is diagnosed as not one JSON object") {
+  test(
+    "the raw replies are kept verbatim and prose before a fence is diagnosed as not one object"
+  ) {
     val stub     = StubMessages(byPrompt)
     val (doc, l) = capture(stub, 3, Some(fallbackSet))
     val calls    = doc("calls").arr.toVector
@@ -89,7 +96,7 @@ class RawCaptureSuite extends munit.FunSuite:
         ("fallback", "synthesis")
       )
     )
-    assertEquals(calls.map(_("rawText").str), Vector(plan, fenced, valid))
+    assertEquals(calls.map(_("rawText").str), Vector(plan, prosed, valid))
     assertEquals(calls(1)("stopReason").str, "end_turn")
     // the request user text is the one the model saw: question block and graph facts
     assert(calls(1)("requestUserText").str.contains("GRAPH_FACTS (authoritative)"))
@@ -119,7 +126,21 @@ class RawCaptureSuite extends munit.FunSuite:
     assertEquals(stub.requests(2).user, stub.requests(1).user)
     assertEquals(doc("providerCalls").num, 3.0)
     assertEquals(l.callsUsed, 3)
-    assertEquals(doc("versions")("synthesisPrompt").str, "answer-synthesis-v3")
+    assertEquals(doc("versions")("synthesisPrompt").str, "answer-synthesis-v4")
+  }
+
+  // Ruling F7 (work order 46): the diagnosis replays ModelJson.parse, so it uses the new parser.
+  test("a reply in exactly one fence is now accepted by the runtime and by the replayed checks") {
+    val stub     = StubMessages(r => reply(if r.stage == "planner" then plan else fenced))
+    val (doc, l) = capture(stub, 2, None)
+    // an empty claim list is a verification outcome, never a malformed output
+    val ab = doc("workflow")("abstention")
+    assert(ab.isNull || ab("code").str != "MALFORMED_MODEL_OUTPUT", doc("workflow"))
+    assertEquals(doc("workflow")("synthesisErrors").arr.size, 0)
+    val d = doc("calls")(1)("diagnosis")
+    assertEquals(d("strict")("verdict").str, OutputDiagnosis.Accepted)
+    assertEquals(d("shape")("containsFence").bool, true)
+    assertEquals(l.callsUsed, 2)
   }
 
   test(
@@ -215,7 +236,7 @@ class RawCaptureSuite extends munit.FunSuite:
     assertEquals(set.synthesis.version, "answer-synthesis-v2")
     assertEquals(set.synthesisSchema.id, "scholarchain/answer-synthesis-output-v2")
     assertEquals(set.planner.version, prompts.planner.version)
-    assertEquals(cfg.prompts.synthesis, "runtime/answer-synthesis-v3.md")
+    assertEquals(cfg.prompts.synthesis, "runtime/answer-synthesis-v4.md")
   }
 
   // Command-line refusals, all before any data directory is opened or any call is made.

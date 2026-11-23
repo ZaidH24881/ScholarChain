@@ -4,7 +4,7 @@ import scholarchain.core.*
 import scholarchain.rag.context.{ContextCandidate, SemanticContextBuilder}
 
 // ---------------------------------------------------------------------------------------------
-// Stage 8, AnswerSynthesisAgent (LLM). Prompt answer-synthesis-v3 and schema
+// Stage 8, AnswerSynthesisAgent (LLM). Prompt answer-synthesis-v4 and schema
 // answer-synthesis-output-v2: typed claims, each with its kind, cited evidence IDs, and the
 // structured values it asserts, every quantity with explicit anchors (researcherId,
 // otherResearcherId, windowName). The question and every retrieved text sit in delimited

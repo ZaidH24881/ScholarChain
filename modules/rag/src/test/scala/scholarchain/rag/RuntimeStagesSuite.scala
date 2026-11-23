@@ -41,7 +41,7 @@ class RuntimeStagesSuite extends munit.FunSuite:
     assert(!keys.exists(k => k.contains("reason") && k != "unsupportedreason"))
     assert(!keys.exists(_.contains("thought")))
     assertEquals(prompts.planner.version, "query-planner-v1")
-    assertEquals(prompts.synthesis.version, "answer-synthesis-v3")
+    assertEquals(prompts.synthesis.version, "answer-synthesis-v4")
     assertEquals(prompts.synthesisSchema.id, "scholarchain/answer-synthesis-output-v2")
     val anchors = qtys("items")("required").arr.map(_.str).toSet
     assert(Set("researcherId", "otherResearcherId", "windowName").subsetOf(anchors))

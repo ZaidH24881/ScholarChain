@@ -75,11 +75,40 @@ object UntrustedText:
 
   def contextBlock(json: String): String = s"$ContextOpen\n${neutralize(json)}\n$ContextClose"
 
-// Extracts the single JSON object of a model reply (whitespace around it is tolerated).
+// Extracts the single JSON object of a model reply. Whitespace around it is tolerated, and so is
+// exactly one surrounding markdown fence (Phase 14 ruling F7, work order 46): the trimmed reply is
+// an opening line "```json" or "```" (optionally followed by spaces or tabs), the content, and a
+// closing line "```", with nothing else outside. Everything else is refused with the same errors
+// as an unfenced reply, so the caller abstains MALFORMED_MODEL_OUTPUT: text before or after the
+// fence, two fences, a fence sequence anywhere inside the content (a nested fence, which also
+// covers a JSON string that holds three backticks), an unclosed fence, any other language tag
+// (including "```JSON"), a fence and content on one line, and a fence with no JSON object inside.
+// After unwrapping, the `{`...`}` check, JSON parsing, and every later check apply unchanged.
 object ModelJson:
-  def parse(text: String): Either[String, ujson.Value] =
+  val NotOneObject: String = "the reply is not one JSON object"
+  val NotValidJson: String = "the reply is not valid JSON"
+
+  private val Fence: String = "```"
+  private val OpeningLine   = "```(?:json)?[ \t]*".r
+  private val ClosingLine   = "[ \t]*```[ \t]*".r
+
+  // The trimmed reply without its one surrounding fence; an unfenced reply is returned as it is.
+  def unfenced(text: String): Either[String, String] =
     val t = Option(text).getOrElse("").trim
-    if !t.startsWith("{") || !t.endsWith("}") then Left("the reply is not one JSON object")
+    if !t.startsWith(Fence) then Right(t)
     else
-      try Right(ujson.read(t))
-      catch case NonFatal(_) => Left("the reply is not valid JSON")
+      val lines = t.split("\r?\n", -1).toVector
+      val inner = lines.slice(1, lines.size - 1)
+      val ok    = lines.size >= 3 &&
+        OpeningLine.matches(lines.head) &&
+        ClosingLine.matches(lines.last) &&
+        !inner.exists(_.contains(Fence))
+      Either.cond(ok, inner.mkString("\n").trim, NotOneObject)
+
+  def parse(text: String): Either[String, ujson.Value] =
+    unfenced(text).flatMap { t =>
+      if !t.startsWith("{") || !t.endsWith("}") then Left(NotOneObject)
+      else
+        try Right(ujson.read(t))
+        catch case NonFatal(_) => Left(NotValidJson)
+    }

@@ -5,15 +5,21 @@ round 1 (work order 12, findings P13-1-B08-1, -10, -11, and the work order 09 sc
 2026-11-21. Updated in repair round 2 (work order 16, findings P13-2-1, -5, -6, -7, the human
 ruling on the outputs file, and the work order 14 script changes), 2026-11-21. Updated with the
 observed Phase 13 dry-run and plan results, the work order 18 script changes (P13-3-1, P13-3-5),
-and the gate rulings 2, 5, 6, and 8 (work order 19), 2026-11-22 (UTC).
+and the gate rulings 2, 5, 6, and 8 (work order 19), 2026-11-22 (UTC). Updated for Phase 14
+(Stage A prep, work order 14: the baked serving data of the E1 ruling, Option C, and the Phase 14
+script changes of work order 12), 2026-11-21: sections 11 to 14 are new, and steps 3, 7, 8, 9,
+11a, and 12 and sections 5, 6, and 8 are updated.
 
-**Commands verified by: the human dry runs (Phase 13, observed; section 10) and the clean-checkout check.sh run; cloud steps first run in Phase 14/15.**
+**Commands verified by: the human dry runs (Phase 13, observed; section 10) and the clean-checkout check.sh run; cloud steps first run in Phase 14/15. The Phase 14 commands of sections 11 and 13 have not been run yet (section 11.6).**
 
 This page was written from the scripts themselves (`scripts/*.sh`, `scripts/lib/common.sh`) as
-they stand after the work order 09, 14, and 18 repairs. The documentation agent executed
-none of the commands on this page: the human-only scripts may not run under an agent, and the work order allowed only
-`ls` and `find` for link checks. Where a result is quoted, its evidence file is linked. Where the
-scripts and an earlier report disagree, this page follows the scripts.
+they stand after the work order 09, 14, and 18 repairs and the Phase 14 work order 12 changes.
+The documentation agent executed none of the commands on this page except
+`scripts/check.sh --help` and `scripts/collect-evidence.sh --help` (Phase 14, both exit 0; their
+usage text agrees with sections 5 and 12): the human-only scripts may not run under an agent, and
+the `--help` of `package.sh`, `smoke-test.sh`, and `verify-release-tree.sh` was refused for this
+agent by the script-authority table (section 11.6). Where a result is quoted, its evidence file is
+linked. Where the scripts and an earlier report disagree, this page follows the scripts.
 
 Contents:
 
@@ -27,6 +33,10 @@ Contents:
 8. [Evidence and the evidence/ directory](#8-evidence-and-the-evidence-directory)
 9. [First real cloud run per script](#9-first-real-cloud-run-per-script)
 10. [Observed Phase 13 results: dry runs and plan reproducibility](#10-observed-phase-13-results-dry-runs-and-plan-reproducibility)
+11. [Serving data (Phase 14, Option C)](#11-serving-data-phase-14-option-c)
+12. [Phase 14 script changes: flags, steps, RESULT lines, exit codes](#12-phase-14-script-changes-flags-steps-result-lines-exit-codes)
+13. [Phase 14 lifecycle order](#13-phase-14-lifecycle-order)
+14. [Phase 14 limitations](#14-phase-14-limitations)
 
 ## 1. Purpose
 
@@ -268,22 +278,24 @@ own exit code with `echo "exit=${PIPESTATUS[0]}" | tee -a <file>` in bash
 **outside the repository**, to `~/scholarchain-runs/<phase>/<utc>-<script>.txt`, so that the
 Git tree stays clean for the runners, and that `collect-evidence.sh` copies them into `evidence/`
 afterwards ([`human-rulings.md`](agent-runs/phase-13/human-rulings.md), "Dry-run and plan
-results, and the gate rulings", ruling 5). **The current scripts do not yet do either:** no
-script writes to `~/scholarchain-runs/`, and `collect-evidence.sh` does not collect from it
-(section 8 lists what it gathers). This is a Phase 14 carry-forward for `infra-engineer`
-([`carry-forward.md`](agent-runs/phase-13/carry-forward.md), row "Real-run logs outside the
-repository"). Until then, the human tees each real run to that path by hand, creating the
-directory first (`tee` does not create directories), for example:
+results, and the gate rulings", ruling 5). **Since Phase 14 (work order 12) `collect-evidence.sh`
+gathers these logs** (`--runs-dir <dir>`, or by default `~/scholarchain-runs/phase-<NN>/` when
+`--phase <NN>` is given and that directory exists; section 12.5). **No script writes the logs
+itself:** the human still tees each real run to that path by hand, creating the directory first
+(`tee` does not create directories), for example:
 
 ```text
-mkdir -p ~/scholarchain-runs/<phase>
-<command> 2>&1 | tee ~/scholarchain-runs/<phase>/<utc>-<script>.txt
+mkdir -p ~/scholarchain-runs/phase-<NN>
+<command> 2>&1 | tee ~/scholarchain-runs/phase-<NN>/<utc>-<script>.txt
 ```
 
-The ruling does not fix the format of `<phase>` and `<utc>`. Agents read recorded output under
+The ruling does not fix the format of `<phase>` and `<utc>`; the `collect-evidence.sh` default
+reads `phase-<NN>`, so this page writes `<phase>` as `phase-<NN>`. Run logs must be `.txt` to be
+collected (other extensions are listed as `EXCLUDED`). Agents read recorded output under
 `docs/agent-runs/phase-<NN>/` or in the work order (`docs/agents.md`, script-authority notes), so
-until `collect-evidence.sh` gathers these logs the human also copies each log there after the run.
-The real-run commands in section 5 use this form; the dry-run commands keep the Phase 13 form.
+the human also copies each log there after the run, or points the agent to the collected copy
+under `evidence/<dir>/runs/`. The real-run commands in section 5 use this form; the dry-run
+commands keep the Phase 13 form.
 
 Why outside the repository: `tee` creates its file before the script starts its checks, so a new
 file under `docs/agent-runs/` is untracked when the script looks at the tree. `deploy.sh`,
@@ -390,23 +402,40 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
 
 - **Who:** either: `infra-engineer` or `deploy-engineer` through a work order, or the human. Local
   only: no AWS call, no ECR login, no push.
-- **Command:** `scripts/package.sh --env dev`
+- **Command (Phase 14, with the baked data; section 11):**
+
+  ```text
+  scripts/package.sh --env dev --data-run <run-id> --data-run-root target/spark-graph-p14/run_id=<run-id> --data-store target/rag-store-p14 --data-er target/er-decisions/slice-er-v3-adjv2
+  ```
+
+  Without the four data flags (`scripts/package.sh --env dev`) the image has an empty data root and
+  the package is never releasable. `--data-index-only` stages the data and prints the values to
+  pin, then stops (section 12.1).
 - **Environment variables:** `JAVA_HOME`. The Docker daemon must answer `docker info` within 20 s,
-  else `STEP tools FAIL docker daemon not running` and exit 3.
-- **What it does:** `sbt -batch packageJobs` (Hadoop and Spark assembly jars), then
-  `sbt -batch services/assembly` and `docker build --platform linux/arm64`, one after another.
+  else `STEP tools FAIL docker daemon not running` and exit 3 (not checked with `--data-index-only`).
+- **What it does:** with the data flags, selects, stages, and indexes the data (section 11.2), then
+  `sbt -batch packageJobs` (Hadoop and Spark assembly jars), then `sbt -batch services/assembly`
+  and `docker build --platform linux/arm64` with the prompts and the staged data, one after another.
 - **Clean or dirty:** "dirty" means a modified or untracked file outside `docs/agent-runs/` (the
-  same rule as `plan.sh`). Clean: image tag `<git-sha>`, `"releasable": true`. Dirty: tag
-  `<git-sha>-dirty`, `"releasable": false`, which `deploy.sh` refuses.
-- **Image labels** (P13-1-B08-3): `org.scholarchain.git-sha=<sha>`,
-  `org.scholarchain.dirty=<true|false>`, `org.scholarchain.releasable=<true|false>`, and
-  `org.opencontainers.image.revision=<sha>`. `deploy.sh` checks the labels on the image itself, so
-  a hand-edited manifest cannot make a dirty image releasable.
-- **Approval points:** none. Run it at the exact commit that `plan.sh` planned.
+  same rule as `plan.sh`). Clean: image tag `<git-sha>`. Dirty: tag `<git-sha>-dirty`, never
+  releasable. `"releasable": true` only when the tree is clean **and** the four data flags were
+  given **and** the load approval record `releases/approvals/dev-load-<run-id>.md` is committed,
+  unmodified, and matches (section 11.4). `deploy.sh` refuses anything else.
+- **Image labels** (P13-1-B08-3; Phase 14): `org.scholarchain.git-sha=<sha>`,
+  `org.scholarchain.dirty=<true|false>`, `org.scholarchain.releasable=<true|false>`,
+  `org.opencontainers.image.revision=<sha>`, and the data labels `org.scholarchain.data-run-id`,
+  `org.scholarchain.data-load-manifest-sha256`, and `org.scholarchain.data-index-sha256` (`none`
+  without data). `deploy.sh` checks the labels on the image itself, so a hand-edited manifest
+  cannot make a dirty image releasable or change its data identity.
+- **Approval points:** the load approval record (section 11.4). Run it at the exact commit that
+  `plan.sh` planned.
 - **Evidence written:** `target/package/<sha12>[-dirty]/package-manifest.json` (schema
-  `scholarchain.package-manifest/1`: Git SHA, dirty, releasable, jars with sha256, image name, tag
-  and image ID, platform, labels, tool versions), printed as `RESULT manifest=<path> sha256=<hex>`.
-  The local image `scholarchain-dev-services:<tag>`.
+  `scholarchain.package-manifest/2`: Git SHA, dirty, releasable, jars with sha256, image name, tag
+  and image ID, platform, labels, the `data` object (section 12.1), tool versions), printed as
+  `RESULT manifest=<path> sha256=<hex>`, then
+  `RESULT releasable=<bool> image=<name:tag> dirty=<bool> data=<bool> approval_match=<bool>`.
+  The local image `scholarchain-dev-services:<tag>`, and the staged data
+  `target/package-data/<run-id>/` with `data-index.json` (build scratch, not committed).
 - **Rollback behaviour:** an existing manifest directory is refused (exit 4) and never overwritten;
   to rebuild the same commit, remove `target/package/<sha12>[-dirty]/` (build scratch) first.
 - **Phase 13 run** ([work order 05 report](agent-runs/phase-13/work-order-05-report.md)):
@@ -417,7 +446,9 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
   orchestrator as [`package-manifest.json`](agent-runs/phase-13/package-manifest.json), and the
   local image `scholarchain-dev-services:7fcb210ff858564520c7d88bad7c9bb0a4a37c50-dirty`. That run
   predates the image labels, so `deploy.sh` would refuse its image even if it were clean; package
-  again at the approved commit (work order 09 report, risks).
+  again at the approved commit (work order 09 report, risks). Its manifest is schema
+  `scholarchain.package-manifest/1`, which the Phase 14 `deploy.sh` refuses in any case (it
+  expects `/2`; [work order 12 report](agent-runs/phase-14/work-order-12-report.md), risks).
 
 ### Step 4. `scripts/plan.sh`
 
@@ -527,13 +558,20 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
   in a package path always has this meaning, and `<plan-sha12>` (step 5) is the plan-file prefix
   used only for the approval record. (Physical path; a
   `-dirty` directory, a copy elsewhere, or a symbolic link is refused, exit 4). The manifest must
-  be schema `scholarchain.package-manifest/1`, releasable, not dirty, of the plan's
+  be schema `scholarchain.package-manifest/2` (Phase 14; a `/1` manifest is refused), releasable, not dirty, of the plan's
   `source_git_sha` and of the environment, with image `scholarchain-dev-services:<sha>` and a
   sha256 image ID. Then the image itself is checked in the local Docker daemon
   (`sc_verify_packaged_image`): the labels `org.scholarchain.releasable=true`,
   `org.scholarchain.dirty=false`, and `org.scholarchain.git-sha=<plan source_git_sha>`, and the
   local tag `scholarchain-dev-services:<sha>` (never a `-dirty` tag) must resolve to the
   manifest's image ID. These checks run in `--dry-run` too.
+- **Data-approval step** (Phase 14, E1 ruling 1b; step `data-approval`, after
+  `package-manifest`, in the normal deploy, in `--bootstrap-ecr`, and in `--dry-run`): the
+  manifest must have a non-null `data` object with a well-formed `run_id` (`run-<32 hex>`),
+  `load_manifest_sha256`, and `data_index_sha256` (64 hex); the load approval record
+  `releases/approvals/dev-load-<run_id>.md` must be committed at HEAD, unmodified, and match
+  (section 11.4); `data.approval_match` must be `true`; and the image's own three data labels must
+  equal the manifest's values. Any failure exits 4.
 - **ECR digest rule** (P13-1-B08-6): the packaged image is tagged `<ecr repository uri>:<sha>`
   and pushed. If the immutable tag already exists, the push is skipped only when the image under
   the tag is the packaged image, matched by one of three rules (`sc_ecr_digest_is_local`): (a) the
@@ -556,8 +594,18 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
   `--expect-account` or the record's account; a package manifest at any path other than
   `target/package/<sha12>/package-manifest.json`, not releasable, of another commit or
   environment, or whose image is not in the local Docker daemon, lacks the clean labels, or is not
-  what the clean local tag resolves to; an existing ECR tag that holds a different image; a
-  stateful delete or replacement without `--allow-stateful-destroy`.
+  what the clean local tag resolves to; a manifest of schema other than
+  `scholarchain.package-manifest/2`; a manifest without data, with malformed data values, or with
+  `data.approval_match` not `true`; a load approval record that is missing, untracked, not
+  committed at HEAD, modified, or differs; image data labels that differ from the manifest; an
+  existing ECR tag that holds a different image; a stateful delete or replacement without
+  `--allow-stateful-destroy`.
+- **Digest check after the apply** (Phase 14, step `verify`): every container of every RUNNING
+  task of the query service must run the image tag `<sha>` **and** report, in
+  `containers[].imageDigest`, exactly the digest that step `image-push` pushed or found in ECR for
+  the packaged image. A mismatch fails the step (exit 1, with an `EVIDENCE` line listing each
+  task's containers and digests). The record stores the verified digest as
+  `image.running_digest_verified`.
 
 #### 7a. First deploy (bootstrap variant, human ruling Q3 (d), B16-3)
 
@@ -568,8 +616,11 @@ Order, exactly (from the `deploy.sh` header, [`scripts/README.md`](../scripts/RE
    `scripts/plan.sh --env dev --phase <NN> --target ecr-bootstrap --expect-account <12-digit account id>`.
    The plan creates only the ECR repository, its lifecycle policy, and the 3 Secrets Manager secret
    containers (no secret versions or values).
-2. At that commit, `scripts/package.sh --env dev` (agent executor or human) writes a releasable
-   manifest with the clean image labels.
+2. At that commit, `scripts/package.sh --env dev` with the four data flags (step 3; agent
+   executor or human) writes a releasable manifest with the clean image labels. Phase 14: the
+   bootstrap also runs step `data-approval`, so the load approval record must be committed
+   **before** this plan and package (section 13; [work order 12
+   report](agent-runs/phase-14/work-order-12-report.md), risks).
 3. The human writes and commits `releases/approvals/dev-<plan-sha12>.md` for the bootstrap plan
    (step 5 template).
 4. `deploy-engineer` runs `scripts/verify-release-tree.sh` (step 6) and prepares; the human runs:
@@ -579,16 +630,20 @@ Order, exactly (from the `deploy.sh` header, [`scripts/README.md`](../scripts/RE
    ```
 
    Steps: `guard`, `args`, `tools`, `region`, `credentials`, `git-tree`, `plan-checksum`,
-   `plan-verify`, `release-tree`, `package-manifest`, `account`, `emr-service-linked-role`,
-   `apply`, `outputs`, `image-push`, `record`. It creates the EMR service-linked role (idempotent:
+   `plan-verify`, `release-tree`, `package-manifest`, `data-approval`, `account`,
+   `emr-service-linked-role`, `apply`, `outputs`, `image-push`, `record`. It creates the EMR
+   service-linked role (idempotent:
    the "has been taken in this account" error counts as success after a read-only `iam get-role`),
    applies, backs up the state, writes the outputs file if the targeted apply left outputs, and
    pushes the packaged image as `<ecr repository uri>:<sha>` under the ECR digest rule. A bootstrap
    plan with any other change is refused (exit 4).
 5. The human puts the 3 secret values, outside Claude Code. No agent sees, prepares, or logs a value.
 6. The human commits the bootstrap evidence and the deployment record, runs the full
-   `scripts/plan.sh` from the clean tree and `scripts/package.sh` at that commit, and writes and
-   commits the approval record for the full plan.
+   `scripts/plan.sh` from the clean tree and `scripts/package.sh` with the four data flags
+   (`--data-run`, `--data-run-root`, `--data-store`, `--data-er`) at that commit (the committed
+   load approval record `releases/approvals/dev-load-<run-id>.md` must match), and writes and
+   commits the approval record for the full plan. The bootstrap run's final `RESULT next (Q3 (d)): ...`
+   line names the same four flags and the load record (review finding P14-1-4).
 7. The normal deploy (7b).
 
 There is no remote-state step (section 4).
@@ -600,20 +655,29 @@ scripts/deploy.sh --env dev --plan-file <plan file> --approved-plan-sha256 <plan
 ```
 
 Steps: `guard`, `args`, `tools`, `region`, `credentials`, `git-tree`, `plan-checksum`,
-`plan-verify`, `release-tree`, `package-manifest`, `account`, `image-push`,
+`plan-verify`, `release-tree`, `package-manifest`, `data-approval`, `account`, `image-push`,
 `emr-service-linked-role`, `apply`, `outputs`, `verify`, `record`. It pushes the packaged image
 (no rebuild; an existing immutable tag is not pushed again when the digest rule matches), applies
 exactly the saved plan, backs up the state, writes
 `target/deploy/dev-terraform-outputs.json`, checks that the output `image_tag` is `<sha>`, waits
 for the ECS service to stabilize, checks that every running task uses the image tag `<sha>` and
-that `GET <api_endpoint>/healthz` answers, and writes the record.
+reports the pushed image digest, checks that `GET <api_endpoint>/healthz` answers 200, and writes
+the record. The last line is
+`RESULT deploy complete: env=dev sha=<sha> plan_sha256=<hex> image_digest=sha256:<hex> api=<url>`.
+`verify` checks `/healthz` only, not `/readyz`; readiness is checked by `smoke-test.sh` (step 8).
+Since review finding P14-1-1 the service binds its listener before the data verification and
+`LocalRuntime.open`, so `/healthz` answers 200 as soon as the listener is bound after
+configuration load, however long the open takes (section 11.1; the bind time is not measured).
 
 - **Approval points:** the committed approval record and `--approved-plan-sha256`.
   `--allow-stateful-destroy` only with the human's explicit approval of each stateful replacement.
 - **Evidence written:** `releases/deployments/dev-<utc>-<sha12>.json` (schema
-  `scholarchain.deployment-record/1`, kind `deploy` or `bootstrap-ecr`: plan file and sha256 and
-  normalized digest, approval record, package manifest path, sha256, and image ID, ECR repository,
-  repository URI, tag, pushed digest and digest match rule, the outputs file path, task definition
+  `scholarchain.deployment-record/2` since Phase 14 (review finding P14-1-6; `/1` before), kind
+  `deploy` or `bootstrap-ecr`: plan file and sha256 and
+  normalized digest, approval record, package manifest path, sha256, and image ID, the baked data
+  (`data`: `run_id`, `load_manifest_sha256`, `data_index_sha256`, `approval_record`,
+  `approved_by`, `approved_utc`; Phase 14), ECR repository, repository URI, tag, pushed digest
+  and digest match rule, `image.running_digest_verified` (Phase 14), the outputs file path, task definition
   ARN and revision, ECS cluster, service, and running count, API endpoint, state backup path and
   sha256, start and end UTC). **The human commits this record before the next plan**: an
   untracked file outside `docs/agent-runs/` makes the next plan `source_git_clean=false`. Also the
@@ -649,18 +713,27 @@ that `GET <api_endpoint>/healthz` answers, and writes the record.
   paid steps and `--require-query`:
 
   ```text
-  scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --researcher <id-or-name> --expect-sha <40-hex sha> --require-query 2>&1 | tee ~/scholarchain-runs/<phase>/<utc>-smoke-test.txt
+  scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --researcher "Mengying Zhao" --expect-sha <40-hex sha> --expect-digest sha256:<64-hex pushed_digest> --require-query 2>&1 | tee ~/scholarchain-runs/phase-<NN>/<utc>-smoke-test.txt
   ```
 
-  with `SC_SMOKE_API_KEY` set in the human's shell.
-- **Researcher for the real smoke test (gate ruling 8).** The real smoke test uses a researcher
-  who is present in the loaded data, taken from the gold pairs, **not** the dry-run placeholder
-  `Ada Lovelace` that the Phase 13 dry run used
+  with `SC_SMOKE_API_KEY` set in the human's shell (for example
+  `read -r SC_SMOKE_API_KEY < ~/scholarchain-runs/phase-14/smoke-api-key; export SC_SMOKE_API_KEY`,
+  section 13, "Secret puts", which never displays the value). `--expect-digest` takes `image.pushed_digest` from
+  the deployment record. Step `http-readyz` polls `/readyz` for up to `--readyz-wait` seconds
+  (default 300). **Startup rule (P14-2-3, P14-3-1):** if the local container check measured
+  `startupMs` above 240000, add `--readyz-wait <n>` with `n` at least ceil(`startupMs`/1000) + 60
+  and at most 900. The check itself passes only below 840000 (section 13, "Local container check
+  (step 6)"; section 12.4).
+- **Researcher for the real smoke test (gate ruling 8; Phase 14 ruling).** The real smoke test
+  uses a researcher who is present in the loaded data, taken from the gold pairs, **not** the
+  dry-run placeholder `Ada Lovelace` that the Phase 13 dry run used
   ([`dryrun-smoke-test.txt`](agent-runs/phase-13/dryrun-smoke-test.txt), line 2;
   [`human-rulings.md`](agent-runs/phase-13/human-rulings.md), "Dry-run and plan results, and the
-  gate rulings", ruling 8). `deploy-engineer` prepares that command and the human runs it in
-  Phase 14 ([`carry-forward.md`](agent-runs/phase-13/carry-forward.md)). Which gold-pair
-  researcher is used is not yet chosen. The same ruling records that the Phase 15 pipeline run
+  gate rulings", ruling 8). The human chose **Mengying Zhao** (gold `q04`; expected top coauthor
+  Zhenge Jia, 2 joint publications), and the smoke answer must cite evidence IDs that the evidence
+  endpoint returns ([Phase 14 `human-rulings.md`](agent-runs/phase-14/human-rulings.md), "Smoke
+  researcher"). `smoke-test.sh` checks only the first evidence ID and does not compare the answer
+  with the expected coauthor; that comparison is read from the recorded output. The same Phase 13 ruling records that the Phase 15 pipeline run
   needs its own inputs configuration for the DBLP slice (step 9); the committed
   `scripts/config/bounded-pipeline.inputs.conf` names only 8 committed sample files, 199,067
   bytes ([`dryrun-run-bounded-pipeline.txt`](agent-runs/phase-13/dryrun-run-bounded-pipeline.txt),
@@ -673,17 +746,21 @@ that `GET <api_endpoint>/healthz` answers, and writes the record.
   the first apply, use the placeholder
   [`scripts/config/terraform-outputs.dev.example.json`](../scripts/config/terraform-outputs.dev.example.json).
 - **Steps:** `args`, `tools`, `region`, `credentials`, `outputs`, `http-healthz`, `http-readyz`,
-  `ecs`, `neptune`, `dynamodb`, `s3-vectors` (only with an outputs file), then with the key `query`
+  `ecs`, `neptune`, `dynamodb`, `s3-vectors`, `alarms` (Phase 14; the AWS checks run only with an
+  outputs file), then with the key `query`
   (one bounded `POST /v1/query`, sync mode, 90 s, 1 MiB response limit), `evidence`
   (`GET /v1/evidence/<id>` of the first evidence ID), `idempotency` (the same request replayed with
   the same `Idempotency-Key`), then `error-path` (unauthenticated `POST /v1/query`, expected typed
   401 with a trace ID), `emr-network-leftovers`, `result`.
+- **Phase 14 options** (section 12.4): `--expect-unready` (a `/readyz` 503 passes, the result is
+  partial), `--expect-digest sha256:<64-hex>` (every running container must report that digest),
+  and the read-only `alarms` step.
 - **Result line** (P13-1-B08-13). The last line is one of:
-  - `RESULT smoke=full`: the query, evidence, and idempotency steps all ran and passed, and the
-    AWS checks ran;
+  - `RESULT smoke=full`: the query, evidence, and idempotency steps all ran and passed, the
+    AWS checks (alarms included) ran, and `/readyz` answered 200;
   - `RESULT smoke=partial (<what was not run>)`, for example `(query not run)`,
-    `(aws checks not run)`, or both separated by `; `: every check that ran passed, but not all
-    ran. Exit 0, or exit 1 with `--require-query`;
+    `(aws checks not run)`, `(readyz unready (expected); query not run)`, or several separated by
+    `; `: every check that ran passed, but not all ran. Exit 0, or exit 1 with `--require-query`;
   - `RESULT smoke=dry-run`: a dry run that passed its input checks.
 
   A failed check ends with `STEP result FAIL failed checks: ...` and exit 1 instead. Only
@@ -709,8 +786,12 @@ that `GET <api_endpoint>/healthz` answers, and writes the record.
 - **Execute:**
 
   ```text
-  scripts/run-bounded-pipeline.sh --env dev --cost-ledger <cost ledger> --terraform-outputs target/deploy/dev-terraform-outputs.json --execute --approval-ref <reference to the human approval record> 2>&1 | tee ~/scholarchain-runs/<phase>/<utc>-run-bounded-pipeline.txt
+  scripts/run-bounded-pipeline.sh --env dev --cost-ledger <cost ledger> --terraform-outputs target/deploy/dev-terraform-outputs.json --execute --label <label> --approval-ref releases/approvals/dev-pipeline-<label>.md 2>&1 | tee ~/scholarchain-runs/phase-<NN>/<utc>-run-bounded-pipeline.txt
   ```
+
+  Phase 14 (work order 12): `--execute` needs `--label <label>` or `--run-id run-<32 hex>` (exit 2
+  otherwise), and `--approval-ref` must be exactly `releases/approvals/dev-pipeline-<label>.md`,
+  a committed record (section 12.6). The dry run prints the values to pin.
 
   For the Phase 15 run on the DBLP slice, pass its own `--inputs <file>`; that configuration does
   not exist yet (gate ruling 8; carry-forward owners `dataset-engineer` and `infra-engineer`).
@@ -734,8 +815,9 @@ that `GET <api_endpoint>/healthz` answers, and writes the record.
 - **Environment variables:** the AWS session variables (`--execute`); `SC_*` configuration keys,
   which override the config file; `SC_PROJECT_CAP_USD` (optional, may only lower the cap);
   `XDG_CONFIG_HOME` and `HOME` (default config path).
-- **Approval points:** `--approval-ref` (required with `--execute`; a reference string checked only
-  for its characters, not against a committed file); a **fully clean Git tree** for `--execute`
+- **Approval points:** `--approval-ref` (required with `--execute`, exit 4 without it; since
+  Phase 14 bound to the committed record `releases/approvals/dev-pipeline-<label>.md` and checked
+  at step `approval-record`, before any AWS call; section 12.6); a **fully clean Git tree** for `--execute`
   (`git status --porcelain` must print nothing; unlike `deploy.sh` there is no `docs/agent-runs/`
   exception); the budget check; the account check before any upload. Because the tree must be
   fully clean, the `tee` target of an execute run must lie outside the repository: `tee` creates
@@ -826,12 +908,14 @@ that `GET <api_endpoint>/healthz` answers, and writes the record.
 **11a. Collect (local).**
 
 - **Who:** either (executor `*`). No AWS, network, or Terraform call.
-- **Command:** `scripts/collect-evidence.sh [--env dev] [--phase <NN>]`
+- **Command:** `scripts/collect-evidence.sh [--env dev] [--phase <NN>] [--runs-dir <dir>]`
+  (usage text replayed with `--help`, Phase 14, exit 0; `--runs-dir`, section 12.5)
 - **Steps:** `args`, `tools`, `discover`, `screen`, `name`, `destinations`, `write`, `checksums`,
   `ignore-check`.
 - **Environment variables:** none.
 - **Evidence written:** `evidence/<utc YYYYmmddTHHMMSSZ>-<git-sha12>/` with the copied files (every
-  path segment `target` stored as `_target`), `index.json`, and `SHA256SUMS` (section 8).
+  path segment `target` stored as `_target`; run logs under `runs/<runs-dir name>/`),
+  `index.json`, and `SHA256SUMS` (section 8).
 - **Rollback behaviour:** an existing directory is refused; nothing is overwritten. On a secret
   pattern, a duplicate destination, or a destination that `.gitignore` would hide, nothing is
   written. If the `ignore-check` after writing fails, the directory is left for inspection and
@@ -890,6 +974,13 @@ that `GET <api_endpoint>/healthz` answers, and writes the record.
   only the ECS service (in-place update) and the ECS task definition (create or replace); anything
   else is refused (exit 4). The image `<ecr repository uri>:<to-sha>` must already exist in ECR;
   nothing is built or pushed.
+- **Phase 14:** `rollback.sh` has no package-manifest or load-approval check of its own: it
+  returns the service to an image already in ECR, which `deploy.sh` pushed after checking that
+  image's package manifest against its load approval record. Step `verify` now also requires
+  every container of every RUNNING task to report the ECR digest of the `--to-sha` tag read at
+  step `image-check` (a mismatch exits 1). The record is schema
+  `scholarchain.deployment-record/2` (P14-1-6), with `data: null` (no baked data is checked) and
+  `image.running_digest_verified`.
 - **Environment variables:** the AWS session variables (not for `--dry-run`); `HOME`.
 - **Evidence written:** `releases/deployments/dev-<utc>-<to-sha12>.json` (kind `rollback`), which the
   human commits before the next plan; the state backup
@@ -971,12 +1062,13 @@ An unapproved `--env` value exits 4 in every script. A missing `--env` exits 2 w
 required (every script except `check.sh` and `collect-evidence.sh`, where it is optional).
 `sc_fail` without an explicit code exits 1. An unexpected error is reported by the ERR trap
 (`EVIDENCE unexpected failure at <script> line <n> (exit <rc>): <command>`, then
-`STEP <name> FAIL unexpected error (exit <rc>)`); the trap itself does not call `exit`, so under
-`set -e` the script ends with that command's own non-zero status, which the script headers count
-as exit 1 ("failure during execution") but which can be another value, for example 128 from a
-failed `git` command. This is a reading of `sc_on_err` and `sc_init` in `scripts/lib/common.sh`,
-not an observed result. It is review finding P13-3-2, carried to Phase 14 for `infra-engineer`
-and `factory-engineer` (human ruling Q5; [`carry-forward.md`](agent-runs/phase-13/carry-forward.md)).
+`STEP <name> FAIL unexpected error (exit <rc>; the script exits 1)`). **Since Phase 14 (work
+order 12, review finding P13-3-2) the trap always exits 1**, so every script stays inside the
+documented 0 to 4 set; before that, the script ended with the failed command's own status (for
+example 128 from a failed `git` command). `run-bounded-pipeline.sh`'s own `on_err` also exits 1.
+This is a reading of `sc_on_err` in `scripts/lib/common.sh` and of the work order 12 report, not
+an observed run ([work order 12 report](agent-runs/phase-14/work-order-12-report.md),
+"common.sh"; [`carry-forward.md`](agent-runs/phase-13/carry-forward.md)).
 
 Because every script runs with `set -E`, a command substitution inherits the ERR trap. A command
 whose non-zero exit is an expected outcome is therefore never run as the last command of a
@@ -989,7 +1081,10 @@ run 2 printed false `STEP ... FAIL` markers while the steps passed (section 8).
 Per script, as stated in each script header and, for the apply paths, in `sc_tf_apply` of
 `scripts/lib/common.sh` (the additions from work order 09 are in the
 `smoke-test.sh`, `collect-evidence.sh`, `deploy.sh`, and `run-experiment.sh` rows; from work
-order 14 in the `verify-release-tree.sh`, `deploy.sh`, `rollback.sh`, and `cleanup.sh` rows):
+order 14 in the `verify-release-tree.sh`, `deploy.sh`, `rollback.sh`, and `cleanup.sh` rows).
+This summary table predates Phase 14; the Phase 14 exit codes of `package.sh`, `deploy.sh`,
+`rollback.sh`, `smoke-test.sh`, `collect-evidence.sh`, and `run-bounded-pipeline.sh` are in one
+table per script in section 12, which governs where the two differ:
 
 | Script | 0 | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
@@ -1068,7 +1163,11 @@ The human commits it (Phase 13 ruling Q2 (4)).
 - `target/package/*/package-manifest.json`;
 - `experiments/manifests/*.json` and `experiments/*/raw/**/run-record.json`;
 - `releases/pipeline-runs/*.json`;
-- `releases/approvals/*.md` and `releases/deployments/*.json`.
+- `releases/approvals/*.md` and `releases/deployments/*.json`;
+- since Phase 14: `releases/deployments/*.md` (the deployment reports of `deploy-engineer`, D9),
+  `releases/load-runs/*.json` (D10), and the human's run logs below the runs directory
+  (`--runs-dir <dir>`, or `~/scholarchain-runs/phase-<NN>/` with `--phase <NN>`), copied to
+  `runs/<runs-dir name>/<relative path>` with `$HOME` shown as `~` in `index.json` (section 12.5).
 
 `--phase <NN>` limits the `docs/agent-runs/` part to one phase. The outputs file
 `target/deploy/<env>-terraform-outputs.json` is not gathered.
@@ -1355,3 +1454,843 @@ Result:
 - Both plans record `source_git_clean=false`: they were made on the uncommitted Phase 13 tree, so
   they are **for review only**. `deploy.sh` and `rollback.sh` refuse such a plan (step 4); the
   Phase 14 deploy needs a new plan from the committed, clean tree.
+
+## 11. Serving data (Phase 14, Option C)
+
+Authority: the human's E1 ruling, Option C ("the approved run is baked into the image"), points 1a
+to 1e, 2, and 4, and the orchestrator notes I1 to I3, in
+[`human-rulings.md`](agent-runs/phase-14/human-rulings.md); the fixed names and formats in
+[`prep-interfaces.md`](agent-runs/phase-14/prep-interfaces.md), sections 1 to 7; the commands in
+the [work order 06 report](agent-runs/phase-14/work-order-06-report.md) (D2) and the
+[work order 07 report](agent-runs/phase-14/work-order-07-report.md) (the stand-in rebuild). Where
+these and the scripts disagree, this section follows `scripts/package.sh` and `scripts/deploy.sh`.
+
+### 11.1 What the serving data is
+
+The data that the deployed query service serves in Phase 14 is **a pipeline output, identified by
+its run ID and hashes, not a Git artifact.** It is never committed. It is regenerated locally from
+committed code and recorded inputs (section 11.5), staged by `package.sh` into the ignored build
+scratch `target/package-data/<run-id>/`, and baked read-only into the services image. What is
+committed is its identity: the run ID, the load manifest sha256, and the data index sha256 in the
+human's load approval record (section 11.4), and the same three values in the package manifest,
+the image labels, and the deployment record.
+
+The three local inputs (all under the repository-root build scratch `target/`, produced by the
+human; `prep-interfaces.md`, section 1):
+
+| Input | Path | Made by |
+|---|---|---|
+| The D2 v3.1 regeneration of the DBLP-slice run | `target/spark-graph-p14/run_id=<run-id>/` (new; `target/spark-graph-p8` is never modified) | section 11.5.1 |
+| The rebuilt vector stand-in | `target/rag-store-p14/` (seeded from a copy of the p8 embedding cache; `target/rag-store-p8` is never modified) | section 11.5.2 |
+| The entity-resolution decisions, unchanged | `target/er-decisions/slice-er-v3-adjv2/` (read only) | earlier phases |
+
+The expected run ID is `run-038f46c4fec96549c8eff2ff2e90d2d7`, the same as the Phase 8 run, by
+analysis of `RunId.derive` (work order 06 report, section 3; not yet observed). If D2 prints a
+different run ID, the command stops before writing anything, and the human rules before any data
+exists (work order 06 report, section 6).
+
+At task startup the service (serving backend `image-standin`, the dev default) verifies the baked
+files against the baked index, then runs the stand-in's own count, hash, and COMPLETE checks;
+`/readyz` is 200 only if all pass, else 503 (E1 point 1c; `prep-interfaces.md`, section 5; the
+verifier `scholarchain.storage.local.DataIndexVerifier`, [work order 08
+report](agent-runs/phase-14/work-order-08-report.md); the startup wiring, [work order 09
+report](agent-runs/phase-14/work-order-09-report.md)). A failure leaves `/healthz` 200 and makes
+`/readyz` 503, with one log line naming the failing path and reason, never file content. Serving
+backend `aws` (Track 2) is **not implemented** in Phase 14: it returns "serving backend 'aws' is
+not implemented until Track 2 (Phase 15)" and the service stays unready.
+
+**Startup order since review finding P14-1-1** (`Main.startWith` and `Prepared.openRuntime` in
+`modules/services/src/main/scala/scholarchain/services/Main.scala`, read 2026-11-22; [repair
+log](agent-runs/phase-14/repair-log.md), P14-1-1):
+
+1. The service loads its configuration, then **binds the HTTP listener** and logs one
+   `"event":"services.listening"` line (`role`, `port`, `keySource`). From then on `/healthz`
+   answers 200, and `/readyz` answers 503 (the v1 routes 503 `NOT_READY`).
+2. On one background thread (`runtime-open`) it verifies the data index and runs
+   `LocalRuntime.open`. When that finishes it logs one `"event":"services.started"` line with
+   `ready`, `runtimeSource`, `startupMs` (the time from the start of configuration loading to the
+   runtime decision), `port`, and, for `image-standin`, `runId` and `dataIndexSha256` (P14-1-2).
+   Compare these two values with `run_id` and `data_index_sha256` in the load approval record.
+3. With `"ready":true`, `/readyz` turns 200. A failed verification or open logs
+   `"event":"runtime.unavailable"` (backend, path, reason), then `services.started` with
+   `"ready":false`, and `/readyz` **stays 503 for the life of the task**.
+   - **Any throwable in the background open (review finding P14-2-1).** This covers the
+     verification, the open, and the composition, including a `LinkageError` or a
+     `VirtualMachineError`, and is handled in `Prepared.openRuntime`, `Main.scala` lines 135-160,
+     read 2026-11-22. Such a throwable is a failed decision, handled in this order:
+     1. the runtime state leaves `Pending` first (`runtime.fail`);
+     2. one `runtime.unavailable` line is logged, with backend `unknown`, an empty path, and the
+        reason `the runtime open failed: <fully qualified class name>` (no message, no stack, no
+        file content);
+     3. `services.started` is logged with `"ready":false`.
+
+     A `VirtualMachineError` (for example `OutOfMemoryError`) is then rethrown.
+
+     If the state had already left `Pending`, `runtime.fail` changes nothing and nothing is logged
+     (`LateRuntime`, `ServingRuntime.scala` lines 96-148: the state leaves `Pending` at most once,
+     by compare-and-set). What `/readyz` then does depends on the state:
+     - **503 for the life of the task** when the state ends `Failed` (this throwable, or an earlier
+       failed decision) or `Closed` (for example, a shutdown won). A state still `Pending` at the
+       throwable becomes `Failed`.
+     - **Stays 200** when the throwable comes after the ready composition was already installed,
+       because the state stays `Ready`.
+
+Both the unready and the ready composition share one set of request-state stores. The `/metrics`
+counters are those of the composition that serves, so counters taken while the task was unready
+are not carried into the ready composition (`LateRuntime` scaladoc, `ServingRuntime.scala`).
+
+### 11.2 What is baked
+
+Image layout (`prep-interfaces.md`, section 2; `docker/services/Dockerfile`, [work order 10
+report](agent-runs/phase-14/work-order-10-report.md)), read-only in the container:
+
+| Image path | Content |
+|---|---|
+| `/opt/scholarchain/app.jar` | the services assembly jar |
+| `/opt/scholarchain/prompts/` | a copy of the repository `prompts/` directory |
+| `/opt/scholarchain/data/data-index.json` | the data index (section 11.3) |
+| `/opt/scholarchain/data/run/` | `_run-manifest.json`, `_run-summary.json`, `export/manifests/*.json`, `export/neptune/**`, `export/load/dynamodb/**`, `export/load/s3-vectors/**` |
+| `/opt/scholarchain/data/store/` | `STANDIN.txt`, `kv/**`, `vectors/**`, and `objects/**` without any `embedding-cache/` or `embedding-work/` directory |
+| `/opt/scholarchain/data/er/` | `_decision-manifest.json`, `researcher-decisions/**` (E1 point 2: the ER decisions are included) |
+
+The selection rule as `package.sh` implements it (header, step `data-select`):
+
+- `run/export/manifests/`: **only non-dot `*.json` files** are baked (Option A). The Spark `.crc`
+  sidecars in that directory (for example `.neptune.json.crc`) are **not** baked (orchestrator
+  ruling of 2026-11-21 on the golden cross-check, `prep-interfaces.md`, section 2). The
+  manifests `neptune.json`, `dynamodb.json`, and `s3-vectors.json` are required; any other
+  non-dot `*.json` there is baked too (four in the real run, with `s3.json`).
+- `run/export/neptune/**`, `run/export/load/dynamodb/**`, `run/export/load/s3-vectors/**`:
+  **every regular file**, Spark `.crc` and `_SUCCESS` files included.
+- **Not baked:** `export/parquet/**` and everything else of the run root, the embedding cache,
+  `embedding-work`, `store/rag-reports/`, and `er/work-decisions/`.
+- Every path is made of `[A-Za-z0-9._=+@%,-]` segments separated by `/`, with no `.` or `..`
+  segment and no segment that starts with `-`; no symbolic link or special file; at most 200,000
+  files and 4 GiB (4,294,967,296 bytes). Otherwise exit 4.
+- The run ID must equal the run root's name `run_id=<run-id>`, every export manifest's
+  `provenance.runId` (and `runId`, when present), and the top-level `runId` of
+  `_run-manifest.json` when it has one (exit 4).
+
+The only writable runtime path is `/tmp/scholarchain/audit` (task-local; section 14). Serving
+configuration (`prep-interfaces.md`, section 4): `SCHOLARCHAIN_SERVING_BACKEND` (`image-standin`
+or `aws`, default `image-standin`), `SCHOLARCHAIN_DATA_ROOT` (default `/opt/scholarchain/data`),
+`SCHOLARCHAIN_AUDIT_ROOT` (default `/tmp/scholarchain/audit`), `SCHOLARCHAIN_PROMPTS_DIR`
+(Terraform variable `query_prompts_dir`, default `/opt/scholarchain/prompts`), and
+`SCHOLARCHAIN_SYNTHESIS_MODEL_ID` (default `claude-haiku-5-5`; D11).
+
+- **The verifier bounds are configuration since P14-1-7**
+  (`modules/core/src/main/resources/scholarchain-reference.conf`, `ConfigLoader.scala`). The
+  defaults equal the `package.sh` bounds:
+  - `services.runtime.image-standin.max-files` (env `SCHOLARCHAIN_DATA_MAX_FILES`, default
+    200000, at least 1);
+  - `services.runtime.image-standin.max-total-bytes` (env `SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES`,
+    default 4294967296, at least 1).
+- **`query_prompts_dir` validation since P14-1-3** (`infra/terraform/variables.tf`). Terraform
+  accepts only an absolute path whose segments are `[A-Za-z0-9._-]` and do not start with `.`,
+  with no trailing `/` and no empty, `.`, or `..` segment, mirroring the core check in
+  `ServingConfig.scala`.
+
+### 11.3 The data index and the two sha256 values
+
+`package.sh` writes `target/package-data/<run-id>/data-index.json` (`prep-interfaces.md`,
+section 3; `package.sh`, step `data-stage`): UTF-8 JSON in one line with one final newline, keys
+in this order, files sorted by path in byte order (`LC_ALL=C`), `data-index.json` itself not
+listed, paths relative to `/opt/scholarchain/data/`:
+
+```text
+{"schemaVersion":"scholarchain-data-index-v1","runId":"<run-id>","loadManifestSha256":"<64 hex>","files":[{"path":"er/_decision-manifest.json","size":<n>,"sha256":"<64 hex>"}, ...]}
+```
+
+The two values that identify the data:
+
+| Value | Recipe |
+|---|---|
+| `load_manifest_sha256` (`loadManifestSha256`) | sha256 of the text made of one line per baked `run/export/manifests/*.json`, sorted by path, each `<sha256 hex lower-case><two spaces><path>\n` (the `shasum -a 256` line format, with the data-root-relative path) (I1) |
+| `data_index_sha256` | sha256 of the exact bytes of `data-index.json` |
+
+`package.sh` and the startup verifier agree on this recipe byte for byte: the work order 12
+follow-up ran `package.sh --data-index-only` on a fixture tree (exit 0) and matched the storage
+golden fixture's `loadManifestSha256`
+`397dd5395544df901f44456c729a6324c893d0c3fb8ededeffa33149f6de6d02` and the size and sha256 of the
+nine shared files ([work order 12 report](agent-runs/phase-14/work-order-12-report.md), "Follow-up:
+golden cross-check"; [work order 08 report](agent-runs/phase-14/work-order-08-report.md), "Golden
+values"). These are fixture values, not the real run's values, which are not known until the
+human runs section 13, steps 1 to 3.
+
+### 11.4 The load approval record `releases/approvals/dev-load-<run-id>.md`
+
+- **Who writes it:** the human only (D10; ownership `human`; no agent writes
+  `releases/approvals/**`).
+- **When:** after `package.sh --data-index-only` printed the values to pin, and **before** the
+  releasable `package.sh` and before `plan.sh` (I3). The release-tree rule lets later commits
+  touch only `docs/agent-runs/` and the plan approval record, so the load record must already be
+  committed at the planned commit.
+- **Keys** (`sc_check_load_approval`, `scripts/lib/common.sh`; `prep-interfaces.md`, section 7):
+  exactly one `<key>: <value>` line each; other lines are ignored:
+
+  ```text
+  run_id: <run-id, run-<32 lower-case hex>>
+  load_manifest_sha256: <64 hex, from the RESULT line>
+  data_index_sha256: <64 hex, from the RESULT line>
+  env: dev
+  approved_by: <name>
+  approved_utc: <ISO-8601, for example 2026-11-22T10:00:00Z>
+  ```
+
+  The first four must equal the package's values; `approved_by` must not be empty; `approved_utc`
+  must be ISO-8601. The record must be a regular file, tracked, committed at HEAD, and unmodified
+  (index and working tree equal HEAD). The D10 proposal in the readiness plan also listed
+  `account`, `region`, and `max_cost_usd`; the scripts do not check those keys (they are allowed
+  and ignored).
+- **Who checks it:** `package.sh` (step `data-approval`: a mismatch makes the package not
+  releasable, with a `WARN`) and `deploy.sh` (step `data-approval`: a mismatch exits 4).
+
+### 11.5 Regeneration commands, in order
+
+Both are run by the human, from the repository root, outside Claude Code, with JDK 17 and **no
+other JVM** (no other sbt, Metals, IntelliJ sbt server, or `docker build`; 8 GB RAM). The
+commands are copied from the reports named; none has been run yet (section 11.6). Their output
+goes under `docs/agent-runs/phase-14/` (untracked files there do not make the tree dirty for
+`package.sh`, `plan.sh`, or `deploy.sh`).
+
+#### 11.5.1 D2: regenerate the DBLP-slice run as v3.1 (work order 06, prepared by `spark-engineer`)
+
+Step A (optional; records the p8 hashes, to compare in check 7):
+
+```text
+shasum -a 256 target/spark-graph-p8/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/_run-manifest.json target/spark-graph-p8/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/export/manifests/*.json
+```
+
+Step B (the regeneration; about 4 to 7 minutes; sbt `-J-Xmx2g` plus a forked test JVM with
+`-Xmx2g`):
+
+```text
+sbt -J-Xmx2g -batch "sparkAnalytics/Test/runMain scholarchain.spark.LocalSliceRun target/spark-graph-p8/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/_run-manifest.json --output-root target/spark-graph-p14 --compare-to target/spark-graph-p8/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7" 2>&1 | tee docs/agent-runs/phase-14/human-d2-regeneration.txt
+```
+
+- Passing the p8 run manifest reuses its spec and recorded run ID; the job recomputes the run ID
+  and **stops before writing anything** if it differs ("recomputed run ID <x> differs from the
+  manifest's run-038f...: inputs, config, or build changed"). **Stop condition:** on that message,
+  stop and report; do not run the spec form (`... LocalSliceRun
+  modules/spark/src/test/resources/local-slice-spec-p8.json ...`), which would make a new run ID
+  without an equality check, without a ruling.
+- Success lines: `SPARK_GRAPH_RUN runId=run-038f46c4fec96549c8eff2ff2e90d2d7`,
+  `SPARK_GRAPH_OUTPUT .../target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7`,
+  `SPARK_GRAPH_COMPARE tables=... logicalMatches=...`. Failure: `SPARK_GRAPH_FAILED ...`
+  (including `RunNotLoadable`, with no load manifest written).
+- Paid APIs: none (local file system only; Voyage $0).
+
+Verification, with `R=target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7`
+(expected values from the work order 06 report, section 4, not yet observed):
+
+```text
+rg -F -n "SPARK_GRAPH_RUN" docs/agent-runs/phase-14/human-d2-regeneration.txt
+jq -c '{target, schemaVersion, runId, manifestId, expectedCounts}' $R/export/manifests/neptune.json
+jq -c '{target, schemaVersion, runId, manifestId, expectedCounts}' $R/export/manifests/dynamodb.json
+jq -c '{target, schemaVersion, runId, manifestId, expectedCounts}' $R/export/manifests/s3-vectors.json
+jq -c '{target, schemaVersion, runId, manifestId, expectedCounts}' $R/export/manifests/s3.json
+jq '[.entries[].rowCount] | add' $R/export/manifests/neptune.json
+jq '[.entries[].rowCount] | add' $R/export/manifests/dynamodb.json
+jq '[.entries[].rowCount] | add' $R/export/manifests/s3-vectors.json
+jq -c '[.entries[] | [.neptune.role, .tableName, .rowCount]]' $R/export/manifests/neptune.json
+jq -c '{invariantFailureCount, load}' $R/_run-summary.json
+jq -c '.export.expectedCounts' $R/_run-summary.json
+jq -c '{runIdA, runIdB, tables, logicalMatches, logicalMismatches}' $R/_reproducibility.json
+```
+
+Expected: 4 manifests of schema `load-manifest-v3.1` with that `runId` and `expectedCounts`
+`{"neptune": 129068, "dynamoDb": 184161, "s3Vectors": 6039}`; row-count sums 129068, 184161, and
+6039; Neptune NODE 20,977 and EDGE 108,091; `invariantFailureCount` 0 and `load.loadable` true;
+`logicalMismatches` 0. Then repeat Step A: the p8 hashes are unchanged.
+
+#### 11.5.2 Stand-in rebuild (work order 07, prepared by `rag-engineer`; E1 point 4)
+
+Right after D2, with the same `R`. If D2 printed a different run ID, stop.
+
+0. Preconditions:
+
+   ```text
+   test ! -e target/rag-store-p14 && echo OK-no-p14-store
+   find target/rag-store-p8 -type f -exec shasum -a 256 {} + | sort | shasum -a 256
+   ```
+
+1. Seed the cache (p8 read only); the two counts must be equal (p8 embedded 6038 unique texts):
+
+   ```text
+   mkdir -p target/rag-store-p14/objects/local-rag/semantic-context
+   cp -Rp target/rag-store-p8/objects/local-rag/semantic-context/embedding-cache target/rag-store-p14/objects/local-rag/semantic-context/
+   find target/rag-store-p8/objects/local-rag/semantic-context/embedding-cache -type f | wc -l
+   find target/rag-store-p14/objects/local-rag/semantic-context/embedding-cache -type f | wc -l
+   ```
+
+2. Dry run (no provider call, no key):
+
+   ```text
+   sbt -batch "rag/runMain scholarchain.rag.ingest.IngestionMain --run-root target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --store target/rag-store-p14 --dry-run" 2>&1 | tee docs/agent-runs/phase-14/human-standin-dry-run.txt
+   ```
+
+   Expected `EMBEDDING mode=dry-run provider=voyage model=voyage-4-lite version=ems1-8904872500bf63ee units=6039 skipped=6038 duplicates=1 to_embed=0 cache_hits=6038 cache_misses=0 ... planned_calls=0 calls=0 est_tokens=0 ...`.
+   **Stop condition:** if `cache_misses` is not 0 or `version=` differs, stop, report the miss
+   count, and do not run step 3.
+
+3. Execute with an **invalid placeholder key**, never the real key:
+
+   ```text
+   VOYAGE_API_KEY=invalid-cache-only sbt -batch "rag/runMain scholarchain.rag.ingest.IngestionMain --run-root target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --store target/rag-store-p14 --execute --nonce p14-standin-1 --max-calls 1 --token-budget 1" 2>&1 | tee docs/agent-runs/phase-14/human-standin-execute.txt
+   ```
+
+   Expected `EMBEDDING mode=execute ... cache_hits=6038 cache_misses=0 embedded=0 rejects=0 ... calls=0 ... actual_tokens=0 actual_usd=0 limit_reached=none failures=0 ...`, exit 0.
+   With `--token-budget 1`, any cache miss stops before any HTTP request
+   (`cache_misses=N limit_reached=TOKEN_BUDGET calls=0`, nothing loaded, exit 1), and the
+   placeholder key would fail authentication in any case, so the run spends **$0 on Voyage**.
+   **Stop condition:** on any miss, stop and report N. Do not set wire-logging options
+   (`JAVA_TOOL_OPTIONS` and similar); the run refuses them.
+
+4. Readiness items (expected: 6 `load-state/...` lines `COMPLETE` for run-038f... with expected =
+   loaded: `load-state/s3-vectors` 6039, `researcher-profile-v1` 500,
+   `collaboration-community-v1` 100, `collaboration-path-v1` 8, `paper-abstract-v1` 5419,
+   `topic-institution-summary-v1` 12; and 5 `ACTIVE` pointers on that run):
+
+   ```text
+   jq -c 'select(.item.artifactId.S | startswith("load-state/")) | [.item.artifactId.S, .item.status.S, .item.runId.S, .item.expectedCount.N, .item.loadedCount.N]' target/rag-store-p14/kv/sc-local-artifact-registry/*.json
+   jq -c 'select(.item.artifactId.S | startswith("active-run/")) | select(.item.entryKey.S == "ACTIVE") | [.item.artifactId.S, .item.runId.S]' target/rag-store-p14/kv/sc-local-artifact-registry/*.json
+   ```
+
+5. Optional read check (no provider call, no key):
+
+   ```text
+   sbt -batch "rag/runMain scholarchain.rag.smoke.SmokeTestMain --run-root target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --store target/rag-store-p14 --documents-only" 2>&1 | tee docs/agent-runs/phase-14/human-standin-smoke-docs.txt
+   ```
+
+6. p8 unchanged; must equal the value of step 0:
+
+   ```text
+   find target/rag-store-p8 -type f -exec shasum -a 256 {} + | sort | shasum -a 256
+   ```
+
+The run also writes `rag-reports/` into the store; it is not baked and not read at startup.
+
+### 11.6 Status of this section (Phase 14, Stage A)
+
+- **Not yet run:** D2, the rebuild, and the real `package.sh` with data. On 2026-11-21
+  `target/spark-graph-p14/` and `target/rag-store-p14/` did not exist (`ls`), and no
+  `human-d2-regeneration.txt` is under `docs/agent-runs/phase-14/`. The real run ID, the two
+  sha256 values, the file count, and the byte count are therefore **not recorded on this page**;
+  the expected values above are analysis from the reports, not results.
+- **Observed so far:** only the work order 12 fixture run of `package.sh --data-index-only`
+  (section 11.3) and the module tests of work orders 07 to 09 (their reports).
+- **Not implemented in Phase 14:** serving backend `aws` (Track 2, Phase 15); `scripts/load-stores.sh`
+  and the D3 loader subcommand (wave 2 or Phase 15, I4). See section 13 for the consequence.
+- **Replay by this page's author:** `scripts/check.sh --help` (exit 0) and
+  `scripts/collect-evidence.sh --help` (exit 0). `scripts/package.sh --env dev --help`,
+  `scripts/smoke-test.sh --env dev --help`, and `scripts/verify-release-tree.sh --env dev --help`
+  were refused by the guard for `documentation-engineer` ("is not authorized to execute ...";
+  the script-authority table lists other executors), so their flags in section 12 are taken from
+  reading each script's usage text and argument parser, not from a replay.
+
+## 12. Phase 14 script changes: flags, steps, RESULT lines, exit codes
+
+Source: the scripts as changed by work order 12 ([report](agent-runs/phase-14/work-order-12-report.md)),
+read on 2026-11-21. Shared exit-code meaning (section 6): 0 OK, 1 failure during execution (an
+unexpected error always exits 1 since P13-3-2), 2 usage, 3 missing prerequisite, 4 refused by
+policy. Validation recorded by work order 12: `bash -n` on all 13 scripts and `shellcheck -x` on
+`scripts/**/*.sh` exit 0; no script was run against real data or AWS.
+
+### 12.1 `scripts/package.sh`
+
+- **New flags:** `--data-run <run-id>` (`run-<32 lower-case hex>`), `--data-run-root <dir>`
+  (the run root, named `run_id=<run-id>`), `--data-store <dir>`, `--data-er <dir>`: all four
+  together or none (exit 2). `--data-index-only` (needs the four data flags; exit 2 otherwise).
+- **Steps:** `args`, `tools`, `git`, `manifest-dir`, and with data `data-select`, `data-stage`,
+  `data-approval`, then `jobs`, `image`, `manifest`. With `--data-index-only`: `args`, `tools`
+  (no sbt, Docker, or JDK check), `git`, `data-select`, `data-stage`, `data-approval`, then stop
+  with exit 0 (no `manifest-dir`, sbt, Docker, or manifest).
+- **`RESULT` lines:**
+  - `data-stage`: `RESULT data run_id=<id> load_manifest_sha256=<hex> data_index_sha256=<hex> file_count=<n> total_bytes=<n> staging=target/package-data/<id>`;
+  - `data-approval`, when the record is absent or differs: a `WARN` naming the reason and
+    `RESULT data_run_id=<id> load_manifest_sha256=<hex> data_index_sha256=<hex>`: **the values to
+    pin** in the load approval record (section 11.4);
+  - `--data-index-only`: `RESULT data-index-only: releasable_if_packaged_now=<bool> dirty=<bool> approval_match=<bool> (no sbt, Docker, or manifest)`;
+  - full run: `RESULT job jar ...`, `RESULT image <name:tag> id <id> (local only; not pushed)`,
+    `RESULT manifest=<path> sha256=<hex>`, and last
+    `RESULT releasable=<bool> image=<name:tag> dirty=<bool> data=<bool> approval_match=<bool>`.
+- **Manifest** schema `scholarchain.package-manifest/2`. New object `data` (`null` without the
+  data flags): `run_id`, `load_manifest_sha256`, `data_index_sha256`, `file_count`, `total_bytes`,
+  `approval_record` (`releases/approvals/dev-load-<run-id>.md`), `approval_match`. The image labels
+  in `images[0].labels` include the three data labels.
+- **Post-build checks in step `image`** (P14-1-2; with data only). After `docker build`, before
+  any manifest is written, the script checks that the staged tree the build read is still the one
+  indexed at `data-stage`. Each of the following fails with `STEP image FAIL after docker build: ...`
+  and exit 1:
+  - `target/package-data/<run-id>/data-index.json` is missing or a symbolic link;
+  - its re-computed sha256 differs from the `data_index_sha256` of `data-stage`;
+  - the staged file list differs from the indexed selection;
+  - a data label of the built image differs (`sc_verify_image_data_labels` called with exit code 1).
+
+  On success it logs
+  `after docker build: data-index.json sha256 <x> equals data_index_sha256, the file list is unchanged, and the image's data labels match`.
+
+| Exit | `package.sh` (Phase 14) |
+|---|---|
+| 0 | OK, including `--data-index-only` (whatever the approval match) |
+| 1 | build failure; a staged data tree that differs from the selection; sizes or hashes that could not be computed; fewer than 3 export manifests in the staged index; a failed post-build check in step `image` (missing or changed `data-index.json`, changed file list, image data-label mismatch) |
+| 2 | usage, including an incomplete set of data flags, `--data-index-only` without them, or a malformed run ID |
+| 3 | missing prerequisite: a tool (git, jq, awk, find, sort, xargs, cmp, a sha256 tool; without `--data-index-only` also sbt, docker, JDK 17), the Docker daemon, the `prompts/` directory, a data directory, or a required data file |
+| 4 | refused: environment not approved; manifest directory exists; the run ID differs from the run root name or a run manifest; a data input inside `target/package-data/`; an unsafe path, duplicate path, symbolic link, or special file in the data; more than 200,000 files or 4 GiB |
+
+A non-matching load approval record is **not** an error for `package.sh`: it exits 0 with
+`releasable=false`.
+
+### 12.2 `scripts/deploy.sh`
+
+- **Flags:** unchanged (`--env`, `--plan-file`, `--approved-plan-sha256`, `--package-manifest`,
+  `--expect-account`, `--bootstrap-ecr`, `--allow-stateful-destroy`, `--dry-run`).
+- **New step `data-approval`** after `package-manifest`, in both modes and in `--dry-run`
+  (step 7). **Digest check** in `verify` (step 7).
+- **`RESULT` lines:** unchanged in form; the last line of a normal deploy is
+  `RESULT deploy complete: env=<env> sha=<sha> plan_sha256=<hex> image_digest=<digest> api=<url>`;
+  `verify` prints `RESULT deployed revision verified: image tag <sha>, image digest <digest>, <n> running task(s), /healthz 200`.
+- **Record** schema `scholarchain.deployment-record/2` (bumped from `/1` by P14-1-6). New fields:
+  - the `data` block: `run_id`, `load_manifest_sha256`, `data_index_sha256`, `approval_record`,
+    `approved_by`, `approved_utc`;
+  - `image.running_digest_verified`.
+
+  The `rollback.sh` record uses the same schema with `data: null`.
+- **Bootstrap "next" line** (P14-1-4). After `--bootstrap-ecr` the script prints
+  `RESULT next (Q3 (d)): ...`. That line names `scripts/package.sh --env dev --data-run <run-id> --data-run-root <run root> --data-store <store dir> --data-er <er dir>`
+  and the committed load approval record `releases/approvals/dev-load-<run-id>.md`, which must
+  match.
+- **`/healthz` window.** `verify` polls `/healthz` only (10 attempts). Since P14-1-1 the listener
+  binds before the data is verified and opened (section 11.1), so the open time does not affect
+  this check.
+
+| Exit | `deploy.sh` (Phase 14) |
+|---|---|
+| 0 | success, or a clean dry run |
+| 1 | failure during execution, including a failed, timed-out, or interrupted apply (also with Terraform exit 0 after an interrupt), a failed `terraform output`, a running container whose digest differs from the pushed digest, or a running task on another tag |
+| 2 | usage; plan file or package manifest missing or a symbolic link |
+| 3 | missing prerequisite |
+| 4 | refused by policy (step 7), including, since Phase 14: a package manifest that is not schema `/2`; no `data` object; malformed data values; a missing, uncommitted, modified, or differing load approval record; `data.approval_match` not `true`; image data labels that differ |
+
+### 12.3 `scripts/rollback.sh`
+
+- **Flags and steps:** unchanged (`guard`, `args`, `tools`, `region`, `credentials`, `git-tree`,
+  `plan-checksum`, `plan-verify`, `release-tree`, `account`, `image-check`, `apply`, `outputs`,
+  `verify`, `record`). No package or load check (it builds nothing).
+- **Digest check** in `verify`: every running container must report the ECR digest of the
+  `--to-sha` tag (step 12). The record is schema `scholarchain.deployment-record/2` with
+  `data: null` and `image.running_digest_verified`.
+
+| Exit | `rollback.sh` (Phase 14) |
+|---|---|
+| 0 | success, or a clean dry run |
+| 1 | failure during execution, including a failed, timed-out, or interrupted apply, a failed `terraform output`, or a running container whose digest differs from the ECR digest of `--to-sha` |
+| 2 | usage, including a malformed `--to-sha` or `--approved-plan-sha256`; plan file missing or a symbolic link |
+| 3 | missing prerequisite |
+| 4 | refused by policy, including a plan with changes outside the ECS service and task definition, or a `--to-sha` image that is not in ECR |
+
+### 12.4 `scripts/smoke-test.sh`
+
+- **New flags:**
+  - `--expect-unready`: `/readyz` 503 is the expected answer (service deployed before it is
+    ready). A 503 passes with `RESULT readyz=503 expected` and makes the result partial
+    (`readyz unready (expected)`); a 200 passes with `RESULT readyz=200 (ready; --expect-unready was not needed)`;
+    any other status fails `http-readyz`. Up to 3 attempts, 10 s each. **Cannot be combined with
+    `--require-query`** (exit 2).
+  - `--expect-digest sha256:<64 hex>`: step `ecs` also requires every running container to report
+    exactly that `imageDigest` (use the deployment record's `image.pushed_digest`). Optional; a
+    malformed value exits 2.
+  - `--readyz-wait <seconds>` (follow-on to P14-1-1): how long step `http-readyz` polls `/readyz`
+    for 200 (smoke-test.sh header and `readyz_poll`).
+    - Default 300; allowed 0 to 900, where 0 means one attempt. Any other value exits 2.
+    - It polls every 10 s, each request bounded by `--max-time 10`, so the step ends at most
+      `<seconds>` + 10 s after it started.
+    - Each attempt after the first prints a line on stderr:
+      `RETRY <n> http-readyz GET <url> status <code> elapsed <s>s of <wait>s`.
+    - Success prints `RESULT readyz=200 after <n> attempt(s)`.
+    - At the deadline it prints `STEP http-readyz FAIL GET /readyz did not answer 200 within <wait>s (...)`
+      and the run exits 1. A failed verification or open keeps `/readyz` 503 for the task's life,
+      so the step cannot pass later.
+    - Not used with `--expect-unready`, which keeps its own unready check (at most 3 attempts,
+      stopping at the first 503 or 200).
+    - Startup rule (P14-2-3, P14-3-1): if the local container check measured `startupMs` above
+      240000, the release-gate command must pass `--readyz-wait` of at least
+      ceil(`startupMs`/1000) + 60, and at most 900. The check passes only below 840000 (section
+      13, "Local container check (step 6)").
+- **New step `alarms`** (after `s3-vectors`; read-only; needs an outputs file): one
+  `aws cloudwatch describe-alarms --region us-east-2 --alarm-names <alarm_names> --alarm-types MetricAlarm CompositeAlarm --output json`
+  call (a retried read, 120 s bound), over the `alarm_names` output **without** the AWS-created
+  `TargetTracking-*` alarms (the CPU target tracking at min = max keeps its low alarm in
+  `ALARM`). Prints one `ALARM-STATE <name> <state>` line per alarm, then
+  `RESULT alarms=PASS no critical alarm active (<n> alarms; <k> INSUFFICIENT_DATA; target-tracking alarms excluded)`
+  or `RESULT alarms=FAIL critical alarm(s) active: <names>; missing: <names>` and
+  `STEP alarms FAIL ...`. An empty alarm list or more than 100 names also fails.
+- **Other `RESULT` lines:** a plain `/readyz` 200 prints `RESULT readyz=200 after <n> attempt(s)`; the summary line
+  adds `digest=<digest>` (with `--expect-digest`) and `readyz_ready=<bool>`.
+
+| Exit | `smoke-test.sh` (Phase 14) |
+|---|---|
+| 0 | every check that ran passed: `RESULT smoke=full`, or `RESULT smoke=partial (...)` (including `readyz unready (expected)` with `--expect-unready`), or a clean dry run (`RESULT smoke=dry-run`) |
+| 1 | a check failed (including `alarms`, a digest mismatch in `ecs`, `/readyz` not 200 within `--readyz-wait`, a `/readyz` other than 503 or 200 with `--expect-unready`, and the `CLAUDECODE` refusal of the paid query); with `--require-query`, a partial result |
+| 2 | usage: bad input, including a malformed `--expect-digest`, a `--readyz-wait` outside 0 to 900, `--expect-unready` with `--require-query`, `--require-query` without `SC_SMOKE_API_KEY`, `--dry-run` without `--terraform-outputs` or `--api-endpoint`, a missing or malformed outputs file |
+| 3 | missing prerequisite |
+| 4 | refused: environment, Region, static key, outputs of another environment, or the `terraform output` path under `CLAUDECODE` |
+
+### 12.5 `scripts/collect-evidence.sh`
+
+- **New flag `--runs-dir <dir>`:** the human's run-log directory, outside the repository. It must
+  exist and not be a symbolic link (exit 2 otherwise) and lie outside the repository (exit 4
+  otherwise). Default: `~/scholarchain-runs/phase-<NN>/` when `--phase <NN>` is given and that
+  directory exists, else skipped with a log line. Run logs are copied to
+  `runs/<runs-dir name>/<relative path>`, at most 6 levels deep, symbolic links not followed,
+  through the same screen (extension allowlist, 5 MB, NUL, and secret checks); their source is
+  recorded with `$HOME` shown as `~`, and they count as `remapped: true`.
+- **Also gathered:** `releases/deployments/*.md` and `releases/load-runs/*.json` (section 8).
+- Usage text replayed (`scripts/collect-evidence.sh --help`, exit 0):
+  `Usage: scripts/collect-evidence.sh [--env <name>] [--phase <NN>] [--runs-dir <dir>]`.
+
+| Exit | `collect-evidence.sh` (Phase 14) |
+|---|---|
+| 0 | OK |
+| 1 | failure, including a destination path that `.gitignore` would hide (before or after writing) or a failed `git check-ignore` |
+| 2 | usage, including a `--runs-dir` that does not exist or is a symbolic link |
+| 3 | missing prerequisite |
+| 4 | refused: secret pattern found, total over 50 MB, output directory exists, two sources map to one destination, nothing to collect, a runs directory inside the repository, a runs-directory path with a tab or newline |
+
+### 12.6 `scripts/run-bounded-pipeline.sh`
+
+- **`--execute`** now needs `--label <label>` or `--run-id run-<32 hex>` (exit 2), and
+  `--approval-ref` (exit 4 without it), which must be exactly
+  `releases/approvals/dev-pipeline-<label>.md` (characters outside `[A-Za-z0-9._/:=+@,-]`
+  exit 4).
+- **New step `approval-record`** (after the budget step, before any AWS call, dry run too):
+  prints the values to pin in every run, as
+  `RESULT pipeline approval record to write and commit: releases/approvals/dev-pipeline-<label>.md with label: <label>, inputs_sha256: <hex>, env: dev, account: <SC_AWS_ACCOUNT_ID>, max_cost_usd: <at least the estimate, at most 8>, approved_by, approved_utc`.
+  The record, written and committed by the human, must be committed at HEAD and unmodified, with
+  exactly one line each of:
+
+  ```text
+  label: <label>
+  inputs_sha256: <64 hex>
+  env: dev
+  account: <12-digit account id, equal to SC_AWS_ACCOUNT_ID>
+  max_cost_usd: <decimal USD, at least the run estimate, at most 8>
+  approved_by: <name>
+  approved_utc: <ISO-8601>
+  ```
+
+  `inputs_sha256` is the sha256 of the text of one `<sha256>  <path>\n` line per configured
+  bounded input, sorted by path (`LC_ALL=C`). With `--execute` a missing or mismatched record
+  exits 4; a dry run only warns ("--execute would refuse").
+- The `WARN` line wrap is fixed (`join_words`), and the script's `on_err` exits 1.
+
+| Exit | `run-bounded-pipeline.sh` (Phase 14) |
+|---|---|
+| 0 | dry run printed, or execution proved |
+| 1 | runtime failure (an unexpected error also exits 1) |
+| 2 | usage, including an unknown stage, a missing or malformed outputs file, a missing `--cost-ledger`, and `--execute` without `--label` or `--run-id` |
+| 3 | missing tool |
+| 4 | refused: precondition, invalid configuration, budget, dirty tree with `--execute`, a stage that is not implemented, `--execute` without `--approval-ref`, an `--approval-ref` with bad characters, or (with `--execute`) an approval record that is not the record of this run, is missing, uncommitted, or modified, or does not match |
+
+### 12.7 Header-only changes
+
+P13-3-3 (`deploy.sh`, `rollback.sh`, `cleanup.sh`: the state backup also after INT or TERM) and
+P13-3-4 (`verify-release-tree.sh`: the exit-2 and exit-4 cases listed in its header) changed only
+header text; `run-experiment.sh` quoted two literals for shellcheck with no behaviour change.
+
+## 13. Phase 14 lifecycle order
+
+"Agent" means an executor listed for that script in [`docs/agents.md`](agents.md); every
+AWS-mutating step is run by the human, outside Claude Code. No step of this section has been run
+yet (section 11.6). Record every human run with `2>&1 | tee` as in section 5. Approval records
+under `releases/approvals/` are written and committed by the human only.
+
+| # | Step | Who | Command or action |
+|---|---|---|---|
+| 1 | D2 regeneration | human (`spark-engineer` prepared) | section 11.5.1 |
+| 2 | Stand-in rebuild | human (`rag-engineer` prepared) | section 11.5.2 |
+| 3 | Data index values | `infra-engineer`, `deploy-engineer`, or the human | `scripts/package.sh --env dev --data-run run-038f46c4fec96549c8eff2ff2e90d2d7 --data-run-root target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --data-store target/rag-store-p14 --data-er target/er-decisions/slice-er-v3-adjv2 --data-index-only`; take `run_id`, `load_manifest_sha256`, `data_index_sha256` from the `RESULT data_run_id=...` line (the values to pin) |
+| 4 | Load approval record | human | write `releases/approvals/dev-load-<run-id>.md` (section 11.4) and commit it; this commit is the planned commit X of steps 5 to 9 |
+| 5 | Releasable package | `infra-engineer`, `deploy-engineer`, or the human | at X, from a clean tree: step 3 command without `--data-index-only`; expect `RESULT releasable=true ... data=true approval_match=true` and `target/package/<X sha12>/package-manifest.json` |
+| 6 | Local container check of the image | human (outside Claude Code; no AWS, no paid call) | "Local container check (step 6)" below; must pass before step 7 |
+| 7 | ECR bootstrap plan and approval | human | at X: `scripts/plan.sh --env dev --phase 14 --target ecr-bootstrap --expect-account <12-digit account id>` (step 4); review; write and commit `releases/approvals/dev-<plan-sha12>.md` (step 5); `deploy-engineer` runs `scripts/verify-release-tree.sh --env dev --source-sha <X> --plan-sha256 <plan_file_sha256>` (step 6) |
+| 8 | Bootstrap deploy | human (`deploy-engineer` prepares) | `scripts/deploy.sh --env dev --bootstrap-ecr ...` (step 7a), with the step 5 package manifest |
+| 9 | Secret puts | human | "Secret puts" below |
+| 10 | Full plan and approval | human | commit the bootstrap evidence and the deployment record (HEAD Y); at Y: `scripts/plan.sh --env dev --phase 14 --expect-account <12-digit account id>`; `scripts/package.sh` at Y (step 5 command; the load record is already committed, so it is releasable); write and commit the approval record; `verify-release-tree.sh` against Y |
+| 11 | Deploy | human (`deploy-engineer` prepares) | `scripts/deploy.sh --env dev ...` (step 7b) |
+| 12 | Readiness smoke | `deploy-engineer` (read-only, under a work order that authorizes read-only AWS access) or the human; no `SC_SMOKE_API_KEY` | `scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --expect-sha <Y> --expect-digest <pushed_digest> --expect-unready` |
+| 13 | Full smoke test with alarms | human | step 8 release-gate command (`--researcher "Mengying Zhao" --require-query`); if step 6 measured `startupMs` above 240000, add `--readyz-wait` of at least ceil(`startupMs`/1000) + 60, at most 900 (P14-2-3, P14-3-1); the `alarms` step runs in it; only `RESULT smoke=full` with exit 0 passes |
+| 14 | Neptune stop and start | human | "Neptune stop and start" below |
+| 15 | Evidence | any agent or the human | `scripts/collect-evidence.sh --phase 14` (collects `~/scholarchain-runs/phase-14/` when it exists) |
+
+Ordering constraints, from the scripts:
+
+- Steps 5 and 7 must be at the **same commit** X: `deploy.sh` requires the package manifest at
+  `target/package/<source_git_sha12>/` with `git_sha` equal to the plan's `source_git_sha`. Between
+  them the human commits nothing outside `docs/agent-runs/` (the plan evidence is allowed). The
+  same holds for the full plan and the step 10 package at Y.
+- The load approval record (step 4) comes before steps 5 and 7, because the bootstrap deploy also
+  runs `data-approval` and the release-tree rule allows only the plan approval record in later
+  commits (I3; [work order 12 report](agent-runs/phase-14/work-order-12-report.md), risks).
+- Step 12 accepts 503 or 200 on `/readyz`. After the listener binds, the task runs the data
+  verification and the stand-in checks in the background before `/readyz` can be 200 (estimated
+  30 to 120 s, unmeasured; [work order 09
+  report](agent-runs/phase-14/work-order-09-report.md)). Step 13 waits for 200 with
+  `--readyz-wait` (default 300 s). Run no smoke test during a deployment (section 14).
+- **`scripts/load-stores.sh` (Track 2) is not on the Phase 14 path.** It does not exist yet
+  (wave 2 or Phase 15, I4). In Phase 14 the cloud stores (Neptune, DynamoDB, S3 Vectors) are
+  created by Terraform but not loaded by any script on this page, and the service reads only the
+  baked data.
+
+### Local container check (step 6)
+
+Source: [`local-container-check.md`](agent-runs/phase-14/local-container-check.md) (specified by
+`service-engineer`, saved by the orchestrator, 2026-11-22). **Human-run, outside Claude Code; not
+yet run.** No AWS call and no paid call. The documentation agent may not run Docker, so nothing
+below is replayed. Run it from the repository root after `package.sh` has built the releasable
+image (step 5) and before any AWS plan or apply. Record the outputs, never the key files, in
+`docs/agent-runs/phase-14/human-local-container-check.txt`.
+
+Purpose: the first run of `LocalRuntime.open` on the real baked run, at the Fargate size (0.5
+vCPU, 3 GiB, read-only root, `/tmp` tmpfs), on the local machine instead of in AWS.
+
+1. **Image.** `package.sh` tags it `scholarchain-dev-services:<sha>` (a dirty tree gives
+   `<sha>-dirty`, which is never releasable):
+
+   ```text
+   SHA=<packaged git sha>
+   docker image inspect --format '{{.Architecture}} {{.Os}}' scholarchain-dev-services:$SHA
+   ```
+
+   Expected: `arm64 linux`.
+
+2. **Local key files** (mode 600; no value appears in a command):
+
+   ```text
+   umask 077
+   printf 'SCHOLARCHAIN_API_KEY=%s\nANTHROPIC_API_KEY=local-check-not-a-key\n' "$(openssl rand -hex 24)" > "$HOME/.sc-local-check.env"
+   sed -n 's/^SCHOLARCHAIN_API_KEY=/X-Api-Key: /p' "$HOME/.sc-local-check.env" > "$HOME/.sc-local-check.hdr"
+   chmod 600 "$HOME/.sc-local-check.env" "$HOME/.sc-local-check.hdr"
+   ```
+
+   The API key is a throwaway random value, not the real service token. `ANTHROPIC_API_KEY` is a
+   dummy, because readiness never calls the model. `VOYAGE_API_KEY` is not needed. Do not set
+   `SCHOLARCHAIN_API_KEY_SECRET_ARN`.
+
+3. **Run:**
+
+   ```text
+   docker run --rm -d --name sc-local-check \
+     --platform linux/arm64 \
+     --read-only \
+     --tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 \
+     --memory 3g --memory-swap 3g --cpus 0.5 \
+     -p 127.0.0.1:8080:8080 \
+     --env-file "$HOME/.sc-local-check.env" \
+     -e AWS_EC2_METADATA_DISABLED=true \
+     -e SCHOLARCHAIN_ENVIRONMENT=dev \
+     -e SCHOLARCHAIN_AWS_REGION=us-east-2 \
+     -e SCHOLARCHAIN_AWS_ACCOUNT_ID=000000000000 \
+     -e SCHOLARCHAIN_RAW_BUCKET=example-raw \
+     -e SCHOLARCHAIN_CURATED_BUCKET=example-curated \
+     -e SCHOLARCHAIN_GRAPH_BUCKET=example-graph \
+     -e SCHOLARCHAIN_RAG_BUCKET=example-rag \
+     -e SCHOLARCHAIN_REPORTS_BUCKET=example-reports \
+     -e SCHOLARCHAIN_LOGS_BUCKET=example-logs \
+     -e SCHOLARCHAIN_NEPTUNE_ENDPOINT=neptune.example.invalid \
+     -e SCHOLARCHAIN_DYNAMODB_TABLE_PREFIX=example- \
+     -e SCHOLARCHAIN_VECTOR_BUCKET=example-vectors \
+     -e SCHOLARCHAIN_EMBEDDING_MODEL_ID=example-embedding-model \
+     -e SCHOLARCHAIN_EMBEDDING_MODEL_VERSION=example-embedding-v1 \
+     -e SCHOLARCHAIN_EMBEDDING_PROVIDER=example-provider \
+     -e SCHOLARCHAIN_SYNTHESIS_MODEL_ID=claude-haiku-5-5 \
+     -e SCHOLARCHAIN_VERIFICATION_MODEL_ID=example-verification-model \
+     -e SCHOLARCHAIN_SERVICE_ROLE=all \
+     -e SCHOLARCHAIN_HTTP_PORT=8080 \
+     -e SCHOLARCHAIN_METRICS_ENABLED=true \
+     -e SCHOLARCHAIN_SERVING_BACKEND=image-standin \
+     -e SCHOLARCHAIN_PROMPTS_DIR=/opt/scholarchain/prompts \
+     scholarchain-dev-services:$SHA
+   ```
+
+   The dummy values are the set the services test suite uses (`TestSupport.required`), and none
+   is secret. No AWS credentials are passed and no Secrets Manager ARN is set, so the source says
+   no outbound call happens at startup or on `/readyz`.
+
+   **Never send `POST /v1/query` in this check.** With the dummy key it would make an HTTPS call
+   to Anthropic that fails: no cost, but a network call.
+
+4. **Checks:**
+   1. `docker logs -f sc-local-check`. Since P14-1-1 the listener binds before the verification
+      and the open, so the log shows two events, in order:
+      - first `"event":"services.listening"` (role, port 8080, keySource `environment`). From here
+        `/healthz` is 200 and `/readyz` is 503;
+      - then, when the verification and the open finish, one `"event":"services.started"` line with
+        `"ready":true,"runtimeSource":"image-standin","startupMs":<n>`, `"runId"`, and
+        `"dataIndexSha256"`. Compare `runId` and `dataIndexSha256` with `run_id` and
+        `data_index_sha256` in `releases/approvals/dev-load-<run-id>.md`.
+
+      On a refusal you see a `"event":"runtime.unavailable"` line (backend, path, reason), then
+      `services.started` with `"ready":false` and no `runId`; `/readyz` then stays 503 for the
+      container's life. "Picked up JAVA_TOOL_OPTIONS ..." is expected.
+   2. Right after `services.listening`: `curl -sS -i http://127.0.0.1:8080/healthz` gives HTTP
+      200, `{"status":"ok"}`. A `/readyz` request before `services.started` gives 503 `not_ready`,
+      which is expected.
+   3. After `services.started` with `"ready":true`: `curl -sS -i http://127.0.0.1:8080/readyz`
+      gives HTTP 200,
+      `{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}`, with
+      an `X-Request-Id` header.
+   4. Optional, no LLM call:
+      `curl -sS -H @"$HOME/.sc-local-check.hdr" http://127.0.0.1:8080/metrics` gives 200 and a
+      `counters` object (401 without the header; needs curl 7.55 or later).
+   5. Memory: `docker stats --no-stream sc-local-check` for the current figure, and the peak with
+      `docker exec sc-local-check cat /sys/fs/cgroup/memory.peak` (bytes; must be well below
+      3221225472).
+   6. Clean up: `docker stop sc-local-check` and
+      `rm "$HOME/.sc-local-check.env" "$HOME/.sc-local-check.hdr"`.
+
+**Pass criteria** (all must hold):
+- `/healthz` answers 200 right after `services.listening`.
+- `services.started` shows `"ready":true`, with `startupMs` (the time from configuration load to
+  runtime ready) below 840000.
+- Its `runId` and `dataIndexSha256` equal the load approval record.
+- `/readyz` answers 200 with all four checks `ok`.
+- Peak memory is below 3 GiB.
+
+Any failure stops the path before AWS: report the `runtime.unavailable` line and route it to the
+owner.
+
+**The startup rule (review findings P14-2-3 and P14-3-1; one rule).**
+- **Rule.** The check passes when `startupMs` is below 840000. If `startupMs` is above 240000, the
+  release-gate smoke test (section 13, step 13; step 8) must pass `--readyz-wait` of at least
+  ceil(`startupMs`/1000) + 60, and at most 900.
+- **Why these bounds** (they leave no unreachable band):
+  - Up to 240000, the default `--readyz-wait` of 300 s already covers the startup plus 60 s.
+  - Below 840000, the required wait is at most 840 + 60 = 900, the script's maximum.
+- **Examples.**
+  - `startupMs` 412345 needs `--readyz-wait` of at least 473 (ceil(412.345) = 413, plus 60).
+  - `startupMs` 200000 needs no flag: the default 300 is enough.
+- **Scope.** This bound is a check criterion, not an ECS setting (section 14, ruling G1). Source: [`local-container-check.md`](agent-runs/phase-14/local-container-check.md),
+"Pass criteria".
+
+**Risks named by the source:**
+- This is the first run of `LocalRuntime.open` on the real run, so a failure is a real finding.
+- Startup time and memory have not been measured.
+- The 512m tmpfs is assumed to be enough.
+- `memory.peak` needs a recent kernel; otherwise poll `docker stats` during startup.
+- Log fields are cut to 256 characters.
+
+### Secret puts (step 9)
+
+The human runs each line on its own, in their own terminal (not Claude Code), with the scholarchain
+temporary credentials exported and `AWS_REGION=us-east-2`. `read -s` reads a value without
+echoing it; no value is echoed, written to a log, or given to an agent. Record only the ARN and
+version ID that each put prints.
+
+Sources:
+- the block below is copied exactly from
+  [`stage-b-commands.md`](agent-runs/phase-14/stage-b-commands.md), section "First Stage C
+  command";
+- the form follows human ruling S1 ([`human-rulings.md`](agent-runs/phase-14/human-rulings.md),
+  "Ruling S1"): the stdin form `--secret-string file:///dev/stdin` only;
+- the three secret names were checked against Terraform there.
+
+Each value is piped from `printf`, which is a shell builtin, so the value never appears in any
+process's argv. `'%s'` adds no trailing newline. The directory `~/scholarchain-runs/phase-14`
+must already exist with mode 700 (`mkdir -p -m 700 ~/scholarchain-runs/phase-14`, created
+earlier in `stage-b-commands.md`).
+
+```text
+read -s SC_SECRET_VALUE
+printf '%s' "$SC_SECRET_VALUE" | aws secretsmanager put-secret-value --region us-east-2 --secret-id scholarchain-dev/anthropic-api-key --secret-string file:///dev/stdin --query '{arn:ARN,version:VersionId}' --output text
+unset SC_SECRET_VALUE
+read -s SC_SECRET_VALUE
+printf '%s' "$SC_SECRET_VALUE" | aws secretsmanager put-secret-value --region us-east-2 --secret-id scholarchain-dev/voyage-api-key --secret-string file:///dev/stdin --query '{arn:ARN,version:VersionId}' --output text
+unset SC_SECRET_VALUE
+SC_SECRET_VALUE="$(openssl rand -hex 32)"
+printf '%s' "$SC_SECRET_VALUE" | aws secretsmanager put-secret-value --region us-east-2 --secret-id scholarchain-dev/api-auth-token --secret-string file:///dev/stdin --query '{arn:ARN,version:VersionId}' --output text
+install -m 600 /dev/null ~/scholarchain-runs/phase-14/smoke-api-key && printf '%s' "$SC_SECRET_VALUE" > ~/scholarchain-runs/phase-14/smoke-api-key
+unset SC_SECRET_VALUE
+```
+
+The `install` and `printf` line keeps the API token in a mode-600 file outside the repository, so
+that `SC_SMOKE_API_KEY` can later be read with
+`read -r SC_SMOKE_API_KEY < ~/scholarchain-runs/phase-14/smoke-api-key` without displaying it;
+skip it to keep the token in a password manager instead. Caution: that file lies inside
+`~/scholarchain-runs/phase-14/`, which `collect-evidence.sh --phase 14` reads by default. It has
+no `.txt` extension, so the extension allowlist excludes it (`EXCLUDED`, never copied), but keep
+any copy of the token out of `.txt` files there.
+
+### Neptune stop and start (step 14)
+
+Cluster `scholarchain-dev-graph` (Terraform output `neptune_cluster_identifier`); the human runs
+these ([`readiness-plan.md`](agent-runs/phase-14/readiness-plan.md), section 4 g):
+
+```text
+aws neptune describe-db-clusters --region us-east-2 --db-cluster-identifier scholarchain-dev-graph --query 'DBClusters[0].Status' --output text
+aws neptune stop-db-cluster --region us-east-2 --db-cluster-identifier scholarchain-dev-graph
+aws neptune start-db-cluster --region us-east-2 --db-cluster-identifier scholarchain-dev-graph
+```
+
+After a start, poll the status until it is `available`. Caveats:
+
+- **Service limit (AWS documentation, checked 2026-11-21):** "After seven days, Neptune
+  automatically starts your DB cluster again to make sure that it doesn't fall behind any required
+  maintenance updates." While stopped, only cluster storage, manual snapshots, and automated
+  backup storage are charged
+  (https://docs.aws.amazon.com/neptune/latest/userguide/manage-console-stop-start.html, "Overview
+  of stopping and starting a Neptune DB cluster").
+- A stopped cluster cannot be modified, so start it before any plan or apply (readiness plan).
+- `smoke-test.sh`'s `neptune` step fails on a stopped cluster. The readiness plan says `/readyz`
+  is 503 while the cluster is stopped; that was written for the AWS-backed runtime. The
+  `image-standin` backend reads only the baked data, so its `/readyz` is not expected to depend on
+  Neptune (not verified).
+
+## 14. Phase 14 limitations
+
+Disclosed as ruled; none of them is fixed in Phase 14.
+
+- **In-memory request state, one task, brief deploy overlap (D5/D7).** The job, idempotency,
+  query-record, and evidence stores live in one JVM. The query service runs one task
+  (`query_max_count = 1`, T3), so within one task's lifetime jobs, replays, and evidence lookups
+  behave as specified. During a rolling deployment the old and new task overlap briefly: a request
+  routed to the other task sees none of the first task's jobs, `Idempotency-Key` reservations, or
+  evidence (404, or a second paid workflow run for a replayed key), and every record is lost when
+  the old task stops. Run no smoke test during a deployment. Capacity is bounded by
+  `services.query.max-records` per store (503 when full). Source: the Phase 14 disclosure in
+  `modules/services/src/main/scala/scholarchain/services/Ports.scala`; [Phase 14
+  `human-rulings.md`](agent-runs/phase-14/human-rulings.md), D5/D7.
+- **Audit records under `/tmp` are lost on task stop (E1 point 5).** The `image-standin` backend
+  writes query sessions, evidence bundles, and query audits under
+  `/tmp/scholarchain/audit` (`SCHOLARCHAIN_AUDIT_ROOT`), task-local storage that is lost when the
+  task stops or is replaced. Accepted by the human and to be disclosed in the deployment report
+  and the Phase 17 README limitations (I7).
+- **No health-check grace period and no container health check (ruling G1, 2026-11-22).** The
+  human chose "Grace 0 / omitted (Recommended)", which revises the 300 s part of E1 ruling 3. The
+  512 CPU / 3072 MiB task size stands ([Phase 14
+  `human-rulings.md`](agent-runs/phase-14/human-rulings.md), "Ruling G1").
+  - **What Terraform does now.** It defaults `query_health_check_grace_period_seconds` to `0`,
+    and at 0 the attribute is not sent (`infra/terraform/variables.tf`,
+    `infra/terraform/environments/dev.tfvars`, read 2026-11-22). The query service has no load
+    balancer, no VPC Lattice, and no container health check: the image has no `HEALTHCHECK`
+    ([work order 10 report](agent-runs/phase-14/work-order-10-report.md)). So ECS waits only for
+    the task to reach RUNNING.
+  - **What the AWS reference says.** The ECS CreateService reference (checked 2026-11-21) states
+    that the grace period applies only to "Elastic Load Balancing, VPC Lattice, and container
+    health checks" and that "If you do not use any of the health checks, then
+    `healthCheckGracePeriodSeconds` is unused"
+    (https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_CreateService.html,
+    "healthCheckGracePeriodSeconds").
+  - **Consequence 1: the open time does not affect deploy verification.** `deploy.sh` and
+    `rollback.sh` verify `/healthz` only. Since P14-1-1 the listener binds before the data
+    verification and `LocalRuntime.open` (section 11.1), so the open time affects only when
+    `/readyz` turns 200. `smoke-test.sh` waits for that (`--readyz-wait`, default 300 s, at most
+    900 s; section 12.4).
+  - **Consequence 2: a task whose `/readyz` stays 503 is not replaced by ECS.** A failed
+    verification or open keeps `/readyz` 503 for the life of the task. Readiness is observed only
+    through `smoke-test.sh` (steps 12 and 13).
+- **The service reads the baked export, not the cloud stores (D1 Track 1, Option C).** Track 2
+  (the AWS-backed read path, serving backend `aws`) is a Phase 15 work item; until it passes, the
+  disclosure of the D1 ruling applies.
+- **Unmeasured:** real startup time and memory at 0.5 vCPU and 3 GB on the real data ([work order 09
+  report](agent-runs/phase-14/work-order-09-report.md), risks).

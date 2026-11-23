@@ -1,5 +1,46 @@
 package scholarchain.storage
 
+/**
+ * Why a baked data root failed its data-index verification ([[StorageError.DataIndexRefused]]). The
+ * wire strings are stable: the services log them in the one startup line.
+ */
+enum DataIndexFault(val wire: String):
+  /** The index file is missing, unreadable, over its byte bound, or not valid UTF-8 JSON. */
+  case BadJson extends DataIndexFault("BAD_JSON")
+
+  /** The JSON is not `scholarchain-data-index-v1` in its canonical form. */
+  case BadSchema extends DataIndexFault("BAD_SCHEMA")
+
+  /**
+   * An indexed path is absolute, has a `.`, `..`, or empty segment, a backslash, leaves the data
+   * layout, or runs through a symbolic link or a non-regular file.
+   */
+  case UnsafePath extends DataIndexFault("UNSAFE_PATH")
+
+  /** An indexed file or a required directory does not exist. */
+  case MissingFile extends DataIndexFault("MISSING_FILE")
+
+  /** The tree holds a file (or link) the index does not list. */
+  case ExtraFile extends DataIndexFault("EXTRA_FILE")
+
+  /** A file's size differs from the index. */
+  case SizeMismatch extends DataIndexFault("SIZE_MISMATCH")
+
+  /** A file's SHA-256 differs from the index. */
+  case Sha256Mismatch extends DataIndexFault("SHA256_MISMATCH")
+
+  /** `loadManifestSha256` does not recompute from the indexed manifests. */
+  case LoadManifestMismatch extends DataIndexFault("LOAD_MANIFEST_MISMATCH")
+
+  /** The index `runId` differs from the run manifests. */
+  case RunIdMismatch extends DataIndexFault("RUN_ID_MISMATCH")
+
+  /** The index lists more files or bytes than the verifier's bounds allow. */
+  case OutOfBounds extends DataIndexFault("OUT_OF_BOUNDS")
+
+  /** A file-system call failed while verifying. */
+  case Io extends DataIndexFault("IO")
+
 /** The AWS service a storage error came from. */
 enum Service(val wire: String):
   case S3        extends Service("s3")
@@ -107,6 +148,14 @@ enum StorageError:
    */
   case RunMismatch(detail: String)
 
+  /**
+   * The baked data root does not match its data index (Phase 14, human ruling E1 point 1c;
+   * `local.DataIndexVerifier`). `path` is the failing path relative to the data root (or the index
+   * file itself), `fault` the kind of failure, and `detail` the reason. Neither ever carries file
+   * content. Final; the services stay unready (503).
+   */
+  case DataIndexRefused(path: String, fault: DataIndexFault, detail: String)
+
   def retryable: Boolean = this match
     case _: Throttled | _: ServerError | _: Timeout | _: TransientConflict | _: Unprocessed => true
     case _                                                                                  => false
@@ -138,6 +187,7 @@ enum StorageError:
       s"$t is not COMPLETE for the active run ${a.getOrElse("(none)")}: its load state is " +
         s"${s.getOrElse("(none)")} for run ${l.getOrElse("(none)")}; reads fail closed"
     case RunMismatch(d) => s"stores do not serve one agreed COMPLETE run: $d; reads fail closed"
+    case DataIndexRefused(p, f, d) => s"data index refused $p (${f.wire}): $d"
 
   /**
    * The stable code of a fail-closed serving error (Phase 11, ruling 4), for the services to return

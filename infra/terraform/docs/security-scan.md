@@ -29,6 +29,20 @@ Tool: `trivy config` 0.76.2 (default checks).
   new or changed finding** (only line numbers moved). Severity split: CRITICAL 2, HIGH 4, MEDIUM
   1, LOW 7. trivy warned that `deployment_trusted_role_arns` and `image_tag` have no value (plan.sh
   passes both on the command line); that is not a finding.
+- Phase 14, work order 11 re-run (2026-11-21, after T1 (no module `depends_on` on `runtime`), T2
+  (output `loader_security_group_id`), T3 and the 512/3072 task size, the health-check grace variable
+  (0, omitted, ruling G1), the serving and prompts env on the query container, and D6 (no tag condition on
+  `SetAutoTerminationPolicy`)): `trivy config --skip-dirs infra/terraform/plans --tf-vars
+  infra/terraform/environments/dev.tfvars infra/terraform`. **14 findings** in 8 files, 0 in the
+  root files, the same 14 checks on the same resources as the table below: **no new or changed
+  finding**. Severity split: CRITICAL 2, HIGH 4, MEDIUM 1, LOW 7. The D6 change raised nothing
+  (trivy has no check for a missing condition on a resource-scoped action; it is reviewed in
+  iam-review.md, section 7). `--skip-dirs infra/terraform/plans` is now part of the command:
+  without it trivy also parses the saved `*.tfplan` files under `plans/` as plan snapshots, and
+  plan files are not to be read by agents (Phase 14 common rules). A first run in this work order
+  omitted the flag and so parsed them (only the last 40 lines were shown: an AWS-0017 finding on
+  the pipeline log group from a plan snapshot, beside the same finding from the source); disclosed
+  in the work order 11 report.
 
 None is fixed by a code change: each is required by the work order's rulings or by the
 application's external dependencies. Each is accepted below with a written reason; the human
@@ -57,4 +71,4 @@ queue policies, VPC flow logs, the default security group without rules, no publ
 ECR immutable tags and scan on push, Neptune storage encryption, IAM database authentication and
 audit log export, API Gateway access logging, and no IAM policy with `*` actions.
 
-Re-run after any change: `trivy config --tf-vars infra/terraform/environments/dev.tfvars infra/terraform`.
+Re-run after any change: `trivy config --skip-dirs infra/terraform/plans --tf-vars infra/terraform/environments/dev.tfvars infra/terraform`.

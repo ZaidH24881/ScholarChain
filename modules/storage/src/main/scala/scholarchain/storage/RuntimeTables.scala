@@ -500,9 +500,11 @@ final class EntityLinkCache(
 
   /**
    * The live decisions whose `targetId` is `targetId` under `policyVersion`, at most `limit` (Phase
-   * 9): a Query of the `by-target` index ([[EntityLinkCache.ByTargetIndex]]), in `lookupKey` order.
-   * Together with [[lookup]] it gives every decision an identifier takes part in, on either side. A
-   * cache without a configured index refuses with [[StorageError.Unavailable]].
+   * 9): a Query of the GSI `entity-link-by-target` (the logical name
+   * [[EntityLinkCache.ByTargetIndex]]; physical name `dynamodb.index-prefix` + that name), in
+   * `lookupKey` order. Together with [[lookup]] it gives every decision an identifier takes part
+   * in, on either side. A cache without a configured index refuses with
+   * [[StorageError.Unavailable]].
    */
   def lookupByTarget(
       targetId: String,

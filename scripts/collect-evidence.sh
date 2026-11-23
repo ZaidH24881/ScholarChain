@@ -36,7 +36,18 @@
 #   - target/package/*/package-manifest.json
 #   - experiments/manifests/*.json and experiments/*/raw/**/run-record.json
 #   - releases/pipeline-runs/*.json (run-bounded-pipeline.sh run records)
-#   - releases/approvals/*.md and releases/deployments/*.json
+#   - releases/approvals/*.md, releases/deployments/*.json and *.md (the deployment reports of
+#     deploy-engineer, D9), and releases/load-runs/*.json (D10)
+#   - the human's run logs (Phase 14 carry-forward): every file below the runs directory, by
+#     default ~/scholarchain-runs/phase-<NN>/ when --phase <NN> is given (skipped with a log line
+#     when that directory does not exist), or --runs-dir <dir> (must exist, exit 2 otherwise; it
+#     must lie outside the repository, exit 4 otherwise). These files are outside the repository,
+#     so they are copied to runs/<runs-dir name>/<relative path> below the evidence directory and
+#     recorded in index.json with the source written as <runs-dir with $HOME shown as ~>/<path>
+#     (no user name in the index). They pass through the same screen: the extension allowlist,
+#     the 5 MB and NUL checks, and the secret patterns (a match refuses the whole run, exit 4).
+#     Run logs are expected as .txt (the tee files of docs/reproduce.md); other extensions are
+#     EXCLUDED. Symbolic links below the runs directory are not followed. At most 6 levels deep.
 # --phase <NN> limits the docs/agent-runs part to docs/agent-runs/phase-<NN>/.
 #
 # Hard exclusions, checked by name and by content, before anything is written:
@@ -57,9 +68,10 @@
 # scripts/archive-evidence.sh writes evidence/<name>-cloudwatch/. No agent writes evidence/ with a
 # file tool; the human commits it.
 #
-# Exit codes: 0 OK; 1 failure (including a destination path that .gitignore would hide); 2 usage;
-# 3 missing prerequisite; 4 refused (secret pattern found, total over 50 MB, output directory
-# exists, two sources map to one destination, nothing to collect).
+# Exit codes: 0 OK; 1 failure (including a destination path that .gitignore would hide); 2 usage
+# (including a --runs-dir that does not exist); 3 missing prerequisite; 4 refused (secret pattern
+# found, total over 50 MB, output directory exists, two sources map to one destination, nothing to
+# collect, a runs directory inside the repository, a runs-directory path with a tab or newline).
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -85,6 +97,37 @@ dest_rel() {
     out+="${out:+/}$seg"
   done
   printf '%s' "$out"
+}
+
+# runs_display <absolute path>: the path with $HOME shown as ~ (no user name in logs or the index).
+runs_display() {
+  local p="$1"
+  if [[ -n "${HOME:-}" && ( "$p" == "$HOME" || "$p" == "$HOME"/* ) ]]; then
+    printf '~%s' "${p#"$HOME"}"
+  else
+    printf '%s' "$p"
+  fi
+}
+
+# dest_of <source>: the destination below the evidence directory. A run log (a source below the
+# runs directory) goes to runs/<runs-dir name>/<relative path>; a repository path keeps its path.
+# Both get the target -> _target mapping.
+dest_of() {
+  local f="$1"
+  if [[ -n "$RUNS_ABS" && "$f" == "$RUNS_ABS"/* ]]; then
+    printf 'runs/%s/%s' "$(dest_rel "$RUNS_NAME")" "$(dest_rel "${f#"$RUNS_ABS"/}")"
+  else
+    dest_rel "$f"
+  fi
+}
+
+# source_of <source>: the source as recorded in index.json (run logs with ~ for $HOME).
+source_of() {
+  if [[ -n "$RUNS_ABS" && "$1" == "$RUNS_ABS"/* ]]; then
+    runs_display "$1"
+  else
+    printf '%s' "$1"
+  fi
 }
 
 # ignored_paths <var> <file of NUL-separated repository-relative paths>: store in <var> the paths
@@ -113,12 +156,14 @@ readonly -a SECRET_PATTERNS=(
 
 usage() {
   cat <<'EOF'
-Usage: scripts/collect-evidence.sh [--env <name>] [--phase <NN>]
+Usage: scripts/collect-evidence.sh [--env <name>] [--phase <NN>] [--runs-dir <dir>]
 
 Options:
-  --env <name>    approved environment (dev); accepted for uniformity
-  --phase <NN>    collect only docs/agent-runs/phase-<NN>/ from docs/agent-runs
-  -h, --help      this help
+  --env <name>      approved environment (dev); accepted for uniformity
+  --phase <NN>      collect only docs/agent-runs/phase-<NN>/ from docs/agent-runs, and the run
+                    logs of ~/scholarchain-runs/phase-<NN>/ when that directory exists
+  --runs-dir <dir>  the human's run-log directory outside the repository (overrides the default)
+  -h, --help        this help
 
 Local only. Writes evidence/<utc>-<git sha12>/ with index.json and SHA256SUMS; refuses secrets,
 binaries, state, plans, keys, and jars.
@@ -128,10 +173,12 @@ EOF
 
 ENV_NAME=""
 PHASE=""
+RUNS_DIR_ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --env)     [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
-    --phase)   [[ $# -ge 2 ]] || { usage >&2; exit 2; }; PHASE="$2"; shift 2 ;;
+    --env)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
+    --phase)    [[ $# -ge 2 ]] || { usage >&2; exit 2; }; PHASE="$2"; shift 2 ;;
+    --runs-dir) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; RUNS_DIR_ARG="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *)         usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -143,6 +190,31 @@ sc_step args
 if [[ -n "$ENV_NAME" ]]; then sc_check_env "$ENV_NAME"; fi
 if [[ -n "$PHASE" && ! "$PHASE" =~ ^[0-9]{2}$ ]]; then
   sc_fail "--phase must be two digits (for example 13)" 2
+fi
+# The runs directory (the human's run logs, outside the repository).
+RUNS_ABS=""
+RUNS_NAME=""
+if [[ -n "$RUNS_DIR_ARG" ]]; then
+  if [[ -L "$RUNS_DIR_ARG" || ! -d "$RUNS_DIR_ARG" ]]; then
+    sc_fail "--runs-dir $RUNS_DIR_ARG is not an existing directory (or is a symbolic link)" 2
+  fi
+  RUNS_ABS="$(cd "$RUNS_DIR_ARG" && pwd -P)"
+elif [[ -n "$PHASE" && -n "${HOME:-}" ]]; then
+  if [[ -d "$HOME/scholarchain-runs/phase-$PHASE" && ! -L "$HOME/scholarchain-runs/phase-$PHASE" ]]; then
+    RUNS_ABS="$(cd "$HOME/scholarchain-runs/phase-$PHASE" && pwd -P)"
+  else
+    sc_log "no run-log directory ~/scholarchain-runs/phase-$PHASE: run logs are not collected"
+  fi
+fi
+if [[ -n "$RUNS_ABS" ]]; then
+  if [[ "$RUNS_ABS" == "$SC_ROOT" || "$RUNS_ABS" == "$SC_ROOT"/* ]]; then
+    sc_fail "the runs directory $RUNS_ABS is inside the repository; run logs live outside it (~/scholarchain-runs/phase-<NN>)" 4
+  fi
+  if [[ "$RUNS_ABS" == *$'\t'* || "$RUNS_ABS" == *$'\n'* ]]; then
+    sc_fail "the runs directory path contains a tab or newline" 4
+  fi
+  RUNS_NAME="${RUNS_ABS##*/}"
+  sc_log "run logs from $(runs_display "$RUNS_ABS") (copied to runs/$RUNS_NAME/)"
 fi
 
 sc_step tools
@@ -169,8 +241,19 @@ CANDIDATES="$(sc_tmpfile candidates)"
   if [[ -d experiments ]]; then find experiments -mindepth 3 -type f -path 'experiments/*/raw/*' -name run-record.json -print; fi
   if [[ -d releases/pipeline-runs ]]; then find releases/pipeline-runs -maxdepth 1 -type f -name '*.json' -print; fi
   if [[ -d releases/approvals ]]; then find releases/approvals -maxdepth 1 -type f -name '*.md' -print; fi
-  if [[ -d releases/deployments ]]; then find releases/deployments -maxdepth 1 -type f -name '*.json' -print; fi
+  if [[ -d releases/deployments ]]; then find releases/deployments -maxdepth 1 -type f \( -name '*.json' -o -name '*.md' \) -print; fi
+  if [[ -d releases/load-runs ]]; then find releases/load-runs -maxdepth 1 -type f -name '*.json' -print; fi
 } | sed 's#^\./##' | LC_ALL=C sort -u >"$CANDIDATES"
+if [[ -n "$RUNS_ABS" ]]; then
+  # Absolute paths of the run logs (find -type f does not follow symbolic links).
+  RUNS_LIST="$(sc_tmpfile runs-candidates)"
+  find "$RUNS_ABS" -maxdepth 6 -type f -print | LC_ALL=C sort -u >"$RUNS_LIST"
+  if LC_ALL=C grep -q "$(printf '\t')" "$RUNS_LIST"; then
+    sc_fail "a run-log path under $(runs_display "$RUNS_ABS") contains a tab" 4
+  fi
+  sc_log "run-log candidates: $(wc -l <"$RUNS_LIST" | tr -d ' ')"
+  cat -- "$RUNS_LIST" >>"$CANDIDATES"
+fi
 sc_log "candidates: $(wc -l <"$CANDIDATES" | tr -d ' ')"
 
 sc_step screen
@@ -204,14 +287,14 @@ while IFS= read -r f; do
     reason="non-text (NUL byte)"
   fi
   if [[ -n "$reason" ]]; then
-    printf 'EXCLUDED %s %s\n' "$f" "$reason"
+    printf 'EXCLUDED %s %s\n' "$(source_of "$f")" "$reason"
     continue
   fi
   for entry in "${SECRET_PATTERNS[@]}"; do
     pname="${entry%%|*}"
     pre="${entry#*|}"
     if LC_ALL=C grep -E -q -e "$pre" -- "$f"; then
-      printf 'SECRET-PATTERN %s %s\n' "$f" "$pname" >&2
+      printf 'SECRET-PATTERN %s %s\n' "$(source_of "$f")" "$pname" >&2
       SECRET_HITS=$((SECRET_HITS + 1))
     fi
   done
@@ -250,7 +333,7 @@ DESTS="$(sc_tmpfile dests)"
 : >"$DESTS"
 REMAPPED=0
 while IFS= read -r f; do
-  d="$(dest_rel "$f")"
+  d="$(dest_of "$f")"
   if [[ "$d" != "$f" ]]; then REMAPPED=$((REMAPPED + 1)); fi
   printf '%s\t%s\n' "$f" "$d" >>"$PAIRS"
   printf '%s\0' "$OUT/$d" >>"$DESTS"
@@ -277,7 +360,7 @@ FILES_JSON="$(sc_tmpfile files-json)"
 while IFS=$'\t' read -r f d; do
   mkdir -p -- "$OUT/$(dirname "$d")"
   cp -p -- "$f" "$OUT/$d"
-  jq -cn --arg s "$f" --arg d "$OUT/$d" --argjson r "$(if [[ "$d" != "$f" ]]; then printf true; else printf false; fi)" \
+  jq -cn --arg s "$(source_of "$f")" --arg d "$OUT/$d" --argjson r "$(if [[ "$d" != "$f" ]]; then printf true; else printf false; fi)" \
     --argjson b "$(wc -c <"$f" | tr -d ' ')" --arg h "$(sc_sha256 "$OUT/$d")" \
     '{source: $s, destination: $d, remapped: $r, bytes: $b, sha256: $h}' >>"$FILES_JSON"
 done <"$PAIRS"

@@ -158,6 +158,51 @@ object RuntimeConfig:
     "runtime.verification.min-double-decimals" -> "retrieval.verification.min-double-decimals"
   )
 
+  // Phase 14, D11: the core key and environment variable the runtime LLM model ID is bound to.
+  // The services pass `ScholarChainConfig.models.synthesisModelId` (core `models.synthesis-model-id`,
+  // bound to `SCHOLARCHAIN_SYNTHESIS_MODEL_ID`, which Terraform sets) to [[load]]; it replaces
+  // `runtime.llm.model-id` (packaged default `claude-haiku-5-5`). rag itself never reads the
+  // process environment.
+  val SynthesisModelCoreKey: String = "models.synthesis-model-id"
+  val SynthesisModelEnv: String     = "SCHOLARCHAIN_SYNTHESIS_MODEL_ID"
+
+  // The longest model ID accepted from the core value.
+  val MaxModelIdLength: Int = 200
+
+  // Why `id` cannot be the runtime model ID (empty when it can): not blank, at most
+  // [[MaxModelIdLength]] characters, printable ASCII without whitespace or quotes.
+  def modelIdErrors(id: String): Vector[String] =
+    val where = s"$SynthesisModelCoreKey ($SynthesisModelEnv)"
+    if id == null || id.isEmpty then Vector(s"$where must not be blank")
+    else
+      Vector(
+        Option.when(id.length > MaxModelIdLength)(
+          s"$where must be at most $MaxModelIdLength characters, was ${id.length}"
+        ),
+        Option.when(!id.forall(c => c > ' ' && c < 127 && c != '"' && c != '\'' && c != '\\'))(
+          s"$where must be printable ASCII without whitespace, quotes, or backslashes"
+        )
+      ).flatten
+
+  // The configuration with the runtime LLM model ID replaced by the core synthesis model ID (D11).
+  // The bedrock-specific `runtime.llm.bedrock.model-id`, when set, still selects the Bedrock model
+  // (`LlmSettings.effectiveModelId`).
+  def withSynthesisModelId(c: RuntimeConfig, id: String): Either[Vector[String], RuntimeConfig] =
+    modelIdErrors(id) match
+      case errs if errs.nonEmpty => Left(errs)
+      case _                     =>
+        val next = c.copy(llm = c.llm.copy(modelId = id))
+        errors(next) match
+          case errs if errs.isEmpty => Right(next)
+          case errs                 => Left(errs)
+
+  // [[load]], then [[withSynthesisModelId]] when the core value is given (the services path).
+  def load(
+      overrideFile: Option[Path],
+      synthesisModelId: Option[String]
+  ): Either[Vector[String], RuntimeConfig] =
+    load(overrideFile).flatMap(c => synthesisModelId.fold(Right(c))(withSynthesisModelId(c, _)))
+
   def load(overrideFile: Option[Path]): Either[Vector[String], RuntimeConfig] =
     val packaged =
       try Right(ConfigFactory.parseResources(getClass.getClassLoader, Resource))

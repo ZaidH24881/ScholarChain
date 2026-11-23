@@ -103,6 +103,21 @@ variable "query_max_count" {
   type = number
 }
 
+variable "query_health_check_grace_period_seconds" {
+  description = "ECS service health-check grace period of the query service (seconds); 0 omits the attribute."
+  type        = number
+}
+
+variable "query_serving_backend" {
+  description = "services.runtime.serving-backend of the query container (SCHOLARCHAIN_SERVING_BACKEND)."
+  type        = string
+}
+
+variable "query_prompts_dir" {
+  description = "services.runtime.prompts-dir of the query container (SCHOLARCHAIN_PROMPTS_DIR)."
+  type        = string
+}
+
 variable "worker_enabled" {
   type = bool
 }
@@ -155,13 +170,20 @@ locals {
 
   secrets = [for name, arn in var.model_secret_arns : { name = name, valueFrom = arn }]
 
+  # Phase 14 (prep-interfaces.md section 4): the serving backend and the prompts directory are set
+  # on the query container only; the gated worker keeps the shared environment. The data and audit
+  # roots keep their image defaults (SCHOLARCHAIN_DATA_ROOT, SCHOLARCHAIN_AUDIT_ROOT are not set).
+  query_env = merge(var.environment_variables, {
+    SCHOLARCHAIN_SERVING_BACKEND = var.query_serving_backend
+    SCHOLARCHAIN_PROMPTS_DIR     = var.query_prompts_dir
+  })
   query_container = {
     name                   = "query"
     image                  = local.image
     essential              = true
     readonlyRootFilesystem = true
     portMappings           = [{ name = "http", containerPort = var.container_port, protocol = "tcp" }]
-    environment            = [for k in sort(keys(var.environment_variables)) : { name = k, value = var.environment_variables[k] }]
+    environment            = [for k in sort(keys(local.query_env)) : { name = k, value = local.query_env[k] }]
     secrets                = local.secrets
     mountPoints            = [{ sourceVolume = "tmp", containerPath = "/tmp", readOnly = false }]
     logConfiguration = {
@@ -330,6 +352,11 @@ resource "aws_ecs_service" "query" {
   propagate_tags                     = "SERVICE"
   enable_execute_command             = false
   wait_for_steady_state              = false
+
+  # Phase 14 ruling G1: 0 means the attribute is not sent (null). The ECS API applies a grace
+  # period only to load-balancer, VPC Lattice, and container health checks; this service has none,
+  # so ECS waits only for the task to reach RUNNING (docs/infra-design.md, section 3).
+  health_check_grace_period_seconds = var.query_health_check_grace_period_seconds == 0 ? null : var.query_health_check_grace_period_seconds
 
   network_configuration {
     subnets          = var.app_subnet_ids

@@ -35,12 +35,20 @@ neptune_mode                  = "provisioned"
 neptune_instance_class        = "db.t4g.medium"
 neptune_backup_retention_days = 1
 
-# Runtime: one query task, smallest JVM-capable size, autoscaling max 2. No worker: the
-# implemented application has no SQS consumer (docs/infra-design.md, section 3).
-query_cpu           = 256
-query_memory        = 1024
-query_desired_count = 1
-query_max_count     = 2
+# Runtime: one query task. Phase 14 (E1 ruling, point 3): 512 CPU / 3072 MiB, because the
+# approved run, the vector stand-in, and the ER decisions are baked into the image and loaded by
+# the in-process stand-in. Health-check grace 0, so the attribute is not sent (ruling G1: no load
+# balancer and no container health check exist, so ECS waits only for RUNNING). Autoscaling max
+# 1 (ruling T3; D5/D7: the request-state stores are in memory, so a second task would not share
+# them; a deploy briefly runs 2 tasks, min 100 / max 200 percent, disclosed). No worker and no
+# SQS: the implemented application has no SQS consumer (docs/infra-design.md, section 3).
+query_cpu                               = 512
+query_memory                            = 3072
+query_desired_count                     = 1
+query_max_count                         = 1
+query_health_check_grace_period_seconds = 0                           # 0: not sent (ruling G1)
+query_serving_backend                   = "image-standin"             # SCHOLARCHAIN_SERVING_BACKEND (Track 1)
+query_prompts_dir                       = "/opt/scholarchain/prompts" # SCHOLARCHAIN_PROMPTS_DIR (the image copy)
 
 # EMR: on-demand only, bounded.
 emr_release_label         = "emr-spark-8.0.0"

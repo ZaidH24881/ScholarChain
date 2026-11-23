@@ -1042,7 +1042,7 @@ while read -r SEG; do
     case "$T2" in ''|-*) continue ;; esac
     if [ "$READER" = 1 ] || case "$T2" in */*|*.*) true ;; *) false ;; esac; then
       if sc_is_secret_path "$T2"; then
-        block "Shell access to secret material '$T2' is denied (.env*, keys, credential stores, Terraform state)." \
+        block "Shell access to secret material '$T2' is denied (.env*, keys, credential stores, Terraform state and plan files)." \
               "Secrets reach ScholarChain only through AWS Secrets Manager or approved placeholders. Ask the human for a non-secret placeholder."
       fi
     fi

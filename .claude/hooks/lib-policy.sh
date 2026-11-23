@@ -211,13 +211,15 @@ sc_tmp_phys_ok() {
 }
 
 # sc_is_secret_path <path> : 0 when the path (or glob) names a secret-bearing file.
+# Terraform plan files (*.tfplan, *.tfplan.*) count as secret material like Terraform state,
+# because a saved plan can hold sensitive values (Phase 13 gate ruling 4; Phase 14 work order 13).
 sc_is_secret_path() {
   local p b
   p="$(sc_lower "$1")"
   b="${p##*/}"
   case "$b" in
     .env|.env.*|.env*|.envrc|*.pem|*.key|*.p12|*.pfx|*.jks|*.keystore|*.ppk|\
-    id_rsa*|id_dsa*|id_ecdsa*|id_ed25519*|*.tfstate|*.tfstate.*|\
+    id_rsa*|id_dsa*|id_ecdsa*|id_ed25519*|*.tfstate|*.tfstate.*|*.tfplan|*.tfplan.*|\
     .netrc|_netrc|.git-credentials|.pgpass|.npmrc|.pypirc|credentials|credentials.json|\
     *service-account*.json|*.secret|*.secrets)
       return 0 ;;
@@ -345,7 +347,7 @@ sc_can_write() {
       SC_REASON="Path '$rel' is human-owned (decisions, specification, approval records, local settings). No agent or orchestrator tool call may write it; the human edits it directly."
       return 1 ;;
     generated)
-      SC_REASON="Path '$rel' is generated, never written by a tool call: .claude/.last-test-run by sbt markTestRun (run 'sbt check'), evidence/<utc>-<sha12>/ by scripts/collect-evidence.sh, and evidence/<name>-cloudwatch/ by the human-run scripts/archive-evidence.sh."
+      SC_REASON="Path '$rel' is generated, never written by a tool call: .claude/.last-test-run by sbt markTestRun (run 'sbt check'), evidence/<utc>-<sha12>/ by scripts/collect-evidence.sh, evidence/<name>-cloudwatch/ by the human-run scripts/archive-evidence.sh, releases/deployments/*.json by the human-run scripts/deploy.sh and scripts/rollback.sh, releases/pipeline-runs/*.json by the human-run scripts/run-bounded-pipeline.sh, and releases/load-runs/*.json by the human-run scripts/load-stores.sh. deploy-engineer writes the deployment report as releases/deployments/*.md instead."
       return 1 ;;
     orchestrator)
       if [ "$writer" = "orchestrator" ]; then return 0; fi

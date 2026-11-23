@@ -11,8 +11,30 @@
 #
 # Steps (markers STEP <name> START | OK | FAIL <reason> | DRY-RUN <request>):
 #   args, tools, region, credentials, outputs
-#   http-healthz, http-readyz  GET /healthz and /readyz answer 200 (3 attempts, 10 s each)
-#   ecs, neptune, dynamodb, s3-vectors  read-only AWS checks (timed, retried reads)
+#   http-healthz, http-readyz  GET /healthz answers 200 (3 attempts, 10 s each). GET /readyz
+#                is polled (P14-1-1: the listener binds first, and /readyz is 503 until the
+#                background data verification and LocalRuntime.open finish, estimated 30-120 s):
+#                one attempt every 10 s until 200 or --readyz-wait <seconds> (default 300,
+#                0 to 900, exit 2 otherwise) have passed since the first attempt; every further
+#                attempt is a RETRY line; success prints RESULT readyz=200 after <n> attempt(s);
+#                the deadline fails the step (a failed open keeps /readyz 503 for the task's life).
+#                With --expect-unready (Phase 14, Stage C: the service may be deployed before its
+#                data is ready), /readyz 503 is the expected answer: it passes with
+#                RESULT readyz=503 expected, and the result is partial ("readyz unready
+#                (expected)"); a 200 passes too (RESULT readyz=200); any other status fails.
+#                Without the flag a 503 fails as before
+#   ecs, neptune, dynamodb, s3-vectors  read-only AWS checks (timed, retried reads). ecs: with
+#                --expect-sha every running container has that image tag, and with
+#                --expect-digest sha256:<64-hex> (the pushed_digest of the deployment record)
+#                every running container also reports exactly that imageDigest
+#   alarms       (Phase 14) read-only: aws cloudwatch describe-alarms --alarm-names <the
+#                alarm_names output> --alarm-types MetricAlarm CompositeAlarm (retried read;
+#                AWS-created target-tracking alarms, TargetTracking-*, are excluded: the CPU
+#                target tracking at min = max keeps its low alarm in ALARM). One ALARM-STATE
+#                <name> <state> line per alarm, then RESULT alarms=PASS no critical alarm active
+#                (<n> alarms; <k> INSUFFICIENT_DATA) or RESULT alarms=FAIL critical alarm(s)
+#                active: <names> (STEP alarms FAIL); an alarm in the output that does not exist
+#                also fails
 #   query        (paid; human only; needs SC_SMOKE_API_KEY and --researcher) one authenticated
 #                POST /v1/query, mode sync, with the request model of
 #                modules/services/.../QueryService.scala (top-level keys question, mode,
@@ -50,10 +72,12 @@
 # dynamodb, s3-vectors, emr-network-leftovers) are not run and the result is partial.
 #
 # Result (P13-1-B08-13): the last line is RESULT smoke=full only when the query, evidence, and
-# idempotency steps all ran and passed and the AWS checks ran; otherwise
-# RESULT smoke=partial (<what was not run>), for example RESULT smoke=partial (query not run).
+# idempotency steps all ran and passed, the AWS checks (alarms included) ran, and /readyz answered
+# 200; otherwise RESULT smoke=partial (<what was not run>), for example RESULT smoke=partial
+# (query not run) or RESULT smoke=partial (readyz unready (expected); query not run).
 # --require-query makes a partial result a failure (exit 1); docs/reproduce.md uses it for the
-# release gate. A dry run ends RESULT smoke=dry-run.
+# release gate; it cannot be combined with --expect-unready (exit 2). A dry run ends
+# RESULT smoke=dry-run.
 #
 # --dry-run: validates the inputs (endpoint from --terraform-outputs <file> or --api-endpoint,
 # whether SC_SMOKE_API_KEY is present (never its value), --researcher) and prints every request it
@@ -79,6 +103,10 @@ readonly QUERY_MAX_TIME=90
 readonly MAX_RESPONSE_BYTES=1048576
 readonly RESULT_POLLS=12
 readonly RESULT_POLL_SECONDS=5
+# /readyz poll (P14-1-1): the listener binds first and /readyz stays 503 until the background
+# data verification and LocalRuntime.open finish (estimated 30-120 s, unmeasured).
+readonly READYZ_WAIT_MAX=900
+readonly READYZ_POLL_SECONDS=10
 readonly RESEARCHER_RE="^[A-Za-z0-9][A-Za-z0-9 .,'_:/()-]{0,119}$"
 readonly API_RE='^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'
 
@@ -98,8 +126,15 @@ Options:
   --researcher <id-or-name>   the researcher of the bounded collaboration query (required for the
                               paid query step, that is when SC_SMOKE_API_KEY is set)
   --expect-sha <sha>          the image tag the query service must run
+  --expect-digest <digest>    sha256:<64-hex>: the image digest every running container must
+                              report (the deployment record's image.pushed_digest)
+  --expect-unready            /readyz 503 is expected (service deployed before its data is
+                              ready): RESULT readyz=503 expected, result partial; 200 also passes
+  --readyz-wait <seconds>     how long to poll /readyz for 200, every 10 s (default 300,
+                              0 to 900; 0 = one attempt); not used with --expect-unready
   --require-query             a partial result (query, evidence, idempotency, or the AWS checks
-                              not run) is a failure (exit 1); use it for the release gate
+                              not run) is a failure (exit 1); use it for the release gate; not
+                              with --expect-unready
   --dry-run                   validate the inputs and print every request; send nothing
   -h, --help                  this help
 
@@ -121,12 +156,18 @@ OUTPUTS_ARG=""
 API_ARG=""
 RESEARCHER=""
 REQUIRE_QUERY=false
+EXPECT_DIGEST=""
+EXPECT_UNREADY=false
+READYZ_WAIT=300
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --require-query)     REQUIRE_QUERY=true; shift ;;
+    --expect-unready)    EXPECT_UNREADY=true; shift ;;
     --env)               [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
     --expect-sha)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; EXPECT_SHA="$2"; shift 2 ;;
+    --expect-digest)     [[ $# -ge 2 ]] || { usage >&2; exit 2; }; EXPECT_DIGEST="$2"; shift 2 ;;
+    --readyz-wait)       [[ $# -ge 2 ]] || { usage >&2; exit 2; }; READYZ_WAIT="$2"; shift 2 ;;
     --terraform-outputs) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; OUTPUTS_ARG="$2"; shift 2 ;;
     --api-endpoint)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; API_ARG="$2"; shift 2 ;;
     --researcher)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; RESEARCHER="$2"; shift 2 ;;
@@ -147,6 +188,16 @@ sc_step args
 sc_check_env "$ENV_NAME"
 if [[ -n "$EXPECT_SHA" && ! "$EXPECT_SHA" =~ $SC_SHA_RE ]]; then
   sc_fail "--expect-sha must be a full 40-character lower-case Git SHA" 2
+fi
+if [[ -n "$EXPECT_DIGEST" && ! "$EXPECT_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+  sc_fail "--expect-digest must be sha256:<64 lower-case hex>" 2
+fi
+if [[ ! "$READYZ_WAIT" =~ ^[0-9]{1,4}$ ]] || (( 10#$READYZ_WAIT > READYZ_WAIT_MAX )); then
+  sc_fail "--readyz-wait must be a whole number of seconds from 0 to $READYZ_WAIT_MAX, was '$READYZ_WAIT'" 2
+fi
+READYZ_WAIT=$((10#$READYZ_WAIT))
+if [[ "$EXPECT_UNREADY" == true && "$REQUIRE_QUERY" == true ]]; then
+  sc_fail "--expect-unready and --require-query cannot be combined: an unready service cannot answer the release-gate query" 2
 fi
 if [[ -n "$RESEARCHER" && ! "$RESEARCHER" =~ $RESEARCHER_RE ]]; then
   sc_fail "--researcher must be 1 to 120 characters of letters, digits, spaces, and . , ' _ : / ( ) -" 2
@@ -235,6 +286,7 @@ if [[ "$HAVE_OUTPUTS" == true ]]; then
   INDEXES="$(sc_out "$OUTPUTS" vector_index_names '[.[]] | sort | .[]')"
   VPC_ID="$(sc_out "$OUTPUTS" vpc_id)"
   TF_EMR_SGS="$(sc_out "$OUTPUTS" emr_security_group_ids '[.[]] | sort | .[]')"
+  ALARM_NAMES="$(sc_out "$OUTPUTS" alarm_names '[.[] | select(startswith("TargetTracking-") | not)] | sort | .[]')"
   NAMES_OK=true
   sc_log "api=$API cluster=$CLUSTER service=$SERVICE neptune=$NEPTUNE_ID vector bucket=$VECTOR_BUCKET"
 else
@@ -304,12 +356,103 @@ header_value() {
   awk -v n="$(tr '[:upper:]' '[:lower:]' <<<"$2")" -F': *' '{ k = tolower($1); sub(/\r$/, "", $2) } k == n { v = $2 } END { print v }' "$1"
 }
 
+# readyz_unready_ok <url>: GET with at most 3 attempts (10 s each); 200 or 503 ends the loop and
+# sets READYZ_CODE; any other status is retried. Read-only.
+READYZ_CODE=""
+readyz_unready_ok() {
+  local url="$1" body code="" i
+  sc_dry_run_guard curl GET "$url"
+  body="$(sc_tmpfile http)"
+  for ((i = 1; i <= 3; i++)); do
+    sc_cmd_line curl -sS -o "$body" -w '%{http_code}' --max-time 10 "$url" >&2
+    code="$(curl -sS -o "$body" -w '%{http_code}' --max-time 10 "$url" || true)"
+    sc_log "GET $url attempt $i/3 status=$code (--expect-unready: 503 or 200 accepted)"
+    if [[ "$code" == 503 || "$code" == 200 ]]; then
+      READYZ_CODE="$code"
+      cat -- "$body"
+      printf '\n'
+      return 0
+    fi
+    if (( i < 3 )); then
+      printf 'RETRY %s/3 %s GET %s status %s\n' "$((i + 1))" "$(sc_current_step)" "$url" "$code" >&2
+      sleep 6
+    fi
+  done
+  READYZ_CODE="$code"
+  printf 'EVIDENCE last response body of %s:\n' "$url" >&2
+  cat -- "$body" >&2
+  printf '\n' >&2
+  return 1
+}
+
+# readyz_poll <url>: GET /readyz until it answers 200 or READYZ_WAIT seconds have passed since the
+# first attempt, one attempt every READYZ_POLL_SECONDS (each attempt bounded by --max-time 10, so
+# the step ends at most READYZ_WAIT + 10 s after it started). Every attempt after the first is a
+# RETRY line on stderr. Read-only. Sets READYZ_CODE and READYZ_ATTEMPTS.
+READYZ_ATTEMPTS=0
+readyz_poll() {
+  local url="$1" body code="" start now n=0
+  sc_dry_run_guard curl GET "$url"
+  body="$(sc_tmpfile http)"
+  start="$(date +%s)"
+  while :; do
+    n=$((n + 1))
+    sc_cmd_line curl -sS -o "$body" -w '%{http_code}' --max-time 10 "$url" >&2
+    code="$(curl -sS -o "$body" -w '%{http_code}' --max-time 10 "$url" || true)"
+    now="$(date +%s)"
+    sc_log "GET $url attempt $n status=$code elapsed=$((now - start))s (wait up to ${READYZ_WAIT}s)"
+    READYZ_CODE="$code"
+    READYZ_ATTEMPTS="$n"
+    if [[ "$code" == 200 ]]; then
+      cat -- "$body"
+      printf '\n'
+      return 0
+    fi
+    if (( now - start + READYZ_POLL_SECONDS > READYZ_WAIT )); then
+      break
+    fi
+    printf 'RETRY %s %s GET %s status %s elapsed %ss of %ss\n' "$((n + 1))" "$(sc_current_step)" "$url" "$code" "$((now - start))" "$READYZ_WAIT" >&2
+    sleep "$READYZ_POLL_SECONDS"
+  done
+  printf 'EVIDENCE last response body of %s (status %s after %s attempt(s)):\n' "$url" "$code" "$n" >&2
+  cat -- "$body" >&2
+  printf '\n' >&2
+  return 1
+}
+
 # --- HTTP -----------------------------------------------------------------------------------
+READYZ_READY=true
 for path in healthz readyz; do
   sc_step "http-$path"
   if [[ "$SC_DRY_RUN" == true ]]; then
     show_request GET "$API/$path" none
+    if [[ "$path" == readyz && "$EXPECT_UNREADY" == true ]]; then
+      sc_dry_note "--expect-unready: 503 passes (RESULT readyz=503 expected; result partial), 200 passes (RESULT readyz=200)"
+    elif [[ "$path" == readyz ]]; then
+      sc_dry_note "poll every ${READYZ_POLL_SECONDS}s until 200 or ${READYZ_WAIT}s have passed (--readyz-wait); each further attempt is a RETRY line"
+    fi
     sc_step_done
+  elif [[ "$path" == readyz && "$EXPECT_UNREADY" == true ]]; then
+    if readyz_unready_ok "$API/readyz"; then
+      if [[ "$READYZ_CODE" == 503 ]]; then
+        READYZ_READY=false
+        sc_result "readyz=503 expected"
+      else
+        sc_result "readyz=200 (ready; --expect-unready was not needed)"
+      fi
+      sc_step_done
+    else
+      READYZ_READY=false
+      check_fail http-readyz "GET /readyz answered ${READYZ_CODE:-no status}, neither the expected 503 nor 200"
+    fi
+  elif [[ "$path" == readyz ]]; then
+    if readyz_poll "$API/readyz"; then
+      sc_result "readyz=200 after $READYZ_ATTEMPTS attempt(s)"
+      sc_step_done
+    else
+      READYZ_READY=false
+      check_fail http-readyz "GET /readyz did not answer 200 within ${READYZ_WAIT}s ($READYZ_ATTEMPTS attempt(s), last status ${READYZ_CODE:-none}); the data verification or LocalRuntime.open did not finish or failed (see the service log)"
+    fi
   elif sc_http_expect "$API/$path" 200 3; then
     sc_step_done
   else
@@ -322,7 +465,7 @@ dry_aws_checks() {
   local c="${CLUSTER:-<ecs_cluster_name>}" s="${SERVICE:-<query_service_name>}" n="${NEPTUNE_ID:-<neptune_cluster_identifier>}" v="${VECTOR_BUCKET:-<vector_bucket_name>}"
   sc_step ecs
   sc_dry_cmd aws ecs describe-services --region "$SC_REGION" --cluster "$c" --services "$s" --output json
-  sc_dry_note "aws ecs describe-task-definition, list-tasks, describe-tasks (image tag ${EXPECT_SHA:-not checked})"
+  sc_dry_note "aws ecs describe-task-definition, list-tasks, describe-tasks (image tag ${EXPECT_SHA:-not checked}; image digest ${EXPECT_DIGEST:-not checked})"
   sc_step neptune
   sc_dry_cmd aws neptune describe-db-clusters --region "$SC_REGION" --db-cluster-identifier "$n" --query 'DBClusters[0].Status' --output text
   sc_dry_cmd aws neptune describe-db-instances --region "$SC_REGION" --filters "Name=db-cluster-id,Values=$n" --output json
@@ -331,10 +474,49 @@ dry_aws_checks() {
   sc_step s3-vectors
   sc_dry_cmd aws s3vectors get-vector-bucket --region "$SC_REGION" --vector-bucket-name "$v" --output json
   sc_dry_note "aws s3vectors list-indexes and get-index for each of vector_index_names: ${INDEXES//$'\n'/ }"
+  sc_step alarms
+  sc_dry_note "aws cloudwatch describe-alarms --region $SC_REGION --alarm-names <each of alarm_names without TargetTracking-*: ${ALARM_NAMES//$'\n'/ }> --alarm-types MetricAlarm CompositeAlarm --output json; RESULT alarms=PASS when none is in ALARM and every name exists"
   sc_step_done
 }
 TABLES="${TABLES:-}"
 INDEXES="${INDEXES:-}"
+ALARM_NAMES="${ALARM_NAMES:-}"
+
+# alarm_check: read-only alarm state of the module alarms (the alarm_names output). Prints one
+# ALARM-STATE line per alarm and the RESULT alarms=PASS or FAIL line; returns 1 on FAIL.
+alarm_check() {
+  local out err active missing n insufficient
+  local -a names=()
+  local a
+  while IFS= read -r a; do
+    if [[ -n "$a" ]]; then names+=("$a"); fi
+  done <<<"$ALARM_NAMES"
+  if [[ "${#names[@]}" -eq 0 ]]; then
+    sc_result "alarms=FAIL the alarm_names output lists no alarm"
+    return 1
+  fi
+  if [[ "${#names[@]}" -gt 100 ]]; then
+    sc_result "alarms=FAIL more than 100 alarm names (describe-alarms accepts at most 100)"
+    return 1
+  fi
+  if ! sc_try out err aws cloudwatch describe-alarms --region "$SC_REGION" --alarm-names "${names[@]}" \
+    --alarm-types MetricAlarm CompositeAlarm --output json; then
+    printf 'EVIDENCE %s\n' "$err" >&2
+    sc_result "alarms=FAIL describe-alarms failed"
+    return 1
+  fi
+  jq -r '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | sort_by(.AlarmName)[] | "ALARM-STATE \(.AlarmName) \(.StateValue)"' <<<"$out"
+  n="$(jq -r '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | length' <<<"$out")"
+  active="$(jq -r '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(select(.StateValue == "ALARM") | .AlarmName) | sort | join(" ")' <<<"$out")"
+  insufficient="$(jq -r '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(select(.StateValue == "INSUFFICIENT_DATA")) | length' <<<"$out")"
+  missing="$(jq -r --args '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(.AlarmName) as $found | [$ARGS.positional[] | select(. as $x | $found | index($x) | not)] | join(" ")' "${names[@]}" <<<"$out")"
+  if [[ -n "$active" || -n "$missing" ]]; then
+    sc_result "alarms=FAIL critical alarm(s) active: ${active:-none}; missing: ${missing:-none}"
+    return 1
+  fi
+  sc_result "alarms=PASS no critical alarm active ($n alarms; $insufficient INSUFFICIENT_DATA; target-tracking alarms excluded)"
+  return 0
+}
 
 if [[ "$SC_DRY_RUN" == true ]]; then
   dry_aws_checks
@@ -390,6 +572,14 @@ else
       bad="$(jq -r --arg sha "$EXPECT_SHA" '[.tasks[].containers[] | select((.image | endswith(":" + $sha)) | not)] | length' <<<"$tasks")"
       if [[ "$bad" != 0 ]]; then
         printf 'EVIDENCE %s container(s) do not run tag %s\n' "$bad" "$EXPECT_SHA" >&2
+        return 1
+      fi
+    fi
+    sc_log "running task digests: $(jq -c '[.tasks[].containers[].imageDigest]' <<<"$tasks")"
+    if [[ -n "$EXPECT_DIGEST" ]]; then
+      bad="$(jq -r --arg d "$EXPECT_DIGEST" '[.tasks[].containers[] | select(.imageDigest != $d)] | length' <<<"$tasks")"
+      if [[ "$bad" != 0 ]]; then
+        printf 'EVIDENCE %s container(s) do not report the image digest %s\n' "$bad" "$EXPECT_DIGEST" >&2
         return 1
       fi
     fi
@@ -467,6 +657,9 @@ else
     fi
   done <<<"$INDEXES"
   if [[ "$VEC_BAD" == 0 ]]; then sc_step_done; else check_fail s3-vectors "$VEC_BAD vector bucket or index check(s) failed"; fi
+
+  sc_step alarms
+  if alarm_check; then sc_step_done; else check_fail alarms "a critical alarm is active or an alarm is missing (see ALARM-STATE lines)"; fi
 fi
 
 # --- Paid steps: query, evidence, idempotency (human only, B08-5) -----------------------------
@@ -642,13 +835,16 @@ if [[ "$SC_DRY_RUN" == true ]]; then
 fi
 # B08-13: full only when the paid steps all ran and passed and the AWS checks ran.
 NOT_RUN=()
+if [[ "$READYZ_READY" != true ]]; then
+  NOT_RUN+=("readyz unready (expected)")
+fi
 if [[ "$QUERY_DONE" != true || "$EVIDENCE_DONE" != true || "$IDEMPOTENCY_DONE" != true ]]; then
   NOT_RUN+=("query not run")
 fi
 if [[ "$AWS_CHECKS" != true ]]; then
   NOT_RUN+=("aws checks not run")
 fi
-SUMMARY="env=$ENV_NAME api=$API${EXPECT_SHA:+ sha=$EXPECT_SHA} query=$QUERY_DONE evidence=$EVIDENCE_DONE idempotency=$IDEMPOTENCY_DONE aws_checks=$AWS_CHECKS emr_network_leftovers=$LEFTOVERS"
+SUMMARY="env=$ENV_NAME api=$API${EXPECT_SHA:+ sha=$EXPECT_SHA}${EXPECT_DIGEST:+ digest=$EXPECT_DIGEST} readyz_ready=$READYZ_READY query=$QUERY_DONE evidence=$EVIDENCE_DONE idempotency=$IDEMPOTENCY_DONE aws_checks=$AWS_CHECKS emr_network_leftovers=$LEFTOVERS"
 if [[ "${#NOT_RUN[@]}" -gt 0 ]]; then
   PARTIAL="$(printf '%s; ' "${NOT_RUN[@]}")"
   PARTIAL="${PARTIAL%; }"

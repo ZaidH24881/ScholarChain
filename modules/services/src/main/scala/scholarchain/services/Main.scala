@@ -4,7 +4,12 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import scala.util.control.NonFatal
 import scholarchain.core.{Json, LoadManifest}
-import scholarchain.core.config.{ConfigLoader, RuntimeConfigValidation, ScholarChainRuntimeConfig}
+import scholarchain.core.config.{
+  ConfigLoader,
+  RuntimeConfigValidation,
+  ScholarChainRuntimeConfig,
+  ServingConfig
+}
 import scholarchain.rag.config.RagConfig
 import scholarchain.rag.context.{SemanticContextBuilder, SemanticContextLimits}
 import scholarchain.rag.embedding.{
@@ -31,11 +36,14 @@ import scholarchain.storage.local.LocalRuntime
 // storage call plus one LLM call fit inside the per-query workflow bound (ruling 10), creates the
 // one process-wide LLM spend cap (ruling 6) before any LLM client exists, loads the API key source
 // (fail closed: no source, no start; a Secrets Manager source is refused while wire logging could
-// be on), opens the Graph-RAG runtime over the local
-// runtime stand-in when the paths are given, builds the composition, and serves the routes of
-// `services.role` on `services.http.bind-host`:`services.http.port`. Without the runtime paths, or
-// when opening the runtime fails, the process still serves /healthz, /readyz (503), and /metrics,
-// so the orchestrator sees a live but unready task.
+// be on), binds the routes of `services.role` on `services.http.bind-host`:`services.http.port`
+// over an unready composition, and then, on one background thread, selects and opens the
+// Graph-RAG runtime over the local runtime stand-in (`ServingRuntime`: the CLI paths when given,
+// else `services.runtime.serving-backend`; for `image-standin` only after the baked data root
+// passes its data-index verification) and installs the ready composition (`LateRuntime`). While
+// the open runs, and for the life of the task when no runtime is selected or opening it fails
+// (including the `aws` backend, not implemented until Track 2), the process serves /healthz (200),
+// /readyz (503), and /metrics, so the orchestrator sees a live but unready task.
 // ---------------------------------------------------------------------------------------------
 object Main:
   private val Options =
@@ -74,7 +82,9 @@ object Main:
         case _      => Right(acc)
     go(args, Map.empty)
 
-  def runtimePaths(o: Map[String, String]): Either[String, Option[RuntimePaths]] =
+  // The CLI runtime paths (local runs); `prompts` is the resolved prompts directory
+  // (`ServingRuntime.promptsDir`: the flag, else `services.runtime.prompts-dir`).
+  def runtimePaths(o: Map[String, String], prompts: Path): Either[String, Option[RuntimePaths]] =
     val needed = Vector("run-root", "store", "audit")
     if needed.forall(k => !o.contains(k)) then Right(None)
     else
@@ -89,53 +99,212 @@ object Main:
                 Paths.get(o("audit")),
                 o.get("er-decisions").map(Paths.get(_)),
                 o.get("rag-config").map(Paths.get(_)),
-                Paths.get(o.getOrElse("prompts-dir", "prompts"))
+                prompts
               )
             )
           )
+
+  /**
+   * A configured process whose runtime is not yet decided (P14-1-1). `runtime` is what the HTTP
+   * listener serves: the unready composition until [[openRuntime]] installs the ready one.
+   * Configuration, the rag configuration, the fit check, the spend cap, and the key source are
+   * already checked; a failure there refuses the start (exit 1) as before.
+   */
+  final class Prepared private[Main] (
+      val rc: ScholarChainRuntimeConfig,
+      val runtime: LateRuntime,
+      val keyKind: String,
+      startedNanos: Long,
+      decide: () => Either[RuntimeUnavailable, (SelectedRuntime, RuntimePorts)],
+      build: RuntimePorts => Composition,
+      log: ServiceLog
+  ):
+    /**
+     * Verifies and opens the runtime on the calling thread, then installs the ready composition or
+     * records the failure, and logs `services.started` (with `startupMs`, the time from the start
+     * of configuration to this decision). On a failure it first logs the one `runtime.unavailable`
+     * line. The [[LateRuntime]] state leaves `Pending` at most once, so only the first decision of
+     * a process takes effect; a later call changes nothing.
+     *
+     * Any throwable from the verification, the open, or the composition (P14-2-1), including a
+     * `LinkageError` or a `VirtualMachineError`, is a failed decision: the state leaves `Pending`
+     * first, then one `runtime.unavailable` line naming only the throwable's class (no message, no
+     * stack, no file content) and `services.started` with `ready` false are logged. A
+     * `VirtualMachineError` is then rethrown.
+     */
+    def openRuntime(port: Option[Int]): Unit =
+      def millis: Long = (System.nanoTime() - startedNanos) / 1000000L
+      try
+        decide() match
+          case Right((s, ports)) =>
+            val ms = millis
+            if runtime.install(build(ports), s, ms) then logStarted(port, Right(s), ms)
+          case Left(u) =>
+            val ms = millis
+            logUnavailable(log, u)
+            if runtime.fail(u, ms) then logStarted(port, Left(u), ms)
+      catch
+        case t: Throwable =>
+          val ms = millis
+          val u  = RuntimeUnavailable.OpenFailed(
+            "unknown",
+            "",
+            s"the runtime open failed: ${t.getClass.getName}"
+          )
+          val failed = runtime.fail(u, ms)
+          if failed then
+            logUnavailable(log, u)
+            logStarted(port, Left(u), ms)
+          t match
+            case v: VirtualMachineError => throw v
+            case _                      => ()
+
+    /** [[openRuntime]] on one new daemon thread, started after the listener is bound. */
+    def openInBackground(port: Option[Int]): Thread =
+      val t = Thread(() => openRuntime(port), "runtime-open")
+      t.setDaemon(true)
+      t.start()
+      t
+
+    // The startup line: role, port, key source, readiness, the runtime source, the startup time,
+    // and for image-standin the verified run ID and data-index SHA-256 (P14-1-2).
+    private def logStarted(
+        port: Option[Int],
+        r: Either[RuntimeUnavailable, SelectedRuntime],
+        millis: Long
+    ): Unit =
+      val verified = r.toOption.map(_.source).collect { case RuntimeSource.ImageStandin(v) => v }
+      val fields   = Vector[(String, ujson.Value)](
+        "role"          -> rc.services.role.wire,
+        "keySource"     -> keyKind,
+        "ready"         -> r.isRight,
+        "runtimeSource" -> r.fold(_.backend, _.source.wire),
+        "startupMs"     -> millis.toDouble
+      ) ++ port.map(p => "port" -> ujson.Num(p.toDouble)) ++
+        verified.toVector.flatMap(v =>
+          Vector[(String, ujson.Value)](
+            "runId"           -> v.runId,
+            "dataIndexSha256" -> v.dataIndexSha256
+          )
+        )
+      log.info("services.started", None, fields*)
 
   def start(
       args: Vector[String],
       env: Map[String, String],
       props: String => Option[String],
       sink: LogSink
-  ): Either[String, (RunningServer, Composition)] =
+  ): Either[String, (RunningServer, LateRuntime)] =
+    startWith(args, env, props, sink, StartupDeps.production(env, props))
+
+  // The startup order (P14-1-1, orchestrator option (a)): configuration, then the HTTP listener,
+  // then the data-index verification and the runtime open on one background thread. `/healthz`
+  // answers 200 as soon as the listener is up; `/readyz` answers 503 (and the v1 routes 503
+  // NOT_READY) until the runtime is installed, and for the life of the task when it fails.
+  def startWith(
+      args: Vector[String],
+      env: Map[String, String],
+      props: String => Option[String],
+      sink: LogSink,
+      deps: StartupDeps
+  ): Either[String, (RunningServer, LateRuntime)] =
     val log = ServiceLog(sink)
-    val clk = Clock.system
     for
-      opts  <- options(args)
-      paths <- runtimePaths(opts)
-      rc    <- loadConfig(env)
-      rag   <- RuntimeConfig.load(paths.flatMap(_.ragConfig)).left.map(joined)
-      _     <- fitCheck(rc, rag)
-      cap   <- ProcessSpendCap.processWide(rag.llm, line => sink.emit(LogLevel.Warn, line))
-      key   <- keySource(rc, env, props)
-      ports       = portsOrUnready(paths, rag, cap, env, props, log)
-      stores      = Stores.inMemory(rc, clk)
-      composition = Composition.build(
-        rc,
-        ports,
-        key,
-        stores,
-        clk,
-        Sleeper.thread,
-        IdSource.secure,
-        sink
-      )
-      server <- serve(rc, composition)
+      p      <- prepare(args, env, props, sink, deps)
+      server <- serve(p.rc, p.runtime)
     yield
       log.info(
-        "services.started",
+        "services.listening",
         None,
-        "role"      -> rc.services.role.wire,
+        "role"      -> p.rc.services.role.wire,
         "port"      -> server.port.toDouble,
-        "keySource" -> key.kind,
-        "ready"     -> ports.workflow.isDefined
+        "keySource" -> p.keyKind
       )
-      (server, composition)
+      val _ = p.openInBackground(Some(server.port))
+      (server, p.runtime)
+
+  // Configuration and the unready composition; nothing is verified or opened (see [[Prepared]]).
+  def prepare(
+      args: Vector[String],
+      env: Map[String, String],
+      props: String => Option[String],
+      sink: LogSink,
+      deps: StartupDeps,
+      clk: Clock = Clock.system,
+      ids: IdSource = IdSource.secure
+  ): Either[String, Prepared] =
+    val log     = ServiceLog(sink)
+    val started = System.nanoTime()
+    for
+      opts    <- options(args)
+      rc      <- loadConfig(env)
+      serving <- loadServing(env)
+      prompts   = ServingRuntime.promptsDir(opts, serving)
+      ragConfig = opts.get("rag-config").map(Paths.get(_))
+      paths <- runtimePaths(opts, prompts)
+      // D11: the core synthesis model ID (`SCHOLARCHAIN_SYNTHESIS_MODEL_ID`) selects the model
+      rag <- RuntimeConfig
+        .load(ragConfig, Some(rc.core.models.synthesisModelId))
+        .left
+        .map(joined)
+      _   <- fitCheck(rc, rag)
+      cap <- ProcessSpendCap.processWide(rag.llm, line => sink.emit(LogLevel.Warn, line))
+      key <- keySource(rc, env, props)
+    yield
+      // one set of request-state stores, shared by the unready and the ready composition
+      val stores                                  = Stores.inMemory(rc, clk)
+      def build(ports: RuntimePorts): Composition =
+        Composition.build(rc, ports, key, stores, clk, Sleeper.thread, ids, sink)
+      val decide = () =>
+        ServingRuntime
+          .select(paths, serving, deps.verify, ragConfig, prompts)
+          .flatMap(s => ServingRuntime.open(s, rag, cap, deps).map(p => (s, p)))
+      Prepared(rc, LateRuntime(build(RagRuntime.unready)), key.kind, started, decide, build, log)
+
+  /** A process whose runtime was decided on the calling thread (tests and tools). */
+  final case class Composed(
+      rc: ScholarChainRuntimeConfig,
+      app: LateRuntime,
+      runtime: Either[RuntimeUnavailable, SelectedRuntime],
+      keyKind: String,
+      startupMillis: Long
+  ):
+    def ready: Boolean = runtime.isRight
+    def close(): Unit  = app.close()
+
+  // [[prepare]], then [[Prepared.openRuntime]] on the calling thread (no listener).
+  def compose(
+      args: Vector[String],
+      env: Map[String, String],
+      props: String => Option[String],
+      sink: LogSink,
+      deps: StartupDeps,
+      clk: Clock = Clock.system,
+      ids: IdSource = IdSource.secure
+  ): Either[String, Composed] =
+    prepare(args, env, props, sink, deps, clk, ids).map { p =>
+      p.openRuntime(None)
+      val (r, ms) = p.runtime.decision.getOrElse(
+        (Left(RuntimeUnavailable.OpenFailed("unknown", "", "the runtime was not decided")), 0L)
+      )
+      Composed(p.rc, p.runtime, r, p.keyKind, ms)
+    }
+
+  // One log line per unready start: the backend, the failing path, and the bounded reason.
+  private def logUnavailable(log: ServiceLog, u: RuntimeUnavailable): Unit =
+    log.warn(
+      "runtime.unavailable",
+      None,
+      "backend" -> u.backend,
+      "path"    -> u.path,
+      "reason"  -> u.reason
+    )
 
   private def loadConfig(env: Map[String, String]): Either[String, ScholarChainRuntimeConfig] =
     ConfigLoader.loadRuntime(env).left.map(_.map(e => s"${e.path}: ${e.message}").mkString("; "))
+
+  private def loadServing(env: Map[String, String]): Either[String, ServingConfig] =
+    ConfigLoader.loadServing(env).left.map(_.map(e => s"${e.path}: ${e.message}").mkString("; "))
 
   // Phase 11, ruling 10 (`rulings-interpretation-01.md` I-1): one storage call plus one LLM call
   // must fit inside the per-query workflow bound. Checked at startup with the rag runtime LLM
@@ -160,26 +329,12 @@ object Main:
     val backoff = Some(RetryPolicy.of(rc.services.resilience))
     ApiKeySources.guarded(rc.services.auth, env.get, props, fetch, Clock.system, backoff)
 
-  private def portsOrUnready(
-      paths: Option[RuntimePaths],
-      rag: RuntimeConfig,
-      cap: ProcessSpendCap,
-      env: Map[String, String],
-      props: String => Option[String],
-      log: ServiceLog
-  ): RuntimePorts =
-    RagRuntime.ports(paths, rag, cap, env, props, Clock.system, Sleeper.thread) match
-      case Right(p) => p
-      case Left(e)  =>
-        log.warn("runtime.unavailable", None, "reason" -> e)
-        RagRuntime.unready
-
-  private def serve(rc: ScholarChainRuntimeConfig, c: Composition): Either[String, RunningServer] =
+  private def serve(rc: ScholarChainRuntimeConfig, c: LateRuntime): Either[String, RunningServer] =
     val h = rc.services.http
     try
       Right(
         HttpServer
-          .start(c.app, h.bindHost, h.port, h.workerThreads, h.maxBodyBytes, h.readTimeoutMs)
+          .start(c, h.bindHost, h.port, h.workerThreads, h.maxBodyBytes, h.readTimeoutMs)
       )
     catch
       case NonFatal(e) =>
@@ -187,7 +342,7 @@ object Main:
         Left(s"cannot bind the HTTP listener: ${e.getClass.getSimpleName}")
 
 // Opens rag `collab-workflow-v1` over the storage local runtime stand-in (the only runtime read
-// adapter rag provides; AWS-backed reads arrive with Phase 14). Query embeddings are not wired
+// adapter rag provides; AWS-backed reads are D1 Track 2, Phase 15). Query embeddings are not wired
 // (rag's provider factory is package-private), so semantic retrieval is skipped
 // (`QueryVectorSource.Disabled`); graph-fact answers are unaffected.
 object RagRuntime:

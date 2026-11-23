@@ -75,6 +75,17 @@
 # Staging never depends on the run ID (that would be circular, because the derived ID depends on
 # the recorded input URIs, which include the staging prefix).
 #
+# Approval record (Phase 14 carry-forward). --execute needs --label <label> (or --run-id) and
+# --approval-ref releases/approvals/<env>-pipeline-<label>.md, a human-written record that is
+# committed at HEAD and unmodified and holds exactly one line each of
+#   label: <label>   inputs_sha256: <64-hex>   env: <env>   account: <SC_AWS_ACCOUNT_ID>
+#   max_cost_usd: <decimal, >= the run estimate, <= 8>   approved_by: <name>
+#   approved_utc: <ISO-8601>
+# inputs_sha256 is the sha256 of the text of one "<sha256>  <path>\n" line per configured bounded
+# input, sorted by path (LC_ALL=C). Step approval-record (after the budget step, before any AWS
+# call) prints the values to pin as a RESULT line in every run, refuses a missing or mismatched
+# record with exit 4 in execute mode, and only warns in a dry run.
+#
 # With --execute it:
 #   1. refuses a dirty Git tree and records the Git SHA;
 #   2. checks that the caller's account matches the configured account (SC_AWS_ACCOUNT_ID, the
@@ -135,7 +146,7 @@ if [[ -n "${CLAUDECODE+x}" ]]; then
   exit 4
 fi
 
-SC_SCRIPT=run-bounded-pipeline
+SC_SCRIPT="run-bounded-pipeline"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib/common.sh"
 
@@ -286,7 +297,9 @@ on_err() {
     printf '%s ERROR cluster %s was created by this run; its steps terminate it on failure or timeout\n' \
       "$MARK" "$CLUSTER_ID" >&2
   fi
-  printf 'STEP %s FAIL command failed at line %s (exit %s)\n' "${CURRENT_STEP:-main}" "$line" "$rc" >&2
+  printf 'STEP %s FAIL command failed at line %s (exit %s; the script exits 1)\n' "${CURRENT_STEP:-main}" "$line" "$rc" >&2
+  # P13-3-2 (Phase 14): an unexpected error always exits 1, inside the documented 0-4 set.
+  exit 1
 }
 trap 'on_err "$?" "$LINENO" "$BASH_COMMAND"' ERR
 
@@ -333,8 +346,11 @@ Options:
                                HADOOP_USER_CLASSPATH_FIRST=true for the job client)
   --no-user-classpath-first    force the option off (overrides SC_USER_CLASSPATH_FIRST)
   --dry-run                    print what would run and exit 0 (the default)
-  --execute                    run on AWS; needs a clean Git tree and --approval-ref
-  --approval-ref <text>        reference to the human approval record (required with --execute)
+  --execute                    run on AWS; needs a clean Git tree, --label (or --run-id), and
+                               --approval-ref
+  --approval-ref <path>        releases/approvals/<env>-pipeline-<label>.md: the committed human
+                               approval record of this run (required with --execute; checked
+                               in dry run when given)
   -h, --help                   this help
 
 Dry run makes no AWS, network, or terraform call. Execute mode never deletes or overwrites S3 data.
@@ -445,6 +461,12 @@ check() {
 
 is_placeholder() { is_member "$1" ${PLACEHOLDERS[@]+"${PLACEHOLDERS[@]}"}; }
 
+# join_words <word...>: the words joined by single spaces on one line (independent of IFS).
+join_words() {
+  local IFS=' '
+  printf '%s' "$*"
+}
+
 check_int_range() {
   local key="$1" lo="$2" hi="$3" v
   v="${!key}"
@@ -525,7 +547,11 @@ case "$STAGE" in
 esac
 
 if [[ "$EXECUTE" == true ]]; then
-  [[ -n "$APPROVAL_REF" ]] || die 4 "--execute requires --approval-ref <reference to the human approval record>"
+  [[ -n "$APPROVAL_REF" ]] || die 4 "--execute requires --approval-ref releases/approvals/<env>-pipeline-<label>.md (the committed human approval record)"
+  # The approval record is named after the label, so it cannot name the default label, which
+  # holds the UTC time of the run.
+  [[ -n "$LABEL_ARG" || -n "$RUN_ID_ARG" ]] \
+    || die 2 "--execute needs --label <label> or --run-id <run-id>: the approval record releases/approvals/<env>-pipeline-<label>.md is named after it"
 fi
 if [[ -n "$APPROVAL_REF" ]]; then
   [[ "$APPROVAL_REF" =~ $APPROVAL_RE ]] || die 4 "--approval-ref has characters outside [A-Za-z0-9._/:=+@,-]"
@@ -767,7 +793,7 @@ done
 for key in SC_EMR_PRIMARY_INSTANCE_TYPE SC_EMR_CORE_INSTANCE_TYPE; do
   if ! is_placeholder "$key"; then
     is_member "${!key}" "${ALLOWED_INSTANCE_TYPES[@]}" \
-      || die 4 "$key=${!key} is not in the bounded allowlist: ${ALLOWED_INSTANCE_TYPES[*]}"
+      || die 4 "$key=${!key} is not in the bounded allowlist: $(join_words "${ALLOWED_INSTANCE_TYPES[@]}")"
   fi
 done
 check_int_range SC_EMR_CORE_INSTANCE_COUNT 1 "$HARD_MAX_CORE_INSTANCES"
@@ -803,10 +829,13 @@ if awk -v c="$SC_PROJECT_CAP_USD" -v h="$HARD_MAX_PROJECT_CAP_USD" 'BEGIN { exit
 fi
 
 if (( ${#PLACEHOLDERS[@]} > 0 )); then
+  # Joined with spaces: "${PLACEHOLDERS[*]}" joins with the first character of IFS, which is a
+  # newline here (IFS=$'\n\t'), and wrapped the WARN and ERROR lines (dry-run WARN wrap).
+  PLACEHOLDER_LIST="$(join_words "${PLACEHOLDERS[@]}")"
   if [[ "$EXECUTE" == true ]]; then
-    die 4 "placeholder (CHANGE_ME) values remain: ${PLACEHOLDERS[*]}"
+    die 4 "placeholder (CHANGE_ME) values remain: $PLACEHOLDER_LIST"
   fi
-  warn "placeholder (CHANGE_ME) values, shown unresolved in this dry run: ${PLACEHOLDERS[*]}"
+  warn "placeholder (CHANGE_ME) values, shown unresolved in this dry run: $PLACEHOLDER_LIST"
 fi
 
 # ---------------------------------------------------------------------------
@@ -887,7 +916,7 @@ if [[ -z "$JAR_PATH" ]]; then
   jars=(modules/hadoop/target/scala-*/scholarchain-hadoop-assembly-*.jar)
   shopt -u nullglob
   if (( ${#jars[@]} > 1 )); then
-    die 4 "more than one Hadoop assembly jar found; set SC_HADOOP_JAR: ${jars[*]}"
+    die 4 "more than one Hadoop assembly jar found; set SC_HADOOP_JAR: $(join_words "${jars[@]}")"
   elif (( ${#jars[@]} == 1 )); then
     JAR_PATH="${jars[0]}"
   fi
@@ -1050,6 +1079,90 @@ REMAINING_BUDGET="$SC_BUDGET_REMAINING"
 CUMULATIVE_SPEND="$SC_BUDGET_SPEND"
 log "budget: project cap ${SC_PROJECT_CAP_USD} USD - cumulative spend ${CUMULATIVE_SPEND} USD = remaining ${REMAINING_BUDGET} USD; run estimate ${RUN_ESTIMATE} USD (${ESTIMATE_SOURCE})"
 log "RESULT budget ok: ${RUN_ESTIMATE} USD <= ${REMAINING_BUDGET} USD remaining"
+
+# ---------------------------------------------------------------------------
+# Pipeline approval record (Phase 14 carry-forward): --approval-ref is bound to a committed,
+# human-written record. Local reads and read-only git only; before any AWS call, in dry run too.
+# ---------------------------------------------------------------------------
+step "approval-record"
+SC_ROOT="$REPO_ROOT"
+APPROVAL_RECORD_EXPECTED="${SC_APPROVAL_DIR}/${ENV_NAME}-pipeline-${RUN_LABEL}.md"
+INPUTS_TEXT="$(sc_tmpfile inputs-sha-text)"
+: >"$INPUTS_TEXT"
+for i in "${!INPUT_PATH[@]}"; do
+  printf '%s  %s\n' "$(sha256_of "${INPUT_PATH[$i]}")" "${INPUT_PATH[$i]}" >>"$INPUTS_TEXT"
+done
+INPUTS_SORTED="$(sc_tmpfile inputs-sha-sorted)"
+LC_ALL=C sort -u "$INPUTS_TEXT" >"$INPUTS_SORTED"
+INPUTS_SHA256="$(sc_sha256_text <"$INPUTS_SORTED")"
+log "inputs_sha256=$INPUTS_SHA256 (sha256 of one '<sha256>  <path>' line per bounded input, sorted by path)"
+
+# check_pipeline_approval: 0 when the record matches this run; else 1 with APPROVAL_ERR set.
+APPROVAL_ERR=""
+APPROVAL_BY=""
+APPROVAL_UTC=""
+check_pipeline_approval() {
+  local content f v
+  APPROVAL_ERR=""
+  if [[ "$APPROVAL_REF" != "$APPROVAL_RECORD_EXPECTED" ]]; then
+    APPROVAL_ERR="--approval-ref '$APPROVAL_REF' is not the record of this run, $APPROVAL_RECORD_EXPECTED"
+    return 1
+  fi
+  if ! sc_git_committed_unmodified "$APPROVAL_RECORD_EXPECTED"; then
+    APPROVAL_ERR="approval record $APPROVAL_RECORD_EXPECTED is missing, untracked, not committed at HEAD, or modified (the human writes and commits it)"
+    return 1
+  fi
+  f="$(sc_tmpfile pipeline-approval)"
+  if ! git -C "$REPO_ROOT" show "HEAD:$APPROVAL_RECORD_EXPECTED" >"$f" 2>/dev/null; then
+    APPROVAL_ERR="git show HEAD:$APPROVAL_RECORD_EXPECTED failed"
+    return 1
+  fi
+  content="$(<"$f")"
+  if ! _sc_record_value v "$content" label || [[ "$v" != "$RUN_LABEL" ]]; then
+    APPROVAL_ERR="approval record needs exactly one line 'label: $RUN_LABEL'"; return 1
+  fi
+  if ! _sc_record_value v "$content" inputs_sha256 || [[ "$v" != "$INPUTS_SHA256" ]]; then
+    APPROVAL_ERR="approval record needs exactly one line 'inputs_sha256: $INPUTS_SHA256'"; return 1
+  fi
+  if ! _sc_record_value v "$content" env || [[ "$v" != "$ENV_NAME" ]]; then
+    APPROVAL_ERR="approval record needs exactly one line 'env: $ENV_NAME'"; return 1
+  fi
+  if ! _sc_record_value v "$content" account || [[ "$v" != "$SC_AWS_ACCOUNT_ID" ]]; then
+    APPROVAL_ERR="approval record needs exactly one line 'account: <the configured SC_AWS_ACCOUNT_ID>'"; return 1
+  fi
+  if ! _sc_record_value v "$content" max_cost_usd || [[ ! "$v" =~ $DECIMAL_RE ]]; then
+    APPROVAL_ERR="approval record needs exactly one line 'max_cost_usd: <decimal USD>'"; return 1
+  fi
+  if awk -v e="$RUN_ESTIMATE" -v m="$v" 'BEGIN { exit !(e > m) }'; then
+    APPROVAL_ERR="the run estimate $RUN_ESTIMATE USD exceeds the approved max_cost_usd $v"; return 1
+  fi
+  if awk -v m="$v" -v h="$HARD_MAX_COST_CAP_USD" 'BEGIN { exit !(m > h) }'; then
+    APPROVAL_ERR="the approved max_cost_usd $v exceeds the per-run hard cap $HARD_MAX_COST_CAP_USD USD"; return 1
+  fi
+  if ! _sc_record_value v "$content" approved_by || [[ -z "$v" ]]; then
+    APPROVAL_ERR="approval record needs exactly one non-empty line 'approved_by: <name>'"; return 1
+  fi
+  APPROVAL_BY="$v"
+  if ! _sc_record_value v "$content" approved_utc || [[ ! "$v" =~ $SC_ISO8601_RE ]]; then
+    APPROVAL_ERR="approval record needs exactly one line 'approved_utc: <ISO-8601>'"; return 1
+  fi
+  APPROVAL_UTC="$v"
+  return 0
+}
+
+log "RESULT pipeline approval record to write and commit: $APPROVAL_RECORD_EXPECTED with label: $RUN_LABEL, inputs_sha256: $INPUTS_SHA256, env: $ENV_NAME, account: ${SC_AWS_ACCOUNT_ID}, max_cost_usd: <at least $RUN_ESTIMATE, at most $HARD_MAX_COST_CAP_USD>, approved_by, approved_utc"
+if [[ "$EXECUTE" == true ]]; then
+  check_pipeline_approval || die 4 "$APPROVAL_ERR"
+  log "approval record $APPROVAL_RECORD_EXPECTED matches this run (approved_by=$APPROVAL_BY approved_utc=$APPROVAL_UTC)"
+elif [[ -n "$APPROVAL_REF" ]]; then
+  if check_pipeline_approval; then
+    log "dry run: approval record $APPROVAL_RECORD_EXPECTED matches this run"
+  else
+    warn "dry run: $APPROVAL_ERR; --execute would refuse"
+  fi
+else
+  log "dry run: no --approval-ref; --execute needs --approval-ref $APPROVAL_RECORD_EXPECTED"
+fi
 
 # ---------------------------------------------------------------------------
 # EMR steps

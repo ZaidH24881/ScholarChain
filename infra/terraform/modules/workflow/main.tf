@@ -37,8 +37,8 @@
 # auto-termination guide also asks for PutAutoTerminationPolicy before auto-termination policies
 # can be applied (https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-auto-termination-policy.html),
 # so it is granted (statement SetAutoTerminationPolicy): resource cluster/* in this account and
-# region, condition elasticmapreduce:ResourceTag/Project, a key the reference lists for this
-# action. PutManagedScalingPolicy is not granted: neither the reference nor the managed scaling
+# region, without a tag condition since Phase 14 ruling D6 (whether EMR checks a resource tag on
+# this action before the launch tags exist is undocumented). PutManagedScalingPolicy is not granted: neither the reference nor the managed scaling
 # guide says RunJobFlow with a ManagedScalingPolicy needs it. If the Phase 14 smoke run shows
 # otherwise, RunJobFlow fails with AccessDenied before a cluster exists (CreateClusterFailed).
 #
@@ -534,16 +534,14 @@ data "aws_iam_policy_document" "states" {
   # human-rulings-04 item 1. The Service Authorization Reference lists resource type cluster* and
   # the condition keys aws:ResourceTag/${TagKey} and elasticmapreduce:ResourceTag/${TagKey} for
   # PutAutoTerminationPolicy (https://docs.aws.amazon.com/service-authorization/latest/reference/list_emr.html);
-  # the EMR-specific key is used, as in DriveOwnClusters. The Project tag is in the RunJobFlow Tags.
+  # Phase 14 ruling D6: no tag condition. No document says whether EMR evaluates a resource-tag
+  # condition on this action before or after the RunJobFlow tags are attached, so the condition
+  # could deny the auto-termination policy at launch. The statement stays scoped to this account
+  # and Region's clusters (local.cluster_arn_glob) and to this one action (docs/iam-review.md, s. 7).
   statement {
     sid       = "SetAutoTerminationPolicy"
     actions   = ["elasticmapreduce:PutAutoTerminationPolicy"]
     resources = [local.cluster_arn_glob]
-    condition {
-      test     = "StringEquals"
-      variable = "elasticmapreduce:ResourceTag/Project"
-      values   = [var.tags["Project"]]
-    }
   }
 
   statement {

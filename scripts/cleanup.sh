@@ -66,7 +66,9 @@
 # Cleanup policy (P13 work order 04, item 12; also in scripts/README.md):
 #   1. Before anything is deleted (step state-backup, right after the confirmation), the local
 #      state is copied to ~/scholarchain-tfstate-backups/<env>-<utc>-<sha12>-cleanup.tfstate
-#      (mode 600, directory 700); RESULT state_backup=<path> sha256=<hex>.
+#      (mode 600, directory 700); RESULT state_backup=<path> sha256=<hex>. The destroy apply is
+#      backed up again afterwards (<env>-<utc>-<sha12>-cleanup-destroy.tfstate), whether it
+#      succeeded, failed, timed out, or was interrupted by INT or TERM (see Timeouts; P13-3-3).
 #   2. The reports/ prefix of the reports bucket (reports/evidence/ included) is downloaded to
 #      ~/scholarchain-cleanup-preserve/<utc>/ (aws s3 sync, a read) before the buckets are emptied
 #      (step preserve-reports), unless --no-preserve-reports is given.
@@ -89,7 +91,9 @@
 # of the destroy plan 3600 s (scripts/lib/common.sh; on expiry the apply gets SIGTERM only, never
 # SIGKILL, so Terraform can write its state, P13-1-B08-7). The destroy apply goes through
 # sc_tf_apply, so the state is also backed up after it (<env>-<utc>-<sha12>-cleanup-destroy.tfstate),
-# whether it succeeded, failed, or timed out; a failed, timed-out, or interrupted destroy also
+# whether it succeeded, failed, timed out, or was interrupted by INT or TERM (the signal is not
+# forwarded; the script waits until Terraform has exited, then backs up; P13-3-3); a failed,
+# timed-out, or interrupted destroy also
 # retires a previous target/deploy/<env>-terraform-outputs.json to <file>.stale-<utc> (P13-3-1),
 # and an interrupt exits 1 even when Terraform finished (WARN; remove-leftovers and verify do not
 # run, so run cleanup.sh again). Retries: read-only calls only (describe, get, list, s3 sync
@@ -242,7 +246,7 @@ if [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_note "aws ec2 delete-vpc-endpoints (EMR-created), bounded wait; aws ec2 revoke-security-group-ingress|egress (cross-group rules); aws ec2 delete-security-group (EMR-managed; bounded retry on DependencyViolation)"
   sc_step terraform-destroy
   sc_dry_cmd terraform -chdir="$SC_TF_DIR" apply -input=false "<the destroy plan above>"
-  sc_dry_note "on expiry SIGTERM only (no SIGKILL); then copy $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-<sha12>-cleanup-destroy.tfstate, after a successful, failed, or timed-out apply"
+  sc_dry_note "on expiry SIGTERM only (no SIGKILL); then copy $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-<sha12>-cleanup-destroy.tfstate, after a successful, failed, timed-out, or interrupted (INT or TERM, not forwarded; exit 1) apply"
   sc_step remove-leftovers
   if [[ "$KEEP_LOG_GROUPS" == true ]]; then
     sc_dry_note "log groups kept (--keep-log-groups; 7-day retention)"

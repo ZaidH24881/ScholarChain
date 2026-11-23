@@ -34,6 +34,16 @@
 #     org.scholarchain.dirty=false, and org.scholarchain.git-sha=<plan source_git_sha> (set by
 #     scripts/package.sh), and the local tag scholarchain-<env>-services:<sha> (no -dirty)
 #     resolves to that same image ID. These checks are local, so they run in --dry-run too;
+#   - the baked data (Phase 14, E1 ruling 1b; prep-interfaces.md sections 6 and 7): the manifest
+#     (schema scholarchain.package-manifest/2) has a non-null "data" object with run_id
+#     (run-<32 hex>), load_manifest_sha256, and data_index_sha256 (64 hex); the load approval
+#     record releases/approvals/<env>-load-<run_id>.md (human-owned) is committed at HEAD and
+#     unmodified and holds run_id, load_manifest_sha256, data_index_sha256, env, approved_by, and
+#     approved_utc, the first four equal to the manifest's values (sc_check_load_approval); and
+#     the image's own labels org.scholarchain.data-run-id, org.scholarchain.data-load-manifest-
+#     sha256, and org.scholarchain.data-index-sha256 equal them too. A package without data, a
+#     missing, uncommitted, or modified record, or any differing value is refused with exit 4, in
+#     --dry-run too, and in --bootstrap-ecr mode too (the same package mechanism);
 #   - no stateful resource is deleted or replaced unless --allow-stateful-destroy is given.
 #
 # Plan file (P13-1-B08-5): the --plan-file is copied ONCE, at step plan-checksum, into the
@@ -67,10 +77,12 @@
 #
 # Normal deploy, steps (markers STEP <name> START | OK | FAIL <reason>):
 #   guard, args, tools, region, credentials, git-tree, plan-checksum, plan-verify, release-tree,
-#   package-manifest, account, image-push, emr-service-linked-role, apply, outputs, verify, record.
+#   package-manifest, data-approval, account, image-push, emr-service-linked-role, apply,
+#   outputs, verify, record.
 # Bootstrap (--bootstrap-ecr; first deploy, human ruling Q3 (d)):
 #   guard, args, tools, region, credentials, git-tree, plan-checksum, plan-verify, release-tree,
-#   package-manifest, account, emr-service-linked-role, apply, outputs, image-push, record.
+#   package-manifest, data-approval, account, emr-service-linked-role, apply, outputs,
+#   image-push, record.
 #   The bootstrap plan (scripts/plan.sh --target ecr-bootstrap) may contain only creates of the
 #   ECR repository, its lifecycle policy, and the 3 aws_secretsmanager_secret containers (no
 #   secret version, no value). The same package manifest mechanism applies.
@@ -89,13 +101,22 @@
 # confirmation aws iam get-role --role-name AWSServiceRoleForEMRCleanup. Not retried.
 #
 # State (human ruling Q3): the dev state is local (infra/terraform/terraform.tfstate, gitignored;
-# no agent reads it). After every apply, successful or failed, the state is copied to
-# ~/scholarchain-tfstate-backups/<env>-<utc>-<sha12>-deploy.tfstate (directory 700, file 600) and
-# RESULT state_backup=<path> sha256=<hex> is printed; the content is never printed.
+# no agent reads it). After every apply, whether it succeeded, failed, timed out (SIGTERM only, the
+# backup runs after Terraform stopped by itself), or was interrupted by INT or TERM (the script
+# does not forward the signal, waits until Terraform has exited, backs up the state, then exits 1;
+# P13-3-3), the state is copied to ~/scholarchain-tfstate-backups/<env>-<utc>-<sha12>-deploy.tfstate
+# (directory 700, file 600) and RESULT state_backup=<path> sha256=<hex> is printed; the content is
+# never printed.
+#
+# Revision check (step verify, Phase 14): every container of every RUNNING task of the query
+# service must run the image tag <sha> AND report the image digest that step image-push pushed or
+# found in ECR for the packaged image (containers[].imageDigest), not only a matching tag suffix.
 #
 # Deployment record: releases/deployments/<env>-<utc>-<sha12>.json (kind deploy or
 # bootstrap-ecr): plan file sha256, normalized plan digest, approval record, package manifest
-# sha256, ECR repository, tag, and pushed image digest, task definition ARN and revision, ECS
+# sha256, the baked data (run ID, load manifest sha256, data index sha256, load approval record,
+# its approved_by and approved_utc), ECR repository, tag, and pushed image digest, the digest
+# verified on the running tasks, task definition ARN and revision, ECS
 # service and running task count, state backup path and sha256, start and end UTC. The human
 # commits this record before the next plan and deploy: an untracked file outside docs/agent-runs/
 # makes the next plan source_git_clean=false and the release-tree rule refuses it.
@@ -133,8 +154,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
-readonly RECORD_SCHEMA=scholarchain.deployment-record/1
-readonly PACKAGE_SCHEMA=scholarchain.package-manifest/1
+# /2 (Phase 14, P14-1-6): adds the "data" block and image.running_digest_verified to /1.
+readonly RECORD_SCHEMA=scholarchain.deployment-record/2
+readonly PACKAGE_SCHEMA=scholarchain.package-manifest/2
 
 usage() {
   cat <<'EOF'
@@ -159,7 +181,8 @@ Options:
   -h, --help                     this help
 
 Human-run only: refuses to run when CLAUDECODE is set (every mode). Needs the committed approval
-record releases/approvals/<env>-<plan-sha12>.md.
+record releases/approvals/<env>-<plan-sha12>.md and the committed load approval record
+releases/approvals/<env>-load-<run-id>.md matching the package manifest's data values.
 Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <action>; CMD, EVIDENCE, RESULT, RETRY.
 Exit codes: 0 OK, 1 failure, 2 usage, 3 missing prerequisite, 4 refused.
 EOF
@@ -348,6 +371,26 @@ fi
 sc_verify_packaged_image "$IMAGE_ID" "$ENV_NAME" "$GIT_SHA"
 sc_log "package manifest $PKG_MANIFEST sha256=$PKG_SHA256 image=$IMAGE_NAME_TAG id=$IMAGE_ID releasable=true (manifest and image labels)"
 
+# The baked data and its load approval record (E1 ruling 1b): local checks, dry run included.
+sc_step data-approval
+if ! jq -e '.data | type == "object"' "$PKG_MANIFEST" >/dev/null 2>&1; then
+  sc_fail "package manifest $PKG_MANIFEST has no data object: the image has no baked data; run scripts/package.sh with --data-run, --data-run-root, --data-store, and --data-er" 4
+fi
+DATA_RUN="$(jq -r '.data.run_id // empty' "$PKG_MANIFEST")"
+DATA_LMS="$(jq -r '.data.load_manifest_sha256 // empty' "$PKG_MANIFEST")"
+DATA_DIS="$(jq -r '.data.data_index_sha256 // empty' "$PKG_MANIFEST")"
+if [[ ! "$DATA_RUN" =~ $SC_RUN_ID_RE || ! "$DATA_LMS" =~ $SC_HEX256_RE || ! "$DATA_DIS" =~ $SC_HEX256_RE ]]; then
+  sc_fail "package manifest data values are malformed: run_id='$DATA_RUN' load_manifest_sha256='$DATA_LMS' data_index_sha256='$DATA_DIS'" 4
+fi
+if ! sc_check_load_approval "$ENV_NAME" "$DATA_RUN" "$DATA_LMS" "$DATA_DIS"; then
+  sc_fail "$SC_LOAD_APPROVAL_ERR; the package's data values are run_id=$DATA_RUN load_manifest_sha256=$DATA_LMS data_index_sha256=$DATA_DIS" 4
+fi
+if [[ "$(jq -r '.data.approval_match' "$PKG_MANIFEST")" != true ]]; then
+  sc_fail "package manifest data.approval_match is not true; package again after the load approval record is committed" 4
+fi
+sc_verify_image_data_labels "$IMAGE_ID" "$DATA_RUN" "$DATA_LMS" "$DATA_DIS"
+sc_log "load approval record $SC_LOAD_APPROVAL_RECORD matches the package: run_id=$DATA_RUN load_manifest_sha256=$DATA_LMS data_index_sha256=$DATA_DIS approved_by=$SC_LOAD_APPROVAL_BY approved_utc=$SC_LOAD_APPROVAL_UTC"
+
 sc_step account
 if [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_cmd aws sts get-caller-identity --region "$SC_REGION" --query Account --output text
@@ -406,7 +449,7 @@ apply() {
   sc_step apply
   if [[ "$SC_DRY_RUN" == true ]]; then
     sc_dry_cmd terraform -chdir="$SC_TF_DIR" apply -input=false "$PLAN_FILE"
-    sc_dry_note "then copy $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-${GIT_SHA:0:12}-deploy.tfstate (mode 600, directory 700) and print RESULT state_backup=<path> sha256=<hex>, after a successful or a failed apply"
+    sc_dry_note "then copy $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-${GIT_SHA:0:12}-deploy.tfstate (mode 600, directory 700) and print RESULT state_backup=<path> sha256=<hex>, after a successful, failed, timed-out, or interrupted (INT or TERM, not forwarded; exit 1) apply"
     return 0
   fi
   # Exactly the approved saved plan (the private copy); Terraform refuses it if the state changed
@@ -449,6 +492,7 @@ verify() {
     sc_dry_cmd aws ecs describe-task-definition --region "$SC_REGION" --task-definition "<service task definition>" --query 'taskDefinition.containerDefinitions[0].image' --output text
     sc_dry_cmd aws ecs list-tasks --region "$SC_REGION" --cluster "<plan cluster>" --service-name "<plan query service>" --desired-status RUNNING --query taskArns --output json
     sc_dry_cmd aws ecs describe-tasks --region "$SC_REGION" --cluster "<plan cluster>" --tasks "<running task arns>" --output json
+    sc_dry_note "check: every running container has image tag $GIT_SHA and imageDigest = the digest pushed or found in ECR at step image-push"
     sc_dry_cmd curl -sS --max-time 10 "<api_endpoint>/healthz"
     return 0
   fi
@@ -458,7 +502,10 @@ verify() {
   if [[ "$out_tag" != "$GIT_SHA" ]]; then
     sc_fail "terraform output image_tag is $out_tag after the apply, expected $GIT_SHA"
   fi
-  sc_verify_revision "$CLUSTER" "$SERVICE" "$GIT_SHA" "$API"
+  if [[ ! "$SC_PUSHED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    sc_fail "no pushed image digest was recorded at step image-push ('$SC_PUSHED_DIGEST')"
+  fi
+  sc_verify_revision "$CLUSTER" "$SERVICE" "$GIT_SHA" "$API" "$SC_PUSHED_DIGEST"
 }
 
 record() {
@@ -466,7 +513,7 @@ record() {
   local path doc td_rev=""
   path="releases/deployments/${ENV_NAME}-$(sc_utc_compact)-${GIT_SHA:0:12}.json"
   if [[ "$SC_DRY_RUN" == true ]]; then
-    sc_dry_note "write $path ($RECORD_SCHEMA, kind $MODE): plan sha256, normalized digest, approval record $SC_APPROVAL_RECORD, package manifest sha256 $PKG_SHA256, ECR repository, tag $GIT_SHA, pushed digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC"
+    sc_dry_note "write $path ($RECORD_SCHEMA, kind $MODE): plan sha256, normalized digest, approval record $SC_APPROVAL_RECORD, package manifest sha256 $PKG_SHA256, data run_id $DATA_RUN load_manifest_sha256 $DATA_LMS data_index_sha256 $DATA_DIS (load approval record $SC_LOAD_APPROVAL_RECORD), ECR repository, tag $GIT_SHA, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC"
     return 0
   fi
   if [[ -n "$SC_VERIFY_TASK_DEFINITION" ]]; then td_rev="${SC_VERIFY_TASK_DEFINITION##*:}"; fi
@@ -480,6 +527,9 @@ record() {
     --arg service "$SERVICE" --arg running "$SC_VERIFY_RUNNING" --arg api "$API" \
     --arg backup "$SC_STATE_BACKUP_PATH" --arg backupsha "$SC_STATE_BACKUP_SHA256" \
     --arg outputs_file "$SC_OUTPUTS_FILE" --arg match "$SC_DIGEST_MATCH" \
+    --arg drun "$DATA_RUN" --arg dlms "$DATA_LMS" --arg ddis "$DATA_DIS" \
+    --arg drec "$SC_LOAD_APPROVAL_RECORD" --arg dby "$SC_LOAD_APPROVAL_BY" --arg dutc "$SC_LOAD_APPROVAL_UTC" \
+    --arg vdigest "$SC_VERIFY_DIGEST" \
     --arg start "$START_UTC" --arg end "$(sc_utc)" \
     'def nz: if . == "" then null else . end;
      {schema_version: $schema, kind: $kind, script: "scripts/deploy.sh", env: $env, account: $account,
@@ -487,8 +537,10 @@ record() {
       plan: {file: $plan, file_sha256: $psha, normalized_digest: ($pdig | nz)},
       approval: {record: $rec, approved_by: $by, approved_utc: $autc},
       package_manifest: {path: $pkg, sha256: $pkgsha, image_id: $image_id},
+      data: {run_id: $drun, load_manifest_sha256: $dlms, data_index_sha256: $ddis,
+             approval_record: $drec, approved_by: $dby, approved_utc: $dutc},
       image: {ecr_repository: $repo, repository_uri: ($uri | nz), tag: $sha, pushed_digest: ($digest | nz),
-              digest_match_rule: ($match | nz)},
+              digest_match_rule: ($match | nz), running_digest_verified: ($vdigest | nz)},
       terraform_outputs_file: ($outputs_file | nz),
       ecs: {cluster: ($cluster | nz), service: ($service | nz), task_definition_arn: ($td | nz),
             task_definition_revision: ($tdrev | nz), running_count: (if $running == "" then null else ($running | tonumber) end)},
@@ -510,7 +562,7 @@ if [[ "$BOOTSTRAP" == true ]]; then
     sc_result "dry run complete (bootstrap-ecr): every local check passed; nothing was sent or applied"
   else
     sc_result "bootstrap complete: $REPO_URI:$GIT_SHA is in ECR; the 3 secret containers exist without values"
-    sc_result "next (Q3 (d)): the human puts the 3 secret values outside Claude Code, commits the bootstrap evidence and the deployment record, runs scripts/plan.sh --env $ENV_NAME --phase <NN> (full plan) and scripts/package.sh --env $ENV_NAME at that commit, writes and commits the approval record, then runs scripts/deploy.sh without --bootstrap-ecr"
+    sc_result "next (Q3 (d)): the human puts the 3 secret values outside Claude Code, commits the bootstrap evidence and the deployment record, runs scripts/plan.sh --env $ENV_NAME --phase <NN> (full plan) and scripts/package.sh --env $ENV_NAME --data-run <run-id> --data-run-root <run root> --data-store <store dir> --data-er <er dir> at that commit (the committed load approval record releases/approvals/$ENV_NAME-load-<run-id>.md must match), writes and commits the approval record, then runs scripts/deploy.sh without --bootstrap-ecr"
   fi
   exit 0
 fi

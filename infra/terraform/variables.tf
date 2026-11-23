@@ -381,13 +381,63 @@ variable "query_cpu" {
 }
 
 variable "query_memory" {
-  description = "Query task memory (MiB). JVM heap = 75% (MaxRAMPercentage in docker/services/Dockerfile)."
+  description = "Query task memory (MiB). JVM heap = 75% (MaxRAMPercentage in docker/services/Dockerfile). dev: 3072 (Phase 14, E1 ruling point 3: the approved run is baked into the image)."
   type        = number
   default     = 1024
 
   validation {
     condition     = var.query_memory >= 1024 && var.query_memory <= 4096
     error_message = "query_memory must be in [1024, 4096] MiB."
+  }
+
+  # Fargate task sizes (https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html,
+  # "Task CPU and memory"): 256 CPU takes 512, 1024, or 2048 MiB; 512 CPU takes 1 to 4 GB in 1 GB
+  # steps; 1024 CPU takes 2 to 8 GB in 1 GB steps (capped at 4096 above).
+  validation {
+    condition = contains(
+      lookup({
+        "256"  = [1024, 2048]
+        "512"  = [1024, 2048, 3072, 4096]
+        "1024" = [2048, 3072, 4096]
+      }, tostring(var.query_cpu), []),
+      var.query_memory
+    )
+    error_message = "query_cpu and query_memory must be a Fargate task size: 256 with 1024 or 2048; 512 with 1024, 2048, 3072, or 4096; 1024 with 2048, 3072, or 4096."
+  }
+}
+
+variable "query_health_check_grace_period_seconds" {
+  description = "ECS health-check grace period of the query service, in seconds. 0 (default; Phase 14 ruling G1, dev) omits the attribute. A grace period applies only to load-balancer, VPC Lattice, and container health checks; the query service has none, so ECS waits only for RUNNING. Set a value only together with such a check."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.query_health_check_grace_period_seconds >= 0 && var.query_health_check_grace_period_seconds <= 600 && floor(var.query_health_check_grace_period_seconds) == var.query_health_check_grace_period_seconds
+    error_message = "query_health_check_grace_period_seconds must be a whole number in [0, 600]."
+  }
+}
+
+variable "query_serving_backend" {
+  description = "services.runtime.serving-backend of the query container (env SCHOLARCHAIN_SERVING_BACKEND; prep-interfaces.md section 4): image-standin (Phase 14 Track 1, the run baked into the image) or aws (Track 2)."
+  type        = string
+  default     = "image-standin"
+
+  validation {
+    condition     = contains(["image-standin", "aws"], var.query_serving_backend)
+    error_message = "query_serving_backend must be image-standin or aws."
+  }
+}
+
+variable "query_prompts_dir" {
+  description = "services.runtime.prompts-dir of the query container (env SCHOLARCHAIN_PROMPTS_DIR; prep-interfaces.md sections 2 and 4): the prompts copy in the image. The local default of the key stays prompts."
+  type        = string
+  default     = "/opt/scholarchain/prompts"
+
+  validation {
+    # Mirrors the core check (ServingConfig.scala): absolute; segments of [A-Za-z0-9._-] that do
+    # not start with "."; so no trailing "/", no empty, "." or ".." segment.
+    condition     = can(regex("^(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$", var.query_prompts_dir)) && !can(regex("(^|/)\\.\\.?(/|$)", var.query_prompts_dir))
+    error_message = "query_prompts_dir must be an absolute path of segments [A-Za-z0-9._-] that do not start with '.', with no trailing '/', and no empty, '.' or '..' segment."
   }
 }
 
@@ -403,7 +453,7 @@ variable "query_desired_count" {
 }
 
 variable "query_max_count" {
-  description = "Query service autoscaling maximum (at most 2)."
+  description = "Query service autoscaling maximum (at most 2). dev: 1 (Phase 14 ruling T3; the request-state stores are in memory, D5/D7)."
   type        = number
   default     = 2
 

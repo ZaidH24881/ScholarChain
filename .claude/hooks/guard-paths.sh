@@ -29,6 +29,7 @@ CWD="$(sc_json_get "$INPUT" .cwd)"
 secret_block() {
   sc_deny "Reading or writing secret material is forbidden: '$1'." \
           "Secrets reach ScholarChain only through AWS Secrets Manager or approved non-secret placeholders (CLAUDE.md)." \
+          "Terraform state and plan files (*.tfstate*, *.tfplan*) are denied too; use the human-recorded plan summary instead." \
           "If you need a configuration value, ask the human to provide a non-secret placeholder in the work order."
 }
 

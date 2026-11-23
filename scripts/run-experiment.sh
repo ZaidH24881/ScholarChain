@@ -94,7 +94,7 @@ if [[ -n "${CLAUDECODE+x}" ]]; then
   exit 4
 fi
 
-SC_SCRIPT=run-experiment
+SC_SCRIPT="run-experiment"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
@@ -542,7 +542,7 @@ END_UTC="$(sc_utc)"
 
 # --- run record -----------------------------------------------------------------------------------
 sc_step run-record
-RUN_STEP=run-record
+RUN_STEP="run-record"
 DOC="$(build_record "$RUN_STATUS")"
 if [[ "$MODE" == dry-run ]]; then
   sc_dry_note "write $RAW_DIR/run-record.json: $(jq -c '{experiment_id, kind, run_id, git_sha, manifest, approval_record, resource_limits, region, expectations, metric_locations}' <<<"$DOC")"

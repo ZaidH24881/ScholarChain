@@ -1,4 +1,7 @@
-# ScholarChain infrastructure design (Phase 12, work orders 01 and 03)
+# ScholarChain infrastructure design (Phase 12, work orders 01 and 03; Phase 14, work order 11)
+
+Phase 14 module ordering (ruling T1): module `runtime` no longer has `depends_on =
+[module.workflow]`; the edge-by-edge check is in `infra/terraform/README.md`, "Ordering: T1".
 
 Owner: `infra-engineer`. Status: authored and validated; not planned by an agent (P12-R1).
 
@@ -43,7 +46,8 @@ times the image pulls through the NAT gateway. So:
 
 - **Query service** (one Fargate service, `services.role = all`): every synchronous stage plus the
   in-process async job executor (`services.query.async-workers`). Scales independently on CPU,
-  1 to 2 tasks.
+  1 to 2 tasks (dev: exactly 1 since Phase 14 ruling T3, because the request-state stores are in
+  memory, D5/D7).
 - **Worker service** (SQS-fed, 0 to 2 tasks): gated off on `worker_queue_name = null` (Phase 12
   ruling Q1). The implemented application has no SQS consumer (section 3.1). With the gate closed,
   nothing worker-related is planned or billed: no queue, DLQ, task definition, service,
@@ -100,6 +104,18 @@ Phase 14 decision rule (ruling Q1):
 Either way, Phase 14 must also decide where the loaders run (an EMR step, an ECS task, or a
 human-run command); infra does not invent one. Recorded for `phase-close-report.md` under
 required human actions and decisions (ruling Q1(c); the orchestrator writes that file).
+
+**Phase 14 decision: no SQS queue (deviation D4 of the readiness plan;
+`docs/agent-runs/phase-14/human-rulings.md`, D3 to D5).** The second branch applies: the
+work-order SQS/DLQ and worker items are a justified deviation, "not used by the implemented
+architecture", for three reasons. (1) No consumer: no module reads a queue, and none was added.
+(2) Async jobs stay in the query service process, on the bounded in-process executor described
+above. (3) The loaders run as one-off ECS tasks: the human-run loader script (D4, Track 2) starts
+`run-task` on the existing query task definition with a command override (the loader subcommand
+of `Main`, D3), a task-role override (the loader-task role), and the worker security group
+(root output `loader_security_group_id`, ruling T2); no queue sits between the script and the
+task. `worker_queue_name` stays `null`, so the gated queue, DLQ, worker service, autoscaling, and
+alarms are still not planned (plan delta 0); the gated code is kept for a later ruling.
 
 Loader-task role (B08-2, human-rulings-03 "Decouple, created now"): the loader identity is
 created now, always, and attached to no service, so the loader permissions exist for review
@@ -170,11 +186,10 @@ RunJobFlow permissions (B08-6 check; work order 11, human-rulings-04 item 1): se
 section 7. The states role is granted `elasticmapreduce:PutAutoTerminationPolicy` (statement
 `SetAutoTerminationPolicy`), because the EMR auto-termination guide asks for it
 (https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-auto-termination-policy.html). Scope:
-`cluster/*` in this account and region, with the condition
-`elasticmapreduce:ResourceTag/Project = scholarchain`; the Service Authorization Reference lists
-`aws:ResourceTag/${TagKey}` and `elasticmapreduce:ResourceTag/${TagKey}` for this action
-(https://docs.aws.amazon.com/service-authorization/latest/reference/list_emr.html, "Actions
-defined by Amazon Elastic MapReduce"). `PutManagedScalingPolicy` is not granted: the reference
+`cluster/*` in this account and region. Phase 12 added the condition
+`elasticmapreduce:ResourceTag/Project = scholarchain`; Phase 14 ruling D6 drops it, because no
+document says whether EMR evaluates it before the launch tags exist (IAM-review note in
+iam-review.md, section 7). `PutManagedScalingPolicy` is not granted: the reference
 lists only `RunJobFlow`, `AddTags`, and `iam:PassRole` for the RunJobFlow operation, and the
 managed scaling guide
 (https://docs.aws.amazon.com/emr/latest/ManagementGuide/managed-scaling-configure.html) names no
@@ -240,6 +255,25 @@ bounded (`operations.max-concurrent-llm-calls = 8`). No footprint has been measu
 `query-memory` alarm (85%) and the Phase 14 smoke test confirm it; the fallback is
 `query_cpu = 512` (cost +$0.58 per 72 h). The root filesystem is read-only with a writable
 `/tmp` volume for the JVM.
+
+Phase 14 task size (E1 ruling, point 3; `environments/dev.tfvars`): the approved run, the rebuilt
+vector stand-in, and the ER decisions are baked into the image and held by the in-process
+stand-in, so the dev query task is **512 CPU / 3072 MiB** (heap ceiling about 2.3 GB at
+`MaxRAMPercentage=75`). `query_memory` is validated against the Fargate task sizes for the chosen
+`query_cpu`. Cost +$0.0152 per hour (`docs/cost-estimate.md`, section 7). Health-check grace
+(Phase 14 ruling G1, which revises the 300 s of E1 point 3): `query_health_check_grace_period_seconds
+= 0` in dev, and 0 means `health_check_grace_period_seconds` is not sent for the query service.
+The ECS API applies a grace period only to load-balancer, VPC Lattice, and container health
+checks (https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_CreateService.html,
+`healthCheckGracePeriodSeconds`), and the hashicorp/aws 6.70.0 docs call it "Only valid for
+services configured to use load balancers". The query service has no load balancer and its task
+definition has no container `healthCheck`, so ECS waits only for the task to reach RUNNING; the
+startup verification of the baked data is reported by `/readyz`, not by an ECS health check. A
+non-zero value belongs only with a load balancer or a container health check (a separate
+ruling). Serving configuration on the
+query container (prep-interfaces.md section 4): `SCHOLARCHAIN_SERVING_BACKEND = image-standin`
+and `SCHOLARCHAIN_PROMPTS_DIR = /opt/scholarchain/prompts`; the data and audit roots keep their
+image defaults and are not set.
 
 ## 4. Network diagram (text)
 

@@ -46,11 +46,19 @@
 # (a new no-change plan, approved and applied). The post-apply steps are not run, because the
 # signal asked the script to stop and those steps call AWS for up to 20 minutes.
 #
-# State (human ruling Q3; orchestrator default): after the apply, successful, failed, or timed out
-# (terraform apply gets SIGTERM only on expiry, never SIGKILL, and the backup runs after it
-# stops), the local state is copied to
+# State (human ruling Q3; orchestrator default): after the apply, whether it succeeded, failed,
+# timed out (terraform apply gets SIGTERM only on expiry, never SIGKILL, and the backup runs after
+# it stops), or was interrupted by INT or TERM (the signal is not forwarded; the script waits until
+# Terraform has exited, backs up the state, then exits 1; P13-3-3), the local state is copied to
 # ~/scholarchain-tfstate-backups/<env>-<utc>-<sha12>-rollback.tfstate (mode 600, directory 700);
 # RESULT state_backup=<path> sha256=<hex>.
+#
+# Baked data (Phase 14): rollback.sh builds and pushes nothing; it returns the service to an image
+# already in ECR, which deploy.sh pushed after checking that image's package manifest against its
+# load approval record. So rollback.sh has no package manifest and no load-approval check of its
+# own. Revision check (step verify): every container of every RUNNING task must run the tag
+# --to-sha AND report the ECR digest of that tag read at step image-check
+# (containers[].imageDigest), not only a matching tag suffix.
 #
 # Record: releases/deployments/<env>-<utc>-<to-sha12>.json, kind "rollback". The human commits it
 # before the next plan.
@@ -80,7 +88,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
-readonly RECORD_SCHEMA=scholarchain.deployment-record/1
+# /2 (Phase 14, P14-1-6): the same schema as deploy.sh's records; adds "data" (null here:
+# rollback.sh packages nothing) and image.running_digest_verified to /1.
+readonly RECORD_SCHEMA=scholarchain.deployment-record/2
 
 usage() {
   cat <<'EOF'
@@ -249,7 +259,7 @@ fi
 sc_step apply
 if [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_cmd terraform -chdir="$SC_TF_DIR" apply -input=false "$PLAN_FILE"
-  sc_dry_note "then back up $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-${TO_SHA:0:12}-rollback.tfstate and print RESULT state_backup=<path> sha256=<hex>"
+  sc_dry_note "then back up $SC_STATE_FILE to ~/$SC_STATE_BACKUP_DIR_NAME/${ENV_NAME}-<utc>-${TO_SHA:0:12}-rollback.tfstate and print RESULT state_backup=<path> sha256=<hex>, after a successful, failed, timed-out, or interrupted (INT or TERM, not forwarded; exit 1) apply"
 else
   sc_tf_apply "$PLAN_FILE" "$ENV_NAME" "$TO_SHA" rollback
 fi
@@ -270,10 +280,10 @@ sc_step verify
 API=""
 if [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_cmd aws ecs wait services-stable --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan query service>"
-  sc_dry_note "describe-services, describe-task-definition, list-tasks, describe-tasks: every running task on image tag $TO_SHA; GET <api_endpoint>/healthz answers 200"
+  sc_dry_note "describe-services, describe-task-definition, list-tasks, describe-tasks: every running task on image tag $TO_SHA with imageDigest = the ECR digest of $TO_SHA (step image-check); GET <api_endpoint>/healthz answers 200"
 else
   API="$(sc_out "$OUTPUTS" api_endpoint)"
-  sc_verify_revision "$CLUSTER" "$SERVICE" "$TO_SHA" "$API"
+  sc_verify_revision "$CLUSTER" "$SERVICE" "$TO_SHA" "$API" "$DIGEST"
 fi
 
 sc_step record
@@ -294,7 +304,7 @@ DOC="$(jq -n \
   --arg digest "$DIGEST" --arg td "$SC_VERIFY_TASK_DEFINITION" --arg tdrev "$TD_REV" \
   --arg cluster "$CLUSTER" --arg service "$SERVICE" --arg running "$SC_VERIFY_RUNNING" --arg api "$API" \
   --arg backup "$SC_STATE_BACKUP_PATH" --arg backupsha "$SC_STATE_BACKUP_SHA256" \
-  --arg outputs_file "$SC_OUTPUTS_FILE" \
+  --arg outputs_file "$SC_OUTPUTS_FILE" --arg vdigest "$SC_VERIFY_DIGEST" \
   --arg start "$START_UTC" --arg end "$(sc_utc)" \
   'def nz: if . == "" then null else . end;
    {schema_version: $schema, kind: "rollback", script: "scripts/rollback.sh", env: $env, account: $account,
@@ -302,7 +312,9 @@ DOC="$(jq -n \
     plan: {file: $plan, file_sha256: $psha, normalized_digest: ($pdig | nz)},
     approval: {record: $rec, approved_by: $by, approved_utc: $autc},
     package_manifest: null,
-    image: {ecr_repository: $repo, repository_uri: ($uri | nz), tag: $to, pushed_digest: ($digest | nz)},
+    data: null,
+    image: {ecr_repository: $repo, repository_uri: ($uri | nz), tag: $to, pushed_digest: ($digest | nz),
+            running_digest_verified: ($vdigest | nz)},
     terraform_outputs_file: ($outputs_file | nz),
     ecs: {cluster: $cluster, service: $service, task_definition_arn: ($td | nz),
           task_definition_revision: ($tdrev | nz), running_count: (if $running == "" then null else ($running | tonumber) end)},

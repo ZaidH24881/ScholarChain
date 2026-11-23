@@ -538,7 +538,10 @@ lazy val root = (project in file("."))
       // failing test fails this task and the marker is not touched.
       val _      = (Test / test).all(ScopeFilter(inAggregates(ThisProject))).value
       val marker = (ThisBuild / baseDirectory).value / ".claude" / ".last-test-run"
-      IO.write(marker, s"${java.time.Instant.now()} sbt check: tests passed\n")
+      // The marker records only that every aggregated test passed. It runs
+      // inside `sbt check` and also alone, so it does not claim that the
+      // format, ledger, or JDK-guard steps ran.
+      IO.write(marker, s"${java.time.Instant.now()} markTestRun: all aggregated tests passed\n")
       streams.value.log.info(s"markTestRun: updated $marker")
     },
     verifyLedger := {
@@ -640,6 +643,12 @@ lazy val root = (project in file("."))
       IO.createDirectory(context)
       IO.copyFile(jar, context / "app.jar")
       IO.copyFile(base / "docker" / "services" / "Dockerfile", context / "Dockerfile")
+      // The image carries a copy of the repository prompts/ directory
+      // (/opt/scholarchain/prompts/). No data is passed, so the
+      // scholarchain-data stage stays empty and so does /opt/scholarchain/data/.
+      val prompts = base / "prompts"
+      if (!prompts.isDirectory) sys.error(s"dockerLocal: $prompts is not a directory")
+      IO.copyDirectory(prompts, context / "prompts")
       val tag = "scholarchain-services:local"
       // ECS Fargate runs the service on ARM64; pin the image platform so an
       // amd64 host or runner cannot produce a wrong-architecture image.

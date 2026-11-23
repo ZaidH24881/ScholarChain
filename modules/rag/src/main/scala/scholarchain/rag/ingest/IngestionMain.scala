@@ -30,7 +30,12 @@ import scholarchain.storage.local.LocalStandIn
  *     both before any directory is created or any client is built. It then runs the bounded
  *     embedding run and, only when it completed, loads the vectors into the local stand-in.
  *
- * Both modes print one summary line and write a JSON summary under `<store>/rag-reports/`.
+ * Both modes print one summary line and write a JSON summary under `<store>/rag-reports/`. The line
+ * names `cache_hits` and `cache_misses` (unique texts with and without a cached vector at the start
+ * of the run). A text with a cached vector never reaches the provider, and the vector load records
+ * the `load-state` items and active-run pointers of the `S3_VECTORS` manifest and of each index. So
+ * a store seeded with a copied embedding cache is rebuilt with no provider request (Phase 14, E1
+ * point 4); `--token-budget 1` makes any miss stop the run before a request.
  */
 object IngestionMain:
   val CodeVersion: String = "scholarchain-rag-embedding-v1"
@@ -296,18 +301,22 @@ object Summary:
         "queryInputType"    -> str(spec.queryInputType),
         "truncation"        -> ujson.Bool(spec.truncation)
       ),
-      "tokenEstimatorId"      -> str(estimator.estimatorId),
-      "templateRegistry"      -> str(registry.registryVersion),
-      "chunkingPolicy"        -> str(cfg.chunking.policyVersion),
-      "loadManifestId"        -> str(m.manifestId),
-      "loadRunId"             -> str(m.provenance.runId),
-      "workManifestId"        -> str(plan.manifest.workManifestId),
-      "units"                 -> n(counts.units.toLong),
-      "unitsPerIndex"         -> ujson.Obj.from(perIndex.map((k, v) => k -> n(v.toLong))),
-      "duplicates"            -> n(counts.duplicates.toLong),
-      "uniqueTexts"           -> n(counts.uniqueTexts.toLong),
-      "skipped"               -> n(counts.skipped.toLong),
-      "toEmbed"               -> n(counts.toEmbed.toLong),
+      "tokenEstimatorId" -> str(estimator.estimatorId),
+      "templateRegistry" -> str(registry.registryVersion),
+      "chunkingPolicy"   -> str(cfg.chunking.policyVersion),
+      "loadManifestId"   -> str(m.manifestId),
+      "loadRunId"        -> str(m.provenance.runId),
+      "workManifestId"   -> str(plan.manifest.workManifestId),
+      "units"            -> n(counts.units.toLong),
+      "unitsPerIndex"    -> ujson.Obj.from(perIndex.map((k, v) => k -> n(v.toLong))),
+      "duplicates"       -> n(counts.duplicates.toLong),
+      "uniqueTexts"      -> n(counts.uniqueTexts.toLong),
+      "skipped"          -> n(counts.skipped.toLong),
+      "toEmbed"          -> n(counts.toEmbed.toLong),
+      // Phase 14 (E1 point 4): the cache check at the start of the run, per unique text. A
+      // rebuild from a copied cache must show cacheMisses = 0 before and after --execute.
+      "cacheHits"             -> n(counts.skipped.toLong),
+      "cacheMisses"           -> n(counts.toEmbed.toLong),
       "planRejects"           -> n(counts.rejects.size.toLong),
       "planRejectsByReason"   -> ujson.Obj.from(byReason.map((k, v) => k -> n(v.toLong))),
       "batches"               -> n(counts.batches.toLong),
@@ -461,6 +470,8 @@ object Summary:
         s"skipped=${text(o, "skipped")}",
         s"duplicates=${text(o, "duplicates")}",
         s"to_embed=${text(o, "toEmbed")}",
+        s"cache_hits=${text(o, "cacheHits")}",
+        s"cache_misses=${text(o, "cacheMisses")}",
         s"embedded=${text(o, "embedded")}",
         s"rejects=$rejects",
         s"batches=${text(o, "batches")}",

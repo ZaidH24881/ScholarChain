@@ -191,6 +191,11 @@ output "emr_security_group_ids" {
   }
 }
 
+output "loader_security_group_id" {
+  description = "Security group for one-off loader tasks (run-task): the worker group (no ingress; egress HTTPS 443 and the Neptune port; admitted by the Neptune group). Phase 14 ruling T2."
+  value       = module.network.security_group_ids["worker"]
+}
+
 output "nat_public_ips" {
   value = module.network.nat_public_ips
 }

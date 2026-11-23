@@ -1,6 +1,6 @@
 # ScholarChain infrastructure (Terraform)
 
-Owner: `infra-engineer`. Phase 12, work orders 01, 03, and 09. Terraform is planned here and
+Owner: `infra-engineer`. Phase 12, work orders 01, 03, and 09; Phase 14, work order 11. Terraform is planned here and
 applied only on the human-approved path: **the human applies it by running `scripts/deploy.sh`
 (or `rollback.sh`, `cleanup.sh`) in a terminal outside Claude Code**; those scripts refuse to run
 under `CLAUDECODE`. Agents prepare the exact command lines and read and verify the output
@@ -78,7 +78,9 @@ terraform -chdir=infra/terraform show -json <the plan file>
   -target=module.identity.aws_secretsmanager_secret.this` (first deploy, human ruling Q3 (d)):
   the ECR repository, its lifecycle policy, and the 3 secret containers, with no secret version
   or value. The secret containers reference only module variables, so the target adds nothing
-  else; `scripts/deploy.sh --bootstrap-ecr` refuses a bootstrap plan with any other change.
+  else; `scripts/deploy.sh --bootstrap-ecr` refuses a bootstrap plan with any other change. The
+  ECR repository likewise depends on root locals only, now that module `runtime` has no
+  module-level `depends_on` (Phase 14 ruling T1; section "Ordering: T1" below).
 - The full init and plan output goes to the terminal and to
   `docs/agent-runs/phase-<NN>/plan-output-NN.txt` (or `<out-dir>/...`); `plan-summary-NN.txt`
   holds the counts, deletes and replacements, IAM changes, `plan_file_sha256=`,
@@ -132,7 +134,8 @@ committed. No tfvars file holds a secret, credential, profile, or account ID.
 
 Checks an agent may run (P12-R8): `terraform fmt -check -recursive infra/terraform`,
 `terraform -chdir=infra/terraform init -backend=false`, `terraform -chdir=infra/terraform validate`,
-and `trivy config --tf-vars infra/terraform/environments/dev.tfvars infra/terraform`.
+and `trivy config --skip-dirs infra/terraform/plans --tf-vars infra/terraform/environments/dev.tfvars infra/terraform`
+(the skip keeps trivy from parsing the saved plan files).
 
 ## Environments and cleanup mode
 
@@ -233,6 +236,63 @@ root so that a cleanup of an environment never deletes the state that records it
   unlimited-mode instance; it has no action, so check its state on the dashboard or in the console
   during loads (`docs/cost-estimate.md`, 3.1).
 
+## Phase 14 changes (work order 11; `docs/agent-runs/phase-14/human-rulings.md`)
+
+| Ruling | Change | Plan effect against plan-04 |
+|---|---|---|
+| T1 | `depends_on = [module.workflow]` removed from module `runtime` (`main.tf`) | no resource added or removed; bootstrap plan back to 5 creates |
+| T2 | new root output `loader_security_group_id` = the worker security group | output only |
+| T3 | `query_max_count = 1` in `environments/dev.tfvars` | value change on `module.runtime.aws_appautoscaling_target.query` |
+| E1 point 3, G1 | query task 512 CPU / 3072 MiB, the size pair validated against the Fargate task sizes; new variable `query_health_check_grace_period_seconds` (default and dev 0, which omits `health_check_grace_period_seconds` from the query service; ruling G1 revises the 300 s of E1 point 3): no load balancer and no container health check exist, so ECS waits only for the task to reach RUNNING | value change on the query task definition; the query service's grace period stays absent, as in plan-04 |
+| D6 | `SetAutoTerminationPolicy` loses its tag condition (scope: this account and Region's `cluster/*`) | value change on `module.workflow.aws_iam_role_policy.states` |
+| prep-interfaces 4 | query container env `SCHOLARCHAIN_SERVING_BACKEND = image-standin` (variable `query_serving_backend`) and `SCHOLARCHAIN_PROMPTS_DIR = /opt/scholarchain/prompts` (variable `query_prompts_dir`); `SCHOLARCHAIN_SYNTHESIS_MODEL_ID` unchanged (D11) | value change on the query task definition |
+
+No resource is added: the plan count stays 173 (bootstrap 5, full 168).
+
+### Ordering: T1
+
+Before Phase 14, module `runtime` carried `depends_on = [module.workflow]`. A module-level
+`depends_on` makes every resource of the module depend on every resource of the named module, so
+`scripts/plan.sh --target ecr-bootstrap` (`-target=module.runtime.aws_ecr_repository.services`)
+pulled all of `module.workflow` (state machine, its role and policy, log group) and their own
+dependencies (EMR roles, network security groups, the logs bucket) into the bootstrap plan, which
+`scripts/deploy.sh --bootstrap-ecr` refuses above 5 resources. The edges that the ordering really
+needs are all carried by references, checked one by one:
+
+- `module.network` (VPC, app subnets, query, worker, and VPC-link security groups): referenced by
+  `vpc_id`, `app_subnet_ids`, `query_sg_id`, `worker_sg_id`, `vpc_link_sg_id`.
+- `module.identity` (execution, query-task, and loader-task roles; the 3 secret ARNs):
+  referenced by `execution_role_arn`, `query_task_role_arn`, `loader_task_role_arn`,
+  `SCHOLARCHAIN_API_KEY_SECRET_ARN`, and `model_secret_arns`. The role outputs come from
+  `aws_iam_role` only, so the inline role policies are not ordered before the query service; this
+  was true before T1 as well (`module.workflow` never depended on `module.identity`), so T1 does
+  not change it. On the first full apply a task launched before the execution-role policy exists
+  fails its image pull and ECS launches another (open point in the work order 11 report).
+- `module.data_lake`, `module.neptune`, `module.s3_vectors`: referenced by the bucket names, the
+  Neptune endpoint and bulk-load role ARN, and the vector bucket name in the container
+  environment.
+- `module.foundation`: through `local.account_id` (`SCHOLARCHAIN_AWS_ACCOUNT_ID`).
+- `module.workflow`: **no reference and no real need.** Runtime reads nothing from it. The only
+  link is the gated worker (off in dev), which uses the queue by name (`var.worker_queue_name`):
+  the ECS service and the two CloudWatch alarms accept a queue name that does not exist yet, the
+  worker service starts at desired count 0, and the loader role's `worker-queue` policy is built
+  from a name-derived ARN (`local.worker_queue_arn`). The pipeline log group, state machine, and
+  states role are not used by any runtime resource.
+- `module.observability` keeps its own `depends_on = [module.workflow]` and references the
+  runtime outputs, so it is still created after both.
+- Destroy: without the edge, Terraform may destroy runtime and workflow in parallel; neither holds
+  a reference to the other, so no destroy depends on the order.
+
+### No SQS queue or worker (deviation, readiness plan D4)
+
+The work order's SQS queue, DLQ, and worker service are not built in `dev` (`worker_queue_name`
+stays `null`; the gated code is kept, and none of it is planned): the implemented application
+has no SQS consumer (`docs/infra-design.md`, section 3.1); async jobs run in the query service
+process on the bounded in-process executor; and the loaders run as one-off ECS tasks
+(`run-task` on the query task definition with a task-role and command override, in the worker
+security group, `loader_security_group_id`) started by the human-run loader script, not by a
+queue. Deviation recorded as "not used by the implemented architecture" (Phase 12 ruling Q1).
+
 ## Human actions
 
 - Verify the Neptune and NAT prices (and the other prices) in `docs/cost-estimate.md` on the AWS
@@ -240,7 +300,8 @@ root so that a cleanup of an environment never deletes the state that records it
   only, so pricing pages could not be fetched). Check whether the 750-hour Neptune free trial
   applies to this account (unverified).
 - Stop Neptune when idle (section above).
-- Phase 14 decision on the worker queue (ruling Q1, `docs/infra-design.md` section 3).
+- Phase 14 decision on the worker queue (ruling Q1, `docs/infra-design.md` section 3): decided,
+  no queue (section "No SQS queue or worker" above).
 - Cost-allocation tag activation (`enable_cost_allocation_tags`): possibly unavailable in this
   account (advanced features not activated). Human action / not available in this account.
 - Put the secret values (Anthropic, Voyage, API auth token) in out of band in Phase 14, after

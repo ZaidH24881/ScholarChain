@@ -8,7 +8,8 @@ import org.xnio.Options
 import scala.jdk.CollectionConverters.*
 
 // ---------------------------------------------------------------------------------------------
-// The HTTP transport: one Cask catch-all route that hands every request to [[ServiceApp]], served
+// The HTTP transport: one Cask catch-all route that hands every request to a [[RequestHandler]]
+// (a [[ServiceApp]], or Main's `LateRuntime` in front of one), served
 // by Undertow with `services.http.worker-threads` worker threads, bound to
 // `services.http.bind-host`:`services.http.port`.
 //
@@ -44,7 +45,7 @@ import scala.jdk.CollectionConverters.*
 // ---------------------------------------------------------------------------------------------
 
 final class CaskRoutes(
-    app: ServiceApp,
+    app: RequestHandler,
     maxBodyBytes: Long,
     readTimeoutMs: Long = HttpServer.FallbackReadTimeoutMs
 ) extends cask.MainRoutes:
@@ -157,7 +158,7 @@ object HttpServer:
   val FallbackReadTimeoutMs: Long = 10000L
 
   def start(
-      app: ServiceApp,
+      app: RequestHandler,
       host: String,
       port: Int,
       workers: Int,

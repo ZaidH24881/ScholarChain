@@ -1,0 +1,21 @@
+# Work order 09 report: service-engineer (final report, saved by the orchestrator; command list summarized)
+
+STATUS: BLOCKED-ON (orchestrator: full check)
+OWNER: service-engineer
+
+FILES CREATED: `modules/services/src/main/scala/scholarchain/services/ServingRuntime.scala` (`enum RuntimeUnavailable(backend, path, reason)`: `AwsNotImplemented` ("serving backend 'aws' is not implemented until Track 2 (Phase 15)"), `DataRootRefused(dataRoot, message)`, `OpenFailed(source, runRoot, message)`; `enum RuntimeSource` `Cli | ImageStandin(verified)`; `SelectedRuntime`; `StartupDeps(verify, open)` with `production(env, props)` using `DataIndexVerifier(PackageMaxFiles, PackageMaxTotalBytes).verify` and `RagRuntime.ports`; `ServingRuntime.promptsDir/select/open`); `modules/services/src/test/scala/scholarchain/services/ServingStartupSuite.scala` (9 tests).
+FILES MODIFIED: `Main.scala` (`Main.compose(args, env, props, sink, deps, clk, ids): Either[String, Composed]`; `start` calls `compose` then binds; `runtimePaths(o, prompts)`; D11 `RuntimeConfig.load(ragConfig, Some(rc.core.models.synthesisModelId))`; `ConfigLoader.loadServing(env)` at startup; `services.started` logs `runtimeSource` and `startupMs`; `portsOrUnready` removed); `Ports.scala` (Phase 14 disclosure: one task (T3), rolling-deploy overlap, `services.query.max-records` bound, audit records under the audit root lost on task stop).
+
+COMMANDS RUN: 60 steps (Read, rg -F, find, wc, Edit, Write); `sbt -batch services/scalafmtAll` exit 0; `sbt -batch services/test` exit 0; `sbt -batch services/scalafmtCheckAll` exit 0. No refusals.
+
+TEST RESULTS: "Passed: Total 103, Failed 0, Errors 0, Passed 103" (ServingStartupSuite 9/9; existing suites unchanged). One undertow "UT000002: The response has already been started" stack trace in the log between RulingsRoundTwoSuite and RepairRoundOneSuite; not investigated, probably pre-existing.
+ServingStartupSuite: (1) golden baked tree with the real verifier: dataIndexSha256 = golden; opener called once with the verified run/, store/, er/ paths, audit root and prompts dir; D11 model id from SCHOLARCHAIN_SYNTHESIS_MODEL_ID reaches rag; over loopback /healthz 200, /readyz 200, POST /v1/query 200 VERIFIED, every cited evidence id returned 200 by /v1/evidence/{id}; tree unchanged. (2) tampered file SHA256_MISMATCH; (3) extra file EXTRA_FILE; (4) missing index; (5) backend aws AwsNotImplemented (verifier and opener not called); tests 2-5: opener 0 calls, /healthz 200, /readyz 503 not_ready, /v1/query 503 NOT_READY, one `runtime.unavailable` log line without the API key, no audit dir. (6) CLI paths win over backend aws. (7) prompts default and env and flag precedence. (8) 201-char model id refuses startup naming `models.synthesis-model-id`. (9) production deps on the golden tree: `LocalRuntime` open fails (not a full Spark run) as `OpenFailed`, unready.
+
+Status mapping unchanged; without a runtime: /healthz 200, /readyz 503, /v1/query, /v1/graph/*, /v1/jobs/{id}/result 503 NOT_READY.
+Startup: configuration, verification, open, composition, then bind (/healthz answers only after open). Fixture 95 ms. Real run estimate 30-120 s (verification about 5-15 s; open unmeasured); `startupMs` in the `services.started` line gives the real figure. Not retried.
+
+ASSUMPTIONS: the happy path uses an opener double behind the real verifier, composition and routes; the real `LocalRuntime.open` over a full Spark run is not exercised in services tests (storage's LocalRuntimeSuite covers it). Complete CLI paths override the backend; `--prompts-dir` overrides the key; `--rag-config` without runtime paths is now honored; ER decisions always passed for image-standin.
+RISKS: real startup time and memory at 0.5 vCPU unmeasured; open-failure messages capped at 1000 chars, content not re-checked; undertow trace not investigated.
+
+## Orchestrator note
+The end-to-end path real data → package.sh → image → LocalRuntime.open → /readyz 200 is first exercised after D2 and the rebuild. To catch failures before any AWS spend, the Stage B runbook adds a local container check of the releasable image (no AWS; API key from a local placeholder env), prepared by the orchestrator with the owners at READY-FOR-PREP-COMMIT.

@@ -1,5 +1,20 @@
 # ScholarChain services image (local build only; see `sbt dockerLocal`).
 #
+# Requires BuildKit (the default builder of current Docker releases): the
+# COPY --chmod and named build context features below are BuildKit-only.
+
+# Baked data stage (Phase 14, E1 ruling option C; prep-interfaces.md sections 2
+# and 6). Empty by default, so a build without data (including `sbt
+# dockerLocal`) produces an empty /opt/scholarchain/data/. scripts/package.sh
+# replaces this stage with the staged, indexed run by passing
+#   docker build --build-context scholarchain-data=target/package-data/<run-id> ...
+# A named build context overrides a stage of the same name. The stage name is
+# an interface: do not rename it.
+FROM scratch AS scholarchain-data
+
+# Runtime stage. It must stay the last stage (the default build target) and
+# stay unnamed: `sbt verifyLedger` reads the first plain `FROM <image>` line.
+#
 # Base image: pinned Java runtime by tag and manifest-list digest. Mirror of
 # Versions.javaRuntimeImage in project/Versions.scala; `sbt verifyLedger` fails
 # on drift.
@@ -16,6 +31,17 @@ RUN groupadd --system --gid 10001 scholarchain \
  && chmod 0755 /opt/scholarchain
 
 WORKDIR /opt/scholarchain
+
+# Baked data (read-only at runtime): data-index.json, run/, store/, er/ when
+# packaged with data; an empty directory otherwise. Mode 0555 on every file
+# and directory: readable and traversable, never writable. Placed before the
+# prompts and the jar so that a code-only change reuses the data layer.
+COPY --from=scholarchain-data --chown=10001:10001 --chmod=0555 / /opt/scholarchain/data/
+
+# Prompts and JSON schemas: a copy of the repository prompts/ directory, staged
+# into the build context as prompts/ by dockerLocal and scripts/package.sh.
+# Read-only (0555), owned by the runtime user.
+COPY --chown=10001:10001 --chmod=0555 prompts/ /opt/scholarchain/prompts/
 
 # The staged assembly jar (built by sbt services/assembly, staged by dockerLocal).
 # Root-owned and read-only; the runtime user can read it but not modify it.

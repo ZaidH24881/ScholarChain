@@ -24,8 +24,22 @@ import scholarchain.storage.Clock
 //     another, and an Idempotency-Key replays only on the task that first saw it;
 //   - they are lost on every restart or redeploy: running jobs, replay protection, and finished
 //     query records and evidence disappear.
-// Deploy the services as one task until the DynamoDB stores replace them in Phase 14 (owner
-// storage-engineer for the adapters, service-engineer for the wiring; carry-forward of ruling 5).
+// Deploy the services as one task until the DynamoDB stores replace them (owner storage-engineer
+// for the adapters, service-engineer for the wiring; carry-forward of ruling 5).
+//
+// PHASE 14 DISCLOSURE (human rulings D5/D7 and E1 point 5, `docs/agent-runs/phase-14/
+// human-rulings.md`). Phase 14 keeps these in-memory stores in the deployed service:
+//   - the ECS query service runs one task (`query_max_count = 1`, T3), so within one task's
+//     lifetime jobs, replays, explain records, and evidence lookups behave as specified;
+//   - during a rolling deployment the old and the new task overlap briefly; a request routed to
+//     the other task sees none of the first task's jobs, Idempotency-Key reservations, or evidence
+//     (404, or a second paid workflow run for a replayed key), and every record is lost when the
+//     old task stops. Run no smoke test during a deployment;
+//   - capacity is bounded by `services.query.max-records` per store; when full of unexpired,
+//     unfinished records, new jobs and reservations are refused with 503 until TTLs pass;
+//   - the image-standin backend writes audit records (query sessions, evidence bundles, query
+//     audits) under `services.runtime.image-standin.audit-root` (default `/tmp/scholarchain/audit`),
+//     task-local storage that is lost when the task stops (E1 point 5: accepted and disclosed).
 // The table key schemas (PK/SK, the `expiresAt` TTL attribute, and the conditional-write rules of
 // the `service-jobs`, `idempotency-keys`, and `query-records` tables) are specified in
 // `modules/storage/docs/storage-contract.md`, section 3 (work order 25).

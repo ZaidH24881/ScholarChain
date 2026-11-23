@@ -202,6 +202,11 @@ module "runtime" {
   api_throttling_burst_limit = var.api_throttling_burst_limit
   api_throttling_rate_limit  = var.api_throttling_rate_limit
 
+  # Phase 14 (E1 ruling point 3; prep-interfaces.md sections 4 and 8).
+  query_health_check_grace_period_seconds = var.query_health_check_grace_period_seconds
+  query_serving_backend                   = var.query_serving_backend
+  query_prompts_dir                       = var.query_prompts_dir
+
   # Configuration keys of modules/core ConfigLoader.EnvBindings (names only; no secret values).
   environment_variables = {
     SCHOLARCHAIN_ENVIRONMENT                     = var.environment
@@ -252,7 +257,11 @@ module "runtime" {
     VOYAGE_API_KEY    = module.identity.secret_arns["voyage_api_key"]
   }
 
-  depends_on = [module.workflow]
+  # No module-level depends_on (Phase 14 ruling T1): every input above is a reference, so
+  # Terraform already orders runtime after network, identity, data_lake, neptune, and s3_vectors.
+  # Nothing in runtime reads module.workflow (the gated worker uses the queue by name only), and a
+  # module depends_on would pull module.workflow into the ECR bootstrap plan (-target), which
+  # deploy.sh refuses above 5 resources (README.md, "Ordering: T1").
 }
 
 module "observability" {

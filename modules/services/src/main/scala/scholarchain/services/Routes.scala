@@ -180,7 +180,13 @@ final case class Handlers(
     clock: Clock
 )
 
-final class ServiceApp(h: Handlers):
+// What the HTTP transport serves: one typed response per request. [[ServiceApp]] is the routes of
+// one composition; `LateRuntime` (Main.scala) serves an unready composition until the runtime is
+// installed.
+trait RequestHandler:
+  def handle(r: ApiRequest): ApiResponse
+
+final class ServiceApp(h: Handlers) extends RequestHandler:
   private def ok(v: ujson.Obj): Either[ApiError, ApiResponse] = Right(ApiResponse.json(200, v))
 
   private val notReady = ApiError(ErrorCode.NotReady, "the runtime composition is not initialized")

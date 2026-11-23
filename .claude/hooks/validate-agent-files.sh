@@ -276,6 +276,14 @@ if "releases/approvals/**" in order and "releases/**" in order:
 else:
     bad("ownership precedence: releases/approvals/** and releases/** must both be in the map")
 (ok if seen.get("evidence/**") == "generated" else bad)("ownership: evidence/** -> generated")
+# Phase 14 human rulings D9 and D10: the script-written JSON release records are generated and take
+# precedence over releases/**; the Markdown deployment report stays with deploy-engineer.
+for g in ("releases/deployments/*.json","releases/pipeline-runs/*.json","releases/load-runs/*.json"):
+    (ok if seen.get(g) == "generated" else bad)("ownership: %s -> generated" % g)
+    if g in order and "releases/**" in order:
+        (ok if order.index(g) < order.index("releases/**") else bad)("ownership precedence: %s before releases/**" % g)
+    else:
+        bad("ownership precedence: %s and releases/** must both be in the map" % g)
 
 # Agent bodies must name their owned map globs.
 for a in agents:
@@ -295,14 +303,17 @@ for l in sa:
     for e in p[1].split(","):
         if e not in ("*","none") and e not in roster: bad("script-authority: unknown executor %s" % e)
     if p[2] not in ("yes","no"): bad("script-authority: env-required must be yes or no in %r" % l)
-    if "infra-engineer" in p[1].split(",") and p[0] in ("scripts/deploy.sh","scripts/rollback.sh","scripts/cleanup.sh","scripts/run-bounded-pipeline.sh"):
+    if "infra-engineer" in p[1].split(",") and p[0] in ("scripts/deploy.sh","scripts/rollback.sh","scripts/cleanup.sh","scripts/run-bounded-pipeline.sh","scripts/load-stores.sh"):
         bad("script-authority: infra-engineer must not execute %s" % p[0])
 cl = [l for l in sa if l.split()[0] == "scripts/cleanup.sh"]
 (ok if cl and cl[0].split()[1] == "none" else bad)("script-authority: cleanup.sh is human-only")
 # Phase 12 rulings-02 item 1: scripts that change AWS state or spend money are human-only.
 # Phase 12 rulings-04 item 3: run-experiment.sh and archive-evidence.sh, as specified, call AWS or paid APIs.
+# Phase 14 human rulings D4 (work order 13): load-stores.sh uploads and loads data; human-only before it exists.
+# cleanup.sh stays last: it is checked separately above.
 HUMAN_ONLY_SCRIPTS = ("scripts/deploy.sh","scripts/rollback.sh","scripts/run-bounded-pipeline.sh",
-                      "scripts/run-experiment.sh","scripts/archive-evidence.sh","scripts/cleanup.sh")
+                      "scripts/run-experiment.sh","scripts/archive-evidence.sh","scripts/load-stores.sh",
+                      "scripts/cleanup.sh")
 for hs in HUMAN_ONLY_SCRIPTS[:-1]:
     hl = [l for l in sa if l.split()[0] == hs]
     (ok if hl and hl[0].split()[1] == "none" else bad)("script-authority: %s is human-only" % hs.split("/")[1])
@@ -316,7 +327,7 @@ vr = [l for l in sa if l.split()[0] == "scripts/verify-release-tree.sh"]
 (ok if vr and len(vr[0].split()) == 3 and vr[0].split()[1] == "deploy-engineer,infra-engineer" and vr[0].split()[2] == "yes" else bad)(
     "script-authority: verify-release-tree.sh executors are exactly deploy-engineer,infra-engineer, env-required yes")
 # Phase 12 WO 10 (B08-9): these scripts require --env, so the table must say env-required yes.
-for es in ("scripts/package.sh","scripts/cleanup.sh"):
+for es in ("scripts/package.sh","scripts/cleanup.sh","scripts/load-stores.sh"):
     el = [l for l in sa if l.split()[0] == es]
     (ok if el and len(el[0].split()) == 3 and el[0].split()[2] == "yes" else bad)("script-authority: %s is env-required" % es.split("/")[1])
 
@@ -426,7 +437,7 @@ pre = json.dumps(hooks.get("PreToolUse", []))
 perms = st.get("permissions", {})
 deny = set(perms.get("deny", []))
 (ok if perms.get("allow") is not None and perms.get("deny") else bad)("settings: explicit allow and deny lists")
-REQUIRED_DENY = ["Read(./.env)","Read(**/.env*)","Read(**/*.pem)","Read(**/*.key)","Read(**/*.tfstate)","Read(~/.aws/**)","Read(~/.ssh/**)",
+REQUIRED_DENY = ["Read(./.env)","Read(**/.env*)","Read(**/*.pem)","Read(**/*.key)","Read(**/*.tfstate)","Read(**/*.tfplan)","Read(**/*.tfplan.*)","Read(~/.aws/**)","Read(~/.ssh/**)",
   "Bash(terraform apply:*)","Bash(terraform destroy:*)","Bash(git push --force:*)","Bash(git push -f:*)","Bash(git push --force-with-lease:*)",
   "Bash(git reset --hard:*)","Bash(git clean -fdx:*)",
   "Bash(aws s3 rb:*)","Bash(aws s3 rm:*)","Bash(aws dynamodb delete-table:*)","Bash(aws neptune delete-db-cluster:*)",
@@ -954,6 +965,39 @@ block|deploy-engineer|echo x > releases/approvals/dev-000000000000.md
 block||echo x > releases/approvals/dev-000000000000.md
 block|domain-engineer|echo x > evidence/x/y.txt
 block||echo x > evidence/x/y.txt
+block||scripts/load-stores.sh --env dev
+block||./scripts/load-stores.sh --env dev
+block||bash scripts/load-stores.sh --env dev
+block||@PROJ@/scripts/load-stores.sh --env dev
+block|deploy-engineer|scripts/load-stores.sh --env dev
+block|deploy-engineer|scripts/load-stores.sh --dry-run --env dev
+block|deploy-engineer|scripts/load-stores.sh --help
+block|deploy-engineer|bash ./scripts/load-stores.sh --env dev
+block|deploy-engineer|@PROJ@/scripts/load-stores.sh --env dev
+block|infra-engineer|scripts/load-stores.sh --env dev
+block|experiment-engineer|zsh scripts/load-stores.sh --env dev
+allow|infra-engineer|bash -n scripts/load-stores.sh
+block||cat infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block||ls infra/terraform/plans/*.tfplan
+block|deploy-engineer|shasum -a 256 infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|deploy-engineer|jq . target/deploy/dev.tfplan.json
+block|infra-engineer|terraform show infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|infra-engineer|head -c 100 infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|general-purpose|cat /tmp/approved.tfplan
+allow||ls infra/terraform
+allow|infra-engineer|terraform plan -out=tfplan
+block|deploy-engineer|echo x > releases/deployments/dev-20261121T000000Z-000000000000.json
+block|deploy-engineer|echo x > releases/pipeline-runs/dev-label.json
+block|deploy-engineer|echo x > releases/load-runs/dev-run-x.json
+block||echo x > releases/deployments/dev-20261121T000000Z-000000000000.json
+block|infra-engineer|cp a.json releases/load-runs/dev-run-x.json
+allow|deploy-engineer|echo done > releases/deployments/dev-20261121T000000Z-000000000000.md
+block|deploy-engineer|echo x > releases/approvals/dev-load-run-x.md
+block|deploy-engineer|echo x > releases/approvals/dev-pipeline-label.md
+allow|deploy-engineer|git ls-files --error-unmatch releases/approvals/dev-load-run-x.md
+allow|deploy-engineer|git status --porcelain -- releases/approvals/dev-load-run-x.md
+allow|deploy-engineer|git log -1 --format=%H -- releases/approvals/dev-pipeline-label.md
+allow|deploy-engineer|scripts/collect-evidence.sh --phase 14 --runs-dir ~/scholarchain-runs/phase-14
 EOF
 
   P=guard-paths.sh
@@ -1057,11 +1101,35 @@ block|Write|deploy-engineer|evidence/x/y.txt
 block|Write|infra-engineer|evidence/x/y.txt
 block|Write|documentation-engineer|evidence/x/y.txt
 block|Write||evidence/x/y.txt
+block|Read||infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|Read|deploy-engineer|infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|Read|infra-engineer|infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|Read|code-reviewer|infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+block|Read|general-purpose|TMP:x/approved.tfplan
+block|Read||target/deploy/dev.tfplan.json
+block|Write|infra-engineer|infra/terraform/plans/x.tfplan
+allow|Read||docs/agent-runs/phase-13/plan-summary.txt
+allow|Read|deploy-engineer|releases/approvals/dev-load-run-x.md
+block|Write|deploy-engineer|releases/deployments/dev-20261121T000000Z-000000000000.json
+block|Write|deploy-engineer|releases/pipeline-runs/dev-label.json
+block|Write|deploy-engineer|releases/load-runs/dev-run-x.json
+block|Edit|deploy-engineer|releases/deployments/dev-20261121T000000Z-000000000000.json
+block|Write||releases/load-runs/dev-run-x.json
+block|Write|infra-engineer|releases/pipeline-runs/dev-label.json
+allow|Write|deploy-engineer|releases/deployments/dev-20261121T000000Z-000000000000.md
+allow|Write|deploy-engineer|releases/pipeline-runs/dev-label.md
+block|Write|deploy-engineer|releases/approvals/dev-load-run-x.md
+block|Write|deploy-engineer|releases/approvals/dev-pipeline-label.md
 EOF
   # NotebookEdit carries its path in notebook_path rather than file_path.
   probe block "$P" NotebookEdit general-purpose notebook_path "/tmp/../..$PROJ/docs/x.ipynb"
   probe block "$P" NotebookEdit domain-engineer notebook_path "\$TMPDIR/../..$PROJ/modules/core/x.ipynb"
   probe allow "$P" NotebookEdit domain-engineer notebook_path "${TMPDIR:-/tmp}/notes.ipynb"
+  # Plan files through the search tools (Phase 14 work order 13): Glob pattern and Grep path.
+  probe block "$P" Glob "" pattern "**/*.tfplan"
+  probe block "$P" Glob infra-engineer pattern "infra/terraform/plans/*.tfplan"
+  probe block "$P" Grep code-reviewer path "$PROJ/infra/terraform/plans/dev-01-2c88ced4ec89.tfplan"
+  probe allow "$P" Grep code-reviewer path "$PROJ/infra/terraform"
 fi
 
 # 14. Self-contained hook tests. Any failing check fails validation.

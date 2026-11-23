@@ -17,7 +17,7 @@ https://aws.amazon.com/vpc/pricing/. They are the two largest lines and decide t
 | NAT gateway (hours) | 1 | $0.045 per hour (to be verified by the human on the AWS pricing page before sign-off) | 0.0450 | 1.080 | https://aws.amazon.com/vpc/pricing/ |
 | Public IPv4 address (NAT EIP) | 1 | $0.005 per hour | 0.0050 | 0.120 | https://aws.amazon.com/vpc/pricing/ (Public IPv4) |
 | Neptune `db.t4g.medium` instance | 1 | ~$0.087 per hour (high: $0.098, the `db.t3.medium` price); to be verified by the human on the AWS pricing page before sign-off; excludes CPU-credit charges (section 3.1) | 0.0870 | 2.088 | https://aws.amazon.com/neptune/pricing/ |
-| Fargate query task, ARM64, 0.25 vCPU + 1 GB | 1 | $0.03238 per vCPU-hour, $0.00356 per GB-hour | 0.0117 | 0.280 | https://aws.amazon.com/fargate/pricing/ |
+| Fargate query task, ARM64, 0.5 vCPU + 3 GB (Phase 14; was 0.25 vCPU + 1 GB = $0.0117/h, section 7) | 1 | $0.03238 per vCPU-hour, $0.00356 per GB-hour | 0.0269 | 0.645 | https://aws.amazon.com/fargate/pricing/ |
 | Secrets Manager secrets | 3 | $0.40 per secret-month (prorated) | 0.0017 | 0.040 | https://aws.amazon.com/secrets-manager/pricing/ |
 | Cloud Map private DNS namespace (Route 53 hosted zone) | 1 | $0.50 per zone-month (not prorated) | n/a | $0.50 per month, once | https://aws.amazon.com/route53/pricing/ |
 | Cloud Map registered instance | 1 | $0.10 per instance-month | 0.0001 | 0.003 | https://aws.amazon.com/cloud-map/pricing/ |
@@ -27,7 +27,7 @@ https://aws.amazon.com/vpc/pricing/. They are the two largest lines and decide t
 | ECR storage (about 0.3 GB) | 1 repo | $0.10 per GB-month | ~0 | 0.001 | https://aws.amazon.com/ecr/pricing/ |
 | DynamoDB (16 on-demand tables, idle), S3, S3 Vectors storage | idle | per request / per GB-month | ~0 | ~0.02 | https://aws.amazon.com/dynamodb/pricing/, https://aws.amazon.com/s3/pricing/ |
 | Neptune storage and I/O (small graph) | idle | $0.10 per GB-month, $0.20 per million I/O | ~0 | ~0.02 | https://aws.amazon.com/neptune/pricing/ |
-| **Hourly total (excluding the flat Route 53 zone)** | | | **0.1505** | **3.61** | |
+| **Hourly total (excluding the flat Route 53 zone)** | | | **0.1657** (Phase 12: 0.1505) | **3.98** (Phase 12: 3.61) | |
 
 Not running by default: the worker service (gated, 0 tasks), any EMR cluster (transient per
 pipeline run), Neptune serverless (not selected), OpenSearch (not deployed), KMS customer keys
@@ -50,6 +50,9 @@ not include it; the worst case (2 AZs, all 72 h) adds about $1.44 to the high co
 
 ## 2. 72-hour deployed window (P12-R4 j: must be at most $12)
 
+Phase 12 figures (query task 0.25 vCPU + 1 GB). The Phase 14 task size changes them; see the
+Phase 14 rows below the table and section 7.
+
 | Line | Estimate | High |
 |---|---|---|
 | Always-on hourly total x 72 | 0.1505 x 72 = 10.84 | (0.1505 - 0.087 + 0.098) x 72 = 11.63 |
@@ -59,8 +62,15 @@ not include it; the worst case (2 AZs, all 72 h) adds about $1.44 to the high co
 | **72-hour total, Neptune running all 72 h** | **11.53** | **12.51** |
 | Stop Neptune when idle for 24 of the 72 h (README runbook) | -2.09 | -2.35 |
 | **72-hour total with the idle stop** | **9.44** | **10.16** |
+| Phase 14: query task 0.5 vCPU + 3 GB, +$0.0152 per hour x 72 | +1.10 | +1.10 |
+| **Phase 14, 72-hour total, Neptune running all 72 h** | **12.62** | **13.60** |
+| **Phase 14, 72-hour total with the idle stop** | **10.53** | **11.25** |
 
-Result: with Neptune running all 72 hours, the point estimate ($11.53) is within the $12 bound
+Phase 14 note: with the larger query task the 72-hour point estimate with Neptune running all
+72 hours ($12.62) exceeds the P12-R4 j $12 bound; with the idle stop both cases stay under it
+($10.53 and $11.25). The Phase 14 window is planned at 60 hours (section 7).
+
+Result (Phase 12): with Neptune running all 72 hours, the point estimate ($11.53) is within the $12 bound
 with $0.47 of headroom, and the high case ($12.51, if the `db.t4g.medium` price is the
 `db.t3.medium` price) exceeds it. With the documented human step "stop Neptune when idle"
 (README.md) for 24 of the 72 hours, both cases are under the bound ($9.44 and $10.16). The work
@@ -153,9 +163,51 @@ https://aws.amazon.com/ec2/pricing/on-demand/, https://aws.amazon.com/step-funct
 
 ## 6. Bounded defaults (cost safety)
 
-ECS query 1..2 tasks; worker 0..2 (gated off); EMR on-demand only, at most 4 instances (default
+ECS query 1..2 tasks (dev: 1..1 since Phase 14 ruling T3; a deploy briefly runs 2 tasks at
+min 100 / max 200 percent); worker 0..2 (gated off); EMR on-demand only, at most 4 instances (default
 3), idle termination at most 900 s, execution timeout 5400 s with the state machine's own
 deadline 600 s earlier (cluster terminated on every caught failure path), at most 12 steps; DynamoDB
 on-demand with a ceiling of 200 read and 200 write request units per table; API throttling burst
 20, rate 10 per second; log retention 7 days; logs and reports expire after 14 and 30 days;
 noncurrent object versions expire after 7 days.
+
+## 7. Phase 14 query task size and the 60-hour projection (E1 ruling, point 3)
+
+The approved run, the vector stand-in, and the ER decisions are baked into the image (E1 ruling,
+option C), so the dev query task grows from 0.25 vCPU + 1 GB to 0.5 vCPU + 3 GB
+(`query_cpu = 512`, `query_memory = 3072`, `environments/dev.tfvars`), a valid Fargate size
+(https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html, "Task CPU
+and memory"). Prices: the Fargate ARM64 list prices already cited in section 1 ($0.03238 per
+vCPU-hour, $0.00356 per GB-hour, https://aws.amazon.com/fargate/pricing/; estimates, to be verified
+by the human).
+
+| Size | vCPU cost | Memory cost | $/hour | $/day |
+|---|---|---|---|---|
+| Phase 12: 0.25 vCPU + 1 GB | 0.25 x 0.03238 = 0.008095 | 1 x 0.00356 = 0.00356 | 0.011655 | 0.280 |
+| Phase 14: 0.5 vCPU + 3 GB | 0.5 x 0.03238 = 0.01619 | 3 x 0.00356 = 0.01068 | 0.02687 | 0.645 |
+| **Increase** | | | **0.015215 (about $0.015)** | **0.365** |
+
+No cost line comes from health checks: the query service has no load balancer and no container
+health check, and no health-check grace period is set (ruling G1), so ECS waits only for RUNNING.
+
+The always-on hourly total becomes 0.1505 - 0.0117 + 0.0269 = **$0.1657** (high, with the
+`db.t3.medium` Neptune price: **$0.1767**). Over 60 hours the increase is 0.0152 x 60 = **$0.91**.
+
+60-hour projection (the Phase 14 deployed window). Baseline: the work order 01 figures
+(`docs/agent-runs/phase-14/work-order-01-report.md`, Q6), recomputed with the new task size. Fixed
+lines as in section 2: Route 53 zone $0.50, NAT data $0.09 (high $0.18), requests and logs $0.10
+(high $0.20). Extras: one loader run, the smoke test, one Phase 15 bounded pipeline run, and the
+EMR-created endpoint (work order 01: $2.34, high $3.59).
+
+| Case | Phase 12 size (work order 01) | Point | High |
+|---|---|---|---|
+| Always on, 60 h: 0.1657 x 60 + 0.69 (high 0.1767 x 60 + 0.88) | $9.72 / $10.57 | **$10.63** | **$11.48** |
+| Plus loader, smoke, one pipeline run, EMR endpoint | $12.06 / $14.16 | **$12.97** | **$15.07** |
+| Same, with Neptune stopped 20 h overnight (-0.087 x 20; high -0.098 x 20) | $10.32 / $12.20 | **$11.23** | **$13.11** |
+
+All cases stay under $20 and under the account's $24 spend limit, unless the Neptune CPU-credit
+charge approaches its worst case (section 3.1). Not counted: the brief second query task during
+each rolling deploy (min 100 / max 200 percent; minutes per deploy, under $0.01 each) and any task
+run as a one-off loader with a size override (allowance in section 4). If the ledger kept by the
+orchestrator under `docs/agent-runs/` carries a 60-hour projection, its Fargate line changes by
+the same +$0.91 (the orchestrator updates it; infra does not write there).

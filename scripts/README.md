@@ -150,11 +150,11 @@ one exits 1. The human runs the dry runs (the scripts are human-only).
 | Script | Executors | `--env` | CLAUDECODE refusal | AWS | Flags |
 |---|---|---|---|---|---|
 | `check.sh` | `*` (agents and orchestrator) | optional | none | none | `--env`, `--skip-sbt` |
-| `package.sh` | `infra-engineer`, `deploy-engineer` | required | none | none (local build; no push) | `--env` |
+| `package.sh` | `infra-engineer`, `deploy-engineer` | required | none | none (local build; no push) | `--env`, `--data-run`, `--data-run-root`, `--data-store`, `--data-er` (all four together), `--data-index-only` |
 | `plan.sh` | `infra-engineer` (the human runs it with credentials) | required | none | read-only | `--env`, `--phase` or `--out-dir`, `--plan-number`, `--image-tag`, `--expect-account`, `--deployment-trust-role-arn`, `--target ecr-bootstrap` |
 | `verify-release-tree.sh` | `deploy-engineer`, `infra-engineer` | required | none | none (read-only git) | `--env`, `--source-sha`, `--plan-sha256` |
-| `collect-evidence.sh` | `*` | optional | none | none (local) | `--env`, `--phase` |
-| `smoke-test.sh` | `infra-engineer`, `deploy-engineer`, `incident-responder` | required | the paid query steps, and the `terraform output` path (exit 4) | read-only (+ the human-only paid query) | `--env`, `--terraform-outputs`, `--api-endpoint`, `--researcher`, `--expect-sha`, `--require-query`, `--dry-run`; `SC_SMOKE_API_KEY` |
+| `collect-evidence.sh` | `*` | optional | none | none (local) | `--env`, `--phase`, `--runs-dir` |
+| `smoke-test.sh` | `infra-engineer`, `deploy-engineer`, `incident-responder` | required | the paid query steps, and the `terraform output` path (exit 4) | read-only (+ the human-only paid query) | `--env`, `--terraform-outputs`, `--api-endpoint`, `--researcher`, `--expect-sha`, `--expect-digest`, `--expect-unready`, `--require-query`, `--dry-run`; `SC_SMOKE_API_KEY` |
 | `deploy.sh` | human only | required | yes | EMR service-linked role, apply, ECR push | `--env`, `--plan-file`, `--approved-plan-sha256`, `--package-manifest`, `--expect-account`, `--bootstrap-ecr`, `--allow-stateful-destroy`, `--dry-run` |
 | `rollback.sh` | human only | required | yes | apply | `--env`, `--to-sha`, `--plan-file`, `--approved-plan-sha256`, `--expect-account`, `--dry-run` |
 | `run-bounded-pipeline.sh` | human only | required | yes | `--execute`: EMR cluster, S3 puts | `--env`, `--cost-ledger`, `--terraform-outputs [<file>]`, `--stage`, `--config`, `--inputs`, `--label`, `--run-id`, `--[no-]user-classpath-first`, `--dry-run`, `--execute`, `--approval-ref` |
@@ -205,14 +205,27 @@ for the outputs of the current state.
   `sbt-check` and `test-report`; the result says so. The dataset manifest validator under
   `datasets/scripts/` is a human-run gate and is not run.
 - `package.sh`: `args`, `tools` (Docker daemon checked first: `STEP tools FAIL docker daemon not
-  running`, exit 3), `git`, `manifest-dir`, `jobs` (`sbt -batch packageJobs`), `image`
-  (`sbt -batch services/assembly`, then `docker build --platform linux/arm64`), `manifest`. Clean
-  tree (nothing modified or untracked outside `docs/agent-runs/`, the plan.sh rule): tag
-  `<git-sha>`, `"releasable": true`; else `<git-sha>-dirty`, `"releasable": false`. The image
-  carries the labels `org.scholarchain.releasable`, `org.scholarchain.dirty`, and
-  `org.scholarchain.git-sha`, which deploy.sh checks on the image itself. Manifest:
+  running`, exit 3), `git`, `manifest-dir`, with the data flags `data-select`, `data-stage`,
+  `data-approval`, then `jobs` (`sbt -batch packageJobs`), `image` (`sbt -batch
+  services/assembly`, then `docker build --platform linux/arm64` from a context with `app.jar`
+  and `prompts/`, plus `--build-context scholarchain-data=target/package-data/<run-id>`),
+  `manifest`. The data (Phase 14, E1 ruling 1a): exactly the selected files of the run root,
+  the store, and the ER output are staged in `target/package-data/<run-id>/` with
+  `data-index.json` (the recipe is in the header of `package.sh`); `RESULT data run_id=...
+  load_manifest_sha256=... data_index_sha256=... file_count=... total_bytes=...`. Releasable
+  (`"releasable": true`, label `org.scholarchain.releasable=true`) only when the tree is clean
+  (nothing modified or untracked outside `docs/agent-runs/`, the plan.sh rule), the data flags
+  are given, and `releases/approvals/<env>-load-<run-id>.md` is committed, unmodified, and
+  matches; otherwise not releasable, and when the record is absent or differs the values to pin
+  are printed as `RESULT data_run_id=<id> load_manifest_sha256=<hex> data_index_sha256=<hex>`.
+  A dirty tree tags `<git-sha>-dirty`. The image carries the labels `org.scholarchain.releasable`,
+  `org.scholarchain.dirty`, `org.scholarchain.git-sha`, and the data labels
+  `org.scholarchain.data-run-id`, `org.scholarchain.data-load-manifest-sha256`,
+  `org.scholarchain.data-index-sha256`, which deploy.sh checks on the image itself. Manifest
+  (`scholarchain.package-manifest/2`, with the `data` object):
   `target/package/<sha12>[-dirty]/package-manifest.json`; an existing directory is refused (remove
-  it to rebuild). `RESULT manifest=<path> sha256=<hex>`.
+  it to rebuild). `RESULT manifest=<path> sha256=<hex>`. `--data-index-only` stops after
+  `data-approval` (no sbt, Docker, or manifest).
 - `plan.sh`: `args`, `tools`, `region`, `credentials`, `account`, `deployment-trust`, `git`,
   `files`, `init`, `plan`, `summary`. Writes `<out-dir>/plan-output-NN.txt` (complete output),
   `plan-summary-NN.txt` (counts, deletes, IAM changes, `plan_file_sha256=`,
@@ -227,15 +240,23 @@ for the outputs of the current state.
   (every source segment `target` becomes `_target` in the destination; duplicate destinations exit
   4; `git check-ignore --no-index` on every destination, exit 1 if any is ignored, nothing
   written), `write` (`index.json` lists `source`, `destination`, and `remapped` per file),
-  `checksums`, `ignore-check` (the same check on every written file).
+  `checksums`, `ignore-check` (the same check on every written file). Also gathered:
+  `releases/deployments/*.md`, `releases/load-runs/*.json`, and the human's run logs from
+  `--runs-dir <dir>` or, with `--phase <NN>`, `~/scholarchain-runs/phase-<NN>/` when it exists
+  (copied to `runs/<dir name>/`, source recorded with `~`, same screen and secret patterns).
 - `smoke-test.sh`: `args`, `tools`, `region`, `credentials`, `outputs`, `http-healthz`,
-  `http-readyz`, `ecs`, `neptune`, `dynamodb`, `s3-vectors` (only with Terraform outputs), then
-  (with `SC_SMOKE_API_KEY`, human only) `query`, `evidence`, `idempotency`, then `error-path`
-  (unauthenticated `POST /v1/query`, expected typed 401 with a trace ID; runs under agents),
-  `emr-network-leftovers`, `result`. The last line is `RESULT smoke=full` only when the query,
-  evidence, and idempotency steps all ran and passed and the AWS checks ran; otherwise
-  `RESULT smoke=partial (query not run)` (or `aws checks not run`). `--require-query` makes partial
-  a failure (exit 1); use it for the release gate.
+  `http-readyz` (`--expect-unready`: 503 passes as `RESULT readyz=503 expected`, result
+  partial), `ecs` (`--expect-sha` tag and `--expect-digest` image digest of every running
+  container), `neptune`, `dynamodb`, `s3-vectors`, `alarms` (read-only `describe-alarms` over the
+  `alarm_names` output, `TargetTracking-*` excluded; `ALARM-STATE <name> <state>` lines and
+  `RESULT alarms=PASS no critical alarm active ...` or `RESULT alarms=FAIL ...`) (only with
+  Terraform outputs), then (with `SC_SMOKE_API_KEY`, human only) `query`, `evidence`,
+  `idempotency`, then `error-path` (unauthenticated `POST /v1/query`, expected typed 401 with a
+  trace ID; runs under agents), `emr-network-leftovers`, `result`. The last line is
+  `RESULT smoke=full` only when the query, evidence, and idempotency steps all ran and passed,
+  the AWS checks ran, and `/readyz` answered 200; otherwise `RESULT smoke=partial (...)` (`readyz
+  unready (expected)`, `query not run`, `aws checks not run`). `--require-query` makes partial a
+  failure (exit 1); use it for the release gate (not with `--expect-unready`, exit 2).
 - `deploy.sh`: `args`, `tools`, `region`, `credentials`, `git-tree`, `plan-checksum` (the plan is
   copied once into the mode-700 temporary directory; checksum, show, and apply use that copy),
   `plan-verify`, `release-tree`, `package-manifest` (exactly
@@ -243,13 +264,19 @@ for the outputs of the current state.
   the plan's `source_git_sha`, not of the plan file's sha256; releasable manifest; the image's labels
   `releasable=true`, `dirty=false`, `git-sha=<plan sha>`; the local tag
   `scholarchain-<env>-services:<sha>` resolves to the manifest's image ID; dry runs too),
-  `account`, then `image-push`, `emr-service-linked-role`, `apply`, `outputs`, `verify`, `record`
+  `data-approval` (the manifest's `data` values equal the committed, unmodified
+  `releases/approvals/<env>-load-<run-id>.md` and the image's data labels; exit 4 otherwise; dry
+  runs and bootstrap too), `account`, then `image-push`, `emr-service-linked-role`, `apply`,
+  `outputs`, `verify` (every running container: tag `<sha>` and `imageDigest` = the pushed
+  digest), `record` (`scholarchain.deployment-record/2`: adds the `data` block and
+  `image.running_digest_verified`; rollback.sh writes the same schema with `data: null`)
   (bootstrap: `emr-service-linked-role`, `apply`, `outputs`, `image-push`, `record`).
 - `rollback.sh`: `args`, `tools`, `region`, `credentials`, `git-tree`, `plan-checksum` (private
   copy, as deploy.sh), `plan-verify`, `release-tree`, `account`, `image-check`, `apply`, `outputs`,
-  `verify`, `record`.
-- `run-bounded-pipeline.sh`: `00-arguments` to `06-approval-checklist`, `budget`, `07-emr-steps`
-  to `13-result`.
+  `verify` (tag `<to-sha>` and the ECR digest of that tag on every running container), `record`.
+- `run-bounded-pipeline.sh`: `00-arguments` to `06-approval-checklist`, `budget`,
+  `approval-record` (`--approval-ref releases/approvals/<env>-pipeline-<label>.md`, committed and
+  matching; `--execute` needs `--label` or `--run-id`), `07-emr-steps` to `13-result`.
 - `run-experiment.sh`: `args`, `tools`, `manifest-structure`, `manifest-approval`, `kind`,
   `outputs`, `limits`, `region`, `credentials`, `run-id`, `account`, `run-dir` (created only
   after every refusal check), `run`, `run-record`. Status: `completed` (every request answered
@@ -268,11 +295,18 @@ for the outputs of the current state.
 
 ## Approval mechanism (P13-R3, human ruling Q1)
 
+0. Data (Phase 14, I3): `scripts/package.sh --env dev --data-run <run-id> --data-run-root <dir>
+   --data-store <dir> --data-er <dir> --data-index-only` prints the data values; the human writes
+   and commits `releases/approvals/dev-load-<run-id>.md` with exactly one line each of
+   `run_id: <run-id>`, `load_manifest_sha256: <64-hex>`, `data_index_sha256: <64-hex>`,
+   `env: dev`, `approved_by: <name>`, `approved_utc: <ISO-8601>`. This record must be committed
+   BEFORE steps 2 and 3 (the release-tree rule lets later commits touch only `docs/agent-runs/`
+   and the plan approval record).
 1. The human commits the change, so nothing outside `docs/agent-runs/` is modified or untracked.
 2. The human runs `scripts/plan.sh --env dev --phase <NN> --expect-account <id>` (clean tree:
    `source_git_clean = true`).
-3. On the same commit, `scripts/package.sh --env dev` (an agent executor or the human) writes a
-   releasable package manifest.
+3. On the same commit, `scripts/package.sh --env dev` with the four data flags (an agent executor
+   or the human) writes a releasable package manifest.
 4. The human writes and commits `releases/approvals/dev-<plan-sha12>.md` (agents never write it)
    with exactly these lines:
 
@@ -306,7 +340,9 @@ record before the next plan** (an untracked file outside `docs/agent-runs/` make
 1. The human runs `scripts/plan.sh --env dev --phase <NN> --target ecr-bootstrap
    --expect-account <id>` from a clean tree: the plan creates only the ECR repository, its
    lifecycle policy, and the 3 Secrets Manager secret containers (no versions or values).
-2. `scripts/package.sh --env dev` at that commit (releasable manifest).
+2. `scripts/package.sh --env dev` with the four data flags at that commit (releasable manifest:
+   the load approval record must already be committed; deploy.sh checks the data in bootstrap
+   mode too).
 3. The human writes and commits `releases/approvals/dev-<plan-sha12>.md`.
 4. `deploy-engineer` runs `scripts/verify-release-tree.sh` and prepares
    `scripts/deploy.sh --env dev --bootstrap-ecr --plan-file <plan> --approved-plan-sha256 <sha256>

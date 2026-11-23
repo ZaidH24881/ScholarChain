@@ -20,8 +20,21 @@
 # own sha256, source_git_clean, account, Region, and contents.
 #
 # Markers: STEP args, STEP tools, STEP release-tree (START | OK | FAIL <reason>); RESULT lines.
-# Exit codes: 0 pass; 1 failure during execution (for example a git command that fails, or an
-# unexpected error); 2 usage error; 3 missing prerequisite (git, awk); 4 refused.
+# Exit codes (sc_verify_release_tree, sc_fail, and sc_on_err in scripts/lib/common.sh):
+#   0  pass;
+#   1  failure during execution: a git command that fails (git rev-list, git diff-tree, git diff),
+#      or any unexpected error caught by the ERR trap, which always exits 1 (P13-3-2);
+#   2  usage error: an unknown argument or a missing value, a missing --env, --source-sha, or
+#      --plan-sha256, a --source-sha that is not 40 lower-case hex, or a --plan-sha256 that is not
+#      64 lower-case hex;
+#   3  missing prerequisite: git or awk not found;
+#   4  refused: an environment that is not approved; the planned commit is not in this repository;
+#      a modified or untracked file outside docs/agent-runs/; the approval record missing,
+#      untracked, not committed at HEAD, or modified; HEAD neither the planned commit nor a
+#      descendant whose commits and net diff touch only docs/agent-runs/ and that record; more
+#      than 200 commits after the planned commit; or a record line missing, duplicated, or not
+#      matching (plan_sha256, env, account, region, source_git_sha, approved_by, approved_utc)
+#   (P13-3-4).
 
 set -Eeuo pipefail
 IFS=$'\n\t'

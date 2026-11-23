@@ -124,7 +124,30 @@ object ConfigLoader:
     "SCHOLARCHAIN_HTTP_PORT"               -> "services.http.port",
     "SCHOLARCHAIN_API_KEY_ENV"             -> "services.auth.api-key-env",
     "SCHOLARCHAIN_API_KEY_SECRET_ARN"      -> "services.auth.api-key-secret-arn",
-    "SCHOLARCHAIN_METRICS_ENABLED"         -> "services.metrics.enabled"
+    "SCHOLARCHAIN_METRICS_ENABLED"         -> "services.metrics.enabled",
+    // Phase 14 work order 05 (additive in config-version 1): the serving section, read by
+    // loadServing and validated by loadRuntime.
+    "SCHOLARCHAIN_SERVING_BACKEND" -> "services.runtime.serving-backend",
+    "SCHOLARCHAIN_DATA_ROOT"       -> "services.runtime.image-standin.data-root",
+    "SCHOLARCHAIN_AUDIT_ROOT"      -> "services.runtime.image-standin.audit-root",
+    "SCHOLARCHAIN_PROMPTS_DIR"     -> "services.runtime.prompts-dir",
+    // Phase 14 repair round 1 (finding P14-1-7): bounds of the baked data tree.
+    "SCHOLARCHAIN_DATA_MAX_FILES"       -> "services.runtime.image-standin.max-files",
+    "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES" -> "services.runtime.image-standin.max-total-bytes"
+  )
+
+  /**
+   * The Phase 14 serving keys (work order 05; `docs/agent-runs/phase-14/prep-interfaces.md` section
+   * 4). Each has a packaged default; all are additive in `config-version = 1`. They are not in
+   * [[RuntimeKeys]], whose count is frozen by the Phase 10 and 11 tests.
+   */
+  val ServingKeys: Vector[String] = Vector(
+    ServingConfigValidation.BackendPath,
+    ServingConfigValidation.DataRootPath,
+    ServingConfigValidation.AuditRootPath,
+    ServingConfigValidation.PromptsDirPath,
+    ServingConfigValidation.MaxFilesPath,
+    ServingConfigValidation.MaxTotalBytesPath
   )
 
   /**
@@ -344,14 +367,77 @@ object ConfigLoader:
       val r          = Reader(c)
       val sections   = readRuntimeSections(r)
       val readErrors = r.errors.distinct.toVector
+      // Phase 14: the serving section is validated here too, so a bad serving value fails
+      // startup; the return type is unchanged (use loadServing for the typed section).
+      val servingErrors = servingSection(env, c).left.getOrElse(Vector.empty)
       (coreResult, sections) match
         case (Right(core), Some(build)) if readErrors.isEmpty =>
           val cfg         = build(core)
-          val rangeErrors = RuntimeConfigValidation.errors(cfg)
+          val rangeErrors = RuntimeConfigValidation.errors(cfg) ++ servingErrors
           if rangeErrors.isEmpty then Right(cfg) else Left(rangeErrors)
-        case (Left(coreErrors), _) => Left(coreErrors ++ readErrors)
-        case _                     => Left(readErrors)
+        case (Left(coreErrors), _) => Left(coreErrors ++ readErrors ++ servingErrors)
+        case _                     => Left(readErrors ++ servingErrors)
     }
+
+  /**
+   * Load only `config-version` and the serving section `services.runtime.*` (Phase 14, work order
+   * 05), with the same layering and strict reading as [[load]]. It requires none of the keys in
+   * [[RequiredKeys]]: every serving key has a packaged default. Rules:
+   * [[ServingConfigValidation.errors]]; `services.runtime.serving-backend` accepts only
+   * `image-standin` or `aws`.
+   */
+  def loadServing(env: Map[String, String]): Either[Vector[ConfigError], ServingConfig] =
+    loadServing(env, DefaultsResource)
+
+  def loadServing(
+      env: Map[String, String],
+      defaultsResource: String
+  ): Either[Vector[ConfigError], ServingConfig] =
+    layered(env, defaultsResource).flatMap { c =>
+      val r = Reader(c)
+      checkVersion(r, r.wholeInt("config-version"))
+      val versionErrors = r.errors.distinct.toVector
+      servingSection(env, c) match
+        case Right(s) if versionErrors.isEmpty => Right(s)
+        case Right(_)                          => Left(versionErrors)
+        case Left(errs)                        => Left(versionErrors ++ errs)
+    }
+
+  private def servingSection(
+      env: Map[String, String],
+      c: Config
+  ): Either[Vector[ConfigError], ServingConfig] =
+    val r       = Reader(c)
+    val serving = readServing(r)
+    val errs    = r.errors.distinct.toVector
+    serving match
+      case Some(s) if errs.isEmpty =>
+        val fromEnv     = ServingKeys.filter(k => envFor.get(k).exists(e => set(env, e).isDefined))
+        val rangeErrors = ServingConfigValidation.errors(s, fromEnv.toSet)
+        if rangeErrors.isEmpty then Right(s) else Left(rangeErrors)
+      case _ => Left(errs)
+
+  private def readServing(r: Reader): Option[ServingConfig] =
+    import ServingConfigValidation.*
+    val backend = r.str(BackendPath).flatMap { s =>
+      ServingBackend.fromWire(s) match
+        case Right(v)  => Some(v)
+        case Left(msg) =>
+          r.fail(
+            BackendPath,
+            s"'$BackendPath' $msg: set environment variable SCHOLARCHAIN_SERVING_BACKEND"
+          )
+          None
+    }
+    val dataRoot  = r.str(DataRootPath)
+    val auditRoot = r.str(AuditRootPath)
+    val prompts   = r.str(PromptsDirPath)
+    val maxFiles  = r.wholeInt(MaxFilesPath)
+    val maxBytes  = r.wholeLong(MaxTotalBytesPath)
+    for
+      b  <- backend; d <- dataRoot; a <- auditRoot; p <- prompts; mf <- maxFiles
+      mb <- maxBytes
+    yield ServingConfig(b, ImageStandinConfig(d, a, mf, mb), p)
 
   private def checkVersion(r: Reader, version: Option[Int]): Unit =
     version.foreach { v =>

@@ -1,0 +1,99 @@
+# Phase 14 human rulings
+
+Recorded verbatim by the orchestrator, 2026-11-21. Rulings on docs/agent-runs/phase-14/readiness-plan.md section 5 (D1 to D12).
+
+## Rulings on the readiness plan (verbatim)
+
+Human rulings on the Phase 14 readiness plan (record verbatim in human-rulings.md):
+
+D1, AWS runtime: TWO-TRACK.
+ Track 1 (Phase 14, required for the gate): "S3-hosted stand-in" serving mode. The query service uses the existing, tested stand-in read path, but at task startup downloads the approved run's v3.1 export (and the prompts directory, G1) from the artifacts bucket into task-local storage, verifies it against the load manifest's checksums, then serves. /readyz is 200 only when the downloaded run passes the COMPLETE/manifest checks; otherwise 503. Selected by config key (serving backend = s3-standin | aws), default s3-standin for dev. Scope: startup fetch, checksum verification, config, image includes prompts, tests. If you estimate this above ~8 agent-hours, stop and escalate before building.
+ Track 2 (Phase 15, time-boxed): the AWS-backed read path for exactly what the smoke query and /readyz read, behind serving backend = aws. It is proven with the storageAwsLive tests against the loaded stores, then switched by config only if it passes the smoke test by Monday 2026-11-23 12:00 Central. Otherwise Track 1 remains, and the README and evaluation disclose that the cloud stores are loaded and live-tested but the serving path reads the S3-hosted export.
+ Record Track 2 as the first Phase 15 work item.
+
+D2: approved. Regenerate the DBLP-slice run as v3.1 locally with expectedCounts (spark-engineer prepares the command; I run it). Reuse the embedding cache. Expected Voyage spend $0; if anything would call Voyage, stop and tell me first. Confirm whether the run ID matches run-038f..., and record either way.
+
+D3: approved. A loader subcommand on Main.
+
+D4: approved. One human-only scripts/load-stores.sh (CLAUDECODE refusal, settings denies in all forms, --dry-run, STEP markers, timeouts, exit codes in docs/reproduce.md). It (1) uploads the approved export run to the artifacts bucket (needed by Track 1), and (2) runs the loaders as one-off run-task on the existing query task definition with command and task-role overrides (Track 2 data). Make (1) and (2) separately invocable (--upload-only, --load-only), so Track 1 does not wait on the loaders.
+
+D5/D7: approved. In-memory request-state stores, query max=1 (T3), with the brief deploy overlap disclosed.
+
+D6: approved. Drop the tag condition on the EMR auto-termination permission (scoped to this account and region's clusters), with an IAM-review note in iam-review.md. Skip the other optional Terraform changes.
+
+T1, T2, T3: approved.
+
+D8: confirmed. Bootstrap plan approved in Stage B; full plan and approval in Stage C after the bootstrap commit.
+
+D9: approved. *.json release records generated; the *.md deployment report owned by deploy-engineer.
+
+D10: approved. releases/approvals/dev-load-<run-id>.md (human-owned) and releases/load-runs/dev-<run-id>.json (generated).
+
+D11: approved. Wire the Terraform synthesis model ID into the service's model setting (default claude-haiku-5-5).
+
+D12: approved. No full apply until the prep is reviewed and committed. The bootstrap may run once T1 is committed.
+
+Smoke researcher: Mengying Zhao (gold q04; expected top coauthor Zhenge Jia, 2 joint publications). The smoke must cite evidence IDs that the evidence endpoint returns.
+
+Proceed with Stage A prep under P14-R3. Print the effort estimate for D1 Track 1 before building it.
+
+## Orchestrator notes
+
+- Phase 15 carry-forward, first work item: D1 Track 2 (AWS-backed read path behind serving backend = aws; storageAwsLive tests; switch by config only if the smoke test passes by Monday 2026-11-23 12:00 Central; otherwise Track 1 remains with the disclosure above). Recorded also in phase-close-report.md and the Phase 14 carry-forward list at close.
+- D1 Track 1 effort estimate: requested from the owners (work order 04, read-only). Result: storage-engineer about 14-18 h total, service-engineer about 13.5 h (11.5-16) total, both above the about-8-hour cap. Escalated to the human before any build (2026-11-21); see the escalation below.
+
+## Escalation E1: D1 Track 1 estimate above the cap (orchestrator, 2026-11-21)
+
+Sources: work-order-04-report-storage.md, work-order-04-report-services.md. Options presented: (A) lean Track 1 about 11-12 h (recommended), (B) complete Track 1 about 15-17 h, (C) data baked into the image about 4-6 h. Nothing was built before the ruling.
+
+## Ruling on escalation E1 (verbatim, 2026-11-21)
+
+Ruling on escalation E1 (record verbatim in human-rulings.md). This revises my D1 Track 1 ruling.
+
+1. Option C: the approved run is baked into the image. Conditions:
+ (a) package.sh takes --data-run <run-id> and the path to the approved v3.1 run output. It copies exactly that run's export files plus prompts into the image, and records in the package manifest: the run ID, the load-manifest sha256, a per-file index (path, size, sha256) and its sha256, and the image digest. The package stays releasable only when the git tree is clean AND the data index matches the approved run.
+ (b) The approval record releases/approvals/dev-load-<run-id>.md (mine) pins the run ID, the load-manifest sha256 and the data-index sha256. deploy.sh refuses if the package manifest's data entries differ from the approval record.
+ (c) At startup the service verifies the baked files against the baked index, then runs the stand-in's existing count, hash and COMPLETE checks; /readyz is 200 only if all pass, else 503.
+ (d) Config: serving backend = image-standin (dev default) | aws (Track 2). Rename accordingly; there is no S3 fetch code.
+ (e) docs/reproduce.md explains that the data is a pipeline output identified by run ID and hashes, not a git artifact, and gives the exact commands that regenerate it.
+ Track 2 (the AWS read path, Phase 15, deadline Monday 2026-11-23 12:00 Central) is unchanged. load-stores.sh is still needed for Track 2 (upload plus loaders) but is not on the Phase 14 critical path. Build it after Track 1 if time allows, else first thing in Phase 15.
+
+2. ER decisions: INCLUDE them in the image (no streaming code is needed under C). Task memory sized accordingly.
+
+3. Task size: approved, 512 CPU / 3072 MiB, with a 300 s health-check grace. Include it in the tfvars change with T1-T3, then a fresh plan. Record the ~$0.015/h increase in cost-estimate.md and the ledger projection.
+
+4. The vector stand-in rebuild: run IngestionMain --execute with VOYAGE_API_KEY set to an invalid placeholder (for example invalid-cache-only), never the real key. If every embedding comes from the cache it succeeds at $0. Any cache miss fails with an auth error and spends nothing; if that happens, stop and report the miss count. Give me the exact command (I run it), right after the v3.1 regeneration (D2). It must also emit the load-state items /readyz needs.
+
+5. Audit records in /tmp lost on task stop: accepted and disclosed in the deployment report and README limitations.
+
+Proceed with Stage A prep: Option C, T1-T3 plus the task size, D3, D9-D11, and the constitutional items. Then checks, review, and STATUS: READY-FOR-PREP-COMMIT, with the commands for D2 and the rebuild (point 4) listed in the order I run them.
+
+## Ruling G1: health-check grace (question dialog, 2026-11-22; answer verbatim)
+
+Question (orchestrator): the query ECS service has no load balancer and no container health check, so AWS documents the grace period as unused and the provider docs say it is only valid with a load balancer; if ECS rejects it, the first full apply fails creating the query service. What should Terraform set? Options: "Grace 0 / omitted (Recommended)", "Keep 300 s", "Add a /healthz container check + 300 s".
+Answer: "Grace 0 / omitted (Recommended)". This revises the 300 s part of E1 ruling 3; the 512 CPU / 3072 MiB task size stands.
+
+## Pre-rulings for READY-FOR-PREP-COMMIT (verbatim, 2026-11-22)
+
+Pre-rulings for READY-FOR-PREP-COMMIT (record in human-rulings.md):
+1. The bootstrap package carries the approved data: accepted. That fixes my morning order: D2 v3.1 regeneration, then the cache-only vector stand-in rebuild, then package.sh --data-run (releasable, clean tree), then bootstrap. List the commands in exactly that order.
+2. The *.tfplan deny covering shell commands: accepted. Agents work only from plan-summary and plan-output text files; .tfplan binaries are handled only by me through plan.sh and deploy.sh outside Claude Code. Commands printed for me in reports may name .tfplan paths; agents must not execute them.
+Continue: check-01, then review and repairs, then READY-FOR-PREP-COMMIT. Escalate only for anything outside the rulings.
+
+Orchestrator note: under I3 and the release-tree rule, "package.sh --data-run (releasable, clean tree)" runs as `package.sh ... --data-index-only` (values to pin), then the human commits `releases/approvals/dev-load-<run-id>.md`, then the releasable `package.sh` at that commit; the local container check follows before the bootstrap. The listed order keeps these sub-steps inside the package step.
+
+## Ruling S1: secret-put form (verbatim, 2026-11-22)
+
+Secret-put ruling: use the --secret-string file:///dev/stdin form only; remove the command-line form from stage-b-commands.md and the Stage C commands. Record it in human-rulings.md.
+
+Orchestrator note: applied in stage-b-commands.md (Stage C secret puts) and readiness-plan.md section 6 (marked superseded); docs/reproduce.md:2194-2201 is routed to documentation-engineer. The value is passed as `printf '%s' "$SC_SECRET_VALUE" | aws secretsmanager put-secret-value ... --secret-string file:///dev/stdin` (printf is a shell builtin, so the value never appears in any process's argv; `'%s'` adds no trailing newline).
+
+## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
+
+- I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.
+- I2. "Exactly that run's export files" also covers the rebuilt vector stand-in and the ER decisions (ruling point 2), because the stand-in read path needs all of them. Everything baked is in the one data index.
+- I3. Ordering: the load approval record must be committed before the releasable package. The release-tree rule allows only the plan approval record in descendant commits, so `package.sh` reports a not-releasable package with the values to pin when the record is absent; the human commits the record and packages again.
+- I4. D3 (the loader subcommand) serves only load-stores.sh (Track 2). It is scheduled in wave 2 with load-stores.sh, after wave 1 (Track 1 and the deploy prep) passes the full check; if time runs short, both move to Phase 15 first thing, as the ruling allows for load-stores.sh.
+- I5. The G8 script carry-forwards (the digest-versus-package check, the expected-unready smoke mode, the alarm-state step, P13-3-2 to P13-3-4, collect-evidence runs-dir and *.md, the pipeline approval-ref binding, the WARN wrap) are included in wave 1 because the gate needs the digest and alarm checks and the Phase 13 gate assigned them to Phase 14. D6 (the tag condition) is included as approved earlier.
+- I6. G6 (`dynamodb.index-prefix`) is needed only by the aws backend and moves to Phase 15 with Track 2.
+- I7. The README does not exist until Phase 17; the audit-record limitation (point 5) is carried there and disclosed in the deployment report now.

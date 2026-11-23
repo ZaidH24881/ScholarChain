@@ -13,7 +13,8 @@
 #
 # Exit codes (the same in every script; P13-R10, work order 04):
 #   0  OK, including a dry run that passed every check
-#   1  failure during execution
+#   1  failure during execution, including an unexpected error caught by the ERR trap
+#      (sc_on_err always exits 1; P13-3-2)
 #   2  usage error
 #   3  missing prerequisite (tool absent, wrong JDK, Docker daemon not running)
 #   4  refused by policy (CLAUDECODE, dirty tree, approval missing or mismatched, wrong account or
@@ -199,11 +200,18 @@ sc_dry_run_guard() {
 }
 
 # shellcheck disable=SC2329 # invoked by the ERR trap set in sc_init
+# P13-3-2 (Phase 14): an unexpected error always ends the script with exit 1 (failure during
+# execution), never with the failed command's own status (for example 128 from git), so every
+# script stays inside the documented 0-4 set. The ERR trap runs only where set -e would stop the
+# script anyway (not in if, while, &&, ||, or ! contexts), so exiting here changes only the code.
+# In a command substitution or subshell it ends that subshell with 1; the caller's ERR trap then
+# ends the script with 1 too.
 sc_on_err() {
   local rc="$1" line="$2" cmd="$3"
   printf 'EVIDENCE unexpected failure at %s line %s (exit %s): %s\n' "$SC_SCRIPT" "$line" "$rc" "$cmd" >&2
-  printf 'STEP %s FAIL unexpected error (exit %s)\n' "$(sc_current_step)" "$rc" >&2
+  printf 'STEP %s FAIL unexpected error (exit %s; the script exits 1)\n' "$(sc_current_step)" "$rc" >&2
   SC_STEP=""
+  exit 1
 }
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap set in sc_init
@@ -961,6 +969,90 @@ sc_record_source_sha() {
 }
 
 # ---------------------------------------------------------------------------------------------
+# Baked data and its load approval record (Phase 14, E1 ruling 1a and 1b; prep-interfaces.md
+# sections 3, 6, and 7)
+# ---------------------------------------------------------------------------------------------
+
+# The run ID form of the approved v3.1 run (RunId.derive: run-<32 lower-case hex>).
+readonly SC_RUN_ID_RE='^run-[0-9a-f]{32}$'
+# The image labels that carry the baked data identity (set by package.sh, checked by deploy.sh).
+readonly SC_LABEL_DATA_RUN_ID=org.scholarchain.data-run-id
+readonly SC_LABEL_DATA_LMS=org.scholarchain.data-load-manifest-sha256
+readonly SC_LABEL_DATA_INDEX=org.scholarchain.data-index-sha256
+
+# sc_load_approval_path <env> <run id>: releases/approvals/<env>-load-<run id>.md (human-owned).
+sc_load_approval_path() { printf '%s/%s-load-%s.md' "$SC_APPROVAL_DIR" "$1" "$2"; }
+
+# sc_check_load_approval <env> <run id> <load manifest sha256> <data index sha256>: the load
+# approval record (D10; prep-interfaces.md section 7) is a regular file committed at HEAD and
+# unmodified (index and working tree equal HEAD), and holds exactly one line each of
+#   run_id: <run id>   load_manifest_sha256: <64-hex>   data_index_sha256: <64-hex>
+#   env: <env>         approved_by: <non-empty>         approved_utc: <ISO-8601>
+# with the first four equal to the arguments. Parsed like the plan approval records
+# (_sc_record_value). Read-only git only. Returns 0, or 1 with SC_LOAD_APPROVAL_ERR set (package.sh
+# then reports a non-releasable package; deploy.sh refuses with exit 4). Sets
+# SC_LOAD_APPROVAL_RECORD always, and SC_LOAD_APPROVAL_BY and SC_LOAD_APPROVAL_UTC on success.
+SC_LOAD_APPROVAL_RECORD=""
+SC_LOAD_APPROVAL_ERR=""
+SC_LOAD_APPROVAL_BY=""
+SC_LOAD_APPROVAL_UTC=""
+sc_check_load_approval() {
+  local env="$1" run="$2" lms="$3" dis="$4" rec f content v
+  SC_LOAD_APPROVAL_ERR=""
+  SC_LOAD_APPROVAL_BY=""
+  SC_LOAD_APPROVAL_UTC=""
+  rec="$(sc_load_approval_path "$env" "$run")"
+  SC_LOAD_APPROVAL_RECORD="$rec"
+  if [[ ! "$run" =~ $SC_RUN_ID_RE ]]; then
+    SC_LOAD_APPROVAL_ERR="the data run ID '$run' is not run-<32 lower-case hex>"
+    return 1
+  fi
+  if [[ ! "$lms" =~ $SC_HEX256_RE || ! "$dis" =~ $SC_HEX256_RE ]]; then
+    SC_LOAD_APPROVAL_ERR="the load manifest sha256 and the data index sha256 must be 64 lower-case hex characters"
+    return 1
+  fi
+  if ! sc_git_committed_unmodified "$rec"; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec is missing, untracked, not committed at HEAD, or modified (the human writes and commits it before scripts/package.sh and scripts/plan.sh; agents never write it)"
+    return 1
+  fi
+  # A plain command into a temporary file, not a command substitution (P13-2-2).
+  f="$(sc_tmpfile load-approval-record)"
+  if ! git -C "$SC_ROOT" show "HEAD:$rec" >"$f" 2>/dev/null; then
+    SC_LOAD_APPROVAL_ERR="git show HEAD:$rec failed"
+    return 1
+  fi
+  content="$(<"$f")"
+  if ! _sc_record_value v "$content" run_id || [[ "$v" != "$run" ]]; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec needs exactly one line 'run_id: $run' (found '${v:-none}')"
+    return 1
+  fi
+  if ! _sc_record_value v "$content" load_manifest_sha256 || [[ "$v" != "$lms" ]]; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec needs exactly one line 'load_manifest_sha256: $lms' (found '${v:-none}')"
+    return 1
+  fi
+  if ! _sc_record_value v "$content" data_index_sha256 || [[ "$v" != "$dis" ]]; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec needs exactly one line 'data_index_sha256: $dis' (found '${v:-none}')"
+    return 1
+  fi
+  if ! _sc_record_value v "$content" env || [[ "$v" != "$env" ]]; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec needs exactly one line 'env: $env' (found '${v:-none}')"
+    return 1
+  fi
+  if ! _sc_record_value v "$content" approved_by || [[ -z "$v" ]]; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec needs exactly one non-empty line 'approved_by: <name>'"
+    return 1
+  fi
+  SC_LOAD_APPROVAL_BY="$v"
+  if ! _sc_record_value v "$content" approved_utc || [[ ! "$v" =~ $SC_ISO8601_RE ]]; then
+    SC_LOAD_APPROVAL_ERR="load approval record $rec needs exactly one line 'approved_utc: <ISO-8601>'"
+    SC_LOAD_APPROVAL_BY=""
+    return 1
+  fi
+  SC_LOAD_APPROVAL_UTC="$v"
+  return 0
+}
+
+# ---------------------------------------------------------------------------------------------
 # Budget (shared by run-bounded-pipeline.sh and run-experiment.sh)
 # ---------------------------------------------------------------------------------------------
 
@@ -1628,21 +1720,46 @@ sc_ecr_image_digest() {
   sc_fail "ecr describe-images failed for $repo:$tag"
 }
 
-# sc_build_image <full image reference> <git sha> <dirty: true|false>: build the services image
-# for linux/arm64 from docker/services/Dockerfile with the services assembly jar as app.jar (the
-# dockerLocal layout), from the repository root. Local only (package.sh). The image carries the
-# labels org.scholarchain.git-sha=<sha>, org.scholarchain.dirty=<true|false>, and
-# org.scholarchain.releasable=<true|false> (releasable = not dirty; P13-1-B08-3), which deploy.sh
-# checks on the image itself, not only in the manifest. Sets SC_SERVICES_JAR.
+# sc_build_image <full image reference> <git sha> <dirty: true|false> <releasable: true|false>
+# [<data dir> <data run id> <load manifest sha256> <data index sha256>]: build the services image
+# for linux/arm64 from docker/services/Dockerfile, from a private build context that holds the
+# services assembly jar as app.jar and a copy of the repository prompts/ directory as prompts/
+# (the Dockerfile copies prompts/ to /opt/scholarchain/prompts/; Phase 14 work order 10). With a
+# data dir (target/package-data/<run id>, staged by package.sh), the named build context
+# scholarchain-data=<data dir> replaces the Dockerfile's empty "FROM scratch AS scholarchain-data"
+# stage, so the data is baked into /opt/scholarchain/data/; without it the data root is empty.
+# Local only (package.sh). The image carries the labels org.scholarchain.git-sha=<sha>,
+# org.scholarchain.dirty=<true|false>, org.scholarchain.releasable=<true|false> (P13-1-B08-3;
+# since Phase 14 releasable means a clean tree AND baked data AND a matching load approval
+# record, decided by package.sh), and the data labels org.scholarchain.data-run-id,
+# org.scholarchain.data-load-manifest-sha256, and org.scholarchain.data-index-sha256 ("none"
+# without data). deploy.sh checks these labels on the image itself, not only in the manifest.
+# Sets SC_SERVICES_JAR.
 SC_SERVICES_JAR=""
 sc_build_image() {
-  local ref="$1" sha="$2" dirty="$3" releasable ctx arch
-  local -a jars=()
+  local ref="$1" sha="$2" dirty="$3" releasable="$4" data_dir="${5:-}" data_run="${6:-none}"
+  local data_lms="${7:-none}" data_dis="${8:-none}" ctx arch
+  local -a jars=() data_args=()
   case "$dirty" in
-    true)  releasable=false ;;
-    false) releasable=true ;;
-    *)     sc_fail "internal: sc_build_image needs dirty=true or false, got '$dirty'" ;;
+    true|false) ;;
+    *) sc_fail "internal: sc_build_image needs dirty=true or false, got '$dirty'" ;;
   esac
+  case "$releasable" in
+    true|false) ;;
+    *) sc_fail "internal: sc_build_image needs releasable=true or false, got '$releasable'" ;;
+  esac
+  if [[ "$dirty" == true && "$releasable" == true ]]; then
+    sc_fail "internal: a dirty build is never releasable"
+  fi
+  if [[ -n "$data_dir" ]]; then
+    if [[ ! -d "$data_dir" || -L "$data_dir" || ! -f "$data_dir/data-index.json" ]]; then
+      sc_fail "internal: the staged data directory $data_dir is missing or has no data-index.json"
+    fi
+    data_args=(--build-context "scholarchain-data=$data_dir")
+  fi
+  if [[ ! -d "$SC_ROOT/prompts" || -L "$SC_ROOT/prompts" ]]; then
+    sc_fail "the repository prompts/ directory is missing (the image copies it to /opt/scholarchain/prompts/)" 3
+  fi
   sc_run sbt -batch services/assembly
   shopt -s nullglob
   jars=(modules/services/target/scala-*/scholarchain-services-assembly.jar)
@@ -1654,15 +1771,39 @@ sc_build_image() {
   sc_log "services jar=$SC_SERVICES_JAR sha256=$(sc_sha256 "$SC_SERVICES_JAR")"
   ctx="$(mktemp -d "$SC_TMP/docker-context.XXXXXX")"
   cp -- "$SC_SERVICES_JAR" "$ctx/app.jar"
+  # The prompts directory as it is in the working tree (a clean tree for a releasable build).
+  cp -R -- "$SC_ROOT/prompts" "$ctx/prompts"
+  sc_log "build context $ctx: app.jar and prompts/ ($(find "$ctx/prompts" -type f | wc -l | tr -d ' ') files)${data_dir:+; named context scholarchain-data=$data_dir}"
   sc_run docker build --platform linux/arm64 -f docker/services/Dockerfile \
+    ${data_args[@]+"${data_args[@]}"} \
     --label "org.opencontainers.image.revision=$sha" --label "org.scholarchain.git-sha=$sha" \
     --label "org.scholarchain.dirty=$dirty" --label "org.scholarchain.releasable=$releasable" \
+    --label "$SC_LABEL_DATA_RUN_ID=$data_run" --label "$SC_LABEL_DATA_LMS=$data_lms" \
+    --label "$SC_LABEL_DATA_INDEX=$data_dis" \
     --tag "$ref" "$ctx"
   sc_capture arch docker image inspect --format '{{.Architecture}}' "$ref"
   if [[ "$arch" != arm64 ]]; then
     sc_fail "image $ref has architecture '$arch', expected arm64"
   fi
-  sc_log "image $ref built (linux/arm64) from commit $sha (dirty=$dirty releasable=$releasable)"
+  sc_log "image $ref built (linux/arm64) from commit $sha (dirty=$dirty releasable=$releasable data_run_id=$data_run data_index_sha256=$data_dis)"
+}
+
+# sc_verify_image_data_labels <image id> <run id> <load manifest sha256> <data index sha256>
+# [exit code]: the local image's data labels (set by package.sh) equal the given values. Local
+# Docker only (dry runs too). A mismatch exits with [exit code]: 4 (refused, the default; deploy.sh)
+# or 1 (a build failure; package.sh right after docker build).
+sc_verify_image_data_labels() {
+  local id="$1" run="$2" lms="$3" dis="$4" code="${5:-4}" labels err v
+  if ! sc_try labels err docker image inspect --format '{{json .Config.Labels}}' "$id"; then
+    sc_fail "the packaged image $id is not present in the local Docker daemon" "$code"
+  fi
+  v="$(jq -r --arg k "$SC_LABEL_DATA_RUN_ID" '(. // {})[$k] // "absent"' <<<"$labels")"
+  if [[ "$v" != "$run" ]]; then sc_fail "image $id has label $SC_LABEL_DATA_RUN_ID=$v, expected $run" "$code"; fi
+  v="$(jq -r --arg k "$SC_LABEL_DATA_LMS" '(. // {})[$k] // "absent"' <<<"$labels")"
+  if [[ "$v" != "$lms" ]]; then sc_fail "image $id has label $SC_LABEL_DATA_LMS=$v, expected $lms" "$code"; fi
+  v="$(jq -r --arg k "$SC_LABEL_DATA_INDEX" '(. // {})[$k] // "absent"' <<<"$labels")"
+  if [[ "$v" != "$dis" ]]; then sc_fail "image $id has label $SC_LABEL_DATA_INDEX=$v, expected $dis" "$code"; fi
+  sc_log "image $id data labels: run_id=$run load_manifest_sha256=$lms data_index_sha256=$dis"
 }
 
 # sc_verify_packaged_image <image id> <env> <git sha>: the local image itself (not only the
@@ -1851,13 +1992,22 @@ sc_http_expect() {
   return 1
 }
 
-# sc_verify_revision <cluster> <service> <git sha> <api endpoint>: the deployed revision runs the
-# image tagged with <git sha>, at least one task runs, and /healthz answers through the API. Sets
-# SC_VERIFY_TASK_DEFINITION and SC_VERIFY_RUNNING.
+# sc_verify_revision <cluster> <service> <git sha> <api endpoint> [<expected image digest>]: the
+# deployed revision runs the image tagged with <git sha>, at least one task runs, and /healthz
+# answers through the API. With <expected image digest> (sha256:<64-hex>: deploy.sh passes the
+# digest it pushed or found in ECR for the packaged image, rollback.sh the ECR digest of
+# --to-sha), every container of every RUNNING task must also report exactly that imageDigest
+# (aws ecs describe-tasks containers[].imageDigest, the manifest digest ECS resolved), not only a
+# matching tag suffix (Phase 14 carry-forward). Read-only calls only. Sets
+# SC_VERIFY_TASK_DEFINITION, SC_VERIFY_RUNNING, and SC_VERIFY_DIGEST.
 SC_VERIFY_TASK_DEFINITION=""
 SC_VERIFY_RUNNING=""
+SC_VERIFY_DIGEST=""
 sc_verify_revision() {
-  local cluster="$1" service="$2" sha="$3" api="$4" svc td image running tasks n bad
+  local cluster="$1" service="$2" sha="$3" api="$4" want_digest="${5:-}" svc td image running tasks n bad
+  if [[ -n "$want_digest" && ! "$want_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    sc_fail "internal: the expected image digest '$want_digest' is not sha256:<64-hex>"
+  fi
   sc_run aws ecs wait services-stable --region "$SC_REGION" --cluster "$cluster" --services "$service"
   sc_capture svc aws ecs describe-services --region "$SC_REGION" --cluster "$cluster" --services "$service" --output json
   td="$(jq -r '.services[0].taskDefinition // empty' <<<"$svc")"
@@ -1892,12 +2042,21 @@ sc_verify_revision() {
     sc_fail "$bad running task(s) do not run $td with image tag $sha"
   fi
   sc_log "running tasks: $n, all on $td with image tag $sha"
+  if [[ -n "$want_digest" ]]; then
+    bad="$(jq -r --arg d "$want_digest" '[.tasks[].containers[] | select(.imageDigest != $d)] | length' <<<"$tasks")"
+    if [[ "$bad" != 0 ]]; then
+      printf 'EVIDENCE %s\n' "$(jq -c '[.tasks[] | {taskArn, containers: [.containers[] | {name, image, imageDigest}]}]' <<<"$tasks")" >&2
+      sc_fail "$bad running container(s) do not report the image digest $want_digest (the packaged and pushed image)"
+    fi
+    SC_VERIFY_DIGEST="$want_digest"
+    sc_log "running tasks: every container reports imageDigest $want_digest"
+  fi
   if ! sc_http_expect "${api%/}/healthz" 200 10; then
     sc_fail "/healthz did not answer 200 through $api"
   fi
   SC_VERIFY_TASK_DEFINITION="$td"
   SC_VERIFY_RUNNING="$running"
-  sc_result "deployed revision verified: image tag $sha, $running running task(s), /healthz 200"
+  sc_result "deployed revision verified: image tag $sha${want_digest:+, image digest $want_digest}, $running running task(s), /healthz 200"
 }
 
 # sc_write_new_json <path> <json>: write a JSON document to a new file (noclobber: an existing

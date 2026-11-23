@@ -60,6 +60,8 @@
       "Read(**/id_ed25519*)",
       "Read(**/*.tfstate)",
       "Read(**/*.tfstate.*)",
+      "Read(**/*.tfplan)",
+      "Read(**/*.tfplan.*)",
       "Read(**/secrets/**)",
       "Read(**/.secrets/**)",
       "Read(**/.netrc)",
@@ -186,7 +188,13 @@
       "Bash(bash scripts/archive-evidence.sh:*)",
       "Bash(bash ./scripts/archive-evidence.sh:*)",
       "Bash(sh scripts/archive-evidence.sh:*)",
-      "Bash(zsh scripts/archive-evidence.sh:*)"
+      "Bash(zsh scripts/archive-evidence.sh:*)",
+      "Bash(scripts/load-stores.sh:*)",
+      "Bash(./scripts/load-stores.sh:*)",
+      "Bash(bash scripts/load-stores.sh:*)",
+      "Bash(bash ./scripts/load-stores.sh:*)",
+      "Bash(sh scripts/load-stores.sh:*)",
+      "Bash(zsh scripts/load-stores.sh:*)"
     ]
   },
   "hooks": {

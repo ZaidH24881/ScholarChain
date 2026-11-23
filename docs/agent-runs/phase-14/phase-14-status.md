@@ -1,16 +1,27 @@
 # Phase 14 status (orchestrator)
 
-STATUS: READY-FOR-PREP-COMMIT (Stage A complete). 2026-11-22.
+STATUS: READY-FOR-HUMAN-APPLY (Stage B complete). 2026-11-23.
 
 ## Stage A summary
-- Readiness plan, then rulings D1-D12, E1 (Option C: data baked into the image), G1 (grace omitted), pre-rulings 1-2 (human-rulings.md).
-- Prep work orders 05-14 complete (reports in this directory); build verification 01 (dockerLocal and the named data context confirmed); golden cross-check of package.sh against the storage verifier (match; `.crc` ruling Option A).
-- Checks (scripts/check.sh --env dev, all gates passed): check-01 1,860 tests; check-02 1,869; check-03 1,874 tests, 0 failed, 1 skipped (marker 01:36:37 after the last source edit at 01:25). Later edits are text only (docs/reproduce.md, evidence files).
-- Review: round 1 REQUEST_CHANGES (P14-1-1 major, 6 minors), all closed; round 2 APPROVE (3 minors, fixed); round 3 APPROVE (P14-3-1, P14-3-2 fixed in docs; P14-3-3 carried to Phase 15).
-- Refusals: 18 rows in refusals.md (agents' own banned-character patterns, my own work-order error for three --help calls, two orchestrator heredoc slips, two deploy-engineer fence limits); none retried.
-- Wave 2 (D3 loader subcommand, scripts/load-stores.sh) not built: Phase 15 first item, with Track 2 (I4; E1 ruling allows it).
+- Readiness plan, then rulings D1-D12, E1 (Option C: data baked into the image), G1 (grace omitted), pre-rulings 1-2 and S1 (human-rulings.md).
+- Prep work orders 05-14 complete. Checks check-01 to check-03 passed (1,874 tests). Review rounds 1-3 ended APPROVE, with P14-3-3 carried to Phase 15.
+- Wave 2 (the D3 loader subcommand and scripts/load-stores.sh) moved to Phase 15 as its first item, together with Track 2.
+
+## Stage B summary
+- The D2 v3.1 regeneration and the cache-only stand-in rebuild were run by the human (logs in ~/scholarchain-runs/phase-14/).
+- Step 4c blocker: `_sc_record_value` collided with its callers' out-parameter `v` ("v: unbound variable" under bash 3.2).
+  - Work order 16 fixed it, with a regression gate in check.sh 7b (11/11 cases under /bin/bash 3.2.57).
+  - Work order 17 review: APPROVE. Minors P14-B-1 (carried to Phase 15), P14-B-2 (handled by the commit) and P14-B-3 (accepted).
+  - The human committed the fix.
+- Bootstrap plan: X 9db297c21f67016ca607793905fc491c5515d699, NN 01, PSHA 15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a, add=5 change=0 destroy=0. The approval record is dev-15ebb395dee9.md.
+- Local container check passed: startupMs 175782, peak 2081497088 bytes, readyz 200.
+- Step 8: verify-release-tree.sh exit 0 (work order 18).
+- Step 9 dry runs (bootstrap deploy and rollback): both exit 0 with no WARN. Verified by deploy-engineer (work order 19), and verify-release-tree.sh exit 0 again at HEAD 571e09ec.
+- Refusals: rows 19-26, none retried.
 
 ## Next
-Stage B, human: stage-b-commands.md, in order.
+Stage C, human: the bootstrap command in work-order-19-report.md, then the S1 secret puts and the full plan (stage-b-commands.md).
 
-AWS spend: $0.00. External API spend: $0.00.
+Residual risk: the `printf -v` out-parameter helpers in common.sh outside the record path are not fully audited; `sc_record_source_sha` and `sc_git_sha` were spot-checked clean.
+
+AWS spend: $0.00 so far.

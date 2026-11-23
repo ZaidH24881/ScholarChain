@@ -24,4 +24,5 @@
 | 23 | infra-engineer | 16 | rg naming `scripts/package.sh` as a search path | "'scripts/package.sh' must be invoked with --env" | No | The file was read with `Read`. |
 | 24 | infra-engineer | 16 | rg with alternation over `scripts/lib/test-records.sh` | "not listed in the script-authority table" | No | The edits went ahead with `Edit`. |
 | 25 | infra-engineer | 16 | grep pattern containing the word bash | "bash would read its program from a pipe" | No | The output file was read with `Read`. |
+| 26 | orchestrator | 19 (acceptance spot-check) | `grep -E` with an alternation pattern over the two dry-run logs | "Executing 'docs/agent-runs/phase-14/dryrun-deploy-bootstrap.txt' is denied" (a quoted `\|` split the command; known limitation 1) | No | The spot-check was dropped. Acceptance rests on deploy-engineer's line-quoted verification in work order 19, which is that agent's job. |
 | 5 | domain-engineer | 05 | `rg -n` with `\(` over `modules` | Parentheses split the command (known limitation 1) | No | Self-reported; the design avoided the dependency on the answer. Not re-issued. |

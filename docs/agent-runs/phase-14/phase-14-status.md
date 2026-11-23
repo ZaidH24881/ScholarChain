@@ -1,6 +1,16 @@
 # Phase 14 status (orchestrator)
 
-STATUS: READY-FOR-HUMAN-APPLY (deploy of plan 08). 2026-11-23.
+STATUS: READY-FOR-HUMAN-APPLY (deploy of plan 10). 2026-11-23.
+
+## After deploy 08
+- Smoke 1 abstained OUTPUT_LIMIT_REACHED (ruling F5). Fixed by raising the synthesis cap to 4096 (work orders 39-40); deploy 09.
+- Smoke 2 abstained MALFORMED_MODEL_OUTPUT (ruling F6). The local raw capture (work orders 42-45) found that the v3 reply was wrapped in a markdown fence while its content was valid.
+- Ruling F7: the parser accepts exactly one fence, and the prompt is answer-synthesis-v4 with no fences (work orders 46-50; check-06 1,912 tests). The local confirmation passed: both calls ACCEPTED, no fence, PARTIALLY_SUPPORTED.
+- Plan 10 at Z f159038ac0d18570b83b1dd23da1d3289c827b0a: PSHA10 d345c926...6fed56, add=1 change=1 destroy=1, stateful 0. The approval record was repaired by the human (fix A, HEAD 40d85d9a).
+- Release tree OK (work orders 52 and 53); dry run 10 exit 0; deploy-engineer AGREE.
+- Next: deploy C (work-order-52-report.md), H1-H3, Neptune available, smoke 3 (H4), H5.
+
+## Earlier: plan 08 (superseded)
 
 ## After deploy-07
 - Deploy-07 applied, but every task exited 1: models.embedding-model-version was CHANGE_ME (ruling F3). The /tmp audit root was also likely unwritable on Fargate (ruling F4).

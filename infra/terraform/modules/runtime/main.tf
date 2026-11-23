@@ -309,10 +309,22 @@ resource "aws_service_discovery_service" "query" {
     }
   }
 
-  health_check_custom_config {}
+  # ECS reports task health through Cloud Map custom health checks (UpdateInstanceCustomHealthStatus),
+  # which need HealthCheckCustomConfig on the service. The empty block read back as absent after the
+  # create, so it forced a replacement on every plan (Phase 14 ruling F2, plan 04). failure_threshold
+  # (deprecated, always 1 in AWS) makes the block non-empty so a fresh create sends it.
+  health_check_custom_config {
+    failure_threshold = 1
+  }
 
   # Cleanup mode (B08-7): deregister any instance left behind so the destroy succeeds.
   force_destroy = var.force_destroy
+
+  # HealthCheckCustomConfig is create-only (UpdateService cannot change it) and ForceNew here, so a
+  # state/config difference would replace a service with registered tasks (ruling F2).
+  lifecycle {
+    ignore_changes = [health_check_custom_config]
+  }
 }
 
 # ---------------------------------------------------------------------------------------------

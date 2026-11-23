@@ -114,6 +114,14 @@ Fix-forward ruling F1:
 3. bash -n, shellcheck, terraform fmt and validate, the check.sh gates, a quick code-reviewer pass on this diff only.
 Then give me the commit command and the Stage C sequence for plan-04 (package at the new commit, approval, release-tree check, dry run, deploy). Note Neptune and NAT are billing now; keep this tight.
 
+## Ruling F2: stop the Cloud Map service replacement (verbatim, 2026-11-23)
+
+Plan-04 NOT approved. Replacements found:
+  module.runtime.aws_ecs_task_definition.query must be replaced (line 615, container definitions: image tag Y->Z; expected and OK)
+  module.runtime.aws_service_discovery_service.query must be replaced (line 647: health_check_custom_config {} # forces replacement)
+  plus in-place updates of aws_apigatewayv2_integration.query and aws_ecs_service.query.
+Ruling F2: the Cloud Map replacement is not acceptable. It is a perpetual diff (the deployed service has no matching health_check_custom_config in state), destroy-before-create would try to delete a Cloud Map service with a registered task (likely ResourceInUse, failing the apply), it would break API routing during the window, and it would recur on every later apply. infra-engineer: make aws_service_discovery_service.query stable, either with lifecycle ignore_changes = [health_check_custom_config] or by matching what AWS stores. Pick the one that keeps ECS custom health reporting working, and explain it. Confirm with terraform validate and the offline tests that no other resource has the same pattern (check all aws_service_discovery_service and similar empty blocks). Predict the plan-05 counts (expected: add=2 change=1 destroy=1, i.e. dashboard plus task-definition replace plus ECS service in-place, and no integration change). Quick code-reviewer pass on this diff only, then give me the commit command. Package and plan-05 at the new commit follow; plan-04 is void (move its three text files out like plan-02).
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

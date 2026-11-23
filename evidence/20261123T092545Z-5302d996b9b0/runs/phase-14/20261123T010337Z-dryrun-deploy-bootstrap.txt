@@ -1,0 +1,74 @@
+STEP args START
+[deploy] mode=bootstrap-ecr dry_run=true env=dev plan=infra/terraform/plans/dev-01-9db297c21f67.tfplan package_manifest=target/package/9db297c21f67/package-manifest.json
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[deploy] region=us-east-2
+STEP region OK
+STEP credentials START
+[deploy] temporary credentials expire at 2026-11-23T01:09:44+00:00
+[deploy] credentials: temporary, from the environment (values not printed)
+STEP credentials OK
+STEP git-tree START
+[deploy] tree: no change outside docs/agent-runs/
+STEP git-tree OK
+STEP plan-checksum START
+[deploy] plan copied once to the private directory /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.noATiM/plan.IW8EqV (mode 700); every later step uses that copy
+[deploy] plan sha256=15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a (matches --approved-plan-sha256)
+STEP plan-checksum OK
+STEP plan-verify START
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform init -input=false -lockfile=readonly
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform show -json /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.noATiM/plan.IW8EqV/approved.tfplan
+STEP plan-verify DRY-RUN check: not errored; source_git_clean=true; image_tag = source_git_sha; environment=dev; region=us-east-2; allowed_account_ids=[653749717498]; deployment_trusted_role_arns are role ARNs of 653749717498; no stateful delete or replace; only creates of aws_ecr_repository, aws_ecr_lifecycle_policy, and 3 aws_secretsmanager_secret
+STEP plan-verify DRY-RUN compute the normalized plan digest (sc_plan_normalized) for the deployment record
+[deploy] dry run: planned commit (from the approval record's source_git_sha)=9db297c21f67016ca607793905fc491c5515d699
+STEP plan-verify OK
+STEP release-tree START
+[deploy] approval record: releases/approvals/dev-15ebb395dee9.md
+[deploy] tree: no change outside docs/agent-runs/
+[deploy] HEAD 571e09ec2fe3f1cc9462d1018976a43677f298d4 descends from the planned commit 9db297c21f67016ca607793905fc491c5515d699 through 1 commit(s) that touch only docs/agent-runs/ and releases/approvals/dev-15ebb395dee9.md
+[deploy] approval record releases/approvals/dev-15ebb395dee9.md: plan_sha256=15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a env=dev account=653749717498 region=us-east-2 source_git_sha=9db297c21f67016ca607793905fc491c5515d699 approved_by=Zaid Haidry approved_utc=2026-11-23T00:58:03Z
+STEP release-tree OK
+STEP package-manifest START
+CMD docker image inspect --format \{\{.Id\}\} sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f
+CMD docker image inspect --format \{\{.Id\}\} scholarchain-dev-services:9db297c21f67016ca607793905fc491c5515d699
+[deploy] image sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f: releasable=true dirty=false git-sha=9db297c21f67016ca607793905fc491c5515d699; local tag scholarchain-dev-services:9db297c21f67016ca607793905fc491c5515d699 resolves to it
+[deploy] package manifest target/package/9db297c21f67/package-manifest.json sha256=d3e52523fb154f460b8801597b8096dcd38bbd499182141a6e2b4d9fe9f7109c image=scholarchain-dev-services:9db297c21f67016ca607793905fc491c5515d699 id=sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f releasable=true (manifest and image labels)
+STEP package-manifest OK
+STEP data-approval START
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f
+[deploy] image sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f data labels: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0
+[deploy] load approval record releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md matches the package: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 approved_by=Zaid Haidry approved_utc=2026-11-23T00:25:11Z
+STEP data-approval OK
+STEP account START
+STEP account DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP account DRY-RUN check: the caller account equals --expect-account 653749717498
+STEP account OK
+STEP emr-service-linked-role START
+STEP emr-service-linked-role DRY-RUN aws iam create-service-linked-role --aws-service-name elasticmapreduce.amazonaws.com --output json
+STEP emr-service-linked-role DRY-RUN InvalidInput 'has been taken in this account' counts as success
+STEP emr-service-linked-role DRY-RUN aws iam get-role --role-name AWSServiceRoleForEMRCleanup --query \[Role.Arn\,Role.Path\] --output json
+STEP emr-service-linked-role OK
+STEP apply START
+STEP apply DRY-RUN terraform -chdir=infra/terraform apply -input=false /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.noATiM/plan.IW8EqV/approved.tfplan
+STEP apply DRY-RUN then copy infra/terraform/terraform.tfstate to ~/scholarchain-tfstate-backups/dev-<utc>-9db297c21f67-deploy.tfstate (mode 600, directory 700) and print RESULT state_backup=<path> sha256=<hex>, after a successful, failed, timed-out, or interrupted (INT or TERM, not forwarded; exit 1) apply
+STEP apply OK
+STEP outputs START
+STEP outputs DRY-RUN terraform -chdir=infra/terraform output -json
+STEP outputs DRY-RUN write the outputs with sensitive=false to target/deploy/dev-terraform-outputs.json (replacing the previous copy); print only the names of dropped sensitive outputs
+STEP outputs OK
+STEP image-push START
+STEP image-push DRY-RUN aws ecr describe-repositories --region us-east-2 --repository-names \<plan:\ module.runtime.aws_ecr_repository.services\ name\> --query repositories\[0\].repositoryUri --output text
+STEP image-push DRY-RUN aws ecr describe-images --region us-east-2 --repository-name \<repository\> --image-ids imageTag=9db297c21f67016ca607793905fc491c5515d699
+STEP image-push DRY-RUN docker tag sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f \<repository\ uri\>:9db297c21f67016ca607793905fc491c5515d699
+STEP image-push DRY-RUN aws ecr get-login-password --region us-east-2 | docker --config <temporary dir> login --username AWS --password-stdin <registry> (password never printed)
+STEP image-push DRY-RUN docker --config \<temporary\ dir\> push \<repository\ uri\>:9db297c21f67016ca607793905fc491c5515d699
+STEP image-push DRY-RUN skipped when the immutable tag 9db297c21f67016ca607793905fc491c5515d699 exists AND its digest is the packaged image sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f (RepoDigests, manifest digest, or aws ecr batch-get-image config digest); a different image under the tag is refused (exit 4); after a push the digest in ECR is compared again and recorded
+STEP image-push OK
+STEP record START
+STEP record DRY-RUN write releases/deployments/dev-20261123T010339Z-9db297c21f67.json (scholarchain.deployment-record/2, kind bootstrap-ecr): plan sha256, normalized digest, approval record releases/approvals/dev-15ebb395dee9.md, package manifest sha256 d3e52523fb154f460b8801597b8096dcd38bbd499182141a6e2b4d9fe9f7109c, data run_id run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256 c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256 6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 (load approval record releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md), ECR repository, tag 9db297c21f67016ca607793905fc491c5515d699, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC
+STEP record OK
+RESULT dry run complete (bootstrap-ecr): every local check passed; nothing was sent or applied
+exit=0

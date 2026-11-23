@@ -1,0 +1,55 @@
+STEP args START
+[rollback] dry_run=true env=dev to-sha=9db297c21f67016ca607793905fc491c5515d699 plan=infra/terraform/plans/dev-01-9db297c21f67.tfplan
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[rollback] region=us-east-2
+STEP region OK
+STEP credentials START
+[rollback] temporary credentials expire at 2026-11-23T01:09:44+00:00
+[rollback] credentials: temporary, from the environment (values not printed)
+STEP credentials OK
+STEP git-tree START
+[rollback] tree: no change outside docs/agent-runs/
+STEP git-tree OK
+STEP plan-checksum START
+[rollback] plan copied once to the private directory /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-rollback.iwJ3RM/plan.L7k2x5 (mode 700); every later step uses that copy
+[rollback] plan sha256=15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a (matches --approved-plan-sha256)
+STEP plan-checksum OK
+STEP plan-verify START
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform init -input=false -lockfile=readonly
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform show -json /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-rollback.iwJ3RM/plan.L7k2x5/approved.tfplan
+STEP plan-verify DRY-RUN check: image_tag=9db297c21f67016ca607793905fc491c5515d699; source_git_clean=true; environment=dev; region=us-east-2; allowed_account_ids=[653749717498]; only an in-place update of aws_ecs_service and a create or replace of aws_ecs_task_definition
+[rollback] dry run: planned configuration commit (from the approval record)=9db297c21f67016ca607793905fc491c5515d699
+STEP plan-verify OK
+STEP release-tree START
+[rollback] approval record: releases/approvals/dev-15ebb395dee9.md
+[rollback] tree: no change outside docs/agent-runs/
+[rollback] HEAD 571e09ec2fe3f1cc9462d1018976a43677f298d4 descends from the planned commit 9db297c21f67016ca607793905fc491c5515d699 through 1 commit(s) that touch only docs/agent-runs/ and releases/approvals/dev-15ebb395dee9.md
+[rollback] approval record releases/approvals/dev-15ebb395dee9.md: plan_sha256=15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a env=dev account=653749717498 region=us-east-2 source_git_sha=9db297c21f67016ca607793905fc491c5515d699 approved_by=Zaid Haidry approved_utc=2026-11-23T00:58:03Z
+STEP release-tree OK
+STEP account START
+STEP account DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP account OK
+STEP image-check START
+STEP image-check DRY-RUN aws ecr describe-repositories --region us-east-2 --repository-names \<plan\ repository\> --query repositories\[0\].repositoryUri --output text
+STEP image-check DRY-RUN aws ecr describe-images --region us-east-2 --repository-name \<plan\ repository\> --image-ids imageTag=9db297c21f67016ca607793905fc491c5515d699 --query imageDetails\[0\].imageDigest --output text
+STEP image-check OK
+STEP apply START
+STEP apply DRY-RUN terraform -chdir=infra/terraform apply -input=false /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-rollback.iwJ3RM/plan.L7k2x5/approved.tfplan
+STEP apply DRY-RUN then back up infra/terraform/terraform.tfstate to ~/scholarchain-tfstate-backups/dev-<utc>-9db297c21f67-rollback.tfstate and print RESULT state_backup=<path> sha256=<hex>, after a successful, failed, timed-out, or interrupted (INT or TERM, not forwarded; exit 1) apply
+STEP apply OK
+STEP outputs START
+STEP outputs DRY-RUN terraform -chdir=infra/terraform output -json
+STEP outputs DRY-RUN write the outputs with sensitive=false to target/deploy/dev-terraform-outputs.json (replacing the previous copy); print only the names of dropped sensitive outputs
+STEP outputs OK
+STEP verify START
+STEP verify DRY-RUN aws ecs wait services-stable --region us-east-2 --cluster \<plan\ cluster\> --services \<plan\ query\ service\>
+STEP verify DRY-RUN describe-services, describe-task-definition, list-tasks, describe-tasks: every running task on image tag 9db297c21f67016ca607793905fc491c5515d699 with imageDigest = the ECR digest of 9db297c21f67016ca607793905fc491c5515d699 (step image-check); GET <api_endpoint>/healthz answers 200
+STEP verify OK
+STEP record START
+STEP record DRY-RUN write releases/deployments/dev-20261123T010342Z-9db297c21f67.json (scholarchain.deployment-record/2, kind rollback)
+STEP record OK
+RESULT dry run complete (rollback): every local check passed; nothing was sent or applied
+exit=0

@@ -1,0 +1,28 @@
+Phase 11 check-15 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 23 (domain-engineer, re-issue). Output: check-15-output.txt.
+Covers WO 23 (core contract and keys), on top of check-14.
+Result: FAILED as expected. "[error] Total time: 342 s (0:05:42.0), completed Nov 20, 2026, 4:45:48 AM". Format, ledger, JDK guard and Test/compile passed.
+
+Totals:
+- core 623 (was 591)
+- 301
+- services 80
+- hadoop 133
+- contracts 4
+- storage 188 (97 passed, 90 failed, 1 skipped)
+- rag 138 (130 passed, 8 failed)
+- spark 37 project (36 passed, 1 failed)
+- adversarial 190 (183 passed, 7 failed)
+
+Sum: 1,694 tests, 106 failed, 1 skipped.
+
+Failed suites:
+- storage: LocalStandInSuite, NeptuneSuite, RuntimeReadsSuite, SettingsAndFilesSuite and others
+- rag: SmokeSuite, IngestionMainSuite
+- spark: PipelineSuite
+- adversarial: StorageFailureAdversarialSuite
+
+All of these are the WO 23 downstream impact: manifests built at `load-manifest-v3.1` without `runId` or `expectedCounts` now fail validation. The fixes are in WO 24 (spark), WO 25 (storage), WO 26 (rag) and WO 32 (adversarial).
+
+B02b-10 (ConfigOmission) now passes.
+
+Marker: not updated.

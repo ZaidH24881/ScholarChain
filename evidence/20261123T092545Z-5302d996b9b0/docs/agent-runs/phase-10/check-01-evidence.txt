@@ -1,0 +1,7 @@
+Phase 10 check-01 (orchestrator, 2026-11-18)
+Command: sbt -batch check (run alone, foreground; full output in check-01-output.txt)
+Covers: WO 01 (core configuration keys) and WO 02 (Cask 0.11.3, secretsmanager, services main class, Dockerfile).
+Result: exit 0; sbt "Total time: 307 s", wall 316 s (limit 480 s); markTestRun updated .claude/.last-test-run.
+Test totals (Passed lines in output order): 301, 118, 173 (172 passed, 1 skipped), 591, 57, 118, 47, 4.
+Sum: 1,409 tests, 0 failed, 0 errors, 1 skipped (gated probe). No [error] lines.
+Note: a hook-started sbt check (PID 41157) had passed at 22:11:35, but may have loaded the build before WO 02's last edits (22:07–22:08); this run supersedes it.

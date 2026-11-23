@@ -1,0 +1,6 @@
+Phase 10 check-04 (orchestrator, 2026-11-19): after work order 09 (gate item 4)
+Command: sbt -batch check. Run alone: the hook lock was confirmed absent just before (the hook-started sbt for WO 09, hook PID 33971, had finished). Full output: check-04-output.txt.
+Covers: WO 09. It added test code and resources only, under modules/services/src/test/**: ApiExamplesSuite.scala and 15 files in resources/api-examples/. The orchestrator confirmed with find -newer check-03-evidence.txt that no other source changed since check-03.
+Result: exit 0. sbt "Total time: 304 s" (limit 480 s). markTestRun updated .claude/.last-test-run, which is newer than every changed file (find -newer shows nothing). Zero [error] lines.
+Test totals ("Passed" lines, in output order): 185 (storage: 184 passed, 1 skipped), 591 (core), 118, 301, 59 (services, up from 41: ApiExamplesSuite +18), 57, 4, 47, 118.
+Sum: 1,480 tests, 0 failed, 0 errors, 1 skipped (gated probe). That is check-03's 1,462 plus 18.

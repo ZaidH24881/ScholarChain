@@ -1,0 +1,132 @@
+STEP args START
+[package] env=dev data=true run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 index_only=false
+STEP args OK
+STEP tools START
+[package] java: 17.0.21+9 (JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home, spec 17)
+CMD docker version --format \{\{.Server.Version\}\}
+[package] java=17.0.21+9 sbt=1.13.1 docker=29.4.0
+STEP tools OK
+STEP git START
+[package] git sha=2fbfa6414714dee73fa4d01ff83d9db60aab1d76 dirty=false tag=2fbfa6414714dee73fa4d01ff83d9db60aab1d76
+STEP git OK
+STEP manifest-dir START
+STEP manifest-dir OK
+STEP data-select START
+[package] run root=/Users/zaidhaidry/ScholarChain/target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 store=/Users/zaidhaidry/ScholarChain/target/rag-store-p14 er=/Users/zaidhaidry/ScholarChain/target/er-decisions/slice-er-v3-adjv2
+[package] run ID run-038f46c4fec96549c8eff2ff2e90d2d7 matches the run root name and 4 export manifest(s)
+[package] selection: 12678 files
+STEP data-select OK
+STEP data-stage START
+[package] replacing the previous staging target/package-data/run-038f46c4fec96549c8eff2ff2e90d2d7
+[package] load manifest text: 4 line(s) (one per run/export/manifests/*.json)
+RESULT data run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 file_count=12678 total_bytes=388979195 staging=target/package-data/run-038f46c4fec96549c8eff2ff2e90d2d7
+STEP data-stage OK
+STEP data-approval START
+[package] load approval record releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md matches (approved_by=Zaid Haidry approved_utc=2026-11-23T00:25:11Z)
+STEP data-approval OK
+STEP jobs START
+CMD sbt -batch packageJobs
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10664 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[info] hadoop assembly: bundling scala-library 2.13.16 unshaded
+[info] 2 file(s) merged using strategy 'Rename' (Run the task at debug level to see the details)
+[info] 9 file(s) merged using strategy 'Discard' (Run the task at debug level to see the details)
+[info] Built: /Users/zaidhaidry/ScholarChain/modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar
+[info] Jar hash: 967a90925ac9105393faccc7fae51f475047069c
+[success] Total time: 2 s, completed Nov 22, 2026, 9:08:18 PM
+[info] 8 file(s) merged using strategy 'Discard' (Run the task at debug level to see the details)
+[info] Built: /Users/zaidhaidry/ScholarChain/modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar
+[info] Jar hash: f6d81d92b886864dc19ab3bc5cae8735d01682ef
+[success] Total time: 1 s, completed Nov 22, 2026, 9:08:19 PM
+RESULT job jar modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar bytes 13739331 sha256 cb2539e177b40da61988bdd3585eff5362d5b1363949eac6a357d0c4eb10f621
+RESULT job jar modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar bytes 6013456 sha256 f2d704f7f2d2d5eb95d078b9478bd0fe23ce0e952c222ec9684a77334d956f2b
+STEP jobs OK
+STEP image START
+CMD sbt -batch services/assembly
+[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 17.0.21)
+[info] loading settings for project scholarchain-build-build from ledger.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project/project
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /Users/zaidhaidry/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] resolving key references (10664 settings) ...
+[info] set current project to scholarchain (in build file:/Users/zaidhaidry/ScholarChain/)
+[info] Assembly jar up to date: /Users/zaidhaidry/ScholarChain/modules/services/target/scala-3.3.7/scholarchain-services-assembly.jar
+[success] Total time: 1 s, completed Nov 22, 2026, 9:08:24 PM
+[package] services jar=modules/services/target/scala-3.3.7/scholarchain-services-assembly.jar sha256=ce07df0e0c893d13d8697626e06dc7c7884438d382835c1feb6be7a349352c1f
+[package] build context /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-package.5ZXg4S/docker-context.BT1mP3: app.jar and prompts/ (24 files); named context scholarchain-data=target/package-data/run-038f46c4fec96549c8eff2ff2e90d2d7
+CMD docker build --platform linux/arm64 -f docker/services/Dockerfile --build-context scholarchain-data=target/package-data/run-038f46c4fec96549c8eff2ff2e90d2d7 --label org.opencontainers.image.revision=2fbfa6414714dee73fa4d01ff83d9db60aab1d76 --label org.scholarchain.git-sha=2fbfa6414714dee73fa4d01ff83d9db60aab1d76 --label org.scholarchain.dirty=false --label org.scholarchain.releasable=true --label org.scholarchain.data-run-id=run-038f46c4fec96549c8eff2ff2e90d2d7 --label org.scholarchain.data-load-manifest-sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae --label org.scholarchain.data-index-sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 --tag scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76 /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-package.5ZXg4S/docker-context.BT1mP3
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 3.40kB done
+#1 DONE 0.0s
+
+#2 [context scholarchain-data] load .dockerignore
+#2 transferring scholarchain-data: 2B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/eclipse-temurin:17.0.20_8-jre-noble@sha256:39d618b8fda3408cfe792db2b666c0e3db8ea4ae263ab4d0c3805933e5355f45
+#3 DONE 0.7s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [stage-1 1/6] FROM docker.io/library/eclipse-temurin:17.0.20_8-jre-noble@sha256:39d618b8fda3408cfe792db2b666c0e3db8ea4ae263ab4d0c3805933e5355f45
+#5 resolve docker.io/library/eclipse-temurin:17.0.20_8-jre-noble@sha256:39d618b8fda3408cfe792db2b666c0e3db8ea4ae263ab4d0c3805933e5355f45 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 39.79MB 1.0s done
+#6 DONE 1.0s
+
+#7 [context scholarchain-data] load from client
+#7 transferring scholarchain-data: 278.19MB 4.3s
+#7 transferring scholarchain-data: 395.78MB 6.3s done
+#7 DONE 6.4s
+
+#8 [stage-1 2/6] RUN groupadd --system --gid 10001 scholarchain  && useradd --system --uid 10001 --gid scholarchain --no-create-home       --home-dir /opt/scholarchain --shell /usr/sbin/nologin scholarchain  && mkdir -p /opt/scholarchain  && chmod 0755 /opt/scholarchain
+#8 CACHED
+
+#9 [stage-1 3/6] WORKDIR /opt/scholarchain
+#9 CACHED
+
+#10 [stage-1 4/6] COPY --from=scholarchain-data --chown=10001:10001 --chmod=0555 / /opt/scholarchain/data/
+#10 CACHED
+
+#11 [stage-1 5/6] COPY --chown=10001:10001 --chmod=0555 prompts/ /opt/scholarchain/prompts/
+#11 CACHED
+
+#12 [stage-1 6/6] COPY --chown=root:root --chmod=0444 app.jar /opt/scholarchain/app.jar
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:f6e78be75babe324413ed3961a74fb7523142104220f214f28b1f9a66dfe9ba5 0.0s done
+#13 exporting config sha256:5062e2275fca7f8aa2a20258ec93d598c8f763d3652086a814c4d4d1f473133a 0.0s done
+#13 exporting attestation manifest sha256:8f4781f78c9cdd2095dbcffdf1dd0c62ab37a1313870912ae5e3a9c2fb3a1828 0.1s done
+#13 exporting manifest list sha256:ed73e4bb51a056639399562cd8bc8ab5e686aa17d128aa786b8c1cf9d48793d8
+#13 exporting manifest list sha256:ed73e4bb51a056639399562cd8bc8ab5e686aa17d128aa786b8c1cf9d48793d8 done
+#13 naming to docker.io/library/scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76 done
+#13 unpacking to docker.io/library/scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76 done
+#13 DONE 0.2s
+CMD docker image inspect --format \{\{.Architecture\}\} scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76
+[package] image scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76 built (linux/arm64) from commit 2fbfa6414714dee73fa4d01ff83d9db60aab1d76 (dirty=false releasable=true data_run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0)
+CMD docker image inspect --format \{\{.Id\}\} scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:ed73e4bb51a056639399562cd8bc8ab5e686aa17d128aa786b8c1cf9d48793d8
+[package] image sha256:ed73e4bb51a056639399562cd8bc8ab5e686aa17d128aa786b8c1cf9d48793d8 data labels: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0
+[package] after docker build: data-index.json sha256 6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 equals data_index_sha256, the file list is unchanged, and the image's data labels match
+RESULT image scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76 id sha256:ed73e4bb51a056639399562cd8bc8ab5e686aa17d128aa786b8c1cf9d48793d8 (local only; not pushed)
+STEP image OK
+STEP manifest START
+STEP manifest OK
+RESULT manifest=target/package/2fbfa6414714/package-manifest.json sha256=6e34e42a4d9278eaa7e4198c66664e206a48ea02ed20d5217ab7eeb54e56d036
+RESULT releasable=true image=scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76 dirty=false data=true approval_match=true
+exit=0

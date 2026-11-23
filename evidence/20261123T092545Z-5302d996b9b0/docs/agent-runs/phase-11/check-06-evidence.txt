@@ -1,0 +1,8 @@
+Phase 11 check-06 (orchestrator record, 2026-11-20). This full sbt check was started by the SubagentStop hook after WO 12 (rag-engineer). Output: check-06-output.txt.
+Covers: WO 12 (rag main, rag tests, one prompt doc), on top of check-05.
+Result: FAILED, with only the 4 expected storage failures. "[error] Total time: 392 s (0:06:32.0), completed Nov 20, 2026, 1:52:35 AM" (limit 480 s). Format, ledger, JDK guard and Test/compile passed.
+Totals: 591; storage 185 (184 passed, 1 skipped); rag 124 (was 118; RuntimeRepairSuite +6); services 63; 301; 57; hadoop 127; contracts 4; adversarial 153 (149 passed, 4 failed).
+Sum: 1,605 tests, 1,600 passed, 4 failed, 1 skipped.
+Failures: StorageFailureAdversarialSuite, 4 tests (B03-9 x2 and B03-11 x2; storage-engineer, WO 13). The 5 rag failures from check-05 now pass. WO 12 is accepted for the rag scope on this evidence: rag, services and the rag adversarial suites have no failures.
+Duration note: 392 s, up from 356 s in check-04. The margin to the 480 s limit is shrinking as adversarial suites grow.
+Marker: not updated.

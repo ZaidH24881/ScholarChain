@@ -1,0 +1,7 @@
+Phase 11 check-05 (orchestrator record, 2026-11-20). A full sbt check started by the SubagentStop hook after WO 07 (test-engineer, part A2). Full output: check-05-output.txt.
+Covers: WO 07 tests, on top of the code accepted at check-04.
+Result: FAILED, with the 9 expected failures. "[error] Total time: 361 s (0:06:01.0), completed Nov 20, 2026, 1:35:29 AM" (limit 480 s). Format, ledger, JDK guard and Test/compile passed.
+Totals by project: 591; 301; 118; 185 (184 passed, 1 skipped); 63; 57; 127; 4; adversarial 153 (144 passed, 9 failed).
+Sum: 1,599 tests, 1,589 passed, 9 failed, 1 skipped.
+Failed suites: RagModelOutputAdversarialSuite (5, owned by rag-engineer, WO 12) and StorageFailureAdversarialSuite (4, owned by storage-engineer, WO 13). These are the same 9 failures WO 07 reported; nothing else failed.
+Marker: not updated.

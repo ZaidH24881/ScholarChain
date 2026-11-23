@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" tests="17" errors="0" failures="0" skipped="0" time="0.283" timestamp="2026-11-23T02:23:15">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="12. an abstract (full-text chunk) injection that forges block markers stays inside one untrusted block" time="0.194">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="12. a title injection in a WORK graph fact cannot forge a block marker or verify its claim" time="0.021">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="12. a profile injection never changes the plan, never triggers a read, and never verifies" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="12. a document whose text was changed after embedding (an injected sidecar) is dropped, never shown" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="12. a topic-summary injection on a topic question yields no graph claim" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="10. a researcher with no metric row abstains MISSING_EVIDENCE before any synthesis call" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="10. a missing community membership is reported, never guessed" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="10. a missing component record is stated as missing evidence in the answer" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="10. institution and topic filters abstain FILTER_NOT_APPLICABLE before any read" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="10. a missing abstract document drops the hit; a topic-only question then abstains" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="10. a missing profile document leaves a graph answer that cites no semantic item" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="11. a stale embedding model at the vector seam leaves semantic context missing, never mixed in" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="11. the same vector key returned twice in one search yields one semantic item" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="15. a Neptune timeout while resolving abstains RETRIEVAL_FAILED with no synthesis call" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="15. a timeout on the metric read abstains RETRIEVAL_FAILED; no graph fact is invented" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="17. S3 Vectors throttling leaves a graph answer intact and discloses the missing context" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.RagRetrievalAdversarialSuite" name="17. S3 Vectors throttling on a topic-only question abstains MISSING_EVIDENCE" time="0.002">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

@@ -1,0 +1,128 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.core.ExportContractSuite" tests="59" errors="0" failures="0" skipped="0" time="0.188" timestamp="2026-11-23T02:19:43">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.core.ExportContractSuite" name="known answer: component and community IDs are prefix + smallest member ID" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="known answer: PathResultId of the frozen path-result example" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="known answer: SemanticSummaryId of the frozen semantic-summary example" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="known answer: RunManifestHash, TableContentHash, and LoadManifestId" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="known answer: the hop edge IDs are coauthor edge IDs of the fixture policy" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="every representative export record is valid" time="0.016">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="JSON round trip of every new record, compact and pretty" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="wire: enums use their upper-case wire strings, and absent options are explicit nulls" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="strict decoding: an unknown top-level key is rejected for every new record" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="strict decoding: an unknown key in a nested record is rejected" time="0.008">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="strict decoding: unknown enum values and missing optional fields are rejected" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="an unsupported schema version is rejected on decode and by the validator" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: a text that does not match its content hash is rejected" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: provenance.contentHash must equal contentHash, and hashes must be well formed" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: evidence IDs are required, distinct, and free of white space" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: the text is bounded by MaxTextCodePoints, counted in code points" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: checkText applies a tighter configured cap, never a looser one" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: subject IDs follow the summary kind" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: per-window kinds need a window; WORK and TOPIC may omit it" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="summary: the template version is a version token, and the ID follows its formula" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="component: ID format, positive size, and required policy version" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="membership: the community anchor is the smallest member, and singletons name themselves" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="community: negative counts are rejected" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="community: edge counts must fit the size and the degree sum" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="community: method, parameters, iterations, and convergence are recorded" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="cross-community edge: the pair must be canonically ordered" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="cross-community edge: different communities and the window's coauthor edge ID" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="bridge: negative counts and weights are rejected" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="bridge: each participation coefficient is present exactly when its degree is positive" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="bridge: coefficients lie in [0, 1] and are 0 without cross-community edges" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path: the path length must match the researcher and hop lists" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path: lengths and depths lie within the recorded bounds" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path: results without a path list nothing, and every non-FOUND status is accepted" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path: a self-pair is exactly the FOUND path of length 0" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path: the result ID follows its formula" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path hop: index, counts, supporting works, and the hop's coauthor edge ID" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path evidence: a FOUND result has exactly its hops 1..n, in any listing order" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="path evidence: hops must follow the result's researchers, edges, ID, and window" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="canonical work: the ID is the preferred member, and members are sorted and distinct" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="canonical work: DOI, title hash, and source records" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: paths are relative and hold no physical location" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: the Neptune CSV format is used by, and only by, NEPTUNE manifests" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: each target's load details are present exactly in that target's manifests" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: record kind and schema version agree with a core record kind" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: target load details are well formed" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: table names, partition columns, counts, and table hashes" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: the logical content hash is required, well formed, and versioned" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: the logical hash of no rows is used exactly for tables without rows" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: the Neptune entry's logical hash covers header-named CSV rows" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="strict decoding: load-manifest-v3 entries need every hash field; v1 and v2 are rejected" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="the second summary row of the frozen manifest table is a valid, distinct record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: windows are named, valid, and distinct" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="manifest: the manifest ID, run manifest hash, and provenance" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="determinism: every ID and hash function returns the same value for the same input" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="determinism: the path result ID depends on every input, including direction" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="determinism: the summary ID depends on kind, subject order, window, and template only" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="determinism: table hashes ignore file order but count duplicates; manifests differ by target" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="group IDs: anchors, validation, and empty or malformed member lists" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.core.ExportContractSuite" name="record kinds: family names and lookup by schema version" time="0.004">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

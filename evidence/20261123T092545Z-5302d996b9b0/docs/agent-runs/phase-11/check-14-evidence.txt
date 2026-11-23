@@ -1,0 +1,7 @@
+Phase 11 check-14 (orchestrator record, 2026-11-20). A full sbt check, started by the SubagentStop hook after WO 21 (rag-engineer, round 3). Output: check-14-output.txt.
+Covers: WO 21 (RelationalTerms.scala, Verification.scala comment, RelationalCoverageSuite.scala, RelationalPrecisionSuite.scala), on top of check-13.
+Result: FAILED, with the 1 expected failure. "[error] Total time: 363 s (0:06:03.0), completed Nov 20, 2026, 4:01:54 AM". Format, ledger, JDK guard and Test/compile passed.
+Totals: 591; 301; storage 188 (187 passed, 1 skipped); rag 138 (was 132: RelationalCoverageSuite +6); services 80; 57; hadoop 133; contracts 4; adversarial 190 (189 passed, 1 failed).
+Sum: 1,682 tests, 1,680 passed, 1 failed, 1 skipped.
+Failure: B02b-10 (escalated, ruling 10).
+Marker: not updated.

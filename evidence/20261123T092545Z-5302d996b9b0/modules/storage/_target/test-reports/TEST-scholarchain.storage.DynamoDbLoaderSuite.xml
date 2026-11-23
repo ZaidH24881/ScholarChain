@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.storage.DynamoDbLoaderSuite" tests="25" errors="0" failures="0" skipped="0" time="0.579" timestamp="2026-11-23T02:19:43">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="loading the same manifest twice writes nothing the second time" time="0.018">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a new run writes its changed items first, then re-stamps the unchanged ones; the same run skips" time="0.026">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="malformed line, unknown key, missing field, blank key, and oversized item become rejects" time="0.04">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a truncated part file plus one malformed line within max-rejects fails before any write" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a load with rejects is not skipped on reload: the same manifest attempts the table again" time="0.028">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="the reject bound fails the table and records nothing in the registry" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="duplicate keys and a record outside its partition window are rejects" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="without rejects, a line count or logical hash that differs from the manifest fails before any write" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="26 items are written in two batches of 25 and 1" time="0.041">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="unprocessed items are retried until done" time="0.056">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="unprocessed items beyond the attempt bound fail the table; a rerun resumes with the missing items" time="0.024">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="throttling followed by success; a non-retryable error stops at once" time="0.034">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="unprocessed batch-get keys are retried" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a non-DYNAMODB or invalid manifest is refused before any table" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="no pointer: every analytics read fails closed" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="two runs: after the pointer moves, analytics reads return only run 2's items" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a run with rejects, or one that fails, does not move the pointer; reads keep returning the previous run" time="0.041">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="ruling 4: an R2 load failing part-way while R1 is active makes reads fail closed, never short" time="0.044">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="ruling 3: only v3.1 manifests load; a replay keeps the COMPLETE state without a write" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="work order 34: a reload whose compare read fails before any write leaves run 1 COMPLETE and served" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="B35b-1: after a partial R2 failure inside a table, an R1 reload re-stamps it before COMPLETE; every R1 row reads" time="0.074">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="B35b-1: a reload of a run whose state is not COMPLETE compares every table and writes nothing when the stamps hold" time="0.023">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="B35b-2: a load that begins between the state check and the read fails the read closed" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a query reads at most maxQueryPages pages and refuses a short result past the bound" time="0.026">
+                      
+                    </testcase><testcase classname="scholarchain.storage.DynamoDbLoaderSuite" name="a table without partition directories, or with an unknown window, rejects its lines" time="0.002">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

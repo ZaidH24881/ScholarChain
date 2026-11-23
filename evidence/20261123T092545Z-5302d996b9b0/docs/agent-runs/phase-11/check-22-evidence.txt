@@ -1,0 +1,7 @@
+Phase 11 check-22 (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 32 (test-engineer). Output: check-22-output.txt.
+Covers WO 32 (tests/adversarial), on top of check-21.
+Result: FAILED, with 1 expected failure. "[error] Total time: 382 s (0:06:22.0), completed Nov 20, 2026, 7:26:43 AM". Format, ledger, JDK guard and Test/compile passed.
+Test totals: core 623; entity-resolution 317; storage 203 (202 passed, 1 skipped); rag 155; services 94; spark 65; hadoop 133; contracts 4; adversarial 204 (203 passed, 1 failed).
+Sum: 1,798 tests, 1 failed, 1 skipped.
+Failure: StorageFailureAdversarialSuite test 11. A reload that writes nothing still takes a COMPLETE run offline, a WO 25 regression. Owner storage-engineer, WO 34.
+Marker: not updated.

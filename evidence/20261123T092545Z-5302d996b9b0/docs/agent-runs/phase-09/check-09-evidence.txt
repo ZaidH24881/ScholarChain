@@ -1,0 +1,35 @@
+Phase 9 check-09 (orchestrator): full `sbt -batch check` after work order 16
+Raw output: docs/agent-runs/phase-09/check-09-output.txt
+
+Started:  about 19:18:20 local, 2026-11-18
+Steps:    lines 9-18 show five "[success]" lines (scalafmtCheckAll, scalafmtSbtCheck, verifyLedger, verifyJdkGuard, Test/compile)
+
+Tests (Passed: Total lines in the output):
+  core     567 passed, 0 failed
+  (301)    301 passed, 0 failed
+  rag      118 passed, 0 failed
+  storage  173: 172 passed, 1 skipped, 0 failed
+
+Marker:   .claude/.last-test-run = "2026-11-19T01:22:47.503427Z sbt check: tests passed" (19:22:47 local)
+          It is newer than every WO16 source change (last change 19:16:33).
+          markTestRun writes the marker only after every aggregated test passes.
+
+ANOMALY
+- The Bash tool timed out at 540 s and moved the command to the background. The wrapper then printed exit=143 (SIGTERM).
+- The output file ends after the storage summary. Three project summaries (check-08 had 57, 47 and 4 tests) and the final "[success] Total time" line are missing.
+- Most likely cause: the sbt process did not exit after markTestRun, and the termination cut off buffered output.
+- Not verified further. The standing instructions forbid process tools.
+- Control rule 11 is satisfied by the marker.
+- Total time could not be measured. Using the marker, it was about 267 s, under the 480 s limit.
+
+HUMAN RE-RUN (2026-11-18, the human's own terminal; docs/agent-runs/phase-09/human-check-09.txt)
+- `sbt -batch check` exited cleanly: "[success] Total time: 268 s (0:04:28.0), completed Nov 18, 2026, 8:03:44 PM".
+- All suites passed:
+  - core 567
+  - storage 173 (172 passed, 1 skipped)
+  - 301
+  - rag 118
+  - final summaries: 57, 118, 4 and 47
+  - 0 failed everywhere
+- Marker: 2026-11-19T02:03:44.357338Z.
+- Ruling by the human: the hang after success did not reproduce. It is recorded as observed once, under a tool timeout and with another sbt possibly running at the same time. It is not a confirmed bug.

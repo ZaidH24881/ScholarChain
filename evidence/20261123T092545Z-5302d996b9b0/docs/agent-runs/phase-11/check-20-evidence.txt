@@ -1,0 +1,9 @@
+Phase 11 check-20 (orchestrator record, 2026-11-20). A full sbt check started by the SubagentStop hook after WO 28 (entity-resolution-engineer). Output: check-20-output.txt.
+Covers: WO 28 (entity-resolution, er-v4), on top of check-19.
+Result: FAILED, as expected. "[error] Total time: 381 s (0:06:21.0), completed Nov 20, 2026, 6:53:08 AM". The format, ledger, JDK guard and Test/compile steps all passed.
+Totals: 623; rag 155; storage 203 (202 passed, 1 skipped); services 94; spark 65; hadoop 133; contracts 4; entity-resolution 317 (316 passed, 1 failed; was 301); adversarial 190 (169 passed, 21 failed).
+Sum: 1,784 tests, 22 failed, 1 skipped.
+Failures:
+- 12 StorageFailure fixtures (WO 32).
+- 9 MatchPolicyAdversarialSuite tests, plus the 1 entity-resolution end-to-end test, all failing on the version refusal "policy-version is 'er-v3', but this code implements 'er-v4'". Fixed by WO 33 (domain-engineer config bump).
+Marker: not updated.

@@ -1,0 +1,53 @@
+plan-summary-01 (scripts/plan.sh)
+status: OK (terraform plan exit 0; errored=false)
+environment: dev
+account: 653749717498
+region: us-east-2
+git sha: 2c88ced4ec8900d2a08f5a9960195cc7453a5d31
+git dirty: true
+image tag: 2c88ced4ec8900d2a08f5a9960195cc7453a5d31
+target: none
+var file: infra/terraform/environments/dev.tfvars
+terraform version: 1.17.2
+provider versions: registry.terraform.io/hashicorp/aws=6.70.0
+plan output: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-12/plan-output-01.txt
+utc: 2026-11-20T23:57:53Z
+plan file: /Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-01-2c88ced4ec89.tfplan
+plan sha256: d943bef42f3ba07c99c0bdfdc7a38dc026f2b61547cd52e0ac955d0310e92302
+counts (terraform show -json, jq): add=172 change=0 destroy=0
+stateful deletes or replacements: 0
+deleted or replaced resources:
+  none
+IAM resource changes:
+  module.data_lake.data.aws_iam_policy_document.bucket["artifacts"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["curated"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["graph"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["logs"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["rag"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["raw"] actions=read
+  module.data_lake.data.aws_iam_policy_document.bucket["reports"] actions=read
+  module.emr.data.aws_iam_policy_document.instance actions=read
+  module.emr.data.aws_iam_policy_document.service_pass_role actions=read
+  module.emr.aws_iam_instance_profile.instance actions=create
+  module.emr.aws_iam_role.instance actions=create
+  module.emr.aws_iam_role.service actions=create
+  module.emr.aws_iam_role_policy.instance actions=create
+  module.emr.aws_iam_role_policy.service_pass_role actions=create
+  module.emr.aws_iam_role_policy_attachment.service_managed actions=create
+  module.identity.data.aws_iam_policy_document.deployment actions=read
+  module.identity.data.aws_iam_policy_document.ecs_execution actions=read
+  module.identity.data.aws_iam_policy_document.query_task actions=read
+  module.identity.data.aws_iam_policy_document.worker_task actions=read
+  module.identity.aws_iam_role.deployment actions=create
+  module.identity.aws_iam_role.ecs_execution actions=create
+  module.identity.aws_iam_role.query_task actions=create
+  module.identity.aws_iam_role_policy.deployment actions=create
+  module.identity.aws_iam_role_policy.ecs_execution actions=create
+  module.identity.aws_iam_role_policy.query_task actions=create
+  module.neptune.data.aws_iam_policy_document.loader actions=read
+  module.neptune.aws_iam_role.loader actions=create
+  module.neptune.aws_iam_role_policy.loader actions=create
+  module.s3_vectors.data.aws_iam_policy_document.bucket actions=read
+  module.workflow.data.aws_iam_policy_document.states actions=read
+  module.workflow.aws_iam_role.states actions=create
+  module.workflow.aws_iam_role_policy.states actions=create

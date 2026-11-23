@@ -1,0 +1,398 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.core.WireContractSuite" tests="194" errors="0" failures="0" skipped="0" time="0.112" timestamp="2026-11-23T02:19:43">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.core.WireContractSuite" name="wire/work-record.json: encoding matches the frozen example exactly" time="0.016">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-record.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-record.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-record.json: an unsupported schema version is rejected on decode" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-record.json: an extra top-level 'reasoning' key is rejected on decode" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-mention.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-mention.json: decoding the frozen example yields the expected value" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-mention.json: the frozen example is a valid record" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-mention.json: an unsupported schema version is rejected on decode" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-mention.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-researcher.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-researcher.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-researcher.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-researcher.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-researcher.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/authorship-record.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/authorship-record.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/authorship-record.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/authorship-record.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/authorship-record.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/publication-team.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/publication-team.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/publication-team.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/publication-team.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/publication-team.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/venue.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/venue.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/venue.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/venue.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/venue.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/institution.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/institution.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/institution.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/institution.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/institution.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/topic.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/topic.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/topic.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/topic.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/topic.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-node.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-node.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-node.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-node.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-node.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-pair-candidate.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-pair-candidate.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-pair-candidate.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-pair-candidate.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-pair-candidate.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-edge.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-edge.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-edge.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-edge.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/coauthor-edge.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-metrics.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-metrics.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-metrics.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-metrics.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-metrics.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-decision.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-decision.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-decision.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-decision.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-decision.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-edge.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-edge.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-edge.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-edge.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/graph-edge.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-item.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-item.json: decoding the frozen example yields the expected value" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-item.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-item.json: an unsupported schema version is rejected on decode" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-item.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-bundle.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-bundle.json: decoding the frozen example yields the expected value" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-bundle.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-bundle.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/evidence-bundle.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/query-plan.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/query-plan.json: decoding the frozen example yields the expected value" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/query-plan.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/query-plan.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/query-plan.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-claim.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-claim.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-claim.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-claim.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-claim.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-response.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-response.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-response.json: the frozen example is a valid record" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-response.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/answer-response.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/run-manifest.json: encoding matches the frozen example exactly" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/run-manifest.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/run-manifest.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/run-manifest.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/run-manifest.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-team.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-team.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-team.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-team.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-team.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-paper.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-paper.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-paper.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-paper.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/author-paper.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-pair-candidate.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-pair-candidate.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-pair-candidate.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-pair-candidate.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/mention-pair-candidate.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-candidate.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-candidate.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-candidate.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-candidate.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/match-candidate.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/identifier-link.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/identifier-link.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/identifier-link.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/identifier-link.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/identifier-link.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/reject.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/reject.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/reject.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/reject.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/reject.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-topic-link.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-topic-link.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-topic-link.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-topic-link.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/work-topic-link.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-work.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-work.json: decoding the frozen example yields the expected value" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-work.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-work.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/canonical-work.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/component.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/component.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/component.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/component.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/component.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community-membership.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community-membership.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community-membership.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community-membership.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community-membership.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/community.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/cross-community-edge.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/cross-community-edge.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/cross-community-edge.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/cross-community-edge.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/cross-community-edge.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-bridge.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-bridge.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-bridge.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-bridge.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/researcher-bridge.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-result.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-result.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-result.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-result.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-result.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-hop.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-hop.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-hop.json: the frozen example is a valid record" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-hop.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/path-hop.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/semantic-summary.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/semantic-summary.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/semantic-summary.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/semantic-summary.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/semantic-summary.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest.json: encoding matches the frozen example exactly" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest.json: decoding the frozen example yields the expected value" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest.json: an unsupported schema version is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest.json: an extra top-level 'reasoning' key is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest-v3.1.json: encoding matches the frozen example exactly" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest-v3.1.json: decoding the frozen example yields the expected value" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest-v3.1.json: the frozen example is a valid record" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest-v3.1.json: an unsupported schema version is rejected on decode" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="wire/load-manifest-v3.1.json: an extra top-level 'reasoning' key is rejected on decode" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="the current load-manifest version is v3.1, and v3 stays supported" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="a nested record with an unsupported schema version is rejected" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="every top-level record kind has a frozen wire example" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.core.WireContractSuite" name="every record kind has exactly one current version, and it is supported" time="0.001">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

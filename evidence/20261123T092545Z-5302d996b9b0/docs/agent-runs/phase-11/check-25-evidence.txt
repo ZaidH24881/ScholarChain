@@ -1,0 +1,21 @@
+Phase 11 check-25: final zero-failure full check (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 37 (rag-engineer). Output: check-25-output.txt.
+Covers: every Phase 11 change (WO 01 to 37), on top of HEAD 060e458.
+Result: PASSED. "[success] Total time: 391 s (0:06:31.0), completed Nov 20, 2026, 3:25:16 PM" (limit 480 s). Format, ledger, JDK guard, Test/compile and every test passed.
+
+Totals:
+| Suite | Total | Notes |
+|---|---|---|
+| storage | 212 | 211 passed, 1 skipped (gated probe) |
+| core | 623 | |
+| entity-resolution | 317 | |
+| rag | 157 | |
+| services | 94 | |
+| contracts | 4 | |
+| hadoop | 133 | |
+| spark | 65 | |
+| adversarial | 204 | |
+
+Sum: 1,809 tests, 1,808 passed, 0 failed, 0 errors, 1 skipped. That is 329 more than the Phase 10 baseline of 1,480 / 0 / 1.
+
+Marker: .claude/.last-test-run = "2026-11-20T21:25:16.895164Z sbt check: tests passed". `find modules tests build.sbt project prompts -newer .claude/.last-test-run` lists nothing (control rule 11). WO 37 is accepted.
+Ruling 11's requirement of one full check with zero failures is met. This check supersedes check-23 as the final evidence.

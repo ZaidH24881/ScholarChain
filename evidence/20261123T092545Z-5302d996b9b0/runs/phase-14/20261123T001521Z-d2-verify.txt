@@ -1,0 +1,12 @@
+12:[info] SPARK_GRAPH_RUN runId=run-038f46c4fec96549c8eff2ff2e90d2d7
+{"target":"NEPTUNE","schemaVersion":"load-manifest-v3.1","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","manifestId":"lm:1c5ef99ddc8800c1cc1b33235ca4a83d","expectedCounts":{"neptune":129068,"dynamoDb":184161,"s3Vectors":6039}}
+{"target":"DYNAMODB","schemaVersion":"load-manifest-v3.1","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","manifestId":"lm:e956dfbd499dceb3b3ed3ddee5b64460","expectedCounts":{"neptune":129068,"dynamoDb":184161,"s3Vectors":6039}}
+{"target":"S3_VECTORS","schemaVersion":"load-manifest-v3.1","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","manifestId":"lm:fbf734c93b201fdc44207ad9a49afd13","expectedCounts":{"neptune":129068,"dynamoDb":184161,"s3Vectors":6039}}
+{"target":"S3","schemaVersion":"load-manifest-v3.1","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","manifestId":"lm:13586c739b03fbe01289299a05bd02b6","expectedCounts":{"neptune":129068,"dynamoDb":184161,"s3Vectors":6039}}
+129068
+184161
+6039
+[["NODE","neptune/nodes/researcher",15510],["NODE","neptune/nodes/work",5421],["NODE","neptune/nodes/venue",9],["NODE","neptune/nodes/institution",25],["NODE","neptune/nodes/topic",12],["EDGE","neptune/edges/authored",20378],["EDGE","neptune/edges/coauthored-with",82282],["EDGE","neptune/edges/published-in",5419],["EDGE","neptune/edges/has-topic",12]]
+{"invariantFailureCount":0,"load":{"loadable":true,"manifestSchemaVersion":"load-manifest-v3.1","manifests":["export/manifests/neptune.json","export/manifests/dynamodb.json","export/manifests/s3-vectors.json","export/manifests/s3.json"],"rule":"load manifests are written after this summary, and only when invariantFailureCount is 0"}}
+{"neptune":129068,"dynamoDb":184161,"s3Vectors":6039}
+{"runIdA":"run-038f46c4fec96549c8eff2ff2e90d2d7","runIdB":"run-038f46c4fec96549c8eff2ff2e90d2d7","tables":48,"logicalMatches":48,"logicalMismatches":0}

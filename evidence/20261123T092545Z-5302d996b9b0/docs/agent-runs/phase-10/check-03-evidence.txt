@@ -1,0 +1,6 @@
+Phase 10 check-03 (orchestrator, 2026-11-18) — final
+Command: sbt -batch check (run alone; hook lock confirmed absent immediately before; full output in check-03-output.txt)
+Covers: WO 01–03 and the repairs WO 05 (storage), WO 06 and WO 07 (services).
+Result: exit 0; sbt "Total time: 352 s", wall 360 s (limit 480 s); markTestRun updated .claude/.last-test-run (after every changed file).
+Test totals (Passed lines in output order): 591 (core), 118, 301, 185 (storage: 184 passed, 1 skipped), 41 (services), 57, 118, 4, 47.
+Sum: 1,462 tests, 0 failed, 0 errors, 1 skipped (gated probe). No [error] lines.

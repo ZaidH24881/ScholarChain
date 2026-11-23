@@ -1,0 +1,31 @@
+STEP args START
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[plan] region=us-east-2
+STEP region OK
+STEP credentials START
+[plan] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[plan] the current temporary credentials of profile scholarchain-process expire at 2026-11-23T03:42:31+00:00 (the profile's credential_process renews them)
+[plan] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP account START
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[plan] account=653749717498 (matches the expected account)
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[plan] account=653749717498
+STEP account OK
+STEP deployment-trust START
+CMD aws sts get-caller-identity --region us-east-2 --query Arn --output text
+CMD aws iam get-role --role-name AccountFullAccessRole --query Role.Arn --output text
+[plan] deployment trust role ARN resolved from the caller session
+RESULT deployment_trusted_role_arns=["arn:aws:iam::653749717498:role/managed/AccountFullAccessRole"]
+STEP deployment-trust OK
+STEP git START
+[plan] git sha=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f dirty=true clean_outside_evidence=true image_tag=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f
+STEP git OK
+STEP files START
+STEP files FAIL plan number 06 is taken in /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14 (or its plan file exists); choose another --plan-number
+exit=4

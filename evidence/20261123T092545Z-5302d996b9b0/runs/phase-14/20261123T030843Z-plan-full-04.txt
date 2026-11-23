@@ -1,0 +1,736 @@
+STEP args START
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[plan] region=us-east-2
+STEP region OK
+STEP credentials START
+[plan] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[plan] the current temporary credentials of profile scholarchain-process expire at 2026-11-23T03:23:44+00:00 (the profile's credential_process renews them)
+[plan] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP account START
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[plan] account=653749717498 (matches the expected account)
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[plan] account=653749717498
+STEP account OK
+STEP deployment-trust START
+CMD aws sts get-caller-identity --region us-east-2 --query Arn --output text
+CMD aws iam get-role --role-name AccountFullAccessRole --query Role.Arn --output text
+[plan] deployment trust role ARN resolved from the caller session
+RESULT deployment_trusted_role_arns=["arn:aws:iam::653749717498:role/managed/AccountFullAccessRole"]
+STEP deployment-trust OK
+STEP git START
+[plan] git sha=2fbfa6414714dee73fa4d01ff83d9db60aab1d76 dirty=false clean_outside_evidence=true image_tag=2fbfa6414714dee73fa4d01ff83d9db60aab1d76
+STEP git OK
+STEP files START
+[plan] plan output=/Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-output-04.txt
+[plan] plan summary=/Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-summary-04.txt
+[plan] plan normalized=/Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-normalized-04.txt
+[plan] plan file=/Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan
+STEP files OK
+STEP init START
+CMD terraform -chdir=infra/terraform init -input=false -lockfile=readonly -no-color
+Initializing the backend...
+
+Initializing modules...
+
+Initializing provider plugins...
+- Reusing version 6.70.0 of hashicorp/aws from the dependency lock file
+- Using previously-installed hashicorp/aws v6.70.0
+
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+# exit status: 0
+STEP init OK
+STEP plan START
+CMD terraform -chdir=infra/terraform plan -input=false -no-color -var-file=environments/dev.tfvars -var image_tag=2fbfa6414714dee73fa4d01ff83d9db60aab1d76 -var allowed_account_ids=\[\"653749717498\"\] -var deployment_trusted_role_arns=\[\"arn:aws:iam::653749717498:role/managed/AccountFullAccessRole\"\] -var source_git_sha=2fbfa6414714dee73fa4d01ff83d9db60aab1d76 -var source_git_clean=true -out=/Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan
+module.runtime.aws_apigatewayv2_api.this: Refreshing state... [id=gsaqqyw5g0]
+module.foundation.data.aws_caller_identity.current: Reading...
+module.dynamodb.aws_dynamodb_table.this["run-ledger"]: Refreshing state... [id=scholarchain-dev-run-ledger]
+module.neptune.aws_cloudwatch_log_group.audit: Refreshing state... [id=/aws/neptune/scholarchain-dev-graph/audit]
+module.runtime.aws_ecr_repository.services: Refreshing state... [id=scholarchain-dev-services]
+module.dynamodb.aws_dynamodb_table.this["components"]: Refreshing state... [id=scholarchain-dev-components]
+module.emr.aws_emr_security_configuration.this: Refreshing state... [id=scholarchain-dev-emr]
+module.dynamodb.aws_dynamodb_table.this["service-jobs"]: Refreshing state... [id=scholarchain-dev-service-jobs]
+module.dynamodb.aws_dynamodb_table.this["entity-link-cache"]: Refreshing state... [id=scholarchain-dev-entity-link-cache]
+module.dynamodb.aws_dynamodb_table.this["researcher-metrics"]: Refreshing state... [id=scholarchain-dev-researcher-metrics]
+module.foundation.data.aws_caller_identity.current: Read complete after 0s [id=653749717498]
+module.dynamodb.aws_dynamodb_table.this["researcher-bridges"]: Refreshing state... [id=scholarchain-dev-researcher-bridges]
+module.dynamodb.aws_dynamodb_table.this["path-results"]: Refreshing state... [id=scholarchain-dev-path-results]
+module.neptune.aws_neptune_parameter_group.this: Refreshing state... [id=scholarchain-dev-neptune-instance]
+module.dynamodb.aws_dynamodb_table.this["idempotency-keys"]: Refreshing state... [id=scholarchain-dev-idempotency-keys]
+module.dynamodb.aws_dynamodb_table.this["communities"]: Refreshing state... [id=scholarchain-dev-communities]
+module.dynamodb.aws_dynamodb_table.this["artifact-registry"]: Refreshing state... [id=scholarchain-dev-artifact-registry]
+module.dynamodb.aws_dynamodb_table.this["path-hops"]: Refreshing state... [id=scholarchain-dev-path-hops]
+module.dynamodb.aws_dynamodb_table.this["community-membership"]: Refreshing state... [id=scholarchain-dev-community-membership]
+module.dynamodb.aws_dynamodb_table.this["evidence-bundle"]: Refreshing state... [id=scholarchain-dev-evidence-bundle]
+module.dynamodb.aws_dynamodb_table.this["query-records"]: Refreshing state... [id=scholarchain-dev-query-records]
+module.dynamodb.aws_dynamodb_table.this["query-session"]: Refreshing state... [id=scholarchain-dev-query-session]
+module.dynamodb.aws_dynamodb_table.this["coauthor-edges"]: Refreshing state... [id=scholarchain-dev-coauthor-edges]
+module.runtime.aws_cloudwatch_log_group.this["query"]: Refreshing state... [id=/scholarchain/dev/ecs/query]
+module.network.aws_vpc.this: Refreshing state... [id=vpc-02794fd45371e8245]
+module.runtime.aws_cloudwatch_log_group.this["api_access"]: Refreshing state... [id=/scholarchain/dev/apigw/access]
+module.emr.data.aws_iam_policy_document.instance_trust: Reading...
+module.emr.data.aws_iam_policy_document.instance_trust: Read complete after 0s [id=2851119427]
+module.workflow.aws_cloudwatch_log_group.pipeline: Refreshing state... [id=/aws/vendedlogs/states/scholarchain-dev-emr-pipeline]
+module.neptune.aws_neptune_cluster_parameter_group.this: Refreshing state... [id=scholarchain-dev-neptune-cluster]
+module.runtime.aws_ecs_cluster.this: Refreshing state... [id=arn:aws:ecs:us-east-2:653749717498:cluster/scholarchain-dev]
+module.foundation.data.aws_partition.current: Reading...
+module.foundation.data.aws_partition.current: Read complete after 0s [id=aws]
+module.identity.aws_secretsmanager_secret.this["api_auth_token"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-2:653749717498:secret:scholarchain-dev/api-auth-token-Ezzt12]
+module.identity.data.aws_iam_policy_document.deployment_trust: Reading...
+module.identity.aws_secretsmanager_secret.this["voyage_api_key"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-2:653749717498:secret:scholarchain-dev/voyage-api-key-OO7wKa]
+module.identity.data.aws_iam_policy_document.deployment_trust: Read complete after 0s [id=2237526739]
+module.identity.aws_secretsmanager_secret.this["anthropic_api_key"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-2:653749717498:secret:scholarchain-dev/anthropic-api-key-TYoIef]
+module.network.aws_eip.nat[0]: Refreshing state... [id=eipalloc-0eaeecdc4cb1da9cc]
+module.runtime.aws_ecr_lifecycle_policy.services: Refreshing state... [id=scholarchain-dev-services]
+module.emr.aws_iam_role.instance: Refreshing state... [id=scholarchain-dev-emr-instance]
+module.runtime.aws_apigatewayv2_stage.default: Refreshing state... [id=$default]
+module.neptune.data.aws_iam_policy_document.loader_trust: Reading...
+module.neptune.data.aws_iam_policy_document.loader_trust: Read complete after 0s [id=2952171396]
+module.identity.aws_iam_role.deployment: Refreshing state... [id=scholarchain-dev-deployment]
+module.workflow.data.aws_iam_policy_document.states_trust: Reading...
+module.workflow.data.aws_iam_policy_document.states_trust: Read complete after 0s [id=3743620219]
+module.emr.data.aws_iam_policy_document.service_trust: Reading...
+module.emr.data.aws_iam_policy_document.service_trust: Read complete after 0s [id=2831504670]
+module.identity.data.aws_iam_policy_document.ecs_tasks_trust: Reading...
+module.identity.data.aws_iam_policy_document.ecs_tasks_trust: Read complete after 0s [id=2992033091]
+module.neptune.aws_iam_role.loader: Refreshing state... [id=scholarchain-dev-neptune-bulk-load]
+module.runtime.aws_ecs_cluster_capacity_providers.this: Refreshing state... [id=scholarchain-dev]
+module.s3_vectors.aws_s3vectors_vector_bucket.this: Refreshing state...
+module.data_lake.aws_s3_bucket.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.data_lake.aws_s3_bucket.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket.this["logs"]: Refreshing state... [id=scholarchain-dev-653749717498-logs]
+module.data_lake.aws_s3_bucket.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.workflow.aws_iam_role.states: Refreshing state... [id=scholarchain-dev-emr-pipeline-states]
+module.emr.aws_iam_role.service: Refreshing state... [id=scholarchain-dev-emr-service]
+module.identity.aws_iam_role.loader: Refreshing state... [id=scholarchain-dev-loader-task]
+module.identity.aws_iam_role.ecs_execution: Refreshing state... [id=scholarchain-dev-ecs-execution]
+module.identity.aws_iam_role.query_task: Refreshing state... [id=scholarchain-dev-query-task]
+module.s3_vectors.data.aws_iam_policy_document.bucket: Reading...
+module.s3_vectors.data.aws_iam_policy_document.bucket: Read complete after 0s [id=1837543383]
+module.s3_vectors.aws_s3vectors_index.this["paths"]: Refreshing state...
+module.s3_vectors.aws_s3vectors_index.this["topic-institutions"]: Refreshing state...
+module.s3_vectors.aws_s3vectors_index.this["abstracts"]: Refreshing state...
+module.s3_vectors.aws_s3vectors_index.this["researchers"]: Refreshing state...
+module.s3_vectors.aws_s3vectors_index.this["communities"]: Refreshing state...
+module.emr.data.aws_iam_policy_document.service_pass_role: Reading...
+module.emr.data.aws_iam_policy_document.service_pass_role: Read complete after 0s [id=2204483007]
+module.emr.aws_iam_instance_profile.instance: Refreshing state... [id=scholarchain-dev-emr-instance]
+module.identity.data.aws_iam_policy_document.ecs_execution: Reading...
+module.identity.data.aws_iam_policy_document.ecs_execution: Read complete after 0s [id=2853578353]
+module.network.aws_route_table.data: Refreshing state... [id=rtb-0293d2fdf74bf8198]
+module.network.aws_internet_gateway.this: Refreshing state... [id=igw-0f0aa4ba1d0649fde]
+module.network.aws_security_group.vpc_link: Refreshing state... [id=sg-09d5e3ec997e1bc38]
+module.network.aws_subnet.data[1]: Refreshing state... [id=subnet-0807bcfc79f884d85]
+module.network.aws_subnet.data[0]: Refreshing state... [id=subnet-00737eabb92664659]
+module.network.aws_default_security_group.this: Refreshing state... [id=sg-0b08d32441369967c]
+module.network.aws_security_group.worker: Refreshing state... [id=sg-0173de97b0fbfaad0]
+module.network.aws_security_group.neptune: Refreshing state... [id=sg-0d400cb5ef7b63c59]
+module.network.aws_subnet.app[0]: Refreshing state... [id=subnet-01e9cdde8b5288dcc]
+module.network.aws_subnet.app[1]: Refreshing state... [id=subnet-07fd172163a8a01f4]
+module.network.aws_security_group.query: Refreshing state... [id=sg-0e7810bd03ecafe4e]
+module.network.aws_security_group.emr["primary"]: Refreshing state... [id=sg-0796ef377ab567239]
+module.network.aws_security_group.emr["service-access"]: Refreshing state... [id=sg-0738775ecb232228f]
+module.network.aws_security_group.emr["core"]: Refreshing state... [id=sg-084ba22cc4749fd27]
+module.network.aws_subnet.public[1]: Refreshing state... [id=subnet-09b2644435e64b5e3]
+module.network.aws_subnet.public[0]: Refreshing state... [id=subnet-0ddf6b0aa6bd2c9a7]
+module.emr.aws_iam_role_policy_attachment.service_managed: Refreshing state... [id=scholarchain-dev-emr-service/arn:aws:iam::aws:policy/service-role/AmazonEMRServicePolicy_v2]
+module.s3_vectors.aws_s3vectors_vector_bucket_policy.this: Refreshing state...
+module.emr.aws_iam_role_policy.service_pass_role: Refreshing state... [id=scholarchain-dev-emr-service:pass-instance-role]
+module.data_lake.aws_s3_bucket_ownership_controls.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_logging.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket_logging.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.data_lake.aws_s3_bucket_logging.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_logging.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.data_lake.aws_s3_bucket_logging.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_logging.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket_ownership_controls.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket_ownership_controls.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket_ownership_controls.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.data_lake.aws_s3_bucket_ownership_controls.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.data_lake.aws_s3_bucket_ownership_controls.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_ownership_controls.this["logs"]: Refreshing state... [id=scholarchain-dev-653749717498-logs]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["logs"]: Refreshing state... [id=scholarchain-dev-653749717498-logs]
+module.data_lake.aws_s3_bucket_versioning.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.data_lake.aws_s3_bucket_versioning.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_versioning.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket_server_side_encryption_configuration.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket_versioning.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket_versioning.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_public_access_block.this["logs"]: Refreshing state... [id=scholarchain-dev-653749717498-logs]
+module.data_lake.aws_s3_bucket_public_access_block.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket_public_access_block.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket_public_access_block.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_public_access_block.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.data_lake.aws_s3_bucket_public_access_block.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_public_access_block.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.data_lake.data.aws_iam_policy_document.bucket["raw"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["raw"]: Read complete after 0s [id=1264093578]
+module.data_lake.data.aws_iam_policy_document.bucket["reports"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["reports"]: Read complete after 0s [id=2486002066]
+module.data_lake.data.aws_iam_policy_document.bucket["rag"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["rag"]: Read complete after 0s [id=3156196993]
+module.data_lake.data.aws_iam_policy_document.bucket["artifacts"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["artifacts"]: Read complete after 0s [id=2895704278]
+module.data_lake.data.aws_iam_policy_document.bucket["curated"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["curated"]: Read complete after 0s [id=2251603779]
+module.data_lake.data.aws_iam_policy_document.bucket["graph"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["graph"]: Read complete after 0s [id=3204194156]
+module.identity.aws_iam_role_policy.ecs_execution: Refreshing state... [id=scholarchain-dev-ecs-execution:execution]
+module.data_lake.data.aws_iam_policy_document.bucket["logs"]: Reading...
+module.data_lake.data.aws_iam_policy_document.bucket["logs"]: Read complete after 0s [id=3714746587]
+module.network.aws_route_table.public: Refreshing state... [id=rtb-06fe427447bf949f0]
+module.network.aws_route_table_association.data[1]: Refreshing state... [id=rtbassoc-03392aad2599bb271]
+module.network.aws_route_table_association.data[0]: Refreshing state... [id=rtbassoc-0726d9dfee278c5a4]
+module.network.aws_vpc_security_group_egress_rule.vpc_link_to_query: Refreshing state... [id=sgr-0b5ff85224fc97658]
+module.network.aws_vpc_security_group_ingress_rule.query_from_vpc_link: Refreshing state... [id=sgr-06cdc9971989a6d4a]
+module.network.aws_vpc_security_group_egress_rule.https_out["worker"]: Refreshing state... [id=sgr-0f62eab3b9b371b92]
+module.network.aws_vpc_security_group_egress_rule.https_out["query"]: Refreshing state... [id=sgr-08fb9679bd11d3083]
+module.network.aws_vpc_security_group_ingress_rule.neptune_from["worker"]: Refreshing state... [id=sgr-0d58138e45e89f7cd]
+module.network.aws_vpc_security_group_ingress_rule.neptune_from["query"]: Refreshing state... [id=sgr-0c5cb25d0f100af2d]
+module.network.aws_vpc_security_group_egress_rule.to_neptune["query"]: Refreshing state... [id=sgr-029c16afd65085284]
+module.network.aws_vpc_security_group_egress_rule.to_neptune["worker"]: Refreshing state... [id=sgr-054eb9003d146141b]
+module.network.aws_nat_gateway.this[0]: Refreshing state... [id=nat-0cc3e767ca8d52acf]
+module.runtime.aws_service_discovery_private_dns_namespace.this: Refreshing state... [id=ns-yczimqfxr7rogf63]
+module.data_lake.aws_s3_bucket_policy.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_policy.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_policy.this["logs"]: Refreshing state... [id=scholarchain-dev-653749717498-logs]
+module.data_lake.aws_s3_bucket_policy.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.workflow.data.aws_iam_policy_document.states: Reading...
+module.data_lake.aws_s3_bucket_policy.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.data_lake.aws_s3_bucket_policy.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.workflow.data.aws_iam_policy_document.states: Read complete after 0s [id=3199530132]
+module.data_lake.aws_s3_bucket_policy.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.network.aws_route_table_association.public[1]: Refreshing state... [id=rtbassoc-0a7e942b44485e703]
+module.network.aws_route_table_association.public[0]: Refreshing state... [id=rtbassoc-052e3e182ed3d9ff6]
+module.network.aws_flow_log.this[0]: Refreshing state... [id=fl-08c84c7af31fda0f5]
+module.neptune.data.aws_iam_policy_document.loader: Reading...
+module.neptune.data.aws_iam_policy_document.loader: Read complete after 0s [id=1509972569]
+module.identity.data.aws_iam_policy_document.deployment: Reading...
+module.identity.data.aws_iam_policy_document.deployment: Read complete after 0s [id=579385736]
+module.emr.data.aws_iam_policy_document.instance: Reading...
+module.emr.data.aws_iam_policy_document.instance: Read complete after 0s [id=1857431543]
+module.neptune.aws_neptune_subnet_group.this: Refreshing state... [id=scholarchain-dev-neptune]
+module.network.aws_route_table.app[1]: Refreshing state... [id=rtb-0821cd655ea9ad6ca]
+module.network.aws_route_table.app[0]: Refreshing state... [id=rtb-07190a47b9862b4fa]
+module.workflow.aws_iam_role_policy.states: Refreshing state... [id=scholarchain-dev-emr-pipeline-states:emr-pipeline]
+module.neptune.aws_iam_role_policy.loader: Refreshing state... [id=scholarchain-dev-neptune-bulk-load:read-graph-prefix]
+module.identity.aws_iam_role_policy.deployment: Refreshing state... [id=scholarchain-dev-deployment:deploy]
+module.emr.aws_iam_role_policy.instance: Refreshing state... [id=scholarchain-dev-emr-instance:pipeline-s3]
+module.runtime.aws_apigatewayv2_vpc_link.this: Refreshing state... [id=bdel7s]
+module.runtime.aws_service_discovery_service.query: Refreshing state... [id=srv-acztj6zz7f3vwdad]
+module.network.aws_route_table_association.app[1]: Refreshing state... [id=rtbassoc-044d72a96733317c6]
+module.network.aws_route_table_association.app[0]: Refreshing state... [id=rtbassoc-084278800fea1677a]
+module.network.aws_vpc_endpoint.gateway["s3"]: Refreshing state... [id=vpce-01659d6cea54e43eb]
+module.network.aws_vpc_endpoint.gateway["dynamodb"]: Refreshing state... [id=vpce-0bf0df70aa0d13472]
+module.workflow.aws_sfn_state_machine.pipeline: Refreshing state... [id=arn:aws:states:us-east-2:653749717498:stateMachine:scholarchain-dev-emr-pipeline]
+module.neptune.aws_neptune_cluster.this: Refreshing state... [id=scholarchain-dev-graph]
+module.runtime.aws_apigatewayv2_integration.query: Refreshing state... [id=t86492e]
+module.runtime.aws_apigatewayv2_route.this["GET /readyz"]: Refreshing state... [id=swov8mt]
+module.runtime.aws_apigatewayv2_route.this["ANY /v1/{proxy+}"]: Refreshing state... [id=qlstkih]
+module.runtime.aws_apigatewayv2_route.this["GET /healthz"]: Refreshing state... [id=8lf4tj3]
+module.neptune.aws_neptune_cluster_instance.this: Refreshing state... [id=scholarchain-dev-graph-1]
+module.observability.aws_cloudwatch_metric_alarm.llm_budget: Refreshing state... [id=scholarchain-dev-llm-budget-exhausted]
+module.observability.aws_cloudwatch_metric_alarm.neptune_cpu: Refreshing state... [id=scholarchain-dev-neptune-cpu]
+module.observability.aws_cloudwatch_metric_alarm.api_latency: Refreshing state... [id=scholarchain-dev-api-latency-p95]
+module.observability.aws_cloudwatch_log_metric_filter.llm_budget: Refreshing state... [id=scholarchain-dev-llm-budget-exhausted]
+module.observability.aws_cloudwatch_log_metric_filter.service_errors: Refreshing state... [id=scholarchain-dev-service-errors]
+module.identity.data.aws_iam_policy_document.loader: Reading...
+module.identity.data.aws_iam_policy_document.loader: Read complete after 0s [id=365013368]
+module.identity.data.aws_iam_policy_document.query_task: Reading...
+module.runtime.aws_ecs_task_definition.query: Refreshing state... [id=scholarchain-dev-query]
+module.identity.data.aws_iam_policy_document.query_task: Read complete after 0s [id=3991422043]
+module.observability.aws_cloudwatch_metric_alarm.async_failures: Refreshing state... [id=scholarchain-dev-async-failures]
+module.identity.aws_iam_role_policy.loader: Refreshing state... [id=scholarchain-dev-loader-task:loader]
+module.observability.aws_cloudwatch_metric_alarm.errors: Refreshing state... [id=scholarchain-dev-errors]
+module.identity.aws_iam_role_policy.query_task: Refreshing state... [id=scholarchain-dev-query-task:runtime-read]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["graph"]: Refreshing state... [id=scholarchain-dev-653749717498-graph]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["raw"]: Refreshing state... [id=scholarchain-dev-653749717498-raw]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["rag"]: Refreshing state... [id=scholarchain-dev-653749717498-rag]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["reports"]: Refreshing state... [id=scholarchain-dev-653749717498-reports]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["artifacts"]: Refreshing state... [id=scholarchain-dev-653749717498-artifacts]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["logs"]: Refreshing state... [id=scholarchain-dev-653749717498-logs]
+module.data_lake.aws_s3_bucket_lifecycle_configuration.this["curated"]: Refreshing state... [id=scholarchain-dev-653749717498-curated]
+module.runtime.aws_ecs_service.query: Refreshing state... [id=arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-query]
+module.runtime.aws_appautoscaling_target.query: Refreshing state... [id=service/scholarchain-dev/scholarchain-dev-query]
+module.observability.aws_cloudwatch_metric_alarm.query_memory: Refreshing state... [id=scholarchain-dev-query-memory]
+module.runtime.aws_appautoscaling_policy.query_cpu: Refreshing state... [id=scholarchain-dev-query-cpu]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+  ~ update in-place
+-/+ destroy and then create replacement
+
+Terraform will perform the following actions:
+
+  # module.observability.aws_cloudwatch_dashboard.this will be created
+  + resource "aws_cloudwatch_dashboard" "this" {
+      + dashboard_arn  = (known after apply)
+      + dashboard_body = jsonencode(
+            {
+              + widgets = [
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + "AWS/ApiGateway",
+                                  + "Count",
+                                  + "ApiId",
+                                  + "gsaqqyw5g0",
+                                  + "Stage",
+                                  + "$default",
+                                ],
+                              + [
+                                  + "AWS/ApiGateway",
+                                  + "4xx",
+                                  + "ApiId",
+                                  + "gsaqqyw5g0",
+                                  + "Stage",
+                                  + "$default",
+                                ],
+                              + [
+                                  + "AWS/ApiGateway",
+                                  + "5xx",
+                                  + "ApiId",
+                                  + "gsaqqyw5g0",
+                                  + "Stage",
+                                  + "$default",
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + stat    = "Sum"
+                          + title   = "API requests, errors"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + "AWS/ApiGateway",
+                                  + "Latency",
+                                  + "ApiId",
+                                  + "gsaqqyw5g0",
+                                  + "Stage",
+                                  + "$default",
+                                  + {
+                                      + stat = "p50"
+                                    },
+                                ],
+                              + [
+                                  + "AWS/ApiGateway",
+                                  + "Latency",
+                                  + "ApiId",
+                                  + "gsaqqyw5g0",
+                                  + "Stage",
+                                  + "$default",
+                                  + {
+                                      + stat = "p95"
+                                    },
+                                ],
+                              + [
+                                  + "AWS/ApiGateway",
+                                  + "IntegrationLatency",
+                                  + "ApiId",
+                                  + "gsaqqyw5g0",
+                                  + "Stage",
+                                  + "$default",
+                                  + {
+                                      + stat = "p95"
+                                    },
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + title   = "API latency (p50, p95)"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + "AWS/ECS",
+                                  + "CPUUtilization",
+                                  + "ClusterName",
+                                  + "scholarchain-dev",
+                                  + "ServiceName",
+                                  + "scholarchain-dev-query",
+                                ],
+                              + [
+                                  + "AWS/ECS",
+                                  + "MemoryUtilization",
+                                  + "ClusterName",
+                                  + "scholarchain-dev",
+                                  + "ServiceName",
+                                  + "scholarchain-dev-query",
+                                ],
+                              + [
+                                  + "AWS/ECS",
+                                  + "LiveTaskCount",
+                                  + "ClusterName",
+                                  + "scholarchain-dev",
+                                  + "ServiceName",
+                                  + "scholarchain-dev-query",
+                                  + {
+                                      + stat  = "Maximum"
+                                      + yAxis = "right"
+                                    },
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + stat    = "Average"
+                          + title   = "ECS CPU, memory, and live task count"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/NATGateway,NatGatewayId} MetricName=\"BytesOutToDestination\"', 'Sum', 300)"
+                                      + id         = "natout"
+                                      + label      = "Bytes out to destination"
+                                    },
+                                ],
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/NATGateway,NatGatewayId} MetricName=\"ActiveConnectionCount\"', 'Maximum', 300)"
+                                      + id         = "natconn"
+                                      + label      = "Active connections"
+                                    },
+                                ],
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/NATGateway,NatGatewayId} MetricName=\"ErrorPortAllocation\"', 'Sum', 300)"
+                                      + id         = "naterr"
+                                      + label      = "Port allocation errors"
+                                    },
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + title   = "NAT gateway"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + "AWS/Neptune",
+                                  + "CPUUtilization",
+                                  + "DBClusterIdentifier",
+                                  + "scholarchain-dev-graph",
+                                ],
+                              + [
+                                  + "AWS/Neptune",
+                                  + "FreeableMemory",
+                                  + "DBClusterIdentifier",
+                                  + "scholarchain-dev-graph",
+                                  + {
+                                      + yAxis = "right"
+                                    },
+                                ],
+                              + [
+                                  + "AWS/Neptune",
+                                  + "MainRequestQueuePendingRequests",
+                                  + "DBClusterIdentifier",
+                                  + "scholarchain-dev-graph",
+                                ],
+                              + [
+                                  + "AWS/Neptune",
+                                  + "OpenCypherRequestsPerSec",
+                                  + "DBClusterIdentifier",
+                                  + "scholarchain-dev-graph",
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + stat    = "Average"
+                          + title   = "Neptune"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/DynamoDB,TableName} MetricName=\"ConsumedReadCapacityUnits\" TableName=\"scholarchain-dev-\"', 'Sum', 300)"
+                                      + id         = "rcu"
+                                      + label      = "RCU"
+                                    },
+                                ],
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/DynamoDB,TableName} MetricName=\"ConsumedWriteCapacityUnits\" TableName=\"scholarchain-dev-\"', 'Sum', 300)"
+                                      + id         = "wcu"
+                                      + label      = "WCU"
+                                    },
+                                ],
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/DynamoDB,TableName} MetricName=\"ThrottledRequests\" TableName=\"scholarchain-dev-\"', 'Sum', 300)"
+                                      + id         = "thr"
+                                      + label      = "Throttled"
+                                    },
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + title   = "DynamoDB consumed capacity and throttles"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + "AWS/States",
+                                  + "ExecutionsStarted",
+                                  + "StateMachineArn",
+                                  + "arn:aws:states:us-east-2:653749717498:stateMachine:scholarchain-dev-emr-pipeline",
+                                  + {
+                                      + stat = "Sum"
+                                    },
+                                ],
+                              + [
+                                  + "AWS/States",
+                                  + "ExecutionsFailed",
+                                  + "StateMachineArn",
+                                  + "arn:aws:states:us-east-2:653749717498:stateMachine:scholarchain-dev-emr-pipeline",
+                                  + {
+                                      + stat = "Sum"
+                                    },
+                                ],
+                              + [
+                                  + "AWS/States",
+                                  + "ExecutionsTimedOut",
+                                  + "StateMachineArn",
+                                  + "arn:aws:states:us-east-2:653749717498:stateMachine:scholarchain-dev-emr-pipeline",
+                                  + {
+                                      + stat = "Sum"
+                                    },
+                                ],
+                              + [
+                                  + {
+                                      + expression = "SEARCH('{AWS/ElasticMapReduce,JobFlowId} MetricName=\"AppsRunning\"', 'Maximum', 300)"
+                                      + id         = "emrapps"
+                                      + label      = "EMR apps running"
+                                    },
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + title   = "EMR pipeline (Step Functions and transient clusters)"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + metrics = [
+                              + [
+                                  + "ScholarChain/Services",
+                                  + "ServiceErrorLines",
+                                ],
+                              + [
+                                  + "ScholarChain/Services",
+                                  + "LlmBudgetExhausted",
+                                ],
+                            ]
+                          + period  = 300
+                          + region  = "us-east-2"
+                          + stat    = "Sum"
+                          + title   = "Service errors and LLM budget (log-derived)"
+                        }
+                      + type       = "metric"
+                      + width      = 12
+                    },
+                  + {
+                      + height     = 6
+                      + properties = {
+                          + markdown = "**Not emitted yet.** The services emit no CloudWatch metrics of their own: S3 Vectors client metrics (query latency, errors) and LLM token usage per call are counted in process (/metrics) and in the rag audit records only. Phase 14 wiring adds them; until then this dashboard shows the AWS service metrics and the two log-derived metrics in ScholarChain/Services."
+                        }
+                      + type       = "text"
+                      + width      = 12
+                    },
+                ]
+            }
+        )
+      + dashboard_name = "scholarchain-dev"
+      + id             = (known after apply)
+      + region         = "us-east-2"
+    }
+
+  # module.runtime.aws_apigatewayv2_integration.query will be updated in-place
+  ~ resource "aws_apigatewayv2_integration" "query" {
+        id                                        = "t86492e"
+      ~ integration_uri                           = "arn:aws:servicediscovery:us-east-2:653749717498:service/srv-acztj6zz7f3vwdad" -> (known after apply)
+        # (17 unchanged attributes hidden)
+    }
+
+  # module.runtime.aws_ecs_service.query will be updated in-place
+  ~ resource "aws_ecs_service" "query" {
+        id                                 = "arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-query"
+        name                               = "scholarchain-dev-query"
+        tags                               = {}
+      ~ task_definition                    = "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:1" -> (known after apply)
+        # (18 unchanged attributes hidden)
+
+      ~ service_registries {
+          ~ registry_arn   = "arn:aws:servicediscovery:us-east-2:653749717498:service/srv-acztj6zz7f3vwdad" -> (known after apply)
+            # (3 unchanged attributes hidden)
+        }
+
+        # (4 unchanged blocks hidden)
+    }
+
+  # module.runtime.aws_ecs_task_definition.query must be replaced
+-/+ resource "aws_ecs_task_definition" "query" {
+      ~ arn                      = "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:1" -> (known after apply)
+      ~ arn_without_revision     = "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query" -> (known after apply)
+      ~ container_definitions    = jsonencode(
+          ~ [
+              ~ {
+                  ~ image                  = "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:0aef78df98a47db4023bcf6f85a7f19ab6f19e4b" -> "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76"
+                    name                   = "query"
+                  ~ portMappings           = [
+                      ~ {
+                          - hostPort      = 8080
+                            name          = "http"
+                            # (2 unchanged attributes hidden)
+                        },
+                    ]
+                  - systemControls         = []
+                  - volumesFrom            = []
+                    # (6 unchanged attributes hidden)
+                },
+            ] # forces replacement
+        )
+      ~ enable_fault_injection   = false -> (known after apply)
+      ~ id                       = "scholarchain-dev-query" -> (known after apply)
+      ~ revision                 = 1 -> (known after apply)
+      - tags                     = {} -> null
+        # (13 unchanged attributes hidden)
+
+      - volume {
+          - configure_at_launch = false -> null
+          - name                = "tmp" -> null
+            # (1 unchanged attribute hidden)
+        }
+      + volume {
+          + configure_at_launch = (known after apply)
+          + name                = "tmp"
+            # (1 unchanged attribute hidden)
+        }
+
+        # (1 unchanged block hidden)
+    }
+
+  # module.runtime.aws_service_discovery_service.query must be replaced
+-/+ resource "aws_service_discovery_service" "query" {
+      ~ arn           = "arn:aws:servicediscovery:us-east-2:653749717498:service/srv-acztj6zz7f3vwdad" -> (known after apply)
+      ~ id            = "srv-acztj6zz7f3vwdad" -> (known after apply)
+        name          = "query"
+      ~ namespace_id  = "ns-yczimqfxr7rogf63" -> (known after apply)
+      - tags          = {} -> null
+      ~ type          = "DNS_HTTP" -> (known after apply)
+        # (4 unchanged attributes hidden)
+
+      + health_check_custom_config {} # forces replacement
+
+        # (1 unchanged block hidden)
+    }
+
+Plan: 3 to add, 2 to change, 2 to destroy.
+
+Changes to Outputs:
+  ~ image_tag                       = "0aef78df98a47db4023bcf6f85a7f19ab6f19e4b" -> "2fbfa6414714dee73fa4d01ff83d9db60aab1d76"
+  ~ source_git_sha                  = "0aef78df98a47db4023bcf6f85a7f19ab6f19e4b" -> "2fbfa6414714dee73fa4d01ff83d9db60aab1d76"
+
+─────────────────────────────────────────────────────────────────────────────
+
+Saved the plan to:
+/Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan
+
+To perform exactly these actions, run the following command to apply:
+    terraform apply "/Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan"
+# exit status: 0
+STEP plan OK
+STEP summary START
+CMD terraform -chdir=infra/terraform version -json
+CMD terraform -chdir=infra/terraform show -json /Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan
+plan-summary-04 (scripts/plan.sh)
+status: OK (terraform plan exit 0; errored=false)
+environment: dev
+account: 653749717498
+region: us-east-2
+git sha: 2fbfa6414714dee73fa4d01ff83d9db60aab1d76
+git dirty: false
+git clean outside docs/agent-runs (source_git_clean): true
+image tag: 2fbfa6414714dee73fa4d01ff83d9db60aab1d76
+deployment trusted role arns: arn:aws:iam::653749717498:role/managed/AccountFullAccessRole
+target: none
+var file: infra/terraform/environments/dev.tfvars
+terraform version: 1.17.2
+provider versions: registry.terraform.io/hashicorp/aws=6.70.0
+plan output: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-output-04.txt
+utc: 2026-11-23T03:09:01Z
+plan file: /Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan
+plan sha256: 6dac3ab229d9a0799e55b1256a197a545a93b331f6e888f2e4afeddd81eaf411
+plan_file_sha256=6dac3ab229d9a0799e55b1256a197a545a93b331f6e888f2e4afeddd81eaf411
+plan_normalized_digest=e8f6f7fe043a326914754e9c61f431ac2b7cd091c730bbc4d569c58aa1ef045b
+plan normalized: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-normalized-04.txt (173 resource changes; address, actions, and value hashes; unknown values excluded; no other exclusion)
+counts (terraform show -json, jq): add=3 change=2 destroy=2
+stateful deletes or replacements: 0
+deleted or replaced resources:
+  module.runtime.aws_ecs_task_definition.query type=aws_ecs_task_definition actions=delete,create
+  module.runtime.aws_service_discovery_service.query type=aws_service_discovery_service actions=delete,create
+IAM resource changes:
+  none
+STEP summary OK
+RESULT plan file /Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-04-2fbfa6414714.tfplan sha256 6dac3ab229d9a0799e55b1256a197a545a93b331f6e888f2e4afeddd81eaf411
+RESULT plan_normalized_digest=e8f6f7fe043a326914754e9c61f431ac2b7cd091c730bbc4d569c58aa1ef045b (/Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-normalized-04.txt)
+RESULT plan add=3 change=2 destroy=2 stateful_deletes_or_replacements=0
+RESULT output /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-output-04.txt summary /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-14/plan-summary-04.txt
+exit=0

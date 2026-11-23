@@ -1,6 +1,11 @@
 # Phase 14 status (orchestrator)
 
-STATUS: READY-FOR-HUMAN-APPLY (deploy of plan 10). 2026-11-23.
+STATUS: READY-FOR-HUMAN-GATE. 2026-11-23. See phase-close-report.md. Evidence: evidence/20261123T092545Z-5302d996b9b0 (318 files, SHA256SUMS sha256 b3dbd2dd...ff35).
+
+## Stage D and E
+Deploy 10 passed: task definition :5. Smoke 3: RESULT smoke=full, ANSWERED and VERIFIED, 7/7 evidence IDs resolve. Stage E documents are written (deployment report, incident report, repair log, rulings, cost ledger, carry-forward, close report).
+
+## Earlier: READY-FOR-HUMAN-APPLY (deploy of plan 10)
 
 ## After deploy 08
 - Smoke 1 abstained OUTPUT_LIMIT_REACHED (ruling F5). Fixed by raising the synthesis cap to 4096 (work orders 39-40); deploy 09.

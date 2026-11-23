@@ -1,0 +1,7 @@
+Phase 11 check-08 (orchestrator record, 2026-11-20). The SubagentStop hook started this full sbt check after WO 08 (test-engineer, part A3). Full output: check-08-output.txt.
+Covers: the WO 08 tests, on top of check-07.
+Result: FAILED, with the 12 expected failures. "[error] Total time: 362 s (0:06:02.0), completed Nov 20, 2026, 2:25:37 AM" (limit 480 s). Format, ledger, JDK guard and Test/compile passed.
+Totals: 591; storage 188 (187 passed, 1 skipped); rag 124; 301; services 63; hadoop 127; contracts 4; 57; adversarial 190 (178 passed, 12 failed).
+Sum: 1,645 tests, 1,632 passed, 12 failed, 1 skipped.
+Failed suites: ServiceIdempotency (4), ServiceAuth (5), Redaction (2), ConfigOmission (1). These are exactly the failures WO 08 reported. Owners: service-engineer (WO 14), hadoop-engineer (WO 15), domain-engineer (B02b-10, escalated under R9).
+Marker: not updated.

@@ -1,0 +1,38 @@
+STEP args START
+[deploy] mode=deploy dry_run=true env=dev plan=infra/terraform/plans/dev-10-f159038ac0d1.tfplan package_manifest=target/package/f159038ac0d1/package-manifest.json
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[deploy] region=us-east-2
+STEP region OK
+STEP credentials START
+[deploy] credential mode: profile (scholarchain-process)
+[deploy] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+STEP credentials OK
+STEP git-tree START
+[deploy] tree: no change outside docs/agent-runs/
+STEP git-tree OK
+STEP plan-checksum START
+[deploy] plan copied once to the private directory /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.gZyTxa/plan.iJVVCs (mode 700); every later step uses that copy
+[deploy] plan sha256=d345c92675da9f2aaa9a0e02a4ff14895d1f50880783c2ca202c5d571c6fed56 (matches --approved-plan-sha256)
+STEP plan-checksum OK
+STEP plan-verify START
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform init -input=false -lockfile=readonly
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform show -json /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.gZyTxa/plan.iJVVCs/approved.tfplan
+STEP plan-verify DRY-RUN check: not errored; source_git_clean=true; image_tag = source_git_sha; environment=dev; region=us-east-2; allowed_account_ids=[653749717498]; deployment_trusted_role_arns are role ARNs of 653749717498; no stateful delete or replace
+STEP plan-verify DRY-RUN compute the normalized plan digest (sc_plan_normalized) for the deployment record
+[deploy] dry run: planned commit (from the approval record's source_git_sha)=f159038ac0d18570b83b1dd23da1d3289c827b0a
+STEP plan-verify OK
+STEP release-tree START
+[deploy] approval record: releases/approvals/dev-d345c92675da.md
+[deploy] tree: no change outside docs/agent-runs/
+[deploy] HEAD 40d85d9af366f1c7684427a1e5a66d0ef01d5a6f descends from the planned commit f159038ac0d18570b83b1dd23da1d3289c827b0a through 1 commit(s) that touch only docs/agent-runs/ and releases/approvals/dev-d345c92675da.md
+[deploy] approval record releases/approvals/dev-d345c92675da.md: plan_sha256=d345c92675da9f2aaa9a0e02a4ff14895d1f50880783c2ca202c5d571c6fed56 env=dev account=653749717498 region=us-east-2 source_git_sha=f159038ac0d18570b83b1dd23da1d3289c827b0a approved_by=Zaid Haidry approved_utc=2026-11-23T08:50:10Z
+STEP release-tree OK
+STEP package-manifest START
+CMD docker image inspect --format \{\{.Id\}\} sha256:7f6053df9c0c26dddba87220c4fba128592d5cd52d0679ebf0eb513ff28c3732
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:7f6053df9c0c26dddba87220c4fba128592d5cd52d0679ebf0eb513ff28c3732
+CMD docker image inspect --format \{\{.Id\}\} scholarchain-dev-services:f159038ac0d18570b83b1dd23da1d3289c827b0a
+STEP package-manifest FAIL the local tag scholarchain-dev-services:f159038ac0d18570b83b1dd23da1d3289c827b0a does not exist; run scripts/package.sh at f159038ac0d18570b83b1dd23da1d3289c827b0a from a clean tree
+exit=4

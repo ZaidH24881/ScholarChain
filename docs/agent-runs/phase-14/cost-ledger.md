@@ -1,48 +1,58 @@
 # Phase 14 cost ledger
 
-CUMULATIVE_AWS_SPEND_USD=0.00
+CUMULATIVE_AWS_SPEND_USD=1.25
+
+The value above is a conservative orchestrator estimate through 2026-11-23T09:30Z, pending the Billing console (see "AWS burn" below). The human replaces it with the Billing figure at the gate. It is set high rather than at 0.00, so the budget checks in run-bounded-pipeline.sh and run-experiment.sh never understate spend.
 
 Caps (P14-R6): AWS spend limit $24; project cap $25 including APIs; projected total through the Tuesday teardown must stay at or below $20.
 
-## Spend so far
+## Verified prices (human, 2026-11-23T00:54:20Z, public AWS pricing pages, US East (Ohio))
+- Neptune db.t4g.medium, Neptune Standard: $0.093/hour (I/O-Optimized $0.125/hour; not used).
+- NAT Gateway: $0.045/hour + $0.045/GB processed.
+- Free trial and credits: not relied on; spend is tracked at list price per the course rule (credits count toward the $25 cap).
+- Human projection: about $0.175/hour always-on (about $4.20/day); apply Sunday night to teardown Wednesday afternoon, about 66 h, about $11.5; plus EMR runs and Phase 15 service additions, about $16-19 in total (< $20 limit).
+
+## Timeline (UTC, 2026-11-23)
+| Time | Event | Source |
+|---|---|---|
+| about 00:4x | ECR bootstrap deploy (ECR repository, lifecycle policy, 3 secret containers) and secret puts | bootstrap deployment record; human report |
+| 02:51 | Deploy-03 apply starts (state backup timestamp). Neptune, the NAT and the rest are created (167/168); the dashboard fails (F1). | deploy-03.txt; human report |
+| about 03:02 | Neptune instance creation complete ("Creation complete after 10m52s") | human report |
+| 03:47 | Deploy-07 apply (state backup 20261123T034743Z); verify fails (F3) | human report |
+| 05:11-05:13 | Deploy-08 (state backup 051147Z, record 051341Z); healthy | deployment record |
+| about 05:30 | Stage D smoke 1: OUTPUT_LIMIT_REACHED (F5) | human report |
+| 06:14-06:42 | Plan 09 approval; deploy-09; smoke 2 MALFORMED_MODEL_OUTPUT at 06:42:17 (F6) | human report |
+| overnight | Neptune stopped by the human (time not recorded), then restarted before smoke 3 ("Neptune is starting", about 08:4x) | human reports |
+| 09:03-09:05 | Deploy-10 (state backup 090314Z, record 090555Z) | deployment record |
+| about 09:1x | Smoke 3 passed (Stage D) | stage-d-smoke-3.txt |
+| about 09:12 | Neptune stopped | human report |
+
+The NAT, ECS (one 512/3072 task), API Gateway, CloudWatch, DynamoDB and S3 keep running after 09:12, at about $0.082/hour (the human projection of $0.175 minus Neptune's $0.093).
+
+## AWS burn (orchestrator estimate, pending Billing)
+- From 02:51 to 09:30 is about 6.65 h at up to $0.175/hour, about $1.16. Neptune was stopped for part of the night, so this is an upper bound.
+- Add ECR storage, 3 secrets (pro-rated), CloudWatch logs and data transfer: a few cents.
+- The estimate is rounded up to $1.25 (the value at the top).
+- No EMR run happened in Phase 14.
+
+## External (API) spend
+| When | Item | USD | Source |
+|---|---|---|---|
+| about 05:30 | Smoke 1: 1 synthesis call (haiku-5-5), abstained | ~0.001 (human estimate) | human report |
+| 06:42 | Smoke 2: planner plus 2 synthesis attempts (4096 cap), abstained | ~0.002-0.004 (human estimate) | human report |
+| morning | F6 local raw capture, 3 calls | 0.0039853 | capture.json |
+| morning | F7 local confirmation, 2 calls | 0.0027531 | capture-f7.json |
+| about 09:1x | Smoke 3: planner plus synthesis, ANSWERED/VERIFIED | ~0.002-0.004 (human estimate) | human report |
+| all | Voyage | 0.00 | query embeddings disabled; the stand-in rebuild was cache-only ($0) |
+
+Total external: about $0.012-0.016, to be confirmed from the Anthropic console.
+
+## Projection
+- The remaining always-on burn without Neptune is about $0.082/hour, about $2/day.
+- With Neptune started for Phase 15 Track 2 work (about +$0.093/hour while on) and EMR runs in Phase 15, the human's $16-19 projection through Wednesday teardown stands.
+- AWS spend so far, about $1.25, is well under the $24 limit and the $20 projection ceiling.
+
+## Stage A
 | Date (UTC) | Item | AWS USD | External USD | Source |
 |---|---|---|---|---|
 | 2026-11-21 to 2026-11-22 | Stage A (agents; no AWS, no paid API) | 0.00 | 0.00 | no AWS or paid call made |
-
-## Prices to verify before the bootstrap plan (human, Stage B step 6)
-| Item | Estimate used (infra/terraform/docs/cost-estimate.md) | Verified price (human) | Source page / Billing console |
-|---|---|---|---|
-| Neptune db.t4g.medium, us-east-2, per hour | about $0.087 (high $0.098) | | |
-| NAT Gateway, us-east-2, per hour | about $0.045 | | |
-| NAT Gateway data processing, per GB | about $0.045 | | |
-| Neptune free-trial eligibility | unknown | | |
-
-## Projection (estimates, infra WO 11 round 1; 60 h, apply 2026-11-22 to teardown 2026-11-24)
-| Scenario | Point | High |
-|---|---|---|
-| Always on (hourly total $0.1657 with the 512/3072 task) | $10.63 | $11.48 |
-| Plus loader, smoke, one Phase 15 pipeline, EMR endpoint | $12.97 | $15.07 |
-| Same, with Neptune stopped 20 h overnight | $11.23 | $13.11 |
-All under $20 and $24; tail risk: CPU-credit worst case (+$14.40) to watch. Re-project after the verified prices.
-
-## From apply onward (Stage C)
-Apply start/end timestamps, hourly burn, Neptune stop/start times, LLM and Voyage cost of the smoke test: to be recorded here.
-
-| Date (UTC) | Item | AWS USD | External USD | Source |
-|---|---|---|---|---|
-| 2026-11-23 ~02:51 onward | Deploy-03 apply. Neptune, the NAT and the rest created (167/168). Hourly burn has run from about 02:51-03:02Z; amount pending the Billing console. | pending | 0.00 | deploy-03.txt; state-backup timestamp |
-| 2026-11-23 ~05:30 | Stage D smoke 1 (H4): one synthesis call on claude-haiku-5-5, abstained OUTPUT_LIMIT_REACHED. Voyage $0. | 0.00 | ~0.001 (human estimate; to be confirmed from the Anthropic console) | human report; ruling F5 |
-
-| 2026-11-23 morning | F6 local raw capture: 3 calls (planner, v3 synthesis, v2 fallback) on claude-haiku-5-5, run locally | 0.00 | 0.0039853 | human report; ruling F7 |
-
-| 2026-11-23 morning | F7 local confirmation: 2 calls (planner, v4 synthesis), both ACCEPTED, answerStatus PARTIALLY_SUPPORTED | 0.00 | 0.0027531 | human report |
-
-D08 verified (human, ruling F5 record): task definition :3, Fargate startup 118493 ms, keySource secrets-manager, ready=true. That proves the /tmp fix (F4).
-
-CUMULATIVE_AWS_SPEND_USD stays at its recorded value above until the human reads the Billing console. It is not estimated here.
-
-## Verified prices (human, 2026-11-23T00:54:20Z, public AWS pricing pages, region US East (Ohio))
-- Neptune db.t4g.medium, Neptune Standard: $0.093/hour (I/O-Optimized $0.125/hour; not used)
-- NAT Gateway: $0.045/hour + $0.045/GB processed
-- Free trial / credits: not relied on; spend tracked at list price per the course rule (credits count toward the $25 cap)
-- Projection: ~$0.175/hour always-on (~$4.20/day); apply Sunday night to teardown Wednesday afternoon ~66 h ~$11.5, plus EMR runs and Phase 15 service additions, total ~$16-19 (< $20 limit)

@@ -176,6 +176,48 @@ Orchestrator notes:
 - Runbook fix: f6-repro-commands.md steps 1-2 use `sbt -J-Xmx3g -batch` (applied).
 - Cost: F6 capture $0.0039853 (recorded in cost-ledger.md).
 
+## Fix-A instruction and Stage D/E instructions (verbatim, 2026-11-23)
+
+"Fix A done: replaced the unpushed bad commit. New HEAD=<paste>; approval record releases/approvals/dev-d345c92675da.md with full plan_sha256 d345c926...6fed56 and source_git_sha f159038a...827b0a. Rerun the release-tree check, then give me the dry-run and deploy commands for plan 10."
+
+"F5 committed ... Neptune is running (never stopped)." Later: "F7 committed ... Neptune is starting." The Stage D report and the Stage E instruction ("Stage D PASSED ... Proceed with Stage E ...") and the Stage E additions ("Also in Stage E: 1. human-rulings.md must contain every human ruling ...") are recorded in phase-close-report.md, section "Human messages".
+
+## Plan approvals and apply decisions (verbatim human messages, 2026-11-23)
+
+Every plan approval record under releases/approvals/ was written and committed by the human. The orchestrator recorded the human's messages:
+
+- **Bootstrap plan (NN 01).** "Stage B step 7 done. X=9db297c21f67016ca607793905fc491c5515d699, NN=01, PSHA=15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a. Bootstrap plan: add=5 change=0 destroy=0 (1 aws_ecr_repository, 1 aws_ecr_lifecycle_policy, 3 aws_secretsmanager_secret), source_git_clean true. Approval record releases/approvals/dev-15ebb395dee9.md committed. Local container check passed (startupMs 175782, peak 2081497088 bytes, readyz 200; docs/agent-runs/phase-14/human-local-container-check.txt). Prices recorded in cost-ledger.md. Run step 8 ..."
+- **Plan 02.** Void. Ruling C1: "Nothing is committed or approved for plan-02."
+- **Plan 03.** "Stage C step 4 done. Y=0aef78df98a47db4023bcf6f85a7f19ab6f19e4b. Package at Y: releasable=true ... Plan NN=03: PSHA3=348afc237ffd4508e9ac02ac23639111d4c985308a4c0affebeae65f3a68abbd, add=168 change=0 destroy=0, stateful 0, credential mode: profile (scholarchain-process), normalized digest 2c49d200... (identical to void plan-02). Approval record releases/approvals/dev-348afc237ffd.md committed."
+- **Plan 04.** Not approved (ruling F2: "Plan-04 NOT approved.").
+- **Plans 05 and 06.** Void: "Plans 04, 05 and 06 are void, with their text files moved to ~/scholarchain-runs/phase-14/void-plan-0N/. Plan-05: transient S3 refresh read of the raw bucket (the bucket exists, no DeleteBucket in CloudTrail, state intact and matching the deploy-03 backup). Plan-06: my interrupted run left empty files."
+- **Plan 07.** "Plan 07 at Z=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f: PSHA7=3ae45c822e89d29bd14d22623a8eb1c5a7b6363a09e9fda3ac909b660f59f880, add=2 change=1 destroy=1 (dashboard create, task definition replace, ECS service in-place), stateful 0, credential mode profile. Package at Z releasable (manifest target/package/d2018e63ecc6/package-manifest.json sha256 24101d37...). Approval record releases/approvals/dev-3ae45c822e89.md committed."
+- **Plan 08.** "F3/F4 committed. Z=633efd9d4b1ebd0bec7223a785a6082e40d07392. Package at Z releasable (manifest target/package/633efd9d4b1e/package-manifest.json sha256 1f3473a0...). F4 local check PASSED with Fargate /tmp semantics (volume /tmp, audit dir owned by 10001, uid 10001, read-only root, ready=true startupMs 200615, readyz 200, peak 2359660544): docs/agent-runs/phase-14/human-local-container-check-f4.txt. Plan 08: PSHA8=cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988, add=1 change=1 destroy=1 (task definition replace, ECS service in-place), stateful 0, profile mode. Approval record releases/approvals/dev-cdf8704e5615.md committed. Secrets were verified earlier (anthropic 106, voyage 46, api-auth-token 64 chars, all AWSCURRENT)."
+- **Plan 09.** "F5 committed. Z=76ed36e785f94f276a5e0e201f035d1d429b90bc. Package at Z releasable (manifest target/package/76ed36e785f9/package-manifest.json sha256 1684f2fe...). Plan 09: PSHA9=c23dc8164cbd782aa4d3880571537bea278b17a49b773839e697ec256abb5121, add=1 change=1 destroy=1 (task definition replace, ECS service in-place), stateful 0. Approval record releases/approvals/dev-c23dc8164cbd.md committed. Neptune is running (never stopped)."
+- **Plan 10.** "F7 committed. Confirmation run PASSED ... Z=f159038ac0d18570b83b1dd23da1d3289c827b0a; package releasable (manifest target/package/f159038ac0d1/package-manifest.json sha256 66a4b0c5...). Plan 10: PSHA10=d345c92675da9f2aaa9a0e02a4ff14895d1f50880783c2ca202c5d571c6fed56, add=1 change=1 destroy=1, stateful 0. Approval record releases/approvals/dev-d345c92675da.md committed." The first record was faulty (dev-.md); it was replaced by the human (fix A, HEAD 40d85d9a).
+- **Apply go-aheads.** For each deploy the human wrote "Declare READY-FOR-HUMAN-APPLY if deploy-engineer agrees" (dry runs 03, 07, 08 and 10; dry run 09 by the equivalent message). The human then ran deploy.sh personally.
+
+## Rulings on the open Stage E items (verbatim, 2026-11-23)
+
+Key moved to ~/scholarchain-secrets/smoke-api-key (mode 700 dir); "ls ~/scholarchain-runs/phase-14 | grep -c key" printed 0. Verified the token value appears in 0 working-tree files and 0 lines of git history. Future smoke commands use the new path. Run collect-evidence.sh --runs-dir ~/scholarchain-runs/phase-14 now.
+Rulings on the open items:
+1. Planner fenced example: ACCEPTED as residual risk. The parser tolerates exactly one surrounding fence for the planner too; the captures showed the planner unfenced and ACCEPTED. No query-planner-v2; note it for Phase 16.
+2. LiveTaskCount: carry to Phase 15 elasticity work. The running task count must be captured for the scale-out/in evidence (Container Insights during the experiment window, or ECS service events plus Application Auto Scaling activity, with justification). Add the incident report's suggested alarm on running task count below desired.
+3. State-read control gap (WO 27): I have never seen the finding text. Put a one-paragraph summary in your next message (what was read, by which agent, which control failed, the proposed control change and its owner) and I will rule at the gate.
+4. Billing: keep the conservative CUMULATIVE_AWS_SPEND_USD=1.25 for now. I will replace it with the Billing console's month-to-date figure at the gate or early in Phase 15 (Cost Explorer lags about 24 h).
+5. The deployment report and the incident report: accepted as written; I will review them at the gate.
+Then declare READY-FOR-HUMAN-GATE.
+
+## Ruling on the state-read control gap (verbatim, 2026-11-23)
+
+State-read ruling (WO 27): recorded as incident I-12, severity low. Terraform state holds no secret values (secret containers only, values put out-of-band; Neptune uses IAM auth, no master password); the agent self-reported and no decision rested on it. Approve factory-engineer's proposed control (guard-dangerous.sh refuses recursive search or listing under infra/terraform, or any directory holding *.tfstate*, unless state is explicitly excluded; hook tests; known limitation 19 for the remainder) as the FIRST work order of Phase 15, ratified at the Phase 15 gate. The interim rule (named file types only, never terraform.tfstate*) stays in force. Record this in human-rulings.md and carry-forward.md. No further Phase 14 changes; I am closing the gate now.
+
+## Rulings not given in this session (all superseded by the rulings above)
+
+- **Planner prompt fence residual risk.** query-planner-v1.md:50-62 still shows a fenced schema example (code-reviewer work orders 48 and 50; rag-engineer work order 46). The orchestrator asked the human to accept it as a residual risk or order a query-planner-v2. No ruling was given in this session. Open.
+- **Dashboard metrics.** The only human ruling is F1 point 1: keep the dashboard content the elasticity evidence needs (ECS CPU, memory, running task count, API latency and errors, Neptune CPU, NAT), with Phase 15 to extend it. No separate ruling was given on LiveTaskCount standing in for RunningTaskCount (Container Insights is off; code-reviewer could not confirm that LiveTaskCount is published without it). Open.
+- **The work order 27 state-read control gap.** Asked; no ruling given. Open.
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

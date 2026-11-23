@@ -1,0 +1,8 @@
+Phase 11 check-03 (orchestrator record, 2026-11-20). Full sbt check started by the SubagentStop hook after WO 10 (service-engineer). Output: check-03-output.txt.
+Covers: WO 10 (Server.scala, TransportSuite.scala), on top of WO 01 and WO 09.
+Result: FAILED (1 known failure). "[error] Total time: 377 s (0:06:17.0), completed Nov 20, 2026, 12:48:43 AM" (limit 480 s). The format, ledger, JDK-guard and Test/compile steps passed.
+Test totals: core 591; services 63 (59 + 4 TransportSuite); 118; storage 185 (184 passed, 1 skipped); 301; 118; 57; contracts 4; adversarial 95 (94 passed, 1 failed).
+Sum: 1,532 tests, 1,530 passed, 1 failed, 1 skipped.
+Failure: DblpMarkupAdversarialSuite, the CDATA phantom record (WO 01 failure 1, hadoop-engineer).
+LifecycleSuite passed under full-check load, and TransportSuite passed 4/4. C02-1 counts as FIXED on this rerun evidence, and WO 10 is accepted on it (the services suite has no failures).
+Marker .claude/.last-test-run: not updated (one failure remains).

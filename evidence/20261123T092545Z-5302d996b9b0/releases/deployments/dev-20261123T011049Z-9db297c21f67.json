@@ -1,0 +1,55 @@
+{
+  "account": "653749717498",
+  "api_endpoint": null,
+  "approval": {
+    "approved_by": "Zaid Haidry",
+    "approved_utc": "2026-11-23T00:58:03Z",
+    "record": "releases/approvals/dev-15ebb395dee9.md"
+  },
+  "data": {
+    "approval_record": "releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md",
+    "approved_by": "Zaid Haidry",
+    "approved_utc": "2026-11-23T00:25:11Z",
+    "data_index_sha256": "6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0",
+    "load_manifest_sha256": "c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae",
+    "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7"
+  },
+  "ecs": {
+    "cluster": null,
+    "running_count": null,
+    "service": null,
+    "task_definition_arn": null,
+    "task_definition_revision": null
+  },
+  "end_utc": "2026-11-23T01:10:49Z",
+  "env": "dev",
+  "image": {
+    "digest_match_rule": "a",
+    "ecr_repository": "scholarchain-dev-services",
+    "pushed_digest": "sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f",
+    "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+    "running_digest_verified": null,
+    "tag": "9db297c21f67016ca607793905fc491c5515d699"
+  },
+  "kind": "bootstrap-ecr",
+  "package_manifest": {
+    "image_id": "sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f",
+    "path": "target/package/9db297c21f67/package-manifest.json",
+    "sha256": "d3e52523fb154f460b8801597b8096dcd38bbd499182141a6e2b4d9fe9f7109c"
+  },
+  "plan": {
+    "file": "/Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-01-9db297c21f67.tfplan",
+    "file_sha256": "15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a",
+    "normalized_digest": "b02c5b60243a2c72e88796652647c73982712387e332cec592e6aed450a0afef"
+  },
+  "region": "us-east-2",
+  "schema_version": "scholarchain.deployment-record/2",
+  "script": "scripts/deploy.sh",
+  "source_git_sha": "9db297c21f67016ca607793905fc491c5515d699",
+  "start_utc": "2026-11-23T01:10:28Z",
+  "state_backup": {
+    "path": "/Users/zaidhaidry/scholarchain-tfstate-backups/dev-20261123T011038Z-9db297c21f67-deploy.tfstate",
+    "sha256": "08bcfc467e3878d2c519de0822cd48514e0e220aa75b454fcc1dac5180d4c346"
+  },
+  "terraform_outputs_file": "target/deploy/dev-terraform-outputs.json"
+}

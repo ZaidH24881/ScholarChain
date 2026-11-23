@@ -1,0 +1,83 @@
+STEP args START
+[deploy] mode=deploy dry_run=true env=dev plan=infra/terraform/plans/dev-07-d2018e63ecc6.tfplan package_manifest=target/package/d2018e63ecc6/package-manifest.json
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[deploy] region=us-east-2
+STEP region OK
+STEP credentials START
+[deploy] credential mode: profile (scholarchain-process)
+[deploy] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+STEP credentials OK
+STEP git-tree START
+[deploy] tree: no change outside docs/agent-runs/
+STEP git-tree OK
+STEP plan-checksum START
+[deploy] plan copied once to the private directory /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.K9BBx3/plan.gu8xKT (mode 700); every later step uses that copy
+[deploy] plan sha256=3ae45c822e89d29bd14d22623a8eb1c5a7b6363a09e9fda3ac909b660f59f880 (matches --approved-plan-sha256)
+STEP plan-checksum OK
+STEP plan-verify START
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform init -input=false -lockfile=readonly
+STEP plan-verify DRY-RUN terraform -chdir=infra/terraform show -json /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.K9BBx3/plan.gu8xKT/approved.tfplan
+STEP plan-verify DRY-RUN check: not errored; source_git_clean=true; image_tag = source_git_sha; environment=dev; region=us-east-2; allowed_account_ids=[653749717498]; deployment_trusted_role_arns are role ARNs of 653749717498; no stateful delete or replace
+STEP plan-verify DRY-RUN compute the normalized plan digest (sc_plan_normalized) for the deployment record
+[deploy] dry run: planned commit (from the approval record's source_git_sha)=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f
+STEP plan-verify OK
+STEP release-tree START
+[deploy] approval record: releases/approvals/dev-3ae45c822e89.md
+[deploy] tree: no change outside docs/agent-runs/
+[deploy] HEAD 1ce00e6c08fbc50704cc63941df40fd537d3d0d0 descends from the planned commit d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f through 1 commit(s) that touch only docs/agent-runs/ and releases/approvals/dev-3ae45c822e89.md
+[deploy] approval record releases/approvals/dev-3ae45c822e89.md: plan_sha256=3ae45c822e89d29bd14d22623a8eb1c5a7b6363a09e9fda3ac909b660f59f880 env=dev account=653749717498 region=us-east-2 source_git_sha=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f approved_by=Zaid Haidry approved_utc=2026-11-23T03:35:11Z
+STEP release-tree OK
+STEP package-manifest START
+CMD docker image inspect --format \{\{.Id\}\} sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e
+CMD docker image inspect --format \{\{.Id\}\} scholarchain-dev-services:d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f
+[deploy] image sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e: releasable=true dirty=false git-sha=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f; local tag scholarchain-dev-services:d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f resolves to it
+[deploy] package manifest target/package/d2018e63ecc6/package-manifest.json sha256=24101d374b5273cecce5230e34a3228216a6f4a24a84c5f3a535b83e8bc22632 image=scholarchain-dev-services:d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f id=sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e releasable=true (manifest and image labels)
+STEP package-manifest OK
+STEP data-approval START
+CMD docker image inspect --format \{\{json\ .Config.Labels\}\} sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e
+[deploy] image sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e data labels: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0
+[deploy] load approval record releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md matches the package: run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 approved_by=Zaid Haidry approved_utc=2026-11-23T00:25:11Z
+STEP data-approval OK
+STEP account START
+STEP account DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP account DRY-RUN check: the caller account equals --expect-account 653749717498
+STEP account OK
+STEP image-push START
+STEP image-push DRY-RUN aws ecr describe-repositories --region us-east-2 --repository-names \<plan:\ module.runtime.aws_ecr_repository.services\ name\> --query repositories\[0\].repositoryUri --output text
+STEP image-push DRY-RUN aws ecr describe-images --region us-east-2 --repository-name \<repository\> --image-ids imageTag=d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f
+STEP image-push DRY-RUN docker tag sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e \<repository\ uri\>:d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f
+STEP image-push DRY-RUN aws ecr get-login-password --region us-east-2 | docker --config <temporary dir> login --username AWS --password-stdin <registry> (password never printed)
+STEP image-push DRY-RUN docker --config \<temporary\ dir\> push \<repository\ uri\>:d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f
+STEP image-push DRY-RUN skipped when the immutable tag d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f exists AND its digest is the packaged image sha256:cbad29540c473f3e3abc03061799e47338b217602147a507a80a48f2f2ca232e (RepoDigests, manifest digest, or aws ecr batch-get-image config digest); a different image under the tag is refused (exit 4); after a push the digest in ECR is compared again and recorded
+STEP image-push OK
+STEP emr-service-linked-role START
+STEP emr-service-linked-role DRY-RUN aws iam create-service-linked-role --aws-service-name elasticmapreduce.amazonaws.com --output json
+STEP emr-service-linked-role DRY-RUN InvalidInput 'has been taken in this account' counts as success
+STEP emr-service-linked-role DRY-RUN aws iam get-role --role-name AWSServiceRoleForEMRCleanup --query \[Role.Arn\,Role.Path\] --output json
+STEP emr-service-linked-role OK
+STEP apply START
+STEP apply DRY-RUN terraform -chdir=infra/terraform apply -input=false /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-deploy.K9BBx3/plan.gu8xKT/approved.tfplan
+STEP apply DRY-RUN then copy infra/terraform/terraform.tfstate to ~/scholarchain-tfstate-backups/dev-<utc>-d2018e63ecc6-deploy.tfstate (mode 600, directory 700) and print RESULT state_backup=<path> sha256=<hex>, after a successful, failed, timed-out, or interrupted (INT or TERM, not forwarded; exit 1) apply
+STEP apply OK
+STEP outputs START
+STEP outputs DRY-RUN terraform -chdir=infra/terraform output -json
+STEP outputs DRY-RUN write the outputs with sensitive=false to target/deploy/dev-terraform-outputs.json (replacing the previous copy); print only the names of dropped sensitive outputs
+STEP outputs OK
+STEP verify START
+STEP verify DRY-RUN aws ecs wait services-stable --region us-east-2 --cluster \<plan\ cluster\> --services \<plan\ query\ service\>
+STEP verify DRY-RUN aws ecs describe-services --region us-east-2 --cluster \<plan\ cluster\> --services \<plan\ query\ service\> --output json
+STEP verify DRY-RUN aws ecs describe-task-definition --region us-east-2 --task-definition \<service\ task\ definition\> --query taskDefinition.containerDefinitions\[0\].image --output text
+STEP verify DRY-RUN aws ecs list-tasks --region us-east-2 --cluster \<plan\ cluster\> --service-name \<plan\ query\ service\> --desired-status RUNNING --query taskArns --output json
+STEP verify DRY-RUN aws ecs describe-tasks --region us-east-2 --cluster \<plan\ cluster\> --tasks \<running\ task\ arns\> --output json
+STEP verify DRY-RUN check: every running container has image tag d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f and imageDigest = the digest pushed or found in ECR at step image-push
+STEP verify DRY-RUN curl -sS --max-time 10 \<api_endpoint\>/healthz
+STEP verify OK
+STEP record START
+STEP record DRY-RUN write releases/deployments/dev-20261123T034422Z-d2018e63ecc6.json (scholarchain.deployment-record/3, kind deploy): credential_mode profile:scholarchain-process, plan sha256, normalized digest, approval record releases/approvals/dev-3ae45c822e89.md, package manifest sha256 24101d374b5273cecce5230e34a3228216a6f4a24a84c5f3a535b83e8bc22632, data run_id run-038f46c4fec96549c8eff2ff2e90d2d7 load_manifest_sha256 c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256 6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 (load approval record releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md), ECR repository, tag d2018e63ecc6dcbfd64734ec2e8ea3ecb6de832f, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC
+STEP record OK
+RESULT dry run complete (deploy): every local check passed; nothing was sent or applied
+exit=0

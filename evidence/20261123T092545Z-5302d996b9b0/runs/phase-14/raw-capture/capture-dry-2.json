@@ -1,0 +1,62 @@
+{
+  "format": "raw-model-capture-v1",
+  "exception": null,
+  "mode": "dry-run",
+  "createdAt": "2026-11-23T07:50:31.112Z",
+  "sessionId": "raw-capture",
+  "question": "Who are the five most frequent direct coauthors of Mengying Zhao, and how many joint publications does each share with them?",
+  "modelId": "claude-haiku-5-5",
+  "versions": {
+    "plannerPrompt": "query-planner-v1",
+    "plannerPromptHash": "sha256:353c2c707443c7e4b9d3f0e9892934fecd9c4a047375da8e577ce5735169b60e",
+    "plannerSchema": "scholarchain/query-plan-output-v1",
+    "synthesisPrompt": "answer-synthesis-v3",
+    "synthesisPromptHash": "sha256:d1748be8d4c77832a4e655ac82ab85bc3c231705514a970887ecd6bb008427c8",
+    "synthesisSchema": "scholarchain/answer-synthesis-output-v2",
+    "auditSchema": "scholarchain/query-audit-v1",
+    "semanticBlockSchema": "scholarchain/semantic-context-block-v1"
+  },
+  "queryVectors": "disabled (as the service composes them)",
+  "limits": {
+    "callLimit": 3,
+    "budgetUsd": "0.05",
+    "processCapUsd": "2",
+    "maxOutputAttempts": 1,
+    "maxTransportAttempts": 1,
+    "plannerMaxTokens": 600,
+    "synthesisMaxTokens": 4096
+  },
+  "workflow": {
+    "exception": null,
+    "failure": null,
+    "queryId": "q:a3f1b3cf7101718efbc089ae64e8030b",
+    "abstention": {
+      "code": "MODEL_UNAVAILABLE",
+      "explanation": "The language model is unavailable (provider error 400: dry run: no provider call was made)."
+    },
+    "answerStatus": null,
+    "evidenceIds": 0,
+    "plannerErrors": [],
+    "synthesisErrors": [],
+    "auditRef": null
+  },
+  "fallback": null,
+  "providerCalls": 1,
+  "spentUsd": "0",
+  "calls": [
+    {
+      "index": 1,
+      "phase": "primary",
+      "stage": "planner",
+      "maxTokens": 600,
+      "systemPromptHash": "sha256:86851bc13dd1912760384d5448369f17c320a0ab67d9fe1665097e2c138be12e",
+      "stopReason": null,
+      "inputTokens": null,
+      "outputTokens": null,
+      "failure": "provider error 400: dry run: no provider call was made",
+      "rawText": null,
+      "diagnosis": null,
+      "requestUserText": "<<<USER_QUESTION\nWho are the five most frequent direct coauthors of Mengying Zhao, and how many joint publications does each share with them?\nUSER_QUESTION>>>"
+    }
+  ]
+}

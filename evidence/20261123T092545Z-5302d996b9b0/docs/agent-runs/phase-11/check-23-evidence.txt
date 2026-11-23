@@ -1,0 +1,22 @@
+Phase 11 check-23: the zero-failure full check (orchestrator record, 2026-11-20). Full sbt check, started by the SubagentStop hook after WO 34 (storage-engineer, re-issue). Output: check-23-output.txt.
+Covers: every Phase 11 change (WO 01 to 34) on top of HEAD 060e458.
+Result: PASSED. "[success] Total time: 388 s (0:06:28.0), completed Nov 20, 2026, 2:43:04 PM" (limit 480 s). Format, ledger, JDK guard, Test/compile, and every test passed.
+
+Totals by project:
+| Project | Tests | Notes |
+|---|---|---|
+| storage | 205 | 204 passed, 1 skipped (gated probe) |
+| core | 623 | |
+| rag | 155 | |
+| entity-resolution | 317 | |
+| services | 94 | |
+| spark | 65 | |
+| hadoop | 133 | |
+| contracts | 4 | |
+| adversarial | 204 | |
+
+Sum: 1,800 tests, 1,799 passed, 0 failed, 0 errors, 1 skipped.
+Baseline was Phase 10 check-04: 1,480 / 0 / 1. Phase 11 adds 320 tests: 157 adversarial, and 163 module tests across the eight projects.
+
+Marker: "markTestRun: updated .claude/.last-test-run", content "2026-11-20T20:43:04.104620Z sbt check: tests passed". `find modules tests build.sbt project prompts -newer .claude/.last-test-run` lists nothing, so the marker is newer than every changed source and build file (control rule 11). WO 34 is accepted.
+Ruling 11 ("one full check with zero failures"): met.

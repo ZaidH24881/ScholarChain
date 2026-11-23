@@ -39,7 +39,16 @@
 #    8 terraform-fmt      terraform fmt -check -recursive infra/terraform
 #    9 terraform-init      terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
 #   10 terraform-validate  terraform -chdir=infra/terraform validate
-#   11 schema-validation   (a) every JSON Schema file (a *.json under prompts/schemas/,
+#  10b dashboard-shape     terraform -chdir=infra/terraform test -filter=tests/dashboard.tftest.hcl
+#                          (human ruling F1, Phase 14 work order 25): renders the CloudWatch
+#                          dashboard body of modules/observability offline (mock AWS provider,
+#                          plan only, in-memory test state; no AWS call, no credential, no read
+#                          of the working state) with and without the worker, and asserts that
+#                          every metric widget has a region and that every metrics entry is an
+#                          array: [Namespace, MetricName, dimension name/value pairs, optional
+#                          trailing options object] or [{expression}]; also a valid period, view,
+#                          and stat, and the ECS live task count and NAT widgets
+#   11 schema-validation  (a) every JSON Schema file (a *.json under prompts/schemas/,
 #                          experiments/schema/, or a src/main/resources tree whose name contains
 #                          "schema") parses and declares "$schema"; (b) a structural meta-check
 #                          of each of them (P13-1-B08-12; python3 -I -c, standard library only),
@@ -305,6 +314,9 @@ gate terraform -chdir="$SC_TF_DIR" init -backend=false -input=false -lockfile=re
 
 sc_step terraform-validate
 gate terraform -chdir="$SC_TF_DIR" validate -no-color
+
+sc_step dashboard-shape
+gate terraform -chdir="$SC_TF_DIR" test -no-color -filter=tests/dashboard.tftest.hcl
 
 # --- 11 -----------------------------------------------------------------------------------------
 sc_step schema-validation

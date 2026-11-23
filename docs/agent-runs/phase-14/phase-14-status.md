@@ -1,6 +1,14 @@
 # Phase 14 status (orchestrator)
 
-STATUS: READY-FOR-HUMAN-APPLY (Stage B complete). 2026-11-23.
+STATUS: READY-FOR-HUMAN-APPLY (full deploy, plan 03). 2026-11-23.
+
+## Stage C so far
+- The bootstrap deploy, the secret puts and their evidence were done by the human and committed.
+- Ruling C1 (credential_process profile mode) was implemented in work order 20 and reviewed in work order 22 (APPROVE). docs/reproduce.md was updated in work order 21. Committed by the human as Y.
+- Y = 0aef78df98a47db4023bcf6f85a7f19ab6f19e4b. Package d0cf95a4...e397 is releasable.
+- Plan 03: PSHA3 348afc237ffd4508e9ac02ac23639111d4c985308a4c0affebeae65f3a68abbd, add=168 change=0 destroy=0, stateful 0, profile mode. Approval record dev-348afc237ffd.md. Plan 02 is void.
+- verify-release-tree.sh exit 0, twice (work orders 23 and 24). Dry run 03 exit 0, no WARN. deploy-engineer: AGREE.
+- Next: the human runs command C (work-order-23-report.md). Then a verification work order covers the smoke test and the deployment report.
 
 ## Stage A summary
 - Readiness plan, then rulings D1-D12, E1 (Option C: data baked into the image), G1 (grace omitted), pre-rulings 1-2 and S1 (human-rulings.md).

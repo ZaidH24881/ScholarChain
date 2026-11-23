@@ -104,6 +104,16 @@ Orchestrator notes:
 - Owners: infra-engineer for the scripts (work order 20), documentation-engineer for docs/reproduce.md (work order 21), the orchestrator for stage-b-commands.md, and code-reviewer for the review (work order 22).
 - Plan 02 is void: no approval record, nothing committed. The bootstrap state is recorded with the bootstrap evidence.
 
+## Ruling F1: fix forward after the deploy-03 apply failure (verbatim, 2026-11-23)
+
+Stage C deploy-03 FAILED at apply (exit 1), per P14-R8: no rerun or manual fix. Log copied to docs/agent-runs/phase-14/deploy-03.txt. State backup: /Users/zaidhaidry/scholarchain-tfstate-backups/dev-20261123T025101Z-0aef78df98a4-deploy.tfstate sha256=97df098cafacc22d07bcfdc964c7857938ccf4016d7cf97a4cf18134db0548b7. The image was pushed (ECR digest sha256:2f64528b...8830, match). Neptune cluster and instance were created (instance "Creation complete after 10m52s"). The outputs file was renamed .stale-20261123T025101Z.
+Error: module.observability.aws_cloudwatch_dashboard.this (modules/observability/main.tf line 395): PutDashboard InvalidParameterInput, "The dashboard body is invalid, there are 24 validation errors", first: dataPath /widgets/2/properties/metrics/0 "Should be array" / "metrics has to be an array of array of strings, with an optional metricRenderer object as last element".
+Fix-forward ruling F1:
+1. infra-engineer fixes the dashboard body so every metrics entry is an array of arrays (namespace, metric name, dimension name/value pairs, optional trailing options object), for every widget. Add an offline validation test (check.sh) asserting that shape for the rendered dashboard JSON, since agents cannot call PutDashboard. Keep the dashboard content the elasticity evidence needs (ECS CPU, memory, running task count, API latency and errors, Neptune CPU, NAT); Phase 15 will extend it.
+2. From the deploy-03 log, list exactly which planned resources were NOT created (skipped after the error), and predict the plan-04 counts (expected: only creates, 0 destroy, 0 stateful changes; an in-place update of the task definition or service only if the image tag changes).
+3. bash -n, shellcheck, terraform fmt and validate, the check.sh gates, a quick code-reviewer pass on this diff only.
+Then give me the commit command and the Stage C sequence for plan-04 (package at the new commit, approval, release-tree check, dry run, deploy). Note Neptune and NAT are billing now; keep this tight.
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

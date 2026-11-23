@@ -194,6 +194,17 @@ Order. Each script's log must show `credential mode: profile (scholarchain-proce
 6. Normal-mode deploy dry run (no `--bootstrap-ecr`), prepared exactly by deploy-engineer after step 5. Expect `credential mode: profile (scholarchain-process)` and exit 0.
 7. The deploy, prepared by deploy-engineer after reading the step 6 log. It ends at READY-FOR-HUMAN-APPLY for the full apply.
 
+## Stage C after ruling F1 (plan 04; supersedes plan 03 for the apply)
+Deploy-03 failed at the dashboard (167 of 168 created). Neptune and the NAT are billing. Use the profile-mode preamble above, with `Z` in place of `Y`.
+1. Commit the F1 fix with the deploy-03 evidence (the orchestrator gives the command). Then run `Z=$(git rev-parse HEAD)`; the tree must be clean. Commit nothing else until step 4.
+2. Package at Z: the 4c pair, same flags. Expect `releasable=true dirty=false approval_match=true` and git_sha Z.
+3. Plan 04: `F="$L/$(date -u +%Y%m%dT%H%M%SZ)-plan-full-04.txt"; scripts/plan.sh --env dev --phase 14 --plan-number 04 --expect-account 653749717498 2>&1 | tee "$F"; echo "exit=$?" | tee -a "$F"`.
+   - Predicted: add=2 (aws_cloudwatch_dashboard.this, plus the replacement aws_ecs_task_definition.query), change=1 (aws_ecs_service.query), destroy=1 (the old task definition revision), stateful 0. The log must show `credential mode: profile (scholarchain-process)`.
+   - Stop and report if anything stateful changes, if any other resource is replaced or destroyed, or if the counts differ.
+4. Approval record `releases/approvals/dev-${PSHA4:0:12}.md` with `source_git_sha` Z, in the step 7 form. Commit it with `docs/agent-runs/` only.
+5. Send the orchestrator Z, PSHA4 and the counts. deploy-engineer then runs the release-tree check and prepares the dry run and deploy (profile mode, normal mode).
+6. The dry run, then the deploy once the orchestrator declares READY-FOR-HUMAN-APPLY. The deploy replaces the task definition with the image for Z (a rolling ECS deployment) and creates the dashboard.
+
 ## Notes
 - The D2 and rebuild commands in docs/reproduce.md 11.5 and in work-order-06/07 reports tee into `docs/agent-runs/`; this list replaces them with `~/scholarchain-runs/phase-14/`. (The scripts tolerate untracked files under `docs/agent-runs/`, so either works for release; outside the repo follows P14-R9.)
 - prep-interfaces.md section 8 still mentions a 300 s grace; ruling G1 superseded it (grace omitted).

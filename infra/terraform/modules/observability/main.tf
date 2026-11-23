@@ -317,11 +317,26 @@ locals {
       {
         type = "metric", width = 12, height = 6
         properties = {
-          title = "ECS CPU and memory", region = var.region, stat = "Average", period = 300
-          metrics = flatten([for s in local.ecs_services : [
-            ["AWS/ECS", "CPUUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", s],
-            ["AWS/ECS", "MemoryUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", s],
-          ]])
+          title = "ECS CPU, memory, and live task count", region = var.region, stat = "Average", period = 300
+          # One array per metric (ruling F1): flatten() here merged them into one list of strings,
+          # which PutDashboard rejected. LiveTaskCount is a free AWS/ECS service metric (Container
+          # Insights stays off).
+          metrics = concat(
+            [for s in local.ecs_services : ["AWS/ECS", "CPUUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", s]],
+            [for s in local.ecs_services : ["AWS/ECS", "MemoryUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", s]],
+            [for s in local.ecs_services : ["AWS/ECS", "LiveTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", s, { stat = "Maximum", yAxis = "right" }]],
+          )
+        }
+      },
+      {
+        type = "metric", width = 12, height = 6
+        properties = {
+          title = "NAT gateway", region = var.region, period = 300
+          metrics = [
+            [{ expression = "SEARCH('{AWS/NATGateway,NatGatewayId} MetricName=\"BytesOutToDestination\"', 'Sum', 300)", id = "natout", label = "Bytes out to destination" }],
+            [{ expression = "SEARCH('{AWS/NATGateway,NatGatewayId} MetricName=\"ActiveConnectionCount\"', 'Maximum', 300)", id = "natconn", label = "Active connections" }],
+            [{ expression = "SEARCH('{AWS/NATGateway,NatGatewayId} MetricName=\"ErrorPortAllocation\"', 'Sum', 300)", id = "naterr", label = "Port allocation errors" }],
+          ]
         }
       },
       {

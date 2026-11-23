@@ -149,6 +149,17 @@ Ruling F5 (fix-forward, overnight; no rerun until fixed): the synthesis output c
 4. Prepare the full morning sequence: commit, package, plan NN 09 (predict the counts), approval, release tree, dry run, deploy, readiness checks, smoke (H4), and the evidence check (H5). Mark which steps need Neptune running.
 Also record: D08 verified (task definition :3, startup 118493 ms on Fargate, keySource secrets-manager, ready=true, /tmp fix proven), and the smoke LLM cost (one call, about $0.001; I will confirm from the Anthropic console).
 
+## Ruling F6: MALFORMED_MODEL_OUTPUT on Stage D smoke 2 (verbatim, 2026-11-23)
+
+Stage D smoke 2 FAILED at query: 4096 cap worked (no OUTPUT_LIMIT); sync POST 504 after 15002 ms as designed, job-result polling worked (409 JOB_NOT_COMPLETE then 200); query.finished abstention=MALFORMED_MODEL_OUTPUT evidence=7 auditErrors=0 (06:42:17Z, queryId q:66fa81230a283d3303a9677bd67c6ae0). Deploy 09 itself is fine (ready=true startupMs 152783, readyz 200, alarms PASS). Smoke log: the stage-d-smoke-2 file in ~/scholarchain-runs/phase-14/ (I will copy it to docs/agent-runs/phase-14/stage-d-smoke-2.txt).
+Ruling F6 (overnight diagnosis; no rerun of H4 until fixed):
+1. Leading hypothesis: answer-synthesis-v3 (Phase 11 ruling 11) was never tested against the live model (Phase 11 R2); Phase 9's live successes used v2. With the 4096 cap, this is the first complete v3 output to reach the parser. Also consider parser strictness (code fences, trailing text, schema fields, escaping), the planner output, and JSON-repair behaviour.
+2. rag-engineer: analyse the parser against the v3 prompt's instructed format, and list the most likely mismatches. Prepare a LOCAL reproduction for me to run in the morning: the same question ("Who are the five most frequent direct coauthors of Mengying Zhao...") against the same baked run and the stand-in, image-standin config, the real Anthropic key read via read -s into one process only, bounded to at most 3 LLM calls and $0.05, writing the RAW model output and the parser error to a local file under ~/scholarchain-runs/phase-14/ (never into the repo with secrets; the output is public data). Give exact commands.
+3. After I run it: fix (prompt or parser or both) with the captured raw output as a test fixture, plus a test that malformed output still abstains; check.sh; review; then the deploy cycle (plan 10) and smoke 3.
+4. Note for the record: the Phase 14 gate requires one evidence-backed answer. If the morning fix fails twice, prepare a fallback proposal (for example pinning v2 for synthesis if v2 passes the local reproduction), with its trade-off (ruling 11's semantic-claim mitigation) stated.
+
+Orchestrator record: D09 verified (ready=true, startupMs 152783, readyz 200, alarms PASS). The F5 cap is proven live: no OUTPUT_LIMIT_REACHED, a sync 504 at 15002 ms, then job polling 409 JOB_NOT_COMPLETE and 200.
+
 ## Orchestrator interpretation notes on the E1 ruling (2026-11-21; corrections welcome at any stop)
 
 - I1. "The load-manifest sha256" is one value over the three manifests (neptune, dynamodb, s3-vectors); the exact recipe is fixed in prep-interfaces.md. Each manifest's own sha256 is also in the data index.

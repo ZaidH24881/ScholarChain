@@ -1,0 +1,11 @@
+Local container check, human-run 2026-11-23T00:54:16Z, image scholarchain-dev-services:9db297c21f67016ca607793905fc491c5515d699 (arm64 linux), 0.5 vCPU / 3 GiB, read-only root
+healthz: 200 after services.listening
+readyz: 200 {"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+memory.peak bytes: 2081497088 (limit 3221225472); docker stats 1.926GiB / 3GiB
+startupMs: 175782 (< 240000: default readyz wait sufficient)
+--- container log ---
+Picked up JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+{"event":"services.listening","role":"all","port":8080,"keySource":"environment"}
+{"event":"request","requestId":"req-a077ad1bfefd2636e0ef601d18d06cc1","traceId":"1e07eef05f5151110fa100648400150e","method":"GET","route":"healthz","status":200,"errorCode":null,"latencyMs":96}
+{"event":"services.started","role":"all","keySource":"environment","ready":true,"runtimeSource":"image-standin","startupMs":175782,"port":8080,"runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","dataIndexSha256":"6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0"}
+{"event":"request","requestId":"req-2b1816a9dba8a93927fec3402f6c3a58","traceId":"c15655920ee9d49d39da1ba26e1ca49d","method":"GET","route":"readyz","status":200,"errorCode":null,"latencyMs":101}

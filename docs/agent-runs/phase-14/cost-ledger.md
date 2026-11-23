@@ -27,3 +27,9 @@ All under $20 and $24; tail risk: CPU-credit worst case (+$14.40) to watch. Re-p
 
 ## From apply onward (Stage C)
 Apply start/end timestamps, hourly burn, Neptune stop/start times, LLM and Voyage cost of the smoke test: to be recorded here.
+
+## Verified prices (human, 2026-11-23T00:54:20Z, public AWS pricing pages, region US East (Ohio))
+- Neptune db.t4g.medium, Neptune Standard: $0.093/hour (I/O-Optimized $0.125/hour; not used)
+- NAT Gateway: $0.045/hour + $0.045/GB processed
+- Free trial / credits: not relied on; spend tracked at list price per the course rule (credits count toward the $25 cap)
+- Projection: ~$0.175/hour always-on (~$4.20/day); apply Sunday night to teardown Wednesday afternoon ~66 h ~$11.5, plus EMR runs and Phase 15 service additions, total ~$16-19 (< $20 limit)

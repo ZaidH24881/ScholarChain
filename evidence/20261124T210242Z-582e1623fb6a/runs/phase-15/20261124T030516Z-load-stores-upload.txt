@@ -1,0 +1,72 @@
+STEP args START
+[load-stores] part=upload dry_run=false env=dev run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 neptune_poll=5000ms x 360
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP outputs START
+[load-stores] export=s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ cache=s3://scholarchain-dev-653749717498-rag/semantic-context/embedding-cache/v1/
+STEP outputs OK
+STEP approval START
+[load-stores] approved by releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md; load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 git_sha=e6ae9949120dfce2def71f0255f66edca2575d30 dirty=true
+STEP approval OK
+STEP budget START
+[load-stores] estimate=1.00 USD remaining=21.52 USD
+STEP budget OK
+STEP stage START
+RESULT staged export: objects=259 bytes=174908428
+RESULT staged cache: objects=6038 bytes=35660428
+RESULT expected counts of the load manifests: {"dynamodb": 184161, "neptune": 129068, "s3-vectors": 6039}; plan.tsv sha256=48f851f4ce93584d58b469a8fe6a3d445f03d6e54451161cd28c302e957d8055
+STEP stage OK
+STEP region START
+[load-stores] region=us-east-2
+STEP region OK
+STEP credentials START
+[load-stores] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[load-stores] the current temporary credentials of profile scholarchain-process expire at 2026-11-24T03:20:21+00:00 (the profile's credential_process renews them)
+[load-stores] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP account START
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[load-stores] account=653749717498 (matches the expected account)
+STEP account OK
+STEP upload-inventory START
+CMD aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-graph --prefix graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ --expected-bucket-owner 653749717498 --query Contents\[\].\[Key\,ETag\] --output json
+[load-stores] s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/: 259 planned object(s) missing, the rest equal
+CMD aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-rag --prefix semantic-context/embedding-cache/v1/ --expected-bucket-owner 653749717498 --query Contents\[\].\[Key\,ETag\] --output json
+[load-stores] s3://scholarchain-dev-653749717498-rag/semantic-context/: 6038 planned object(s) missing, the rest equal
+STEP upload-inventory OK
+STEP upload START
+CMD aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-graph --key graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/\<key\> --body \<staged\ export\ file\> --if-none-match \* --expected-bucket-owner 653749717498
+[load-stores] conditional puts to s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/: ok=259 failed=0
+CMD aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-rag --key semantic-context/\<key\> --body \<staged\ cache\ file\> --if-none-match \* --expected-bucket-owner 653749717498
+[load-stores] uploaded 400 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 800 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 1200 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 1600 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 2000 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 2400 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 2800 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 3200 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 3600 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 4000 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 4400 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 4800 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 5200 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 5600 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] uploaded 6000 object(s) to s3://scholarchain-dev-653749717498-rag/semantic-context/
+[load-stores] conditional puts to s3://scholarchain-dev-653749717498-rag/semantic-context/: ok=6038 failed=0
+STEP upload OK
+STEP upload-verify START
+CMD aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-graph --prefix graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ --expected-bucket-owner 653749717498 --query Contents\[\].\[Key\,ETag\] --output json
+[load-stores] s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/: 0 planned object(s) missing, the rest equal
+CMD aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-rag --prefix semantic-context/embedding-cache/v1/ --expected-bucket-owner 653749717498 --query Contents\[\].\[Key\,ETag\] --output json
+[load-stores] s3://scholarchain-dev-653749717498-rag/semantic-context/: 0 planned object(s) missing, the rest equal
+STEP upload-verify OK
+STEP upload-record START
+RESULT upload verified: uploaded=6297 plan_sha256=48f851f4ce93584d58b469a8fe6a3d445f03d6e54451161cd28c302e957d8055 record=releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.upload-20261124T030516Z.json
+STEP upload-record OK
+STEP result START
+RESULT done: part=upload run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 start=2026-11-24T03:05:16Z end=2026-11-24T03:32:05Z credential_mode=profile:scholarchain-process
+STEP result OK
+exit=0

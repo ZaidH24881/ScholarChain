@@ -1,0 +1,65 @@
+readyz=200
+HTTP/1.1 200 OK
+Connection: keep-alive
+X-Request-Id: req-21ad12e25ba9c107ce43301559c5fe5f
+traceparent: 00-c4ce593941c646171b67421c4597a8e7-377677da43ec1d08-01
+Content-Type: application/json; charset=utf-8
+Content-Length: 15
+X-Trace-Id: c4ce593941c646171b67421c4597a8e7
+Date: Tue, 24 Nov 2026 02:35:53 GMT
+
+{"status":"ok"}HTTP/1.1 200 OK
+Connection: keep-alive
+X-Request-Id: req-ea45940177ea63449eb5d5d3b8646a42
+traceparent: 00-b9018555a6bff9dcbc3a41b8ae73a7dc-b72bf5d71ac8007e-01
+Content-Type: application/json; charset=utf-8
+Content-Length: 83
+X-Trace-Id: b9018555a6bff9dcbc3a41b8ae73a7dc
+Date: Tue, 24 Nov 2026 02:35:53 GMT
+
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}drwxrwxrwt 5 root         root         4096 Nov 24 02:28 /tmp
+drwxr-xr-x 3 scholarchain scholarchain 4096 Nov 24 02:28 /tmp/scholarchain
+drwxr-xr-x 2 scholarchain scholarchain 4096 Nov 24 02:35 /tmp/scholarchain/audit
+uid=10001(scholarchain) gid=10001(scholarchain) groups=10001(scholarchain)
+2255884288
+Picked up JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+{"event":"services.listening","role":"all","port":8080,"keySource":"environment"}
+{"event":"request","requestId":"req-49ab7706b84d960f8fa76dfb985587b1","traceId":"199afd57db27f3e5a3f1cea0cf269b2b","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":896}
+{"event":"request","requestId":"req-90231e87f30e396862d79f60edeeb045","traceId":"4849dff77d72031550ca82f44045a8b9","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":5}
+{"event":"request","requestId":"req-200fd085291aaaaef024c692bd5f667a","traceId":"99ef78a3bcb02947c14eea2fc19849d2","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":9}
+{"event":"request","requestId":"req-03196531f92a69edc929f66d092c16a5","traceId":"66d9fbfff1ec83e775cd04b5b782a850","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-3d5f246d6d90646f6f9b6d7d02ccbe8f","traceId":"6311b942fd00e70add6757cf44c31ae5","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":7}
+{"event":"request","requestId":"req-c7bfc3cc4850d4b1292a1ad0332bde11","traceId":"f7deea229b15341f65b95a880e336679","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-8bc15a56b1572c368ba0b4ef480f4f0b","traceId":"95b61c4c2e7fe5a42bc23b23ac3afd1d","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-6baa3e5541afd70d91bb477f48f7a196","traceId":"3a673caca27865bddc5f0d0bbb87519c","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-9831ab4b6a545833ce771c65ffbb21a0","traceId":"414c05d4039057396ba75736d8c9416d","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-b44de04738a2caf0df78b0f59f248ab6","traceId":"dfa34b69bb9ffc5a80d499e6c4d176a1","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-4f61b96fe80cc11613d6c277b61e9d61","traceId":"ce2ecf0da57d28780976b2518fc5c3b7","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-e877ebc01219bcbd826097cb7e9f6f9e","traceId":"eb584c9a6129d6f643d69e75c244deb8","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":5}
+{"event":"request","requestId":"req-928bd503fe002c530b6a8dab9c645b9f","traceId":"5256ddb054ab09980d15ac9032dd2487","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":3}
+{"event":"request","requestId":"req-0695ba373da6d42317186c623882ac1e","traceId":"cdf7f23d29e79a0aaacb472427edc97e","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-3d50172840c95f16cf75dc995c4676f3","traceId":"778284724d53259872dac6ed23844d3c","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":101}
+{"event":"request","requestId":"req-153a96ebee937f5cb935b484445d40e3","traceId":"6fc5a8295c7e6060f6734368d9a0350b","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":194}
+{"event":"request","requestId":"req-1f59e3f130a72b4ea1eb957a08604a68","traceId":"0d47085a0456890600b4eae61516efae","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":103}
+{"event":"request","requestId":"req-35b5624e3148ca05185c3b64ccaa842a","traceId":"e41311661a0642042a57ba1190b12bfd","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":102}
+{"event":"request","requestId":"req-96cbfbd6ad37b2cd53d89ffc2194e721","traceId":"b82a8fe10a3b1ee7e57b598b806fb213","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1096}
+{"event":"request","requestId":"req-2b70a60ab1cba55988a5e82290528b04","traceId":"1d9ab42437d131a0c32e9f8d28055e52","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":101}
+{"event":"request","requestId":"req-874c585ca2693d1b2ac4fbc1d0f4cd63","traceId":"0201107774de38b025254e78b6d8598b","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":788}
+{"event":"request","requestId":"req-305cce818d9fa71ffa641e94001ecd8c","traceId":"0cec29e515af3d9ebd0ba75c82db6d26","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":3}
+{"event":"request","requestId":"req-a368039840105ab537c618be497a9ad0","traceId":"09bf929279e0697f2e8b988cc314c15a","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":8}
+{"event":"request","requestId":"req-ca9580c6e8844afa1a8cb9780024250f","traceId":"798e70fb0d188c7f66560f097b7c644a","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":191}
+{"event":"request","requestId":"req-f95c77e614d90e757439e935f2413c63","traceId":"fd885368862d89ee07413788a647f36f","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":6}
+{"event":"request","requestId":"req-e4c8c202a291a4cf3d234f430b4e2648","traceId":"476173d6478ee85b4ad774acfcbb4a63","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-077f21a77af552c496884dbd9ad48425","traceId":"5325e769efd514845dc13506fcf92b73","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-9d7e724cef3d6a29655aed7157059a48","traceId":"a76f44297180c82a4d99832bdf880193","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-84526a15cb2c7fdd45fb6d1cfb9ebb3c","traceId":"c1844f522a4a330a02664f190031cadd","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":108}
+{"event":"request","requestId":"req-07bd329be3b6cb5e1af12ce52e4bb91c","traceId":"015bc41c639ff6624941de226fd81211","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":702}
+{"event":"request","requestId":"req-4e84211f27cc1e91799b5935198c47eb","traceId":"d3adce50e7ceae336e66530c5755b7f6","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":5}
+{"event":"request","requestId":"req-5af766ee5ce221fcb110c4600a7f450c","traceId":"882c2d347152690d3a98fb1f1573fb40","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":11}
+{"event":"request","requestId":"req-1ae459b9477f9cbf284c2e369f0167b9","traceId":"02ba93ffa15e7d16aa140a61cfcb8cb4","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-f6ceda311a72f2ee1aa11bbc7e5f92e8","traceId":"0f230d90e80d83b224c848c2f3a4b95e","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-a97e5fc21fcd437646df855e7354f522","traceId":"bc3e76ad8de5c4615ff524eb20f5b11b","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":80}
+{"event":"services.started","role":"all","keySource":"environment","ready":true,"runtimeSource":"image-standin","startupMs":408225,"requestRecords":"memory","semanticQueryVectors":"disabled","port":8080,"runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","dataIndexSha256":"6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0"}
+{"event":"request","requestId":"req-1fe74969ef25f0144c387d3fb3e2a0c7","traceId":"2e30fcaf811b9aef43594535b6264da5","method":"GET","route":"readyz","status":200,"errorCode":null,"latencyMs":120}
+{"event":"request","requestId":"req-21ad12e25ba9c107ce43301559c5fe5f","traceId":"c4ce593941c646171b67421c4597a8e7","method":"GET","route":"healthz","status":200,"errorCode":null,"latencyMs":0}
+{"event":"request","requestId":"req-ea45940177ea63449eb5d5d3b8646a42","traceId":"b9018555a6bff9dcbc3a41b8ae73a7dc","method":"GET","route":"readyz","status":200,"errorCode":null,"latencyMs":1}

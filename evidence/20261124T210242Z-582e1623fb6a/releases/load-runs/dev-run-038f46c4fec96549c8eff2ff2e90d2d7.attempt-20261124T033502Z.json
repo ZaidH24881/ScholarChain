@@ -1,0 +1,74 @@
+{
+  "account": "653749717498",
+  "approval": {
+    "approved_by": "Zaid Haidry",
+    "data_index_sha256": "6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0",
+    "load_manifest_sha256": "c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae",
+    "record": "releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md"
+  },
+  "cost_estimate_usd": "1.00",
+  "credential_mode": "profile:scholarchain-process",
+  "end_utc": "2026-11-24T04:24:07Z",
+  "env": "dev",
+  "failure": {
+    "exit_code": 1,
+    "reason": "the load is not COMPLETE: task exit 1; store s3-vectors: status FAILED; LOAD_RESULT status FAILED",
+    "step": "load-record"
+  },
+  "git_dirty": "false",
+  "git_sha": "8af7b3a5cab2cb80715081d3f2c3ee53ec4e9ad6",
+  "phase": "load",
+  "region": "us-east-2",
+  "result": {
+    "complete": false,
+    "problems": [
+      "store s3-vectors: status FAILED",
+      "LOAD_RESULT status FAILED"
+    ],
+    "result_status": "FAILED",
+    "stores": [
+      {
+        "duration_ms": 257590,
+        "expected": 129068,
+        "loaded": 129068,
+        "manifest_expected": 129068,
+        "rejected": 0,
+        "run": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "status": "COMPLETE",
+        "store": "neptune"
+      },
+      {
+        "duration_ms": 2345680,
+        "expected": 184161,
+        "loaded": 184161,
+        "manifest_expected": 184161,
+        "rejected": 0,
+        "run": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "status": "COMPLETE",
+        "store": "dynamodb"
+      },
+      {
+        "duration_ms": 227529,
+        "expected": 6039,
+        "loaded": 0,
+        "manifest_expected": 6039,
+        "rejected": 322,
+        "run": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "status": "FAILED",
+        "store": "s3-vectors"
+      }
+    ]
+  },
+  "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+  "schema_version": "scholarchain.load-run/1",
+  "start_utc": "2026-11-24T03:35:02Z",
+  "status": "FAILED",
+  "task": {
+    "arn": "arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac",
+    "exit_code": "1",
+    "log_file": "target/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7-20261124T033502Z/load-task.log",
+    "stopped_reason": "EssentialContainerExited: Essential container in task exited",
+    "task_definition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6"
+  },
+  "task_may_still_be_running": false
+}

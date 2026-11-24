@@ -1,0 +1,68 @@
+STEP args START
+[run-experiment] mode=execute env=dev manifest=experiments/manifests/f-failure-recovery.json runner=v2
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP manifest-structure START
+[run-experiment] experiment_id=f-failure-recovery kind=http-load spec_experiment=F approval=approved
+STEP manifest-structure OK
+STEP manifest-approval START
+[run-experiment] approved by releases/approvals/dev-experiment-f-failure-recovery.md; manifest sha256=da60850adfeed31955dc7d248123492f7b7a13353ebff1c9d76bbe1f79b5085c; budget remaining=21.52 USD
+STEP manifest-approval OK
+STEP kind START
+[run-experiment] kind http-load is implemented by runner v2
+STEP kind OK
+STEP outputs START
+[run-experiment] metric dimensions resolved: [{"ApiId":"gsaqqyw5g0","Stage":"$default"},{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-evidence"},{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-graph"},{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-query"}]
+STEP outputs OK
+STEP limits START
+[run-experiment] http-load: phases=3 planned=1080s max_seconds=1380 actions=1 max_requests=40000 max_llm_calls=2 ecs_max=7 loadgen=load-tests/loadgen.py sha256=3d05ba91a4c6bdf856ca75236beaf2661eae799d7e1133a995ad612bd43a457d
+STEP limits OK
+STEP region START
+[run-experiment] region=us-east-2
+STEP region OK
+STEP credentials START
+[run-experiment] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[run-experiment] the current temporary credentials of profile scholarchain-process expire at 2026-11-24T10:17:47+00:00 (the profile's credential_process renews them)
+[run-experiment] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP run-id START
+[run-experiment] run id=f-failure-recovery-20261124t100254z-29f2de7b2c5e raw=experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e
+STEP run-id OK
+STEP account START
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[run-experiment] account=653749717498 (matches the expected account)
+STEP account OK
+STEP run-dir START
+STEP run-dir OK
+STEP run START
+CMD python3 load-tests/loadgen.py --manifest experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/manifest.json --base-url https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com --out-dir experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e --api-key-env SC_EXPERIMENT_API_KEY --max-seconds 1380
+ACTION stop-graph-task: run this in ANOTHER terminal, then press Enter HERE (timeout 300 s; this script does not run it):
+aws ecs stop-task --region us-east-2 --cluster scholarchain-dev --task arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/c6ed11030692449ab00296f9be8c21f3 --reason experiment-stop-graph-task
+RESULT action stop-graph-task confirmed by the human at 2026-11-24T10:06:13Z
+[run-experiment] load ended (load generator exit 0, log experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/loadgen.log); waiting 300s for the metric tail
+CMD aws application-autoscaling describe-scaling-activities --region us-east-2 --service-namespace ecs --resource-id service/scholarchain-dev/scholarchain-dev-query --scalable-dimension ecs:service:DesiredCount --include-not-scaled-activities --max-items 500 --output json
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --output json
+CMD aws application-autoscaling describe-scaling-activities --region us-east-2 --service-namespace ecs --resource-id service/scholarchain-dev/scholarchain-dev-graph --scalable-dimension ecs:service:DesiredCount --include-not-scaled-activities --max-items 500 --output json
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-graph --output json
+CMD aws application-autoscaling describe-scaling-activities --region us-east-2 --service-namespace ecs --resource-id service/scholarchain-dev/scholarchain-dev-evidence --scalable-dimension ecs:service:DesiredCount --include-not-scaled-activities --max-items 500 --output json
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-evidence --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ECS\"\,\"MetricName\":\"CPUUtilization\"\,\"Dimensions\":\[\{\"Name\":\"ClusterName\"\,\"Value\":\"scholarchain-dev\"\}\,\{\"Name\":\"ServiceName\"\,\"Value\":\"scholarchain-dev-graph\"\}\]\}\,\"Period\":60\,\"Stat\":\"Average\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ECS\"\,\"MetricName\":\"CPUUtilization\"\,\"Dimensions\":\[\{\"Name\":\"ClusterName\"\,\"Value\":\"scholarchain-dev\"\}\,\{\"Name\":\"ServiceName\"\,\"Value\":\"scholarchain-dev-graph\"\}\]\}\,\"Period\":60\,\"Stat\":\"Maximum\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ECS\"\,\"MetricName\":\"CPUUtilization\"\,\"Dimensions\":\[\{\"Name\":\"ClusterName\"\,\"Value\":\"scholarchain-dev\"\}\,\{\"Name\":\"ServiceName\"\,\"Value\":\"scholarchain-dev-graph\"\}\]\}\,\"Period\":60\,\"Stat\":\"SampleCount\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ECS\"\,\"MetricName\":\"MemoryUtilization\"\,\"Dimensions\":\[\{\"Name\":\"ClusterName\"\,\"Value\":\"scholarchain-dev\"\}\,\{\"Name\":\"ServiceName\"\,\"Value\":\"scholarchain-dev-graph\"\}\]\}\,\"Period\":60\,\"Stat\":\"Average\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ECS\"\,\"MetricName\":\"CPUUtilization\"\,\"Dimensions\":\[\{\"Name\":\"ClusterName\"\,\"Value\":\"scholarchain-dev\"\}\,\{\"Name\":\"ServiceName\"\,\"Value\":\"scholarchain-dev-evidence\"\}\]\}\,\"Period\":60\,\"Stat\":\"Average\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ECS\"\,\"MetricName\":\"CPUUtilization\"\,\"Dimensions\":\[\{\"Name\":\"ClusterName\"\,\"Value\":\"scholarchain-dev\"\}\,\{\"Name\":\"ServiceName\"\,\"Value\":\"scholarchain-dev-query\"\}\]\}\,\"Period\":60\,\"Stat\":\"Average\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ApiGateway\"\,\"MetricName\":\"Latency\"\,\"Dimensions\":\[\{\"Name\":\"ApiId\"\,\"Value\":\"gsaqqyw5g0\"\}\,\{\"Name\":\"Stage\"\,\"Value\":\"\$default\"\}\]\}\,\"Period\":60\,\"Stat\":\"p50\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ApiGateway\"\,\"MetricName\":\"Latency\"\,\"Dimensions\":\[\{\"Name\":\"ApiId\"\,\"Value\":\"gsaqqyw5g0\"\}\,\{\"Name\":\"Stage\"\,\"Value\":\"\$default\"\}\]\}\,\"Period\":60\,\"Stat\":\"p95\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ApiGateway\"\,\"MetricName\":\"Count\"\,\"Dimensions\":\[\{\"Name\":\"ApiId\"\,\"Value\":\"gsaqqyw5g0\"\}\,\{\"Name\":\"Stage\"\,\"Value\":\"\$default\"\}\]\}\,\"Period\":60\,\"Stat\":\"Sum\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ApiGateway\"\,\"MetricName\":\"5xx\"\,\"Dimensions\":\[\{\"Name\":\"ApiId\"\,\"Value\":\"gsaqqyw5g0\"\}\,\{\"Name\":\"Stage\"\,\"Value\":\"\$default\"\}\]\}\,\"Period\":60\,\"Stat\":\"Sum\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+CMD aws cloudwatch get-metric-data --region us-east-2 --metric-data-queries \[\{\"Id\":\"m1\"\,\"ReturnData\":true\,\"MetricStat\":\{\"Metric\":\{\"Namespace\":\"AWS/ApiGateway\"\,\"MetricName\":\"4xx\"\,\"Dimensions\":\[\{\"Name\":\"ApiId\"\,\"Value\":\"gsaqqyw5g0\"\}\,\{\"Name\":\"Stage\"\,\"Value\":\"\$default\"\}\]\}\,\"Period\":60\,\"Stat\":\"Sum\"\}\}\] --start-time 2026-11-24T10:02:00Z --end-time 2026-11-24T10:24:00Z --scan-by TimestampAscending --output json
+RESULT http-load: {"sent":21440,"ok":16663,"malformed":0,"llm":2,"by_status":{"200":16663,"500":871,"503":3903,"504":2,"409":1},"phases_done":3,"phases_planned":3} polls=62 failed_polls=0 failed_reads=0 metrics_without_data=0 actions_unconfirmed=0 bound_exceeded=none status=partial
+STEP run OK
+STEP run-record START
+STEP run-record OK
+RESULT run record experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/run-record.json sha256=63c3bcc22ca45a325fb133f0c527468726d06d8b282c7fbb18104dcbe5935e00 status=partial
+WARN the run is partial: 4777 of 21440 request(s) failed (raw results in experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e)
+exit=0

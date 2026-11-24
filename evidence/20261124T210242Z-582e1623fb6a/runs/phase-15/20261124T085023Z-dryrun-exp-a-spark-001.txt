@@ -1,0 +1,78 @@
+STEP 00-arguments START
+[run-bounded-pipeline] mode=dry-run env=dev stage=spark
+STEP 00-arguments OK
+STEP 01-tools START
+STEP 01-tools OK
+STEP 02-configuration START
+[run-bounded-pipeline] config=/Users/zaidhaidry/.config/scholarchain/bounded-pipeline.dev.conf inputs=scripts/config/bounded-pipeline.inputs.conf
+[run-bounded-pipeline] terraform outputs from target/deploy/dev-terraform-outputs.json
+[run-bounded-pipeline] SC_PIPELINE_BUCKET=scholarchain-dev-653749717498-artifacts (terraform output)
+[run-bounded-pipeline] SC_EMR_SUBNET_ID=subnet-01e9cdde8b5288dcc (terraform output)
+[run-bounded-pipeline] SC_EMR_LOG_URI=s3://scholarchain-dev-653749717498-logs/emr-logs/ (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ROLE=scholarchain-dev-emr-service (terraform output)
+[run-bounded-pipeline] SC_EMR_INSTANCE_PROFILE=scholarchain-dev-emr-instance (terraform output)
+[run-bounded-pipeline] SC_EMR_SECURITY_CONFIGURATION=scholarchain-dev-emr (terraform output)
+[run-bounded-pipeline] SC_EMR_PRIMARY_SG_ID=sg-0796ef377ab567239 (terraform output)
+[run-bounded-pipeline] SC_EMR_CORE_SG_ID=sg-084ba22cc4749fd27 (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ACCESS_SG_ID=sg-0738775ecb232228f (terraform output)
+[run-bounded-pipeline] credential mode: profile (scholarchain-process)
+[run-bounded-pipeline] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+[run-bounded-pipeline] credentials=profile:scholarchain-process (values not printed) region=us-east-2
+STEP 02-configuration OK
+STEP 03-inputs START
+[run-bounded-pipeline] input decisions/_decision-manifest.json sha256=d022b54aecf1f5daa7074e3fb974b1b5ff68fce3a40ba9bdde27086dbbfd4707
+[run-bounded-pipeline] input decisions/researcher-decisions/part-00000.jsonl sha256=3e41a949c744987192d72557f7857cb38ad29ca9a56dd7fa71930617fca33390
+[run-bounded-pipeline] input decisions/work-decisions/part-00000.jsonl sha256=bded82f804e0406e83b36c136466fa6b8c159a84867f1f2348ba8a7f607c87da
+[run-bounded-pipeline] input spec-template/spark-run-spec.template.json sha256=a4b6d7aae80486db2d5fd34a06e222967afba0dc79bebae95566a1d6c67682e7
+[run-bounded-pipeline] input hadoop-run/run-0a8c9d7d27edc29d44b2ac28e6a78691/crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json sha256=fd0946aacf4a195b2f3bd03d022fb9563a70b253bfc364aa54031bc95717d50f
+[run-bounded-pipeline] inputs decision bytes=165192322 (hard maximum 268435456) decision policy=er-v4
+[run-bounded-pipeline] dataset snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+STEP 03-inputs OK
+STEP 04-git-and-jar START
+[run-bounded-pipeline] WARN the Git tree is dirty; --execute would refuse
+[run-bounded-pipeline] git sha=23146a3be220aef6e4225105b432fb16787579f3 tree=dirty
+[run-bounded-pipeline] WARN the jar is older than the HEAD commit; rebuild it with scripts/package.sh or sbt packageJobs
+[run-bounded-pipeline] jar=modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar sha256=f81070d627070b1e0867369c81fec057019d708196874146354c5b484260d123 manifest-main-class=scholarchain.spark.SparkGraphJob
+STEP 04-git-and-jar OK
+STEP 05-run-identity START
+[run-bounded-pipeline] run label=exp-a-spark-001
+[run-bounded-pipeline] run id=<derived-after-step> (source derived)
+[run-bounded-pipeline] staging prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] label index prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-spark-001/
+[run-bounded-pipeline] run prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=<derived-after-step>/
+[run-bounded-pipeline] job output root=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop (the job writes s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/<job>/)
+[run-bounded-pipeline] job input root=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input
+STEP 05-run-identity OK
+STEP 06-approval-checklist START
+[run-bounded-pipeline] ===== HUMAN APPROVAL CHECKLIST =====
+[run-bounded-pipeline]   environment           : dev
+[run-bounded-pipeline]   account               : 653749717498
+[run-bounded-pipeline]   region                : us-east-2 (allowed: us-east-2)
+[run-bounded-pipeline]   credentials           : profile:scholarchain-process (temporary credentials only; AKIA keys refused)
+[run-bounded-pipeline]   security groups       : primary sg-0796ef377ab567239 / core sg-084ba22cc4749fd27 / service access sg-0738775ecb232228f
+[run-bounded-pipeline]   cost ledger           : docs/agent-runs/phase-15/cost-ledger.md (project cap 24 USD; checked in the budget step before any AWS call)
+[run-bounded-pipeline]   EMR release label     : emr-spark-8.0.0 (applications: Spark; job URI scheme: s3a)
+[run-bounded-pipeline]   instances             : primary 1 x m7g.xlarge, core 1 x m7g.xlarge (hard maximum: 1 primary + 2 core)
+[run-bounded-pipeline]   step timeout          : 2340 s (hard maximum 7200 s), jar fetch 600 s
+[run-bounded-pipeline]   maximum runtime       : 3000 s (hard maximum 10800 s); then this run's cluster is terminated
+[run-bounded-pipeline]   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step; idle auto-termination after 600 s (hard maximum 3600 s)
+[run-bounded-pipeline]   estimated cost bound  : 1.46 USD = 2 instances x 1 h x (0.21 EC2 + EMR rate supplied by the human + 0.02 EBS allowance) USD per instance-hour + 1.00 USD S3 and log allowance; hours = maximum runtime + idle timeout, rounded up
+[run-bounded-pipeline]   cost cap              : 2.00 USD (hard cap 8 USD; account spend limit 24 USD per month)
+[run-bounded-pipeline]   subnet / roles        : subnet-01e9cdde8b5288dcc / service scholarchain-dev-emr-service / instance profile scholarchain-dev-emr-instance
+[run-bounded-pipeline]   log URI               : s3://scholarchain-dev-653749717498-logs/emr-logs/
+[run-bounded-pipeline]   run label             : exp-a-spark-001 (passed to the job as --run-id; cluster name and tags use it)
+[run-bounded-pipeline]   run ID                : <derived-after-step> (source derived; a derived ID is read from the label index after the step)
+[run-bounded-pipeline]   dataset snapshot      : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[run-bounded-pipeline]   staging prefix        : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/ (must not exist; the derived run ID depends on these URIs)
+[run-bounded-pipeline]   label index prefix    : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-spark-001/ (must not exist; the job writes exactly one entry)
+[run-bounded-pipeline]   run prefix            : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=<derived-after-step>/ (written by the job; nothing is deleted or overwritten)
+[run-bounded-pipeline]   bounded inputs        : 5 inputs, 165192322 bytes, plus 0 bytes of the pinned external slice (stage spark)
+[run-bounded-pipeline]   git sha / tree        : 23146a3be220aef6e4225105b432fb16787579f3 / dirty
+[run-bounded-pipeline]   job jar               : modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar sha256 f81070d627070b1e0867369c81fec057019d708196874146354c5b484260d123
+[run-bounded-pipeline]   user classpath first  : false
+[run-bounded-pipeline]   approval reference    : none (dry run)
+[run-bounded-pipeline] =====================================
+STEP 06-approval-checklist OK
+STEP budget START
+[run-bounded-pipeline] ERROR cost ledger docs/agent-runs/phase-15/cost-ledger.md is malformed or ambiguous: 2 line(s) mention CUMULATIVE_AWS_SPEND_USD, 1 match CUMULATIVE_AWS_SPEND_USD=<decimal>; exactly one is required
+STEP budget FAIL cost ledger docs/agent-runs/phase-15/cost-ledger.md is malformed or ambiguous: 2 line(s) mention CUMULATIVE_AWS_SPEND_USD, 1 match CUMULATIVE_AWS_SPEND_USD=<decimal>; exactly one is required

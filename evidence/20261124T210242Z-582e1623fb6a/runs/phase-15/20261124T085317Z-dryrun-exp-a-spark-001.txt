@@ -1,0 +1,210 @@
+STEP 00-arguments START
+[run-bounded-pipeline] mode=dry-run env=dev stage=spark
+STEP 00-arguments OK
+STEP 01-tools START
+STEP 01-tools OK
+STEP 02-configuration START
+[run-bounded-pipeline] config=/Users/zaidhaidry/.config/scholarchain/bounded-pipeline.dev.conf inputs=scripts/config/bounded-pipeline.inputs.conf
+[run-bounded-pipeline] terraform outputs from target/deploy/dev-terraform-outputs.json
+[run-bounded-pipeline] SC_PIPELINE_BUCKET=scholarchain-dev-653749717498-artifacts (terraform output)
+[run-bounded-pipeline] SC_EMR_SUBNET_ID=subnet-01e9cdde8b5288dcc (terraform output)
+[run-bounded-pipeline] SC_EMR_LOG_URI=s3://scholarchain-dev-653749717498-logs/emr-logs/ (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ROLE=scholarchain-dev-emr-service (terraform output)
+[run-bounded-pipeline] SC_EMR_INSTANCE_PROFILE=scholarchain-dev-emr-instance (terraform output)
+[run-bounded-pipeline] SC_EMR_SECURITY_CONFIGURATION=scholarchain-dev-emr (terraform output)
+[run-bounded-pipeline] SC_EMR_PRIMARY_SG_ID=sg-0796ef377ab567239 (terraform output)
+[run-bounded-pipeline] SC_EMR_CORE_SG_ID=sg-084ba22cc4749fd27 (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ACCESS_SG_ID=sg-0738775ecb232228f (terraform output)
+[run-bounded-pipeline] credential mode: profile (scholarchain-process)
+[run-bounded-pipeline] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+[run-bounded-pipeline] credentials=profile:scholarchain-process (values not printed) region=us-east-2
+STEP 02-configuration OK
+STEP 03-inputs START
+[run-bounded-pipeline] input decisions/_decision-manifest.json sha256=d022b54aecf1f5daa7074e3fb974b1b5ff68fce3a40ba9bdde27086dbbfd4707
+[run-bounded-pipeline] input decisions/researcher-decisions/part-00000.jsonl sha256=3e41a949c744987192d72557f7857cb38ad29ca9a56dd7fa71930617fca33390
+[run-bounded-pipeline] input decisions/work-decisions/part-00000.jsonl sha256=bded82f804e0406e83b36c136466fa6b8c159a84867f1f2348ba8a7f607c87da
+[run-bounded-pipeline] input spec-template/spark-run-spec.template.json sha256=a4b6d7aae80486db2d5fd34a06e222967afba0dc79bebae95566a1d6c67682e7
+[run-bounded-pipeline] input hadoop-run/run-0a8c9d7d27edc29d44b2ac28e6a78691/crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json sha256=fd0946aacf4a195b2f3bd03d022fb9563a70b253bfc364aa54031bc95717d50f
+[run-bounded-pipeline] inputs decision bytes=165192322 (hard maximum 268435456) decision policy=er-v4
+[run-bounded-pipeline] dataset snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+STEP 03-inputs OK
+STEP 04-git-and-jar START
+[run-bounded-pipeline] git sha=21477f267b51399fb1a6d397cedd298e611fcbe9 tree=clean
+[run-bounded-pipeline] WARN the jar is older than the HEAD commit; rebuild it with scripts/package.sh or sbt packageJobs
+[run-bounded-pipeline] jar=modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar sha256=f81070d627070b1e0867369c81fec057019d708196874146354c5b484260d123 manifest-main-class=scholarchain.spark.SparkGraphJob
+STEP 04-git-and-jar OK
+STEP 05-run-identity START
+[run-bounded-pipeline] run label=exp-a-spark-001
+[run-bounded-pipeline] run id=<derived-after-step> (source derived)
+[run-bounded-pipeline] staging prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] label index prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-spark-001/
+[run-bounded-pipeline] run prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=<derived-after-step>/
+[run-bounded-pipeline] job output root=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop (the job writes s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/<job>/)
+[run-bounded-pipeline] job input root=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input
+STEP 05-run-identity OK
+STEP 06-approval-checklist START
+[run-bounded-pipeline] ===== HUMAN APPROVAL CHECKLIST =====
+[run-bounded-pipeline]   environment           : dev
+[run-bounded-pipeline]   account               : 653749717498
+[run-bounded-pipeline]   region                : us-east-2 (allowed: us-east-2)
+[run-bounded-pipeline]   credentials           : profile:scholarchain-process (temporary credentials only; AKIA keys refused)
+[run-bounded-pipeline]   security groups       : primary sg-0796ef377ab567239 / core sg-084ba22cc4749fd27 / service access sg-0738775ecb232228f
+[run-bounded-pipeline]   cost ledger           : docs/agent-runs/phase-15/cost-ledger.md (project cap 24 USD; checked in the budget step before any AWS call)
+[run-bounded-pipeline]   EMR release label     : emr-spark-8.0.0 (applications: Spark; job URI scheme: s3a)
+[run-bounded-pipeline]   instances             : primary 1 x m7g.xlarge, core 1 x m7g.xlarge (hard maximum: 1 primary + 2 core)
+[run-bounded-pipeline]   step timeout          : 2340 s (hard maximum 7200 s), jar fetch 600 s
+[run-bounded-pipeline]   maximum runtime       : 3000 s (hard maximum 10800 s); then this run's cluster is terminated
+[run-bounded-pipeline]   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step; idle auto-termination after 600 s (hard maximum 3600 s)
+[run-bounded-pipeline]   estimated cost bound  : 1.46 USD = 2 instances x 1 h x (0.21 EC2 + EMR rate supplied by the human + 0.02 EBS allowance) USD per instance-hour + 1.00 USD S3 and log allowance; hours = maximum runtime + idle timeout, rounded up
+[run-bounded-pipeline]   cost cap              : 2.00 USD (hard cap 8 USD; account spend limit 24 USD per month)
+[run-bounded-pipeline]   subnet / roles        : subnet-01e9cdde8b5288dcc / service scholarchain-dev-emr-service / instance profile scholarchain-dev-emr-instance
+[run-bounded-pipeline]   log URI               : s3://scholarchain-dev-653749717498-logs/emr-logs/
+[run-bounded-pipeline]   run label             : exp-a-spark-001 (passed to the job as --run-id; cluster name and tags use it)
+[run-bounded-pipeline]   run ID                : <derived-after-step> (source derived; a derived ID is read from the label index after the step)
+[run-bounded-pipeline]   dataset snapshot      : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[run-bounded-pipeline]   staging prefix        : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/ (must not exist; the derived run ID depends on these URIs)
+[run-bounded-pipeline]   label index prefix    : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-spark-001/ (must not exist; the job writes exactly one entry)
+[run-bounded-pipeline]   run prefix            : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=<derived-after-step>/ (written by the job; nothing is deleted or overwritten)
+[run-bounded-pipeline]   bounded inputs        : 5 inputs, 165192322 bytes, plus 0 bytes of the pinned external slice (stage spark)
+[run-bounded-pipeline]   git sha / tree        : 21477f267b51399fb1a6d397cedd298e611fcbe9 / clean
+[run-bounded-pipeline]   job jar               : modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar sha256 f81070d627070b1e0867369c81fec057019d708196874146354c5b484260d123
+[run-bounded-pipeline]   user classpath first  : false
+[run-bounded-pipeline]   approval reference    : none (dry run)
+[run-bounded-pipeline] =====================================
+STEP 06-approval-checklist OK
+STEP budget START
+[run-bounded-pipeline] budget: project cap 24 USD - cumulative spend 2.48 USD = remaining 21.52 USD; run estimate 1.46 USD (estimated cost bound)
+[run-bounded-pipeline] RESULT budget ok: 1.46 USD <= 21.52 USD remaining
+STEP budget OK
+STEP approval-record START
+[run-bounded-pipeline] inputs_sha256=7fe8ef4e68142f4214b71090d077272365b96bb5f49e8cc23a61062dd92f3cf8 (sha256 of one '<sha256>  <path>' line per bounded input, sorted by path)
+[run-bounded-pipeline] RESULT pipeline approval record to write and commit: releases/approvals/dev-pipeline-exp-a-spark-001.md with label: exp-a-spark-001, inputs_sha256: 7fe8ef4e68142f4214b71090d077272365b96bb5f49e8cc23a61062dd92f3cf8, env: dev, account: 653749717498, max_cost_usd: <at least 1.46, at most 8>, approved_by, approved_utc
+[run-bounded-pipeline] dry run: no --approval-ref; --execute needs --approval-ref releases/approvals/dev-pipeline-exp-a-spark-001.md
+STEP approval-record OK
+STEP 07-emr-steps START
+[run-bounded-pipeline] spark run spec sha256=a3499d980ae37899c02062b991b35c5afdad9a21a89d4117137d21ee366c391e
+{
+  "specVersion": "spark-run-spec-v2",
+  "jobName": "scholarchain-spark-graph",
+  "nonce": "exp-a-spark-001",
+  "hadoopRunRoot": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "decisionRoot": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions",
+  "outputRoot": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001",
+  "checkpointDir": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark-checkpoints/label=exp-a-spark-001",
+  "graphPolicyVersion": "graph-v1",
+  "windows": [
+    {
+      "name": "all-years",
+      "startYear": 1900,
+      "endYear": 2100
+    },
+    {
+      "name": "2000-2009",
+      "startYear": 2000,
+      "endYear": 2009
+    },
+    {
+      "name": "2010-2014",
+      "startYear": 2010,
+      "endYear": 2014
+    },
+    {
+      "name": "2015-2026",
+      "startYear": 2015,
+      "endYear": 2026
+    }
+  ],
+  "shufflePartitions": 8,
+  "outputPartitions": 4,
+  "adaptiveExecution": true,
+  "clusterMaxIterations": 50,
+  "componentMaxIterations": 50,
+  "checkpointInterval": 1,
+  "representativeWorkIdCap": 10,
+  "maximumTeamWorkIdCap": 20,
+  "validationSampleSize": 500,
+  "violationPolicy": "ISOLATE",
+  "overwrite": false,
+  "paths": {
+    "maxDepth": 12,
+    "frontierCap": 5000,
+    "selectionWindow": "all-years",
+    "configuredPairs": [],
+    "sampledPairs": 8,
+    "crossComponentPairs": 3,
+    "sameResearcherPairs": 2,
+    "seed": 20261117,
+    "estimatorSourcesPerComponent": 32,
+    "estimatorMinComponentSize": 50,
+    "estimatorMaxComponents": 5,
+    "estimatorMaxDepth": 30
+  },
+  "communities": {
+    "maxIterations": 100,
+    "minChangeFraction": 0.001,
+    "seed": 20261117
+  },
+  "corenessMaxIterations": 200,
+  "listenerDrainTimeoutMs": 10000,
+  "temporal": {
+    "baselineWindow": "all-years",
+    "yearlySnapshotStartYear": 2022,
+    "yearlySnapshotEndYear": 2024
+  },
+  "summaries": {
+    "windows": [
+      "all-years"
+    ],
+    "researcherProfileLimit": 500,
+    "communityLimit": 100,
+    "pathLimit": 20,
+    "workLimit": 10000,
+    "topicLimit": 20,
+    "listLimit": 5,
+    "titleMaxCodePoints": 200,
+    "nameMaxCodePoints": 100,
+    "maxTextCodePoints": 4096
+  }
+}
+[run-bounded-pipeline] steps json=[{"Type":"CUSTOM_JAR","Name":"scholarchain-fetch-job-jar","ActionOnFailure":"TERMINATE_CLUSTER","Jar":"command-runner.jar","Args":["timeout","--kill-after=120","600","hadoop","fs","-copyToLocal","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/job/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar","/home/hadoop/exp-a-spark-001-scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar"]},{"Type":"CUSTOM_JAR","Name":"scholarchain-spark-pipeline","ActionOnFailure":"TERMINATE_CLUSTER","Jar":"command-runner.jar","Args":["timeout","--kill-after=120","2340","spark-submit","--deploy-mode","client","--class","scholarchain.spark.SparkGraphJob","/home/hadoop/exp-a-spark-001-scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/spec/spark-run-spec.json"]}]
+STEP 07-emr-steps OK
+STEP 08-preflight START
+STEP 08-preflight DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP 08-preflight DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/spark/label=exp-a-spark-001/ --max-items 1 --expected-bucket-owner 653749717498 --query Contents\[0\].Key --output text
+STEP 08-preflight DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/spark-checkpoints/label=exp-a-spark-001/ --max-items 1 --expected-bucket-owner 653749717498 --query Contents\[0\].Key --output text
+STEP 08-preflight DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json -
+STEP 08-preflight DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/_staging/label=exp-a-spark-001/ --max-items 1 --expected-bucket-owner 653749717498 --query Contents\[0\].Key --output text
+STEP 08-preflight OK
+STEP 09-upload START
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/job/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar --body modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions/_decision-manifest.json --body /Users/zaidhaidry/ScholarChain/target/er-decisions/exp-a-er-v4-adjv2/_decision-manifest.json --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions/researcher-decisions/part-00000.jsonl --body /Users/zaidhaidry/ScholarChain/target/er-decisions/exp-a-er-v4-adjv2/researcher-decisions/part-00000.jsonl --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions/work-decisions/part-00000.jsonl --body /Users/zaidhaidry/ScholarChain/target/er-decisions/exp-a-er-v4-adjv2/work-decisions/part-00000.jsonl --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+STEP 09-upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/spec/spark-run-spec.json --body /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-run-bounded-pipeline.vDQvct/spark-run-spec.pezfdl --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+STEP 09-upload OK
+STEP 10-create-cluster START
+STEP 10-create-cluster DRY-RUN aws emr create-cluster --region us-east-2 --name scholarchain-dev-bounded-spark-exp-a-spark-001 --release-label emr-spark-8.0.0 --applications Name=Spark --instance-groups InstanceGroupType=MASTER\,InstanceCount=1\,InstanceType=m7g.xlarge InstanceGroupType=CORE\,InstanceCount=1\,InstanceType=m7g.xlarge --ec2-attributes SubnetId=subnet-01e9cdde8b5288dcc\,InstanceProfile=scholarchain-dev-emr-instance\,EmrManagedMasterSecurityGroup=sg-0796ef377ab567239\,EmrManagedSlaveSecurityGroup=sg-084ba22cc4749fd27\,ServiceAccessSecurityGroup=sg-0738775ecb232228f --service-role scholarchain-dev-emr-service --log-uri s3://scholarchain-dev-653749717498-logs/emr-logs/ --security-configuration scholarchain-dev-emr --auto-terminate --auto-termination-policy IdleTimeout=600 --step-concurrency-level 1 --steps file://\<temporary\ steps\ file\ written\ at\ execution\> --tags Project=scholarchain Environment=dev RunLabel=exp-a-spark-001 GitSha=21477f267b51399fb1a6d397cedd298e611fcbe9 Stage=spark DatasetSnapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13 ManagedBy=scripts/run-bounded-pipeline.sh ApprovalRef=dry-run for-use-with-amazon-emr-managed-policies=true --query ClusterId --output text
+[run-bounded-pipeline] cluster id=<dry-run>
+STEP 10-create-cluster DRY-RUN aws emr list-steps --region us-east-2 --cluster-id \<dry-run\> --query Steps\[\].\[Name\,Id\] --output text
+[run-bounded-pipeline] pipeline step id=<dry-run>
+STEP 10-create-cluster OK
+STEP 11-wait START
+STEP 11-wait DRY-RUN aws emr describe-step --region us-east-2 --cluster-id \<dry-run\> --step-id \<dry-run\> --query Step.Status.State --output text
+[run-bounded-pipeline] dry run: would poll every 60s for at most 3000s, then terminate only cluster <dry-run>
+STEP 11-wait OK
+STEP 12-evidence START
+[run-bounded-pipeline] dry run: would wait at most 900s for the cluster to end and keep fetched evidence in target/pipeline-runs/dev-exp-a-spark-001
+STEP 12-evidence DRY-RUN aws emr describe-step --region us-east-2 --cluster-id \<dry-run\> --step-id \<dry-run\> --query Step.Status --output json
+STEP 12-evidence DRY-RUN aws emr describe-cluster --region us-east-2 --cluster-id \<dry-run\> --query Cluster.\{State:Status.State\,Reason:Status.StateChangeReason\,ReleaseLabel:ReleaseLabel\,LogUri:LogUri\,Tags:Tags\} --output json
+[run-bounded-pipeline] step logs=s3://scholarchain-dev-653749717498-logs/emr-logs/<dry-run>/steps/<dry-run>/ (stdout.gz holds the pipeline summary with job counters; logs can lag by minutes)
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-logs/emr-logs/\<dry-run\>/steps/\<dry-run\>/stdout.gz -
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-logs/emr-logs/\<dry-run\>/steps/\<dry-run\>/stderr.gz -
+STEP 12-evidence DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/spark/label=exp-a-spark-001/run_id= --delimiter / --expected-bucket-owner 653749717498 --query CommonPrefixes\[\].Prefix --output text
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=\<derived-after-step\>/_run-manifest.json -
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=\<derived-after-step\>/_run-summary.json -
+STEP 12-evidence DRY-RUN aws s3 cp --region us-east-2 --recursive s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=\<derived-after-step\>/export/manifests/ target/pipeline-runs/dev-exp-a-spark-001/export-manifests/
+STEP 12-evidence OK
+STEP 13-result START
+STEP 13-result DRY-RUN write the run record releases/pipeline-runs/dev-exp-a-spark-001.json (dataset snapshot, run label and ID, cluster and step IDs, configuration, inputs, jar, output locations, start and end UTC)
+[run-bounded-pipeline] RESULT dry-run complete; no AWS, network, or terraform call was made. Re-run with --execute --approval-ref <ref> after human approval.
+STEP 13-result OK

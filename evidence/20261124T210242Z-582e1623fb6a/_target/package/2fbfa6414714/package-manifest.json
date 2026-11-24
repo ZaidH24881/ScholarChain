@@ -1,0 +1,55 @@
+{
+  "created_utc": "2026-11-23T03:08:32Z",
+  "data": {
+    "approval_match": true,
+    "approval_record": "releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md",
+    "data_index_sha256": "6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0",
+    "file_count": 12678,
+    "load_manifest_sha256": "c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae",
+    "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+    "total_bytes": 388979195
+  },
+  "dirty": false,
+  "env": "dev",
+  "git_sha": "2fbfa6414714dee73fa4d01ff83d9db60aab1d76",
+  "images": [
+    {
+      "image_id": "sha256:ed73e4bb51a056639399562cd8bc8ab5e686aa17d128aa786b8c1cf9d48793d8",
+      "labels": {
+        "org.scholarchain.data-index-sha256": "6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0",
+        "org.scholarchain.data-load-manifest-sha256": "c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae",
+        "org.scholarchain.data-run-id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "org.scholarchain.dirty": "false",
+        "org.scholarchain.git-sha": "2fbfa6414714dee73fa4d01ff83d9db60aab1d76",
+        "org.scholarchain.releasable": "true"
+      },
+      "name_tag": "scholarchain-dev-services:2fbfa6414714dee73fa4d01ff83d9db60aab1d76",
+      "platform": "linux/arm64",
+      "repo_digest": null
+    }
+  ],
+  "jars": [
+    {
+      "bytes": 13739331,
+      "path": "modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar",
+      "sha256": "cb2539e177b40da61988bdd3585eff5362d5b1363949eac6a357d0c4eb10f621"
+    },
+    {
+      "bytes": 6013456,
+      "path": "modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar",
+      "sha256": "f2d704f7f2d2d5eb95d078b9478bd0fe23ce0e952c222ec9684a77334d956f2b"
+    },
+    {
+      "bytes": 39632407,
+      "path": "modules/services/target/scala-3.3.7/scholarchain-services-assembly.jar",
+      "sha256": "ce07df0e0c893d13d8697626e06dc7c7884438d382835c1feb6be7a349352c1f"
+    }
+  ],
+  "releasable": true,
+  "schema_version": "scholarchain.package-manifest/2",
+  "versions": {
+    "docker": "29.4.0",
+    "java": "17.0.21+9",
+    "sbt": "1.13.1"
+  }
+}

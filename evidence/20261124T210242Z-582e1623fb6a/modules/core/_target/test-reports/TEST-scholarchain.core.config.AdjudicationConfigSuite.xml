@@ -1,0 +1,68 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.core.config.AdjudicationConfigSuite" tests="29" errors="0" failures="0" skipped="0" time="1.657" timestamp="2026-11-24T03:23:36">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="defaults: the packaged configuration loads exactly AdjudicationConfig.Disabled" time="0.286">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="defaults: the test resource without a hadoop section also loads Disabled" time="0.005">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="source compatibility: the seven-argument constructor defaults to Disabled" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="the Scala default does not bypass validation: llm-max-calls &gt; 0 needs a provider" time="0.003">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="config-version stays 1: the new keys are additive" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="provider: anthropic from the environment, with the packaged api-key-env name" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="provider: bedrock from a file, the environment overrides the file" time="0.041">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="provider: a configured provider with llm-max-calls = 0 loads and allows no call" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="provider: unknown or differently cased values are rejected" time="0.177">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="provider: llm-max-calls &gt; 0 with provider none is rejected" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="bedrock: region is required, with an actionable message" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="bedrock: malformed and placeholder regions are rejected" time="0.055">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="anthropic: api-key-env overrides from a file and the environment, environment wins" time="0.026">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="anthropic: names that are not environment-variable names are rejected without echo" time="0.108">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="anthropic: the key value is never read, stored, shown, or echoed" time="0.109">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="unselected provider keys are not read" time="0.012">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: no packaged defaults; required in full when llm-max-calls &gt; 0" time="0.02">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: a partial set is rejected even with llm-max-calls = 0" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: a complete set loads with llm-max-calls = 0 and from a file" time="0.015">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: range boundaries are inclusive where documented" time="0.248">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: with llm-max-calls &gt; 0, a price of 0 is rejected by both loaders" time="0.062">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: a zero-price error does not echo a secret value" time="0.027">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: with llm-max-calls &gt; 0, positive prices are accepted" time="0.121">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: with llm-max-calls = 0, a complete set with a price of 0 is accepted" time="0.032">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: decimal keys are strict; exponents, signs, NaN, and non-numbers are rejected" time="0.158">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: max-output-tokens is a strict whole number" time="0.028">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: placeholder and blank values are rejected, never treated as unset" time="0.048">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="budget: callCostUsd is exact decimal arithmetic per million tokens" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.AdjudicationConfigSuite" name="environment bindings for the new keys follow the SCHOLARCHAIN_ER_ convention" time="0.0">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

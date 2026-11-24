@@ -1,0 +1,1152 @@
+STEP 00-arguments START
+[run-bounded-pipeline] mode=execute env=dev stage=hadoop
+STEP 00-arguments OK
+STEP 01-tools START
+STEP 01-tools OK
+STEP 02-configuration START
+[run-bounded-pipeline] config=/Users/zaidhaidry/.config/scholarchain/bounded-pipeline.dev.conf inputs=scripts/config/bounded-pipeline.slice.conf
+[run-bounded-pipeline] terraform outputs from target/deploy/dev-terraform-outputs.json
+[run-bounded-pipeline] SC_PIPELINE_BUCKET=scholarchain-dev-653749717498-artifacts (terraform output)
+[run-bounded-pipeline] SC_EMR_SUBNET_ID=subnet-01e9cdde8b5288dcc (terraform output)
+[run-bounded-pipeline] SC_EMR_LOG_URI=s3://scholarchain-dev-653749717498-logs/emr-logs/ (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ROLE=scholarchain-dev-emr-service (terraform output)
+[run-bounded-pipeline] SC_EMR_INSTANCE_PROFILE=scholarchain-dev-emr-instance (terraform output)
+[run-bounded-pipeline] SC_EMR_SECURITY_CONFIGURATION=scholarchain-dev-emr (terraform output)
+[run-bounded-pipeline] SC_EMR_PRIMARY_SG_ID=sg-0796ef377ab567239 (terraform output)
+[run-bounded-pipeline] SC_EMR_CORE_SG_ID=sg-084ba22cc4749fd27 (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ACCESS_SG_ID=sg-0738775ecb232228f (terraform output)
+[run-bounded-pipeline] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[run-bounded-pipeline] the current temporary credentials of profile scholarchain-process expire at 2026-11-24T08:36:13+00:00 (the profile's credential_process renews them)
+[run-bounded-pipeline] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+[run-bounded-pipeline] credentials=profile:scholarchain-process (values not printed) region=us-east-2
+STEP 02-configuration OK
+STEP 03-inputs START
+[run-bounded-pipeline] input dblp-dtd datasets/samples/dblp/dblp-2023-06-28.dtd bytes=13134 sha256=03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d
+[run-bounded-pipeline] input openalex-works datasets/samples/openalex/works.jsonl bytes=60579 sha256=22c760b2c5db9efd613d9dc0116f2a73785cf7aa9b13d7725f9e3a46cc13c24e
+[run-bounded-pipeline] input openalex-authors datasets/samples/openalex/authors.jsonl bytes=15339 sha256=c1dd9a91861d6721ed2506108049dd1483719173488a0717b09ca8ecf8a89b97
+[run-bounded-pipeline] input crossref datasets/samples/crossref/works.jsonl bytes=38287 sha256=cbd26b8c91f97d53233ddc6fd75f0e8d911528e84f1beb7b6d1ba8979e6cfcfb
+[run-bounded-pipeline] input orcid datasets/samples/orcid/0000-0001-5022-4000.xml bytes=4314 sha256=1f025412b9539ea84119e131c3c1129c086ca719467f2818f38ed07aaccd76f2
+[run-bounded-pipeline] input orcid datasets/samples/orcid/0000-0001-5045-1000.xml bytes=61383 sha256=77aa2f7eb8dfd89efeccc8ba4888aa000879fef355facb437dd2da41f252a2a2
+[run-bounded-pipeline] input dblp external:dblp/dblp-2026-11-01.head-8388608.slice.xml bytes=44564216 sha256=dd7bdeba4d8e3a090aeeb2eb536e4de3411d14298e2fa7f2ad66157299ba3ec4
+[run-bounded-pipeline] inputs total bytes=193036 (hard maximum 1048576) external bytes=44564216 (hard maximum 44564216)
+[run-bounded-pipeline] dataset snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+STEP 03-inputs OK
+STEP 04-git-and-jar START
+[run-bounded-pipeline] git sha=87057e6e57eb3160c123e1640aba206c42ccbcf9 tree=clean
+[run-bounded-pipeline] WARN the jar is older than the HEAD commit; rebuild it with scripts/package.sh or sbt packageJobs
+[run-bounded-pipeline] jar=modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar sha256=577ccb42d5881e43ccae41dce568629e2d04e07f9b150b36595f0bf27763b54b manifest-main-class=scholarchain.hadoop.HadoopPipelineMain
+STEP 04-git-and-jar OK
+STEP 05-run-identity START
+[run-bounded-pipeline] run label=exp-a-hadoop-002
+[run-bounded-pipeline] run id=<derived-after-step> (source derived)
+[run-bounded-pipeline] staging prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] label index prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-002/
+[run-bounded-pipeline] run prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=<derived-after-step>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] job output root=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop (the job writes s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/<job>/)
+[run-bounded-pipeline] job input root=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input
+STEP 05-run-identity OK
+STEP 06-approval-checklist START
+[run-bounded-pipeline] ===== HUMAN APPROVAL CHECKLIST =====
+[run-bounded-pipeline]   environment           : dev
+[run-bounded-pipeline]   account               : 653749717498
+[run-bounded-pipeline]   region                : us-east-2 (allowed: us-east-2)
+[run-bounded-pipeline]   credentials           : profile:scholarchain-process (temporary credentials only; AKIA keys refused)
+[run-bounded-pipeline]   security groups       : primary sg-0796ef377ab567239 / core sg-084ba22cc4749fd27 / service access sg-0738775ecb232228f
+[run-bounded-pipeline]   cost ledger           : docs/agent-runs/phase-15/cost-ledger.md (project cap 24 USD; checked in the budget step before any AWS call)
+[run-bounded-pipeline]   EMR release label     : emr-spark-8.0.0 (applications: Spark; job URI scheme: s3a)
+[run-bounded-pipeline]   instances             : primary 1 x m7g.xlarge, core 1 x m7g.xlarge (hard maximum: 1 primary + 2 core)
+[run-bounded-pipeline]   step timeout          : 2340 s (hard maximum 7200 s), jar fetch 600 s
+[run-bounded-pipeline]   maximum runtime       : 3000 s (hard maximum 10800 s); then this run's cluster is terminated
+[run-bounded-pipeline]   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step; idle auto-termination after 600 s (hard maximum 3600 s)
+[run-bounded-pipeline]   estimated cost bound  : 1.46 USD = 2 instances x 1 h x (0.21 EC2 + EMR rate supplied by the human + 0.02 EBS allowance) USD per instance-hour + 1.00 USD S3 and log allowance; hours = maximum runtime + idle timeout, rounded up
+[run-bounded-pipeline]   cost cap              : 2.00 USD (hard cap 8 USD; account spend limit 24 USD per month)
+[run-bounded-pipeline]   subnet / roles        : subnet-01e9cdde8b5288dcc / service scholarchain-dev-emr-service / instance profile scholarchain-dev-emr-instance
+[run-bounded-pipeline]   log URI               : s3://scholarchain-dev-653749717498-logs/emr-logs/
+[run-bounded-pipeline]   run label             : exp-a-hadoop-002 (passed to the job as --run-id; cluster name and tags use it)
+[run-bounded-pipeline]   run ID                : <derived-after-step> (source derived; a derived ID is read from the label index after the step)
+[run-bounded-pipeline]   dataset snapshot      : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[run-bounded-pipeline]   staging prefix        : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/ (must not exist; the derived run ID depends on these URIs)
+[run-bounded-pipeline]   label index prefix    : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-002/ (must not exist; the job writes exactly one entry)
+[run-bounded-pipeline]   run prefix            : s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=<derived-after-step>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/ (written by the job; nothing is deleted or overwritten)
+[run-bounded-pipeline]   bounded inputs        : 7 inputs, 193036 bytes, plus 44564216 bytes of the pinned external slice (stage hadoop)
+[run-bounded-pipeline]   git sha / tree        : 87057e6e57eb3160c123e1640aba206c42ccbcf9 / clean
+[run-bounded-pipeline]   job jar               : modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar sha256 577ccb42d5881e43ccae41dce568629e2d04e07f9b150b36595f0bf27763b54b
+[run-bounded-pipeline]   user classpath first  : false
+[run-bounded-pipeline]   approval reference    : releases/approvals/dev-pipeline-exp-a-hadoop-002.md
+[run-bounded-pipeline] =====================================
+STEP 06-approval-checklist OK
+STEP budget START
+[run-bounded-pipeline] budget: project cap 24 USD - cumulative spend 2.48 USD = remaining 21.52 USD; run estimate 1.46 USD (estimated cost bound)
+[run-bounded-pipeline] RESULT budget ok: 1.46 USD <= 21.52 USD remaining
+STEP budget OK
+STEP approval-record START
+[run-bounded-pipeline] inputs_sha256=4a4bc344d905cc4869beec010682c8e09cd0f44c18c1e8a9b5bf528d75cd4a30 (sha256 of one '<sha256>  <path>' line per bounded input, sorted by path)
+[run-bounded-pipeline] RESULT pipeline approval record to write and commit: releases/approvals/dev-pipeline-exp-a-hadoop-002.md with label: exp-a-hadoop-002, inputs_sha256: 4a4bc344d905cc4869beec010682c8e09cd0f44c18c1e8a9b5bf528d75cd4a30, env: dev, account: 653749717498, max_cost_usd: <at least 1.46, at most 8>, approved_by, approved_utc
+[run-bounded-pipeline] approval record releases/approvals/dev-pipeline-exp-a-hadoop-002.md matches this run (approved_by=Zaid Haidry approved_utc=2026-11-24T08:25:44Z)
+STEP approval-record OK
+STEP 07-emr-steps START
+[run-bounded-pipeline] steps json=[{"Type":"CUSTOM_JAR","Name":"scholarchain-fetch-job-jar","ActionOnFailure":"TERMINATE_CLUSTER","Jar":"command-runner.jar","Args":["timeout","--kill-after=120","600","hadoop","fs","-copyToLocal","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/job/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar","/home/hadoop/exp-a-hadoop-002-scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar"]},{"Type":"CUSTOM_JAR","Name":"scholarchain-hadoop-pipeline","ActionOnFailure":"TERMINATE_CLUSTER","Jar":"command-runner.jar","Args":["timeout","--kill-after=120","2340","hadoop","jar","/home/hadoop/exp-a-hadoop-002-scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar","--run-id","exp-a-hadoop-002","--output-root","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop","--input-root","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input","--dblp-dtd","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd","--openalex-works","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl","--openalex-authors","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl","--crossref","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl","--orcid","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml","--orcid","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml","--dblp","s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml","--snapshot","DBLP=2026-11-01","--snapshot","OPENALEX=2026-11-12","--snapshot","CROSSREF=2026-11-12","--snapshot","ORCID=2026-10-13"]}]
+STEP 07-emr-steps OK
+STEP 08-preflight START
+[run-bounded-pipeline] AWS aws sts get-caller-identity --region us-east-2 --query Account --output text
+[run-bounded-pipeline] RESULT 653749717498
+[run-bounded-pipeline] AWS aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/_run-index/label=exp-a-hadoop-002/ --max-items 1 --expected-bucket-owner 653749717498 --query Contents\[0\].Key --output text
+[run-bounded-pipeline] RESULT None
+[run-bounded-pipeline] AWS aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/_staging/label=exp-a-hadoop-002/ --max-items 1 --expected-bucket-owner 653749717498 --query Contents\[0\].Key --output text
+[run-bounded-pipeline] RESULT None
+STEP 08-preflight OK
+STEP 09-upload START
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/job/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar --body modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"a0c74ba872875aedadb7b9de9c72eb01"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd --body datasets/samples/dblp/dblp-2023-06-28.dtd --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"96e4283e71886dec2173718957293648"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl --body datasets/samples/openalex/works.jsonl --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"65d01b05164b0be012e70ecd271a0d4f"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl --body datasets/samples/openalex/authors.jsonl --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"00e9c7a66e72eda2c7112f2c45748e4c"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl --body datasets/samples/crossref/works.jsonl --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"21102f6c4e44fcaf292ac43af8181218"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml --body datasets/samples/orcid/0000-0001-5022-4000.xml --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"9542502deb9abeffddc4541152b08bee"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml --body datasets/samples/orcid/0000-0001-5045-1000.xml --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"9f75fdafc32c209bcc5c19f8da420768"
+[run-bounded-pipeline] AWS aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --key smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml --body /Users/zaidhaidry/scholarchain-data/dblp/snapshot_date=2026-11-01/dblp-2026-11-01.head-8388608.slice.xml --if-none-match \* --expected-bucket-owner 653749717498 --query ETag --output text
+"84a44528c518ef3edfeca1aecc3964ed"
+STEP 09-upload OK
+STEP 10-create-cluster START
+[run-bounded-pipeline] AWS aws emr create-cluster --region us-east-2 --name scholarchain-dev-bounded-hadoop-exp-a-hadoop-002 --release-label emr-spark-8.0.0 --applications Name=Spark --instance-groups InstanceGroupType=MASTER\,InstanceCount=1\,InstanceType=m7g.xlarge InstanceGroupType=CORE\,InstanceCount=1\,InstanceType=m7g.xlarge --ec2-attributes SubnetId=subnet-01e9cdde8b5288dcc\,InstanceProfile=scholarchain-dev-emr-instance\,EmrManagedMasterSecurityGroup=sg-0796ef377ab567239\,EmrManagedSlaveSecurityGroup=sg-084ba22cc4749fd27\,ServiceAccessSecurityGroup=sg-0738775ecb232228f --service-role scholarchain-dev-emr-service --log-uri s3://scholarchain-dev-653749717498-logs/emr-logs/ --security-configuration scholarchain-dev-emr --auto-terminate --auto-termination-policy IdleTimeout=600 --step-concurrency-level 1 --steps file:///var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-emr-steps.9ps2d4 --tags Project=scholarchain Environment=dev RunLabel=exp-a-hadoop-002 GitSha=87057e6e57eb3160c123e1640aba206c42ccbcf9 Stage=hadoop DatasetSnapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13 ManagedBy=scripts/run-bounded-pipeline.sh ApprovalRef=releases/approvals/dev-pipeline-exp-a-hadoop-002.md for-use-with-amazon-emr-managed-policies=true --query ClusterId --output text
+[run-bounded-pipeline] RESULT j-00669301O8IPXHD4P6OM
+[run-bounded-pipeline] cluster id=j-00669301O8IPXHD4P6OM
+[run-bounded-pipeline] AWS aws emr list-steps --region us-east-2 --cluster-id j-00669301O8IPXHD4P6OM --query Steps\[\].\[Name\,Id\] --output text
+[run-bounded-pipeline] RESULT scholarchain-hadoop-pipeline	s-01547751A8CBFMFF39WV
+scholarchain-fetch-job-jar	s-01547683DLC1SW8JQDOK
+[run-bounded-pipeline] pipeline step id=s-01547751A8CBFMFF39WV
+STEP 10-create-cluster OK
+STEP 11-wait START
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=PENDING elapsed=2s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=PENDING elapsed=63s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=PENDING elapsed=124s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=PENDING elapsed=185s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=246s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=308s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=369s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=430s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=492s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=554s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=615s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=677s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=739s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=800s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=861s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=923s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=RUNNING elapsed=984s
+[run-bounded-pipeline] POLL step=s-01547751A8CBFMFF39WV state=COMPLETED elapsed=1046s
+STEP 11-wait OK
+STEP 12-evidence START
+[run-bounded-pipeline] POLL cluster=j-00669301O8IPXHD4P6OM state=TERMINATING
+[run-bounded-pipeline] POLL cluster=j-00669301O8IPXHD4P6OM state=TERMINATED
+[run-bounded-pipeline] AWS aws emr describe-step --region us-east-2 --cluster-id j-00669301O8IPXHD4P6OM --step-id s-01547751A8CBFMFF39WV --query Step.Status --output json
+{
+    "State": "COMPLETED",
+    "StateChangeReason": {},
+    "Timeline": {
+        "CreationDateTime": "2026-11-24T02:26:03.071000-06:00",
+        "StartDateTime": "2026-11-24T02:29:53.258000-06:00",
+        "EndDateTime": "2026-11-24T02:43:01.371000-06:00"
+    }
+}
+[run-bounded-pipeline] AWS aws emr describe-cluster --region us-east-2 --cluster-id j-00669301O8IPXHD4P6OM --query Cluster.\{State:Status.State\,Reason:Status.StateChangeReason\,ReleaseLabel:ReleaseLabel\,LogUri:LogUri\,Tags:Tags\} --output json
+{
+    "State": "TERMINATED",
+    "Reason": {
+        "Code": "ALL_STEPS_COMPLETED",
+        "Message": "Steps completed"
+    },
+    "ReleaseLabel": "emr-spark-8.0.0",
+    "LogUri": "s3n://scholarchain-dev-653749717498-logs/emr-logs/",
+    "Tags": [
+        {
+            "Key": "DatasetSnapshot",
+            "Value": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+        },
+        {
+            "Key": "Project",
+            "Value": "scholarchain"
+        },
+        {
+            "Key": "ApprovalRef",
+            "Value": "releases/approvals/dev-pipeline-exp-a-hadoop-002.md"
+        },
+        {
+            "Key": "RunLabel",
+            "Value": "exp-a-hadoop-002"
+        },
+        {
+            "Key": "ManagedBy",
+            "Value": "scripts/run-bounded-pipeline.sh"
+        },
+        {
+            "Key": "Environment",
+            "Value": "dev"
+        },
+        {
+            "Key": "Stage",
+            "Value": "hadoop"
+        },
+        {
+            "Key": "for-use-with-amazon-emr-managed-policies",
+            "Value": "true"
+        },
+        {
+            "Key": "GitSha",
+            "Value": "87057e6e57eb3160c123e1640aba206c42ccbcf9"
+        }
+    ]
+}
+[run-bounded-pipeline] step logs=s3://scholarchain-dev-653749717498-logs/emr-logs/j-00669301O8IPXHD4P6OM/steps/s-01547751A8CBFMFF39WV/ (stdout.gz holds the pipeline summary with job counters; logs can lag by minutes)
+[run-bounded-pipeline] AWS aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-logs/emr-logs/j-00669301O8IPXHD4P6OM/steps/s-01547751A8CBFMFF39WV/stdout.gz -
+RUN_ID=run-0a8c9d7d27edc29d44b2ac28e6a78691
+RUN_ID_SOURCE=derived
+RUN_ROOT=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+RUN_MANIFEST=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json
+RUN_INDEX=s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-002/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json
+=== ScholarChain Hadoop pipeline summary ===
+run label         : exp-a-hadoop-002
+run ID            : run-0a8c9d7d27edc29d44b2ac28e6a78691 (derived)
+dataset snapshot  : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+run root          : s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+run manifest      : s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json
+build             : git commit 28185d37c89b2edddd841763ee81da018bd54a28, dirty false
+record policy     : hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2
+
+Job graph (execution order):
+  1. j01-dblp-extract         map tasks (input splits) = 1, reducers (partitions) = 4 [hadoop.reducers.dblp-extract]
+  2. j02-source-normalize     map tasks (input splits) = 5, reducers (partitions) = 4 [hadoop.reducers.source-normalize]
+  3. j03-identifier-extract   map tasks (input splits) = 8, reducers (partitions) = 4 [hadoop.reducers.identifier-extract]
+  4. j04-blocking             map tasks (input splits) = 7, reducers (partitions) = 8 [hadoop.reducers.blocking]
+  5. j05-candidate-features   map tasks (input splits) = 8, reducers (partitions) = 8 [hadoop.reducers.candidate-features]
+  6. j06-team-expansion       map tasks (input splits) = 7, reducers (partitions) = 8 [hadoop.reducers.team-expansion]
+  7. j07-export               map tasks (input splits) = 64, reducers (partitions) = 4 [hadoop.reducers.export]
+
+--- 1. j01-dblp-extract ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/author-mentions  (20340)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/identifier-observations  (33789)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/rejects/reject-v1  (1)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/venue-observations  (5415)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works  (5417)
+  outcomes: ACCEPTED 5417 + DUPLICATE 0 + CONFLICT 0 + REJECTED 1 + OUT_OF_SCOPE 80218 = 85636; INPUT_RECORDS = 85636 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 5056447
+      FILE_BYTES_WRITTEN = 11773149
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 296
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 1
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 44578374
+      S3A_BYTES_WRITTEN = 6559836
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 155
+      S3A_WRITE_OPS = 114
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 1
+      MB_MILLIS_MAPS = 37841472
+      MB_MILLIS_REDUCES = 157532256
+      MILLIS_MAPS = 12924
+      MILLIS_REDUCES = 26901
+      SLOTS_MILLIS_MAPS = 37841472
+      SLOTS_MILLIS_REDUCES = 157532256
+      TOTAL_LAUNCHED_MAPS = 1
+      TOTAL_LAUNCHED_REDUCES = 4
+      VCORES_MILLIS_MAPS = 12924
+      VCORES_MILLIS_REDUCES = 26901
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 0
+      COMBINE_OUTPUT_RECORDS = 0
+      COMMITTED_HEAP_BYTES = 1851785216
+      CPU_MILLISECONDS = 43530
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 271
+      MAP_INPUT_RECORDS = 85636
+      MAP_OUTPUT_BYTES = 43727777
+      MAP_OUTPUT_MATERIALIZED_BYTES = 5056415
+      MAP_OUTPUT_RECORDS = 5417
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 725225472
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4468690944
+      MERGED_MAP_OUTPUTS = 4
+      PHYSICAL_MEMORY_BYTES = 2588950528
+      REDUCE_INPUT_GROUPS = 5417
+      REDUCE_INPUT_RECORDS = 5417
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 467300352
+      REDUCE_SHUFFLE_BYTES = 5056415
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7043612672
+      SHUFFLED_MAPS = 4
+      SPILLED_RECORDS = 10834
+      SPLIT_RAW_BYTES = 296
+      VIRTUAL_MEMORY_BYTES = 32593928192
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 44564216
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      DBLP_FILTERED_BY_RECORD_TYPE = 80218
+      DBLP_RECORD_TYPE_article = 3
+      DBLP_RECORD_TYPE_book = 4718
+      DBLP_RECORD_TYPE_data = 30631
+      DBLP_RECORD_TYPE_incollection = 44798
+      DBLP_RECORD_TYPE_inproceedings = 5415
+      DBLP_RECORD_TYPE_mastersthesis = 6
+      DBLP_RECORD_TYPE_phdthesis = 3
+      DBLP_RECORD_TYPE_proceedings = 62
+      MULTIPLE_SOURCE_FIELD_DOIS = 105
+      WORK_WITHOUT_AUTHORS = 2
+    [scholarchain.outcomes]
+      ACCEPTED = 5417
+      CONFLICT = 0
+      DUPLICATE = 0
+      OUT_OF_SCOPE = 80218
+      REJECTED = 1
+    [scholarchain.outputs]
+      author-mentions = 20340
+      identifier-observations = 33789
+      rejects/reject-v1 = 1
+      venue-observations = 5415
+      works = 5417
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 5417
+      CONFLICT_RECORDS = 0
+      DUPLICATE_RECORDS = 0
+      EMITTED_PAIRS = 0
+      INPUT_RECORDS = 85636
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 1
+      SCHEMA_FAILURES = 0
+    [scholarchain.rejects]
+      J01-DblpExtractJob.MISSING_TITLE = 1
+
+--- 2. j02-source-normalize ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/author-mentions  (70)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/identifier-observations  (162)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/institution-observations  (26)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/topic-observations  (12)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/venue-observations  (6)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/work-topic-links  (12)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works  (8)
+  outcomes: ACCEPTED 12 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 12; INPUT_RECORDS = 12 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 22892
+      FILE_BYTES_WRITTEN = 3059380
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 2150
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 5
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 179902
+      S3A_BYTES_WRITTEN = 29908
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 180
+      S3A_WRITE_OPS = 134
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 5
+      MB_MILLIS_MAPS = 73240992
+      MB_MILLIS_REDUCES = 141779616
+      MILLIS_MAPS = 25014
+      MILLIS_REDUCES = 24211
+      SLOTS_MILLIS_MAPS = 73240992
+      SLOTS_MILLIS_REDUCES = 141779616
+      TOTAL_LAUNCHED_MAPS = 5
+      TOTAL_LAUNCHED_REDUCES = 4
+      VCORES_MILLIS_MAPS = 25014
+      VCORES_MILLIS_REDUCES = 24211
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 0
+      COMBINE_OUTPUT_RECORDS = 0
+      COMMITTED_HEAP_BYTES = 3621781504
+      CPU_MILLISECONDS = 28410
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 331
+      MAP_INPUT_RECORDS = 12
+      MAP_OUTPUT_BYTES = 179832
+      MAP_OUTPUT_MATERIALIZED_BYTES = 25470
+      MAP_OUTPUT_RECORDS = 12
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 607232000
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4481953792
+      MERGED_MAP_OUTPUTS = 20
+      PHYSICAL_MEMORY_BYTES = 4678459392
+      REDUCE_INPUT_GROUPS = 12
+      REDUCE_INPUT_RECORDS = 12
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 436334592
+      REDUCE_SHUFFLE_BYTES = 25470
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7029956608
+      SHUFFLED_MAPS = 20
+      SPILLED_RECORDS = 24
+      SPLIT_RAW_BYTES = 2150
+      VIRTUAL_MEMORY_BYTES = 50461556736
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 0
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      ORCID_INGESTION_DROPPED_ELEMENTS = 8
+      ORGANIZATION_ID_SOURCE_UNSUPPORTED = 1
+      ORGANIZATION_WITHOUT_SUPPORTED_ID = 1
+      WORK_TOPIC_LINKS_EMITTED = 12
+      WORK_WITHOUT_AUTHORS = 1
+    [scholarchain.outcomes]
+      ACCEPTED = 12
+      CONFLICT = 0
+      DUPLICATE = 0
+      OUT_OF_SCOPE = 0
+      REJECTED = 0
+    [scholarchain.outputs]
+      author-mentions = 70
+      identifier-observations = 162
+      institution-observations = 26
+      topic-observations = 12
+      venue-observations = 6
+      work-topic-links = 12
+      works = 8
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 12
+      CONFLICT_RECORDS = 0
+      DUPLICATE_RECORDS = 0
+      EMITTED_PAIRS = 0
+      INPUT_RECORDS = 12
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 0
+      SCHEMA_FAILURES = 0
+
+--- 3. j03-identifier-extract ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/identifier-observations
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/identifier-observations
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-conflicts  (105)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-join-keys  (24812)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-links  (33931)
+  outcomes: ACCEPTED 33931 + DUPLICATE 20 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 33951; INPUT_RECORDS = 33951 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 7371563
+      FILE_BYTES_WRITTEN = 18870913
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 2580
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 8
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 1915132
+      S3A_BYTES_WRITTEN = 3786877
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 122
+      S3A_WRITE_OPS = 78
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 8
+      MB_MILLIS_MAPS = 128539200
+      MB_MILLIS_REDUCES = 152484384
+      MILLIS_MAPS = 43900
+      MILLIS_REDUCES = 26039
+      SLOTS_MILLIS_MAPS = 128539200
+      SLOTS_MILLIS_REDUCES = 152484384
+      TOTAL_LAUNCHED_MAPS = 8
+      TOTAL_LAUNCHED_REDUCES = 4
+      VCORES_MILLIS_MAPS = 43900
+      VCORES_MILLIS_REDUCES = 26039
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 0
+      COMBINE_OUTPUT_RECORDS = 0
+      COMMITTED_HEAP_BYTES = 5305794560
+      CPU_MILLISECONDS = 50420
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 613
+      MAP_INPUT_RECORDS = 33951
+      MAP_OUTPUT_BYTES = 62688458
+      MAP_OUTPUT_MATERIALIZED_BYTES = 7510714
+      MAP_OUTPUT_RECORDS = 101853
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 638107648
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4478402560
+      MERGED_MAP_OUTPUTS = 32
+      PHYSICAL_MEMORY_BYTES = 6810423296
+      REDUCE_INPUT_GROUPS = 92550
+      REDUCE_INPUT_RECORDS = 101853
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 481394688
+      REDUCE_SHUFFLE_BYTES = 7510714
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7039750144
+      SHUFFLED_MAPS = 32
+      SPILLED_RECORDS = 203706
+      SPLIT_RAW_BYTES = 2580
+      VIRTUAL_MEMORY_BYTES = 63883489280
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 1915132
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      CONFLICT_WORK_DOI = 105
+      JOIN_KEYS = 24812
+      JOIN_KEYS_SHARED_BY_SUBJECTS = 3466
+      SAME_RECORD_DUPLICATES_COLLAPSED = 20
+    [scholarchain.outcomes]
+      ACCEPTED = 33931
+      CONFLICT = 0
+      DUPLICATE = 20
+      OUT_OF_SCOPE = 0
+      REJECTED = 0
+    [scholarchain.outputs]
+      identifier-conflicts = 105
+      identifier-join-keys = 24812
+      identifier-links = 33931
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 33931
+      CONFLICT_RECORDS = 105
+      DUPLICATE_RECORDS = 20
+      EMITTED_PAIRS = 0
+      INPUT_RECORDS = 33951
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 0
+      SCHEMA_FAILURES = 0
+
+--- 4. j04-blocking ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking/candidate-blocks  (15381)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking/stats  (16)
+  outcomes: ACCEPTED 5425 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 5425; INPUT_RECORDS = 5425 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 31230677
+      FILE_BYTES_WRITTEN = 68964817
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 2126
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 7
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 2701187
+      S3A_BYTES_WRITTEN = 6297521
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 162
+      S3A_WRITE_OPS = 100
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 7
+      MB_MILLIS_MAPS = 150645600
+      MB_MILLIS_REDUCES = 289099008
+      MILLIS_MAPS = 51450
+      MILLIS_REDUCES = 49368
+      SLOTS_MILLIS_MAPS = 150645600
+      SLOTS_MILLIS_REDUCES = 289099008
+      TOTAL_LAUNCHED_MAPS = 7
+      TOTAL_LAUNCHED_REDUCES = 8
+      VCORES_MILLIS_MAPS = 51450
+      VCORES_MILLIS_REDUCES = 49368
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 301600
+      COMBINE_OUTPUT_RECORDS = 283177
+      COMMITTED_HEAP_BYTES = 6366953472
+      CPU_MILLISECONDS = 100920
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 775
+      MAP_INPUT_RECORDS = 5425
+      MAP_OUTPUT_BYTES = 214537652
+      MAP_OUTPUT_MATERIALIZED_BYTES = 32739484
+      MAP_OUTPUT_RECORDS = 301600
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 836395008
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4480606208
+      MERGED_MAP_OUTPUTS = 56
+      PHYSICAL_MEMORY_BYTES = 8756088832
+      REDUCE_INPUT_GROUPS = 115249
+      REDUCE_INPUT_RECORDS = 283177
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 544088064
+      REDUCE_SHUFFLE_BYTES = 32739484
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7033614336
+      SHUFFLED_MAPS = 56
+      SPILLED_RECORDS = 566354
+      SPLIT_RAW_BYTES = 2126
+      VIRTUAL_MEMORY_BYTES = 87530606592
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 2701187
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      BLOCKS_AUTHOR_MENTION = 94673
+      BLOCKS_WORK = 20576
+      BLOCK_KEY_EMISSIONS_AUTHOR_MENTION = 129701
+      BLOCK_KEY_EMISSIONS_WORK = 21099
+      BLOCK_MEMBERSHIPS = 150800
+      COMPARED_PAIRS = 178702
+      SINGLETON_BLOCKS = 99868
+      UNCOMPARED_PAIRS_ACROSS_SUB_BLOCKS = 0
+    [scholarchain.outcomes]
+      ACCEPTED = 5425
+      CONFLICT = 0
+      DUPLICATE = 0
+      OUT_OF_SCOPE = 0
+      REJECTED = 0
+    [scholarchain.outputs]
+      candidate-blocks = 15381
+      stats = 16
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 15381
+      CONFLICT_RECORDS = 0
+      DUPLICATE_RECORDS = 0
+      EMITTED_PAIRS = 0
+      INPUT_RECORDS = 5425
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 0
+      SCHEMA_FAILURES = 0
+  maxima (largest over 16 task-local values):
+    MAX_BLOCK_AFTER_SPLIT = 104 (AUTHOR_MENTION rbk-v2:sfi:wang|y)
+    MAX_BLOCK_BEFORE_SPLIT = 104 (AUTHOR_MENTION rbk-v2:sfi:wang|y)
+
+--- 5. j05-candidate-features ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j04-blocking/candidate-blocks
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j05-candidate-features
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j05-candidate-features/match-candidates  (105405)
+  outcomes: ACCEPTED 15369 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 12 = 15381; INPUT_RECORDS = 15381 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 8585818
+      FILE_BYTES_WRITTEN = 25691482
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 2472
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 8
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 6296429
+      S3A_BYTES_WRITTEN = 8627461
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 106
+      S3A_WRITE_OPS = 50
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 8
+      MB_MILLIS_MAPS = 206628960
+      MB_MILLIS_REDUCES = 320680416
+      MILLIS_MAPS = 70570
+      MILLIS_REDUCES = 54761
+      SLOTS_MILLIS_MAPS = 206628960
+      SLOTS_MILLIS_REDUCES = 320680416
+      TOTAL_LAUNCHED_MAPS = 8
+      TOTAL_LAUNCHED_REDUCES = 8
+      VCORES_MILLIS_MAPS = 70570
+      VCORES_MILLIS_REDUCES = 54761
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 0
+      COMBINE_OUTPUT_RECORDS = 0
+      COMMITTED_HEAP_BYTES = 8382316544
+      CPU_MILLISECONDS = 152200
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 1184
+      MAP_INPUT_RECORDS = 15381
+      MAP_OUTPUT_BYTES = 207579220
+      MAP_OUTPUT_MATERIALIZED_BYTES = 11790936
+      MAP_OUTPUT_RECORDS = 178690
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 1111179264
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4478234624
+      MERGED_MAP_OUTPUTS = 64
+      PHYSICAL_MEMORY_BYTES = 11043581952
+      REDUCE_INPUT_GROUPS = 105405
+      REDUCE_INPUT_RECORDS = 178690
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 650960896
+      REDUCE_SHUFFLE_BYTES = 11790936
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7038451712
+      SHUFFLED_MAPS = 64
+      SPILLED_RECORDS = 357380
+      SPLIT_RAW_BYTES = 2472
+      VIRTUAL_MEMORY_BYTES = 91997671424
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 6296429
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      MATCH_CANDIDATES_AUTHOR_MENTION = 102900
+      MATCH_CANDIDATES_WORK = 2505
+      PAIR_OBSERVATIONS = 178690
+      SAME_ENTITY_ID_PAIRS_SKIPPED = 12
+    [scholarchain.outcomes]
+      ACCEPTED = 15369
+      CONFLICT = 0
+      DUPLICATE = 0
+      OUT_OF_SCOPE = 12
+      REJECTED = 0
+    [scholarchain.outputs]
+      match-candidates = 105405
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 105405
+      CONFLICT_RECORDS = 0
+      DUPLICATE_RECORDS = 73285
+      EMITTED_PAIRS = 0
+      INPUT_RECORDS = 15381
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 0
+      SCHEMA_FAILURES = 0
+
+--- 6. j06-team-expansion ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/author-papers  (20410)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-pair-candidates  (44844)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-teams  (5425)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/stats  (14)
+  outcomes: ACCEPTED 5425 + DUPLICATE 0 + CONFLICT 0 + REJECTED 0 + OUT_OF_SCOPE 0 = 5425; INPUT_RECORDS = 5425 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 5186871
+      FILE_BYTES_WRITTEN = 15306034
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 2126
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 7
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 2701187
+      S3A_BYTES_WRITTEN = 4296617
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 292
+      S3A_WRITE_OPS = 194
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 7
+      MB_MILLIS_MAPS = 143103072
+      MB_MILLIS_REDUCES = 251708448
+      MILLIS_MAPS = 48874
+      MILLIS_REDUCES = 42983
+      SLOTS_MILLIS_MAPS = 143103072
+      SLOTS_MILLIS_REDUCES = 251708448
+      TOTAL_LAUNCHED_MAPS = 7
+      TOTAL_LAUNCHED_REDUCES = 8
+      VCORES_MILLIS_MAPS = 48874
+      VCORES_MILLIS_REDUCES = 42983
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 0
+      COMBINE_OUTPUT_RECORDS = 0
+      COMMITTED_HEAP_BYTES = 6429868032
+      CPU_MILLISECONDS = 70780
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 686
+      MAP_INPUT_RECORDS = 5425
+      MAP_OUTPUT_BYTES = 41819827
+      MAP_OUTPUT_MATERIALIZED_BYTES = 5133747
+      MAP_OUTPUT_RECORDS = 70679
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 787070976
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4474265600
+      MERGED_MAP_OUTPUTS = 56
+      PHYSICAL_MEMORY_BYTES = 8312934400
+      REDUCE_INPUT_GROUPS = 70679
+      REDUCE_INPUT_RECORDS = 70679
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 447053824
+      REDUCE_SHUFFLE_BYTES = 5133747
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7036096512
+      SHUFFLED_MAPS = 56
+      SPILLED_RECORDS = 141358
+      SPLIT_RAW_BYTES = 2126
+      VIRTUAL_MEMORY_BYTES = 87544893440
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 2701187
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      EXPECTED_PAIRS = 44844
+      TEAMS = 5425
+      TEAMS_WITHOUT_PAIRS = 727
+    [scholarchain.outcomes]
+      ACCEPTED = 5425
+      CONFLICT = 0
+      DUPLICATE = 0
+      OUT_OF_SCOPE = 0
+      REJECTED = 0
+    [scholarchain.outputs]
+      author-papers = 20410
+      mention-pair-candidates = 44844
+      mention-teams = 5425
+      stats = 14
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 70679
+      CONFLICT_RECORDS = 0
+      DUPLICATE_RECORDS = 0
+      EMITTED_PAIRS = 44844
+      INPUT_RECORDS = 5425
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 0
+      SCHEMA_FAILURES = 0
+  maxima (largest over 14 task-local values):
+    MAX_PAIR_EXPANSION = 528 (doi:10.1145/1146909.1146986 DBLP conf/dac/HattoriIIYKSYNYKTHAHTSMYHMYHTYIKMYITAAO06)
+    MAX_TEAM_SIZE = 33 (doi:10.1145/1146909.1146986 DBLP conf/dac/HattoriIIYKSYNYKTHAHTSMYHMYHTYIKMYITAAO06)
+
+--- 7. j07-export ---
+  inputs:
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/works
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/author-mentions
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j01-dblp-extract/venue-observations
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/works
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/author-mentions
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/venue-observations
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/institution-observations
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/topic-observations
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j02-source-normalize/work-topic-links
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j03-identifier-extract/identifier-links
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j05-candidate-features/match-candidates
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-teams
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/author-papers
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j06-team-expansion/mention-pair-candidates
+  output: s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export
+  output directories (records written):
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-mentions/source=CROSSREF  (34)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-mentions/source=DBLP  (20340)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-mentions/source=OPENALEX  (36)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-papers/source=CROSSREF  (34)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-papers/source=DBLP  (20340)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/author-papers/source=OPENALEX  (36)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=CROSSREF  (13)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=DBLP  (33789)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=OPENALEX  (120)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/identifier-links/source=ORCID  (9)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/institutions/source=OPENALEX  (20)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/institutions/source=ORCID  (5)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/match-candidates/entity_type=AUTHOR_MENTION  (102900)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/match-candidates/entity_type=WORK  (2505)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-pair-candidates/source=CROSSREF  (256)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-pair-candidates/source=DBLP  (44331)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-pair-candidates/source=OPENALEX  (257)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-teams/source=CROSSREF  (4)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-teams/source=DBLP  (5417)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/mention-teams/source=OPENALEX  (4)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/topics/source=OPENALEX  (12)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/venues/source=CROSSREF  (2)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/venues/source=DBLP  (3)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/venues/source=OPENALEX  (4)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/work-topic-links/source=OPENALEX  (12)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/works/source=CROSSREF  (4)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/works/source=DBLP  (5417)
+    s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/works/source=OPENALEX  (4)
+  outcomes: ACCEPTED 235908 + DUPLICATE 5391 + CONFLICT 22 + REJECTED 0 + OUT_OF_SCOPE 0 = 241321; INPUT_RECORDS = 241321 (holds)
+  counters:
+    [Shuffle Errors]
+      BAD_ID = 0
+      CONNECTION = 0
+      IO_ERROR = 0
+      WRONG_LENGTH = 0
+      WRONG_MAP = 0
+      WRONG_REDUCE = 0
+    [org.apache.hadoop.mapreduce.FileSystemCounter]
+      FILE_BYTES_READ = 24458315
+      FILE_BYTES_WRITTEN = 72070094
+      FILE_LARGE_READ_OPS = 0
+      FILE_READ_OPS = 0
+      FILE_WRITE_OPS = 0
+      HDFS_BYTES_READ = 20193
+      HDFS_BYTES_READ_EC = 0
+      HDFS_BYTES_WRITTEN = 0
+      HDFS_LARGE_READ_OPS = 0
+      HDFS_READ_OPS = 64
+      HDFS_WRITE_OPS = 0
+      S3A_BYTES_READ = 19848622
+      S3A_BYTES_WRITTEN = 234717727
+      S3A_LARGE_READ_OPS = 0
+      S3A_READ_OPS = 987
+      S3A_WRITE_OPS = 660
+    [org.apache.hadoop.mapreduce.JobCounter]
+      DATA_LOCAL_MAPS = 64
+      MB_MILLIS_MAPS = 950291184
+      MB_MILLIS_REDUCES = 387023040
+      MILLIS_MAPS = 324553
+      MILLIS_REDUCES = 66090
+      SLOTS_MILLIS_MAPS = 950291184
+      SLOTS_MILLIS_REDUCES = 387023040
+      TOTAL_LAUNCHED_MAPS = 64
+      TOTAL_LAUNCHED_REDUCES = 4
+      VCORES_MILLIS_MAPS = 324553
+      VCORES_MILLIS_REDUCES = 66090
+    [org.apache.hadoop.mapreduce.TaskCounter]
+      COMBINE_INPUT_RECORDS = 0
+      COMBINE_OUTPUT_RECORDS = 0
+      COMMITTED_HEAP_BYTES = 31849447424
+      CPU_MILLISECONDS = 224280
+      FAILED_SHUFFLE = 0
+      GC_TIME_MILLIS = 3233
+      MAP_INPUT_RECORDS = 241321
+      MAP_OUTPUT_BYTES = 256755516
+      MAP_OUTPUT_MATERIALIZED_BYTES = 24821897
+      MAP_OUTPUT_RECORDS = 241321
+      MAP_PHYSICAL_MEMORY_BYTES_MAX = 754028544
+      MAP_VIRTUAL_MEMORY_BYTES_MAX = 4480483328
+      MERGED_MAP_OUTPUTS = 256
+      PHYSICAL_MEMORY_BYTES = 41010257920
+      REDUCE_INPUT_GROUPS = 235908
+      REDUCE_INPUT_RECORDS = 241321
+      REDUCE_OUTPUT_RECORDS = 0
+      REDUCE_PHYSICAL_MEMORY_BYTES_MAX = 569020416
+      REDUCE_SHUFFLE_BYTES = 24821897
+      REDUCE_VIRTUAL_MEMORY_BYTES_MAX = 7091757056
+      SHUFFLED_MAPS = 256
+      SPILLED_RECORDS = 482642
+      SPLIT_RAW_BYTES = 20193
+      VIRTUAL_MEMORY_BYTES = 314364870656
+    [org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter]
+      BYTES_READ = 19848622
+    [org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter]
+      BYTES_WRITTEN = 0
+    [scholarchain.detail]
+      ENTITY_NAME_CONFLICTS_venues = 2
+      ENTITY_OBSERVATIONS_MERGED_institutions = 1
+      ENTITY_OBSERVATIONS_MERGED_topics = 0
+      ENTITY_OBSERVATIONS_MERGED_venues = 5412
+    [scholarchain.outcomes]
+      ACCEPTED = 235908
+      CONFLICT = 22
+      DUPLICATE = 5391
+      OUT_OF_SCOPE = 0
+      REJECTED = 0
+    [scholarchain.outputs]
+      author-mentions/source=CROSSREF = 34
+      author-mentions/source=DBLP = 20340
+      author-mentions/source=OPENALEX = 36
+      author-papers/source=CROSSREF = 34
+      author-papers/source=DBLP = 20340
+      author-papers/source=OPENALEX = 36
+      identifier-links/source=CROSSREF = 13
+      identifier-links/source=DBLP = 33789
+      identifier-links/source=OPENALEX = 120
+      identifier-links/source=ORCID = 9
+      institutions/source=OPENALEX = 20
+      institutions/source=ORCID = 5
+      match-candidates/entity_type=AUTHOR_MENTION = 102900
+      match-candidates/entity_type=WORK = 2505
+      mention-pair-candidates/source=CROSSREF = 256
+      mention-pair-candidates/source=DBLP = 44331
+      mention-pair-candidates/source=OPENALEX = 257
+      mention-teams/source=CROSSREF = 4
+      mention-teams/source=DBLP = 5417
+      mention-teams/source=OPENALEX = 4
+      topics/source=OPENALEX = 12
+      venues/source=CROSSREF = 2
+      venues/source=DBLP = 3
+      venues/source=OPENALEX = 4
+      work-topic-links/source=OPENALEX = 12
+      works/source=CROSSREF = 4
+      works/source=DBLP = 5417
+      works/source=OPENALEX = 4
+    [scholarchain.pipeline]
+      ACCEPTED_RECORDS = 235908
+      CONFLICT_RECORDS = 2
+      DUPLICATE_RECORDS = 5413
+      EMITTED_PAIRS = 0
+      INPUT_RECORDS = 241321
+      MISSING_KEY = 0
+      OVERSIZE_BLOCKS = 0
+      OVERSIZE_TEAMS = 0
+      REJECTED_RECORDS = 0
+      SCHEMA_FAILURES = 0
+
+Rejects by stage and reason code:
+  J01-DblpExtractJob.MISSING_TITLE = 1
+
+Maximum observed team size: 33 (doi:10.1145/1146909.1146986 DBLP conf/dac/HattoriIIYKSYNYKTHAHTSMYHMYHTYIKMYITAAO06)
+Largest pair expansion (n(n-1)/2): 528 (doi:10.1145/1146909.1146986 DBLP conf/dac/HattoriIIYKSYNYKTHAHTSMYHMYHTYIKMYITAAO06)
+Largest blocking group before splitting: 104 (AUTHOR_MENTION rbk-v2:sfi:wang|y)
+Largest blocking group after splitting: 104 (AUTHOR_MENTION rbk-v2:sfi:wang|y)
+Oversize team threshold (reporting only): 100
+Max block size / oversize policy: 1000 / SPLIT
+[run-bounded-pipeline] AWS aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-logs/emr-logs/j-00669301O8IPXHD4P6OM/steps/s-01547751A8CBFMFF39WV/stderr.gz -
+Command exiting with ret '0'
+[run-bounded-pipeline] run-id lookup: label index s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-002/ (expected exactly one entry run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json)
+[run-bounded-pipeline] AWS aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/_run-index/label=exp-a-hadoop-002/ --expected-bucket-owner 653749717498 --query Contents\[\].Key --output text
+[run-bounded-pipeline] RESULT smoke/hadoop/_run-index/label=exp-a-hadoop-002/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json
+[run-bounded-pipeline] AWS aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-002/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13.json -
+{
+  "schemaVersion": "hadoop-run-index-v1",
+  "runId": "run-0a8c9d7d27edc29d44b2ac28e6a78691",
+  "runIdSource": "derived",
+  "runLabel": "exp-a-hadoop-002",
+  "datasetSnapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "runRoot": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "runManifest": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json",
+  "build.git-commit": "28185d37c89b2edddd841763ee81da018bd54a28",
+  "build.git-dirty": false
+}
+[run-bounded-pipeline] RESULT run-id run-0a8c9d7d27edc29d44b2ac28e6a78691
+[run-bounded-pipeline] RESULT run-label exp-a-hadoop-002 run-id-source derived run-id-from index run-prefix s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] AWS aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json -
+[run-bounded-pipeline] fetched target/pipeline-runs/dev-exp-a-hadoop-002/_run-manifest.json sha256=fd0946aacf4a195b2f3bd03d022fb9563a70b253bfc364aa54031bc95717d50f
+{
+  "schemaVersion": "hadoop-run-manifest-v1",
+  "runId": "run-0a8c9d7d27edc29d44b2ac28e6a78691",
+  "runIdSource": "derived",
+  "runLabel": "exp-a-hadoop-002",
+  "manifestRunId": "run-0a8c9d7d27edc29d44b2ac28e6a78691",
+  "datasetSnapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "runRoot": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "build.git-commit": "28185d37c89b2edddd841763ee81da018bd54a28",
+  "build.git-dirty": false,
+  "hadoop.record-policy-version": "hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2",
+  "manifest": {
+    "schemaVersion": "run-manifest-v1",
+    "jobName": "scholarchain-hadoop-pipeline",
+    "codeVersion": "scholarchain-hadoop-pipeline-v2",
+    "configVersion": 1,
+    "inputs": [
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml"
+    ],
+    "parameters": {
+      "build.git-commit": "28185d37c89b2edddd841763ee81da018bd54a28",
+      "build.git-dirty": "false",
+      "er.researcher-blocking.key-set-version": "rbk-v2",
+      "er.researcher-features.feature-set-version": "rft-v2",
+      "er.work-blocking.key-set-version": "wbk-v2",
+      "er.work-features.feature-set-version": "wft-v2",
+      "hadoop.blocking.max-block-size": "1000",
+      "hadoop.blocking.oversize-policy": "SPLIT",
+      "hadoop.dblp.record-types": "article,inproceedings",
+      "hadoop.intermediate-compression-codec": "deflate",
+      "hadoop.policy-version": "hadoop-v1",
+      "hadoop.record-policy-version": "hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2",
+      "hadoop.reducers.blocking": "8",
+      "hadoop.reducers.candidate-features": "8",
+      "hadoop.reducers.dblp-extract": "4",
+      "hadoop.reducers.default": "4",
+      "hadoop.reducers.export": "4",
+      "hadoop.reducers.identifier-extract": "4",
+      "hadoop.reducers.source-normalize": "4",
+      "hadoop.reducers.team-expansion": "8",
+      "hadoop.rejects.max-excerpt-chars": "512",
+      "hadoop.teams.oversize-team-threshold": "100",
+      "snapshot.CROSSREF": "2026-11-12",
+      "snapshot.DBLP": "2026-11-01",
+      "snapshot.OPENALEX": "2026-11-12",
+      "snapshot.ORCID": "2026-10-13"
+    },
+    "nonce": "exp-a-hadoop-002"
+  }
+}
+[run-bounded-pipeline] WARN _run-manifest.json does not mention git commit 87057e6e57eb3160c123e1640aba206c42ccbcf9; the jar may have been built from another commit
+[run-bounded-pipeline] AWS aws s3 cp --region us-east-2 s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-summary.json -
+[run-bounded-pipeline] fetched target/pipeline-runs/dev-exp-a-hadoop-002/_run-summary.json sha256=9745e63ea74ff164ad9a767d006e17e8fe920d66cb21862fcfa6132576b494c0
+[run-bounded-pipeline] AWS aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/ --max-items 1 --expected-bucket-owner 653749717498 --query Contents\[0\].Key --output text
+[run-bounded-pipeline] RESULT smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/j07-export/_SUCCESS
+None
+[run-bounded-pipeline] AWS aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-artifacts --prefix smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/ --expected-bucket-owner 653749717498 --query Contents\[\?ends_with\(Key\,\ \'/_SUCCESS\'\)\ \|\|\ ends_with\(Key\,\ \'/_run-manifest.json\'\)\].\{Key:\ Key\,\ LastModified:\ LastModified\} --output json
+[run-bounded-pipeline] AWS aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-logs --prefix emr-logs/j-00669301O8IPXHD4P6OM/hadoop-mapreduce/ --expected-bucket-owner 653749717498 --query Contents\[\].Key --output json
+JOB j01-dblp-extract maps=1 reduces=4 seconds=56 shuffle_bytes=5056415 rejected=1
+JOB j02-source-normalize maps=5 reduces=4 seconds=59 shuffle_bytes=25470 rejected=0
+JOB j03-identifier-extract maps=8 reduces=4 seconds=69 shuffle_bytes=7510714 rejected=0
+JOB j04-blocking maps=7 reduces=8 seconds=101 shuffle_bytes=32739484 rejected=0
+JOB j05-candidate-features maps=8 reduces=8 seconds=117 shuffle_bytes=11790936 rejected=0
+JOB j06-team-expansion maps=7 reduces=8 seconds=96 shuffle_bytes=5133747 rejected=0
+JOB j07-export maps=64 reduces=4 seconds=279 shuffle_bytes=24821897 rejected=0
+STEP 12-evidence OK
+STEP 13-result START
+RESULT run record releases/pipeline-runs/dev-exp-a-hadoop-002.json status=proven sha256=64af56f4690772b5048a35df6af62f44a3f37b69363c6e743b1ceaa597f1ab69 (commit it before the next run)
+[run-bounded-pipeline] RESULT run_label=exp-a-hadoop-002 run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691 run_id_source=derived run_id_from=index cluster=j-00669301O8IPXHD4P6OM step=s-01547751A8CBFMFF39WV state=COMPLETED timed_out=false git_sha=87057e6e57eb3160c123e1640aba206c42ccbcf9 jar_sha256=577ccb42d5881e43ccae41dce568629e2d04e07f9b150b36595f0bf27763b54b
+[run-bounded-pipeline] RESULT j07-export present=true run_manifest=true manifest_commit_matches=false run_summary=true prefix=s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] RESULT carry-over-1 PROVEN: a Hadoop job jar ran J01..J07 on emr-spark-8.0.0 (applications Spark, scheme s3a)
+[run-bounded-pipeline] RESULT carry-over-2 OBSERVED: the run succeeded with user-classpath-first=false
+STEP 13-result OK
+exit=0

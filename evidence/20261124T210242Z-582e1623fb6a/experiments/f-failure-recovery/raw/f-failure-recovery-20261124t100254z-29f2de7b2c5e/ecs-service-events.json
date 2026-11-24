@@ -1,0 +1,1032 @@
+{
+  "collected_utc": "2026-11-24T10:23:23Z",
+  "services": [
+    {
+      "collected_utc": "2026-11-24T10:23:20Z",
+      "error": null,
+      "ok": true,
+      "response": {
+        "failures": [],
+        "services": [
+          {
+            "availabilityZoneRebalancing": "ENABLED",
+            "clusterArn": "arn:aws:ecs:us-east-2:653749717498:cluster/scholarchain-dev",
+            "createdAt": "2026-11-22T20:40:11.324000-06:00",
+            "createdBy": "arn:aws:iam::653749717498:role/managed/AccountFullAccessRole",
+            "currentServiceRevisions": [
+              {
+                "arn": "arn:aws:ecs:us-east-2:653749717498:service-revision/scholarchain-dev/scholarchain-dev-query/2377020163516683992",
+                "pendingTaskCount": 0,
+                "requestedTaskCount": 1,
+                "runningTaskCount": 1
+              }
+            ],
+            "deploymentConfiguration": {
+              "bakeTimeInMinutes": 0,
+              "deploymentCircuitBreaker": {
+                "enable": true,
+                "resetOnHealthyTask": true,
+                "rollback": true,
+                "thresholdConfiguration": {
+                  "type": "BOUNDED_PERCENT",
+                  "value": 50
+                }
+              },
+              "maximumPercent": 200,
+              "minimumHealthyPercent": 100,
+              "strategy": "ROLLING"
+            },
+            "deploymentController": {
+              "type": "ECS"
+            },
+            "deployments": [
+              {
+                "createdAt": "2026-11-24T03:46:52.664000-06:00",
+                "desiredCount": 1,
+                "failedTasks": 0,
+                "id": "ecs-svc/2377020163516683992",
+                "launchType": "FARGATE",
+                "networkConfiguration": {
+                  "awsvpcConfiguration": {
+                    "assignPublicIp": "DISABLED",
+                    "securityGroups": [
+                      "sg-0e7810bd03ecafe4e"
+                    ],
+                    "subnets": [
+                      "subnet-07fd172163a8a01f4",
+                      "subnet-01e9cdde8b5288dcc"
+                    ]
+                  }
+                },
+                "pendingCount": 0,
+                "platformFamily": "Linux",
+                "platformVersion": "1.4.0",
+                "rolloutState": "COMPLETED",
+                "rolloutStateReason": "ECS deployment ecs-svc/2377020163516683992 completed.",
+                "runningCount": 1,
+                "status": "PRIMARY",
+                "taskDefinition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:8",
+                "updatedAt": "2026-11-24T03:50:40.015000-06:00"
+              }
+            ],
+            "desiredCount": 1,
+            "enableECSManagedTags": true,
+            "enableExecuteCommand": false,
+            "events": [
+              {
+                "createdAt": "2026-11-24T03:50:40.077000-06:00",
+                "id": "c861f3ee-5e9d-4d64-9be2-e6f0662cf8d4",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T03:50:40.075000-06:00",
+                "id": "1a1b3fdd-2cbf-4c41-ab6c-c424decfa222",
+                "message": "(service scholarchain-dev-query) (deployment ecs-svc/2377020163516683992) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-24T03:48:35.894000-06:00",
+                "id": "76e2807e-a332-4137-84f2-a323a18ba9d9",
+                "message": "(service scholarchain-dev-query) has stopped 1 running tasks: (task 80b9489c34c04a3fb43ac31e9f8c52fb)."
+              },
+              {
+                "createdAt": "2026-11-24T03:47:13.749000-06:00",
+                "id": "f2d4ee7d-7248-4ca6-9372-6dc00d2fdec5",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 83a6bd7875144fceb3a0481593023d1f)."
+              },
+              {
+                "createdAt": "2026-11-24T01:58:44.964000-06:00",
+                "id": "084eb731-acc3-4d70-b7e0-505559ebdd4e",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T01:58:44.963000-06:00",
+                "id": "434f2f74-e7ee-4b58-912a-68a0a5ab179c",
+                "message": "(service scholarchain-dev-query) (deployment ecs-svc/0691372679519096464) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-24T01:57:26.427000-06:00",
+                "id": "8985a423-e6af-4746-81dc-7a0436ada962",
+                "message": "(service scholarchain-dev-query) has stopped 1 running tasks: (task b940e7b6417f4ae09fd274b7f630641f)."
+              },
+              {
+                "createdAt": "2026-11-24T01:56:14.829000-06:00",
+                "id": "ed964e88-8d7b-4b6a-b2c6-13b6ca2aec3d",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 80b9489c34c04a3fb43ac31e9f8c52fb)."
+              },
+              {
+                "createdAt": "2026-11-23T20:55:31.139000-06:00",
+                "id": "6799c909-1fcd-4562-9867-81a01f2b08f0",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T20:55:31.138000-06:00",
+                "id": "834e7b7a-74e8-42b1-979e-37f95ff4be94",
+                "message": "(service scholarchain-dev-query) (deployment ecs-svc/3028521420560187002) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-23T20:53:51.216000-06:00",
+                "id": "5a74c388-d7aa-4b3a-b204-1ad66537e183",
+                "message": "(service scholarchain-dev-query) has stopped 1 running tasks: (task fc24a670bfdc45ec8906fe1a859b4653)."
+              },
+              {
+                "createdAt": "2026-11-23T20:52:29.729000-06:00",
+                "id": "f1eddb31-1240-4d88-819f-9197bec8ce74",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task b940e7b6417f4ae09fd274b7f630641f)."
+              },
+              {
+                "createdAt": "2026-11-23T15:07:06.520000-06:00",
+                "id": "26e1b23f-0e3d-48da-9232-18faed2655e1",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T09:06:48.495000-06:00",
+                "id": "67da9303-2463-4481-8fd4-c337b0730e59",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T03:06:20.160000-06:00",
+                "id": "e4000d1f-596f-4de8-b008-2628ddc9f67d",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T03:06:20.159000-06:00",
+                "id": "f60fa37c-b6cc-42c7-8166-11d011f5455a",
+                "message": "(service scholarchain-dev-query) (deployment ecs-svc/0768691223471009672) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-23T03:04:36.906000-06:00",
+                "id": "c4426098-8000-463e-9a03-79c1a2dd38ad",
+                "message": "(service scholarchain-dev-query) has stopped 1 running tasks: (task 75bad6abb9c74f42a4789c38536ab1be)."
+              },
+              {
+                "createdAt": "2026-11-23T03:03:24.788000-06:00",
+                "id": "44e505d5-5d9e-410e-8496-74d98b566843",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task fc24a670bfdc45ec8906fe1a859b4653)."
+              },
+              {
+                "createdAt": "2026-11-23T00:31:43.643000-06:00",
+                "id": "3f339eed-4d90-4b09-83cd-da5f35214105",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T00:31:43.642000-06:00",
+                "id": "ef3d13f7-b33c-42dd-b77d-89aff9358bf1",
+                "message": "(service scholarchain-dev-query) (deployment ecs-svc/8840697683364174617) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-23T00:30:10.462000-06:00",
+                "id": "9c28fb14-4663-4afc-9092-65b132164354",
+                "message": "(service scholarchain-dev-query) has stopped 1 running tasks: (task 37e0a5f7ce904c6ba1cadcfcbbb5789d)."
+              },
+              {
+                "createdAt": "2026-11-23T00:28:57.959000-06:00",
+                "id": "0f188941-f9ac-4315-83ff-9bf0ee92c94a",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 75bad6abb9c74f42a4789c38536ab1be)."
+              },
+              {
+                "createdAt": "2026-11-22T23:14:05.112000-06:00",
+                "id": "32fce2d6-2df7-466d-b394-c43ef5918d4d",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T23:14:05.111000-06:00",
+                "id": "4086559e-e95b-4585-adff-acb70c99c489",
+                "message": "(service scholarchain-dev-query) (deployment ecs-svc/5551032180275101132) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-22T23:12:02.174000-06:00",
+                "id": "c58057eb-fc7f-46f4-b56a-0cebcb2f1f7d",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 37e0a5f7ce904c6ba1cadcfcbbb5789d)."
+              },
+              {
+                "createdAt": "2026-11-22T23:11:52.329000-06:00",
+                "id": "056e19ff-6175-4397-b1e1-09a2abbce7c8",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 9882335a3d5b48e1bcb52a303cff1353)."
+              },
+              {
+                "createdAt": "2026-11-22T23:10:52.334000-06:00",
+                "id": "74a9eb20-e313-42f4-9c7e-0c3a42674fae",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task b50ac78a93ff4f4db8b1e1b52062aa18)."
+              },
+              {
+                "createdAt": "2026-11-22T23:10:14.653000-06:00",
+                "id": "03e0c5cb-2b76-4a19-be68-6555d70fd7fa",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task bf5fd9a315e74effa9fcdc2e603cf657)."
+              },
+              {
+                "createdAt": "2026-11-22T23:09:37.189000-06:00",
+                "id": "4d9e2ef8-0dc7-414c-b93f-47e1d9f59563",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 45258d39ca604f25aabbba17202c75b7)."
+              },
+              {
+                "createdAt": "2026-11-22T23:09:06.244000-06:00",
+                "id": "57e0d449-aa3c-4fe8-8f5d-7852d076383e",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T23:08:38.158000-06:00",
+                "id": "02758d8c-b16f-450a-998d-f955373c3373",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 7efc1dd25df44a8d90b3f22fddbcedd3)."
+              },
+              {
+                "createdAt": "2026-11-22T23:08:07.450000-06:00",
+                "id": "947e2668-3e2b-4646-a320-41cc08dad027",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T23:07:29.421000-06:00",
+                "id": "cb82b91e-2aee-4e07-8db3-688272b0e9aa",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task d0a1019e8d3b4a409e43165a76b124fe)."
+              },
+              {
+                "createdAt": "2026-11-22T23:06:50.837000-06:00",
+                "id": "b3d052a1-6d33-42ca-9405-7e89b4e71af1",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 4b29e0fec6bb4d6f8c482f579ff36424)."
+              },
+              {
+                "createdAt": "2026-11-22T23:06:12.622000-06:00",
+                "id": "d1c91a05-b253-474d-9496-008bd29095c4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task fcd19edaaebe4ab59a68b8bc29f03d19)."
+              },
+              {
+                "createdAt": "2026-11-22T23:05:35.401000-06:00",
+                "id": "b5b051cf-3032-4f9a-8d1a-662a4d22083e",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task ebcf333270e147f59bd59379dc95fb66)."
+              },
+              {
+                "createdAt": "2026-11-22T23:04:57.115000-06:00",
+                "id": "2b9797fc-59d1-4c26-b13f-acbc8296106a",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 730f910bb4e84311a5c5e357e1d6d290)."
+              },
+              {
+                "createdAt": "2026-11-22T23:04:18.519000-06:00",
+                "id": "3e30ac3c-dfe4-47b5-91ad-f1ce83f35aca",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task d3309c01aeb94acf80de9bb2619d7d4b)."
+              },
+              {
+                "createdAt": "2026-11-22T23:03:40.687000-06:00",
+                "id": "2977ade2-8dff-4237-8aed-01f4424ac8e4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 4b821bc98663409086e2a3155ce5da8d)."
+              },
+              {
+                "createdAt": "2026-11-22T23:03:03.242000-06:00",
+                "id": "33afd1d2-428f-42d9-977f-dc7f7320d5a4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task efb0a7c11335456696d6a4fac1c2cdf0)."
+              },
+              {
+                "createdAt": "2026-11-22T23:02:25.621000-06:00",
+                "id": "7bf533d6-2f06-4198-8da2-d26162e3681e",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 0bfee0be9abf4fabaa99601d09469e52)."
+              },
+              {
+                "createdAt": "2026-11-22T23:01:19.107000-06:00",
+                "id": "d18539c9-bc19-4ffc-a96b-fd7ff5bee0f3",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task c4768c362ada47a994c8828e61e6893d)."
+              },
+              {
+                "createdAt": "2026-11-22T23:00:40.549000-06:00",
+                "id": "daa32296-44af-427b-aebd-ee4172a8c87c",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task b5364a5a16d547c3a95dc7faea750cdd)."
+              },
+              {
+                "createdAt": "2026-11-22T23:00:02.243000-06:00",
+                "id": "4a9c18b6-e2e1-43af-b098-0837f129227b",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task b424f2ed87754114ba7d63be675cec7e)."
+              },
+              {
+                "createdAt": "2026-11-22T22:59:31.187000-06:00",
+                "id": "a1888852-e1de-4c33-a0a5-754b35a151f9",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:59:02.854000-06:00",
+                "id": "9d3bb502-8253-4fb7-ae87-13a573f32dbb",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 5a0aa19f8cce4b168db541a645266dd9)."
+              },
+              {
+                "createdAt": "2026-11-22T22:58:23.208000-06:00",
+                "id": "1f1de1d2-ded0-4154-a3ad-0a8dc5f35397",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 66ba4532206b43bd8d0693d3676f221d)."
+              },
+              {
+                "createdAt": "2026-11-22T22:57:43.892000-06:00",
+                "id": "53e5511b-d417-43d4-b50a-b4147dd9dc3a",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 96685a5fb2c74a049307a8e1fa463044)."
+              },
+              {
+                "createdAt": "2026-11-22T22:57:04.779000-06:00",
+                "id": "003e3b7a-07ec-4a22-b2af-1c1210a59a76",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 8e30c8f00f064c16becdb6cf0c46869e)."
+              },
+              {
+                "createdAt": "2026-11-22T22:56:26.884000-06:00",
+                "id": "954f6097-17ec-4142-88f7-088f6349f02a",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 5435fe1b68924f15b63f2f3cac5f8fc8)."
+              },
+              {
+                "createdAt": "2026-11-22T22:55:49.215000-06:00",
+                "id": "09713c4b-6f38-4b1a-9bf9-073d2a9cfd75",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task f459e21dc87e4fd88a4492f44f9ddf22)."
+              },
+              {
+                "createdAt": "2026-11-22T22:55:17.625000-06:00",
+                "id": "a0fd8b55-977b-4586-88f1-6f8bab4dbae5",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:54:49.333000-06:00",
+                "id": "edc1333f-aeaa-4361-8035-98bd1f567d20",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 286a0eaabfb0439998f17c02fe425906)."
+              },
+              {
+                "createdAt": "2026-11-22T22:54:10.781000-06:00",
+                "id": "a960a4e8-f9d7-4d2e-aeeb-19163478d9d4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 88182110edc442878990447c517286c0)."
+              },
+              {
+                "createdAt": "2026-11-22T22:53:33.380000-06:00",
+                "id": "6b73c259-6f0b-4fe9-848b-65f677d5bb9d",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 131d22b416ac44538e859f3c9750f4d9)."
+              },
+              {
+                "createdAt": "2026-11-22T22:52:55.931000-06:00",
+                "id": "f0451acd-ec09-4d35-aeaf-67d81dcf263d",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 4401527866594a51ac6cba55657bddd0)."
+              },
+              {
+                "createdAt": "2026-11-22T22:52:17.373000-06:00",
+                "id": "4a7a74a9-6241-45fb-9a7d-9624448b1ec0",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 64e527adf9f04c5b9bdd35fbfd92b053)."
+              },
+              {
+                "createdAt": "2026-11-22T22:51:38.812000-06:00",
+                "id": "513d6095-08c9-41fa-9750-2f1968a18811",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 29268376c5e14a12b0c6570f70d7d274)."
+              },
+              {
+                "createdAt": "2026-11-22T22:51:00.004000-06:00",
+                "id": "55a2a6c3-844b-4f42-b5d4-1a781122546f",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 52d71cb1175e4e5ba80148ebe2347683)."
+              },
+              {
+                "createdAt": "2026-11-22T22:50:21.176000-06:00",
+                "id": "1b8b9823-601d-42b0-b58f-5aab7e60d81c",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 954fc9c6cb524530b0091c62265cc42f)."
+              },
+              {
+                "createdAt": "2026-11-22T22:49:49.265000-06:00",
+                "id": "c73021f2-e3f6-4e6d-bbac-f4c16097824a",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:49:20.852000-06:00",
+                "id": "f64edbf0-9195-4e33-8af0-1a4edd4343a3",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task d68b58a492f44af1861d8edd3f790b9f)."
+              },
+              {
+                "createdAt": "2026-11-22T22:48:10.910000-06:00",
+                "id": "118702fd-df0a-4bd7-aa87-925a009e9ab7",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 182d457b8aca4d8f9d0ad47dd8dc3ff1)."
+              },
+              {
+                "createdAt": "2026-11-22T22:47:32.807000-06:00",
+                "id": "a389b466-7c68-451e-b3d0-858ee02871b0",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task aeb9db94781d48b0bb6d16f0b3bd33e4)."
+              },
+              {
+                "createdAt": "2026-11-22T22:46:54.201000-06:00",
+                "id": "57d56986-bc83-4587-9ea9-21012436be57",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 0519c5bf316949868bae89b21d9507ba)."
+              },
+              {
+                "createdAt": "2026-11-22T22:46:16.342000-06:00",
+                "id": "ca004f94-73d4-489e-8f2c-95031b50035c",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task a5ad2fad0ef94952bee8fab1598ddc2e)."
+              },
+              {
+                "createdAt": "2026-11-22T22:45:39.561000-06:00",
+                "id": "3abde564-b1b2-416c-ad85-91f28da0a4a8",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task cc056849db9a48e1887ae75c341cef25)."
+              },
+              {
+                "createdAt": "2026-11-22T22:45:00.131000-06:00",
+                "id": "7e69d569-e5c6-4710-8c41-3d8ca77f391a",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 42d627a190f647d6bc6efa981794ac51)."
+              },
+              {
+                "createdAt": "2026-11-22T22:44:21.904000-06:00",
+                "id": "fbb3bfff-b068-48c0-815c-dd4b88949da4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task b1d132e4a7ae49999aff40c72f14fe9d)."
+              },
+              {
+                "createdAt": "2026-11-22T22:43:43.409000-06:00",
+                "id": "5c273dbd-7971-4e0a-ad49-806f9a141406",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task d2e35b73fd23464aa112cfaee900f0c6)."
+              },
+              {
+                "createdAt": "2026-11-22T22:43:05.026000-06:00",
+                "id": "805b5948-bb14-4566-a212-f7051bbbdb5e",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 788bc22f2c304713860c11867f7f98f1)."
+              },
+              {
+                "createdAt": "2026-11-22T22:42:26.688000-06:00",
+                "id": "5cfe71a9-4f72-4395-9f51-f1812a2d16de",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task bc9f93ab65ce428e82c8ee3b61ef4120)."
+              },
+              {
+                "createdAt": "2026-11-22T22:41:55.259000-06:00",
+                "id": "6aef683c-a174-4758-8924-ca12cac771a0",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:41:17.137000-06:00",
+                "id": "f033f178-1f53-430d-9549-89d3f7ef4c60",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task e8894e465960402f88ae3a8712f5bc23)."
+              },
+              {
+                "createdAt": "2026-11-22T22:40:38.027000-06:00",
+                "id": "23313351-051a-4d67-bc40-fb14ef29f8da",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 0fb849e79fa84fd287cb47ce83b6a9e5)."
+              },
+              {
+                "createdAt": "2026-11-22T22:40:00.298000-06:00",
+                "id": "edb10448-2333-4fa0-8582-d63af672321e",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 8c2026b339804b3ebf7cfbf13be068f3)."
+              },
+              {
+                "createdAt": "2026-11-22T22:39:22.042000-06:00",
+                "id": "032fc2d3-647a-4e09-a6d6-06d02e702942",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 626406e4646d420ebcff81a4d7650ade)."
+              },
+              {
+                "createdAt": "2026-11-22T22:38:44.248000-06:00",
+                "id": "018f0b73-e460-4b17-b80b-75c45ed51dc0",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 41e886d2e9d447a9ab6c448a03d37f1a)."
+              },
+              {
+                "createdAt": "2026-11-22T22:38:07.327000-06:00",
+                "id": "a1d0361a-e616-4b9a-801c-548956d0e267",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 4d7eebd72d18415d98313caf6b9e73e5)."
+              },
+              {
+                "createdAt": "2026-11-22T22:37:34.992000-06:00",
+                "id": "5558c42c-dcbe-447f-ac9f-5d1343fe00eb",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:37:07.402000-06:00",
+                "id": "988085c8-a57c-4674-a42a-c820f0290dff",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 727e09126ec8443ab9ef757600f22643)."
+              },
+              {
+                "createdAt": "2026-11-22T22:36:37.018000-06:00",
+                "id": "aec93f50-5195-47fd-bb44-24aa60e61960",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:36:08.966000-06:00",
+                "id": "579739fe-a43f-4b9e-8531-8b2da6a13560",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 6bc12ea6a80f4e6ead39f016f9a9f9ad)."
+              },
+              {
+                "createdAt": "2026-11-22T22:35:30.153000-06:00",
+                "id": "3341956f-e2b1-434e-930f-e02b1dd949f4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 61f7cc86945b4e90952facdd9b7d2ca0)."
+              },
+              {
+                "createdAt": "2026-11-22T22:34:52.147000-06:00",
+                "id": "eb86badf-ce43-46fc-94a7-2e3b0a78ac52",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task a46ec0e9967245b687478fd7aae3685c)."
+              },
+              {
+                "createdAt": "2026-11-22T22:33:43.043000-06:00",
+                "id": "658b6845-459b-408d-907a-f76d478cfef4",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task bf44a3b627874d0d849dc03db53ba82b)."
+              },
+              {
+                "createdAt": "2026-11-22T22:33:06.228000-06:00",
+                "id": "dec10510-7a6c-43d2-8f4e-5b9dd0cc28a1",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task e04d3d90f379466e9e3e103530493a5e)."
+              },
+              {
+                "createdAt": "2026-11-22T22:32:34.951000-06:00",
+                "id": "5b296700-0d0f-429d-8568-a3b43ee0b8bf",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:32:07.377000-06:00",
+                "id": "91708006-96db-4f9e-b56d-b44cfcca12ea",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 59533da70a4447af99c6eeea75e56d68)."
+              },
+              {
+                "createdAt": "2026-11-22T22:31:37.876000-06:00",
+                "id": "e2200419-51a3-4f05-8a46-970687cd66cd",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:31:09.078000-06:00",
+                "id": "475a4197-3f4e-49f2-a419-4c04ecae79ce",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 799c6784e06543b28440170ac1b41a04)."
+              },
+              {
+                "createdAt": "2026-11-22T22:30:31.477000-06:00",
+                "id": "a4a071d6-7249-413c-9232-47e5648f14cb",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 03b511bb62a3415b8fba7fd9ee3b5577)."
+              },
+              {
+                "createdAt": "2026-11-22T22:29:53.019000-06:00",
+                "id": "96929461-c269-473a-bd85-e6421058f712",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 07127342a5bc40a3b2eb4dc109e4e10a)."
+              },
+              {
+                "createdAt": "2026-11-22T22:29:20.477000-06:00",
+                "id": "40ad52c7-8172-4490-849a-41a664192db6",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:28:51.541000-06:00",
+                "id": "cb299925-13ea-4cc9-8cad-425f334f74fc",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 85aa9a6568a541c7b742481566e22c4c)."
+              },
+              {
+                "createdAt": "2026-11-22T22:28:20.473000-06:00",
+                "id": "a338c82a-ec5a-484c-80d2-9c0146bcc1e5",
+                "message": "(service scholarchain-dev-query) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-22T22:27:51.598000-06:00",
+                "id": "89b020e1-b022-4dcd-b985-0cb540b5a6ac",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 7932679b4d6b4a1ebe20690471ddc4fa)."
+              },
+              {
+                "createdAt": "2026-11-22T22:27:13.191000-06:00",
+                "id": "3fd5e665-d48f-4d9d-9f96-6aa26c36ebdf",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task 12bc3937d02b49528f4ba106d55cba84)."
+              },
+              {
+                "createdAt": "2026-11-22T22:26:36.537000-06:00",
+                "id": "f55d0848-fc3c-4340-b6b0-620900ae8199",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task f393604396964de48a4dd3a71dd04178)."
+              },
+              {
+                "createdAt": "2026-11-22T22:25:58.252000-06:00",
+                "id": "41f0047e-a2ac-491c-984b-f8995e9cc6cd",
+                "message": "(service scholarchain-dev-query) has started 1 tasks: (task b7a822c3d92747fa90603c669e79fcab)."
+              }
+            ],
+            "healthCheckGracePeriodSeconds": 0,
+            "launchType": "FARGATE",
+            "loadBalancers": [],
+            "networkConfiguration": {
+              "awsvpcConfiguration": {
+                "assignPublicIp": "DISABLED",
+                "securityGroups": [
+                  "sg-0e7810bd03ecafe4e"
+                ],
+                "subnets": [
+                  "subnet-07fd172163a8a01f4",
+                  "subnet-01e9cdde8b5288dcc"
+                ]
+              }
+            },
+            "pendingCount": 0,
+            "placementConstraints": [],
+            "placementStrategy": [],
+            "platformFamily": "Linux",
+            "platformVersion": "LATEST",
+            "propagateTags": "SERVICE",
+            "resourceManagementType": "CUSTOMER",
+            "roleArn": "arn:aws:iam::653749717498:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "runningCount": 1,
+            "schedulingStrategy": "REPLICA",
+            "serviceArn": "arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-query",
+            "serviceName": "scholarchain-dev-query",
+            "serviceRegistries": [
+              {
+                "containerName": "query",
+                "containerPort": 8080,
+                "registryArn": "arn:aws:servicediscovery:us-east-2:653749717498:service/srv-acztj6zz7f3vwdad"
+              }
+            ],
+            "status": "ACTIVE",
+            "taskDefinition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:8"
+          }
+        ]
+      },
+      "service": "scholarchain-dev-query"
+    },
+    {
+      "collected_utc": "2026-11-24T10:23:21Z",
+      "error": null,
+      "ok": true,
+      "response": {
+        "failures": [],
+        "services": [
+          {
+            "availabilityZoneRebalancing": "DISABLED",
+            "clusterArn": "arn:aws:ecs:us-east-2:653749717498:cluster/scholarchain-dev",
+            "createdAt": "2026-11-23T20:52:13.838000-06:00",
+            "createdBy": "arn:aws:iam::653749717498:role/managed/AccountFullAccessRole",
+            "currentServiceRevisions": [
+              {
+                "arn": "arn:aws:ecs:us-east-2:653749717498:service-revision/scholarchain-dev/scholarchain-dev-graph/6021015701984131821",
+                "pendingTaskCount": 0,
+                "requestedTaskCount": 2,
+                "runningTaskCount": 2
+              }
+            ],
+            "deploymentConfiguration": {
+              "bakeTimeInMinutes": 0,
+              "deploymentCircuitBreaker": {
+                "enable": true,
+                "resetOnHealthyTask": true,
+                "rollback": true,
+                "thresholdConfiguration": {
+                  "type": "BOUNDED_PERCENT",
+                  "value": 50
+                }
+              },
+              "maximumPercent": 200,
+              "minimumHealthyPercent": 100,
+              "strategy": "ROLLING"
+            },
+            "deploymentController": {
+              "type": "ECS"
+            },
+            "deployments": [
+              {
+                "createdAt": "2026-11-24T03:46:52.686000-06:00",
+                "desiredCount": 2,
+                "failedTasks": 0,
+                "id": "ecs-svc/6021015701984131821",
+                "launchType": "FARGATE",
+                "networkConfiguration": {
+                  "awsvpcConfiguration": {
+                    "assignPublicIp": "DISABLED",
+                    "securityGroups": [
+                      "sg-0e7810bd03ecafe4e"
+                    ],
+                    "subnets": [
+                      "subnet-07fd172163a8a01f4",
+                      "subnet-01e9cdde8b5288dcc"
+                    ]
+                  }
+                },
+                "pendingCount": 0,
+                "platformFamily": "Linux",
+                "platformVersion": "1.4.0",
+                "rolloutState": "COMPLETED",
+                "rolloutStateReason": "ECS deployment ecs-svc/6021015701984131821 completed.",
+                "runningCount": 2,
+                "status": "PRIMARY",
+                "taskDefinition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-graph:3",
+                "updatedAt": "2026-11-24T04:16:40.163000-06:00"
+              }
+            ],
+            "desiredCount": 2,
+            "enableECSManagedTags": true,
+            "enableExecuteCommand": false,
+            "events": [
+              {
+                "createdAt": "2026-11-24T04:16:40.171000-06:00",
+                "id": "27b12065-9de2-4ee6-b7cb-43701660274c",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T04:12:54.058000-06:00",
+                "id": "4cbc7162-e781-4b6d-86f0-3240d1dd92e1",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task 5c74e85fd61c4b3b918f8d85c2afb803)."
+              },
+              {
+                "createdAt": "2026-11-24T04:10:30.458000-06:00",
+                "id": "4550eb17-9a19-4bd1-8694-4c1be1061545",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T04:06:18.478000-06:00",
+                "id": "b17b5e73-9c8a-454c-8eb9-161f1c9aed9b",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task 26b3aefa0ea443aaa971befc48bfec97)."
+              },
+              {
+                "createdAt": "2026-11-24T03:52:27.242000-06:00",
+                "id": "e6a63beb-2eaf-4d16-9d34-ff21d9615a80",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T03:52:27.241000-06:00",
+                "id": "1f20db7b-c409-493f-91db-8620f8dde50d",
+                "message": "(service scholarchain-dev-graph) (deployment ecs-svc/6021015701984131821) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-24T03:50:35.603000-06:00",
+                "id": "62ce783c-d684-4f2a-8ed7-84d482440a5f",
+                "message": "(service scholarchain-dev-graph) has stopped 1 running tasks: (task 09bc215d3fa6447997cf960361f98b07)."
+              },
+              {
+                "createdAt": "2026-11-24T03:47:09.619000-06:00",
+                "id": "aa683029-1969-46db-ae64-8a6c6f726ed6",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task c6ed11030692449ab00296f9be8c21f3)."
+              },
+              {
+                "createdAt": "2026-11-24T02:01:06.712000-06:00",
+                "id": "b9d06bee-d241-4f98-ab6d-d5eba73beafd",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T02:01:06.711000-06:00",
+                "id": "1f6a65bb-c825-49bc-9530-53cc5a392a74",
+                "message": "(service scholarchain-dev-graph) (deployment ecs-svc/5120205726975139723) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-24T01:59:20.796000-06:00",
+                "id": "626c0586-521f-41fa-860f-be70a02ef569",
+                "message": "(service scholarchain-dev-graph) has stopped 1 running tasks: (task 8f8f8d633e7d4d1e92820e4b50d75a6e)."
+              },
+              {
+                "createdAt": "2026-11-24T01:56:14.516000-06:00",
+                "id": "33ecbf47-46d7-4caa-beec-0ab294294589",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task 09bc215d3fa6447997cf960361f98b07)."
+              },
+              {
+                "createdAt": "2026-11-24T00:25:34.644000-06:00",
+                "id": "a44a2bf5-4467-4ea7-bb64-eb9d80dc6dd1",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T00:25:24.958000-06:00",
+                "id": "4ccb8409-3269-4d7f-aa5b-918313cbc3d6",
+                "message": "(service scholarchain-dev-graph) has stopped 1 running tasks: (task d3f9f516c0ae477c9d9b77c0c5dfd5a1)."
+              },
+              {
+                "createdAt": "2026-11-24T00:23:35.057000-06:00",
+                "id": "7cdfae9f-1471-4dda-a5ab-376372a82877",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T00:23:24.711000-06:00",
+                "id": "dfa6c934-75fe-4ce4-8489-f101e11d9586",
+                "message": "(service scholarchain-dev-graph) has stopped 1 running tasks: (task 17dfbd8d5aa14c02a0933afeaec916b8)."
+              },
+              {
+                "createdAt": "2026-11-24T00:07:56.325000-06:00",
+                "id": "c00cc031-71c7-41cc-a22b-c2ef296b1b0d",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T00:03:49.436000-06:00",
+                "id": "d7d9c96b-2b66-4d51-8294-ef0dd8dc54b4",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task d3f9f516c0ae477c9d9b77c0c5dfd5a1)."
+              },
+              {
+                "createdAt": "2026-11-23T23:59:50.824000-06:00",
+                "id": "503864fa-7a6e-4652-a6cf-131bc4ed332d",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task 17dfbd8d5aa14c02a0933afeaec916b8)."
+              },
+              {
+                "createdAt": "2026-11-23T20:56:51.284000-06:00",
+                "id": "1779bf5a-c9b5-4335-ac17-0374a6d5d95c",
+                "message": "(service scholarchain-dev-graph) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T20:56:51.283000-06:00",
+                "id": "a81f104a-04f5-4d5d-9321-cb98ff2fe9f5",
+                "message": "(service scholarchain-dev-graph) (deployment ecs-svc/9742211925207299160) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-23T20:52:34.635000-06:00",
+                "id": "82c6e772-e49c-4f2c-bbbd-1037f7992779",
+                "message": "(service scholarchain-dev-graph) has started 1 tasks: (task 8f8f8d633e7d4d1e92820e4b50d75a6e)."
+              }
+            ],
+            "healthCheckGracePeriodSeconds": 0,
+            "launchType": "FARGATE",
+            "loadBalancers": [],
+            "networkConfiguration": {
+              "awsvpcConfiguration": {
+                "assignPublicIp": "DISABLED",
+                "securityGroups": [
+                  "sg-0e7810bd03ecafe4e"
+                ],
+                "subnets": [
+                  "subnet-07fd172163a8a01f4",
+                  "subnet-01e9cdde8b5288dcc"
+                ]
+              }
+            },
+            "pendingCount": 0,
+            "placementConstraints": [],
+            "placementStrategy": [],
+            "platformFamily": "Linux",
+            "platformVersion": "LATEST",
+            "propagateTags": "SERVICE",
+            "resourceManagementType": "CUSTOMER",
+            "roleArn": "arn:aws:iam::653749717498:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "runningCount": 2,
+            "schedulingStrategy": "REPLICA",
+            "serviceArn": "arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-graph",
+            "serviceName": "scholarchain-dev-graph",
+            "serviceRegistries": [
+              {
+                "containerName": "graph",
+                "containerPort": 8080,
+                "registryArn": "arn:aws:servicediscovery:us-east-2:653749717498:service/srv-yh25txted6fl7u5r"
+              }
+            ],
+            "status": "ACTIVE",
+            "taskDefinition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-graph:3"
+          }
+        ]
+      },
+      "service": "scholarchain-dev-graph"
+    },
+    {
+      "collected_utc": "2026-11-24T10:23:23Z",
+      "error": null,
+      "ok": true,
+      "response": {
+        "failures": [],
+        "services": [
+          {
+            "availabilityZoneRebalancing": "DISABLED",
+            "clusterArn": "arn:aws:ecs:us-east-2:653749717498:cluster/scholarchain-dev",
+            "createdAt": "2026-11-23T20:52:13.835000-06:00",
+            "createdBy": "arn:aws:iam::653749717498:role/managed/AccountFullAccessRole",
+            "currentServiceRevisions": [
+              {
+                "arn": "arn:aws:ecs:us-east-2:653749717498:service-revision/scholarchain-dev/scholarchain-dev-evidence/3559591719508817033",
+                "pendingTaskCount": 0,
+                "requestedTaskCount": 1,
+                "runningTaskCount": 1
+              }
+            ],
+            "deploymentConfiguration": {
+              "bakeTimeInMinutes": 0,
+              "deploymentCircuitBreaker": {
+                "enable": true,
+                "resetOnHealthyTask": true,
+                "rollback": true,
+                "thresholdConfiguration": {
+                  "type": "BOUNDED_PERCENT",
+                  "value": 50
+                }
+              },
+              "maximumPercent": 200,
+              "minimumHealthyPercent": 100,
+              "strategy": "ROLLING"
+            },
+            "deploymentController": {
+              "type": "ECS"
+            },
+            "deployments": [
+              {
+                "createdAt": "2026-11-24T03:46:52.687000-06:00",
+                "desiredCount": 1,
+                "failedTasks": 0,
+                "id": "ecs-svc/3559591719508817033",
+                "launchType": "FARGATE",
+                "networkConfiguration": {
+                  "awsvpcConfiguration": {
+                    "assignPublicIp": "DISABLED",
+                    "securityGroups": [
+                      "sg-0e7810bd03ecafe4e"
+                    ],
+                    "subnets": [
+                      "subnet-07fd172163a8a01f4",
+                      "subnet-01e9cdde8b5288dcc"
+                    ]
+                  }
+                },
+                "pendingCount": 0,
+                "platformFamily": "Linux",
+                "platformVersion": "1.4.0",
+                "rolloutState": "COMPLETED",
+                "rolloutStateReason": "ECS deployment ecs-svc/3559591719508817033 completed.",
+                "runningCount": 1,
+                "status": "PRIMARY",
+                "taskDefinition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-evidence:3",
+                "updatedAt": "2026-11-24T03:51:25.254000-06:00"
+              }
+            ],
+            "desiredCount": 1,
+            "enableECSManagedTags": true,
+            "enableExecuteCommand": false,
+            "events": [
+              {
+                "createdAt": "2026-11-24T03:51:25.314000-06:00",
+                "id": "5b8bb7e7-774d-4b84-a7f4-bd6289130f40",
+                "message": "(service scholarchain-dev-evidence) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T03:51:25.313000-06:00",
+                "id": "08e30899-baa2-462f-86c6-21c57e9d4db5",
+                "message": "(service scholarchain-dev-evidence) (deployment ecs-svc/3559591719508817033) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-24T03:49:33.642000-06:00",
+                "id": "56080963-34e5-4ed8-ba29-9f52232e23a3",
+                "message": "(service scholarchain-dev-evidence) has stopped 1 running tasks: (task bf643b18048a49edbfb8733b0e40c726)."
+              },
+              {
+                "createdAt": "2026-11-24T03:47:09.224000-06:00",
+                "id": "b1cf3cf6-75e4-4d89-a547-e0919e6f5638",
+                "message": "(service scholarchain-dev-evidence) has started 1 tasks: (task 0ca7b6c004574b36b8d0564cb927789f)."
+              },
+              {
+                "createdAt": "2026-11-24T02:01:13.721000-06:00",
+                "id": "d166f29d-fd0d-4c9e-a46a-9b8b65f03833",
+                "message": "(service scholarchain-dev-evidence) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-24T02:01:13.720000-06:00",
+                "id": "1961a552-c4d6-4fb9-8941-856c071522b2",
+                "message": "(service scholarchain-dev-evidence) (deployment ecs-svc/3727230373780838524) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-24T01:59:17.644000-06:00",
+                "id": "8636ca6b-07b8-47d1-be12-131c0591afe8",
+                "message": "(service scholarchain-dev-evidence) has stopped 1 running tasks: (task 7663a03e49f9409191089a3757c11bb5)."
+              },
+              {
+                "createdAt": "2026-11-24T01:56:12.641000-06:00",
+                "id": "7aff1ff7-3b80-42cb-80bb-be16ac0f110d",
+                "message": "(service scholarchain-dev-evidence) has started 1 tasks: (task bf643b18048a49edbfb8733b0e40c726)."
+              },
+              {
+                "createdAt": "2026-11-23T21:19:19.752000-06:00",
+                "id": "3bfddd50-dd88-4209-8c2d-c39cd2fc1ff0",
+                "message": "(service scholarchain-dev-evidence) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T21:19:09.976000-06:00",
+                "id": "73377e4d-7c03-4a98-8b77-3e6d1cb7ffff",
+                "message": "(service scholarchain-dev-evidence) has stopped 1 running tasks: (task 1ca47a5d7b9e419094f09bb75215d87b)."
+              },
+              {
+                "createdAt": "2026-11-23T21:02:18.322000-06:00",
+                "id": "464afcff-b4df-43e2-8c08-39e5a24ba84f",
+                "message": "(service scholarchain-dev-evidence) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T20:58:39.016000-06:00",
+                "id": "9a86c606-a906-4312-9f38-13b3a883bf51",
+                "message": "(service scholarchain-dev-evidence) has started 1 tasks: (task 1ca47a5d7b9e419094f09bb75215d87b)."
+              },
+              {
+                "createdAt": "2026-11-23T20:56:44.700000-06:00",
+                "id": "626f09d4-eff8-43a5-83d3-e0743a133bbb",
+                "message": "(service scholarchain-dev-evidence) has reached a steady state."
+              },
+              {
+                "createdAt": "2026-11-23T20:56:44.699000-06:00",
+                "id": "a779e799-4d47-436c-92a0-ed1e43a156cd",
+                "message": "(service scholarchain-dev-evidence) (deployment ecs-svc/5848763451487992656) deployment completed."
+              },
+              {
+                "createdAt": "2026-11-23T20:52:26.204000-06:00",
+                "id": "f6f1caa1-faad-43ed-bee5-c228b7ab79ab",
+                "message": "(service scholarchain-dev-evidence) has started 1 tasks: (task 7663a03e49f9409191089a3757c11bb5)."
+              }
+            ],
+            "healthCheckGracePeriodSeconds": 0,
+            "launchType": "FARGATE",
+            "loadBalancers": [],
+            "networkConfiguration": {
+              "awsvpcConfiguration": {
+                "assignPublicIp": "DISABLED",
+                "securityGroups": [
+                  "sg-0e7810bd03ecafe4e"
+                ],
+                "subnets": [
+                  "subnet-07fd172163a8a01f4",
+                  "subnet-01e9cdde8b5288dcc"
+                ]
+              }
+            },
+            "pendingCount": 0,
+            "placementConstraints": [],
+            "placementStrategy": [],
+            "platformFamily": "Linux",
+            "platformVersion": "LATEST",
+            "propagateTags": "SERVICE",
+            "resourceManagementType": "CUSTOMER",
+            "roleArn": "arn:aws:iam::653749717498:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "runningCount": 1,
+            "schedulingStrategy": "REPLICA",
+            "serviceArn": "arn:aws:ecs:us-east-2:653749717498:service/scholarchain-dev/scholarchain-dev-evidence",
+            "serviceName": "scholarchain-dev-evidence",
+            "serviceRegistries": [
+              {
+                "containerName": "evidence",
+                "containerPort": 8080,
+                "registryArn": "arn:aws:servicediscovery:us-east-2:653749717498:service/srv-qqn44c4hecdxwlx7"
+              }
+            ],
+            "status": "ACTIVE",
+            "taskDefinition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-evidence:3"
+          }
+        ]
+      },
+      "service": "scholarchain-dev-evidence"
+    }
+  ]
+}

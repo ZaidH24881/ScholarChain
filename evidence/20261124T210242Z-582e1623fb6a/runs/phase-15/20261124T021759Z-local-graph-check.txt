@@ -1,0 +1,36 @@
+readyz=200
+HTTP/1.1 200 OK
+Connection: keep-alive
+X-Request-Id: req-fcc7fda3f572fddd9cae26b9f5520dd2
+traceparent: 00-9a5547ec990ff6b6c791e453c18c8efa-6ecdf36f185b6b7e-01
+Content-Type: application/json; charset=utf-8
+Content-Length: 83
+X-Trace-Id: 9a5547ec990ff6b6c791e453c18c8efa
+Date: Tue, 24 Nov 2026 02:21:07 GMT
+
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}healthcheck_exit=0
+2394726400
+Picked up JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+{"event":"services.listening","role":"graph","port":8080,"keySource":"environment"}
+{"event":"request","requestId":"req-f58357aa173ed05757432b6fe57a1400","traceId":"d2574af6c822c394be03f661d79937d6","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":600}
+{"event":"request","requestId":"req-0922d3eba32e96d59b68e58a97969f1a","traceId":"2fe4a48bcb778ee0358fe3a0b1050336","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":96}
+{"event":"request","requestId":"req-16b9ebe3e4085c578529fe4ff7a77c1b","traceId":"d6786db004fef64b2d41528683128246","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":105}
+{"event":"request","requestId":"req-d712631855ef30e61f31395e3d8f5184","traceId":"ef1924183688adbe0260609f38e7c147","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":4}
+{"event":"request","requestId":"req-6d54c33bb9633bfebff43d927776a3dd","traceId":"d8ad08814fe5b765109e8e3781bb3dd3","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-3bb3863fbaf56e238b3f050ef6cc6065","traceId":"6211ce9ee41c041d67eafb5704824d01","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-222d18c6a27eef7623cd22be4e3bb776","traceId":"c3a212dc27f9a0bb57a1a83c807e4a62","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-e7a67c408566f2fdba74df3d8ded3a07","traceId":"4e6e5f7504c230bb6aca5d47b3c516e9","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-1573447a2fd7f8f5510f70fa90acc964","traceId":"8c6bb3bb45a514f1311cae7d8cb18a27","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-98e2d0059a2e984f65d83680a52f3a26","traceId":"4236a9e95b39b5c0615b42b89d9aa686","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-45b0520b2346a855db3ec23fa6e7d742","traceId":"e6e046fd0999fa505cff55588aeef2fc","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-ef8cfa6c25418142a0dd7182b78e09cc","traceId":"3fc52a9b86446564f5a0933249fa9efd","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":6}
+{"event":"request","requestId":"req-36fc0118b1e2a18c5760465984e3cb93","traceId":"62dfb647f5442a19700802a0ba57eaf8","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-3b444d44e19293135cc121bb7f22d6e0","traceId":"56ba9818b4a6bf5d862533dfc1bef2c6","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":4}
+{"event":"request","requestId":"req-d6bca848728dd1e02d3f718e77473a38","traceId":"16a233a7db4f7fde0210840831fc75f3","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":1}
+{"event":"request","requestId":"req-66aef5dd50a43b0fdea76f2c30920429","traceId":"829188bb8c63be6d4bbc1e8d93303ac3","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-c8ec8ed4b03e4cda4ee6a6f2ce9fa32e","traceId":"71c47293d3951c5902e2267878b41808","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"request","requestId":"req-dea182dee8ab41d951f1c6dffb64fa5f","traceId":"763064a69d67b0546f02094181715ed4","method":"GET","route":"readyz","status":503,"errorCode":null,"latencyMs":2}
+{"event":"services.started","role":"graph","keySource":"environment","ready":true,"runtimeSource":"image-standin","startupMs":185383,"requestRecords":"dynamodb","semanticQueryVectors":"disabled","port":8080,"runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","dataIndexSha256":"6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0"}
+{"event":"request","requestId":"req-6ae6fc10eb35895b5d7d6fcf8745942a","traceId":"1704283949fc1723a186c715774a85fc","method":"GET","route":"readyz","status":200,"errorCode":null,"latencyMs":58}
+{"event":"request","requestId":"req-fcc7fda3f572fddd9cae26b9f5520dd2","traceId":"9a5547ec990ff6b6c791e453c18c8efa","method":"GET","route":"readyz","status":200,"errorCode":null,"latencyMs":0}
+{"event":"request","requestId":"req-a4932a76d5be55172f7d8de0e32429de","traceId":"45fd3809101a1f850d05daf8c39b6dba","method":"GET","route":"readyz","status":200,"errorCode":null,"latencyMs":0}

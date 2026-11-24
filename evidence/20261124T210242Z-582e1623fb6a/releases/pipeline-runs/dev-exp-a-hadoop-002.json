@@ -1,0 +1,3498 @@
+{
+  "account": "653749717498",
+  "configuration": {
+    "applications": "Spark",
+    "approval_ref": "releases/approvals/dev-pipeline-exp-a-hadoop-002.md",
+    "core_instance_count": 1,
+    "core_instance_type": "m7g.xlarge",
+    "cost_bound_usd": "1.46",
+    "idle_timeout_seconds": 600,
+    "job_uri_scheme": "s3a",
+    "max_runtime_seconds": 3000,
+    "primary_instance_type": "m7g.xlarge",
+    "release_label": "emr-spark-8.0.0",
+    "remaining_budget_usd": "21.52",
+    "step_timeout_seconds": 2340,
+    "user_classpath_first": false
+  },
+  "credential_mode": "profile:scholarchain-process",
+  "dataset_snapshot": {
+    "crossref": "2026-11-12",
+    "dblp": "2026-11-01",
+    "openalex": "2026-11-12",
+    "orcid": "2026-10-13",
+    "tag": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+  },
+  "end_utc": "2026-11-24T08:44:50Z",
+  "env": "dev",
+  "evidence": {
+    "job_history": [
+      {
+        "finish_ms": 1795509053829,
+        "job_id": "job_1795508925596_0001",
+        "maps": 1,
+        "name": "scholarchain+j01-dblp-extract+run-0a8c9d7d27",
+        "reduces": 4,
+        "start_ms": 1795509006328,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795508999949
+      },
+      {
+        "finish_ms": 1795509112431,
+        "job_id": "job_1795508925596_0002",
+        "maps": 5,
+        "name": "scholarchain+j02-source-normalize+run-0a8c9d",
+        "reduces": 4,
+        "start_ms": 1795509065589,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795509060936
+      },
+      {
+        "finish_ms": 1795509181835,
+        "job_id": "job_1795508925596_0003",
+        "maps": 8,
+        "name": "scholarchain+j03-identifier-extract+run-0a8c",
+        "reduces": 4,
+        "start_ms": 1795509123701,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795509117001
+      },
+      {
+        "finish_ms": 1795509282565,
+        "job_id": "job_1795508925596_0004",
+        "maps": 7,
+        "name": "scholarchain+j04-blocking+run-0a8c9d7d27edc29d",
+        "reduces": 8,
+        "start_ms": 1795509193455,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795509188564
+      },
+      {
+        "finish_ms": 1795509399801,
+        "job_id": "job_1795508925596_0005",
+        "maps": 8,
+        "name": "scholarchain+j05-candidate-features+run-0a8c",
+        "reduces": 8,
+        "start_ms": 1795509295272,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795509290848
+      },
+      {
+        "finish_ms": 1795509495707,
+        "job_id": "job_1795508925596_0006",
+        "maps": 7,
+        "name": "scholarchain+j06-team-expansion+run-0a8c9d7d",
+        "reduces": 8,
+        "start_ms": 1795509412156,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795509407679
+      },
+      {
+        "finish_ms": 1795509774947,
+        "job_id": "job_1795508925596_0007",
+        "maps": 64,
+        "name": "scholarchain+j07-export+run-0a8c9d7d27edc29d44",
+        "reduces": 4,
+        "start_ms": 1795509507280,
+        "status": "SUCCEEDED",
+        "submit_ms": 1795509500290
+      }
+    ],
+    "jobs": [
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_FILTERED_BY_RECORD_TYPE",
+            "value": 80218
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_article",
+            "value": 3
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_book",
+            "value": 4718
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_data",
+            "value": 30631
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_incollection",
+            "value": 44798
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_inproceedings",
+            "value": 5415
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_mastersthesis",
+            "value": 6
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_phdthesis",
+            "value": 3
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "DBLP_RECORD_TYPE_proceedings",
+            "value": 62
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "MULTIPLE_SOURCE_FIELD_DOIS",
+            "value": 105
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "WORK_WITHOUT_AUTHORS",
+            "value": 2
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 5417
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 80218
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-mentions",
+            "value": 20340
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-observations",
+            "value": 33789
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "rejects/reject-v1",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "venue-observations",
+            "value": 5415
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "works",
+            "value": 5417
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 5417
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 85636
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.rejects",
+            "name": "J01-DblpExtractJob.MISSING_TITLE",
+            "value": 1
+          }
+        ],
+        "duration_seconds": 56,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 5056447
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 11773149
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 296
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 1
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 44578374
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 6559836
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 155
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 114
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 1
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 37841472
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 157532256
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 12924
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 26901
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 37841472
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 157532256
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 1
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 4
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 12924
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 26901
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 1851785216
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 43530
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 271
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 85636
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 43727777
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 5056415
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 5417
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 725225472
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4468690944
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 4
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 2588950528
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 5417
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 5417
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 467300352
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 5056415
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7043612672
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 4
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 10834
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 296
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 32593928192
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 44564216
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 1,
+        "name": "j01-dblp-extract",
+        "reduceTasks": 4,
+        "stats": []
+      },
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "ORCID_INGESTION_DROPPED_ELEMENTS",
+            "value": 8
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "ORGANIZATION_ID_SOURCE_UNSUPPORTED",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "ORGANIZATION_WITHOUT_SUPPORTED_ID",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "WORK_TOPIC_LINKS_EMITTED",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "WORK_WITHOUT_AUTHORS",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-mentions",
+            "value": 70
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-observations",
+            "value": 162
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "institution-observations",
+            "value": 26
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "topic-observations",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "venue-observations",
+            "value": 6
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "work-topic-links",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "works",
+            "value": 8
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          }
+        ],
+        "duration_seconds": 59,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 22892
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 3059380
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 2150
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 5
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 179902
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 29908
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 180
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 134
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 5
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 73240992
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 141779616
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 25014
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 24211
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 73240992
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 141779616
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 5
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 4
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 25014
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 24211
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 3621781504
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 28410
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 331
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 12
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 179832
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 25470
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 12
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 607232000
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4481953792
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 20
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 4678459392
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 12
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 12
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 436334592
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 25470
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7029956608
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 20
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 24
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 2150
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 50461556736
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 5,
+        "name": "j02-source-normalize",
+        "reduceTasks": 4,
+        "stats": []
+      },
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "CONFLICT_WORK_DOI",
+            "value": 105
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "JOIN_KEYS",
+            "value": 24812
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "JOIN_KEYS_SHARED_BY_SUBJECTS",
+            "value": 3466
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "SAME_RECORD_DUPLICATES_COLLAPSED",
+            "value": 20
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 33931
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 20
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-conflicts",
+            "value": 105
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-join-keys",
+            "value": 24812
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-links",
+            "value": 33931
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 33931
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 105
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 20
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 33951
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          }
+        ],
+        "duration_seconds": 69,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 7371563
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 18870913
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 2580
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 1915132
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 3786877
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 122
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 78
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 128539200
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 152484384
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 43900
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 26039
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 128539200
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 152484384
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 4
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 43900
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 26039
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 5305794560
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 50420
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 613
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 33951
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 62688458
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 7510714
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 101853
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 638107648
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4478402560
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 32
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 6810423296
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 92550
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 101853
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 481394688
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 7510714
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7039750144
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 32
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 203706
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 2580
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 63883489280
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 1915132
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 8,
+        "name": "j03-identifier-extract",
+        "reduceTasks": 4,
+        "stats": []
+      },
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "BLOCKS_AUTHOR_MENTION",
+            "value": 94673
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "BLOCKS_WORK",
+            "value": 20576
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "BLOCK_KEY_EMISSIONS_AUTHOR_MENTION",
+            "value": 129701
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "BLOCK_KEY_EMISSIONS_WORK",
+            "value": 21099
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "BLOCK_MEMBERSHIPS",
+            "value": 150800
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "COMPARED_PAIRS",
+            "value": 178702
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "SINGLETON_BLOCKS",
+            "value": 99868
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "UNCOMPARED_PAIRS_ACROSS_SUB_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 5425
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "candidate-blocks",
+            "value": 15381
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "stats",
+            "value": 16
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 15381
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 5425
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          }
+        ],
+        "duration_seconds": 101,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 31230677
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 68964817
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 2126
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 7
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 2701187
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 6297521
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 162
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 100
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 7
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 150645600
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 289099008
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 51450
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 49368
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 150645600
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 289099008
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 7
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 51450
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 49368
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 301600
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 283177
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 6366953472
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 100920
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 775
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 5425
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 214537652
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 32739484
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 301600
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 836395008
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4480606208
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 56
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 8756088832
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 115249
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 283177
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 544088064
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 32739484
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7033614336
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 56
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 566354
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 2126
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 87530606592
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 2701187
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 7,
+        "name": "j04-blocking",
+        "reduceTasks": 8,
+        "stats": [
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:li|h",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 47
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:li|h",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 47
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:chang|y",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 87
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:chang|y",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 87
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:li|y",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 52
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:li|y",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 52
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:wang|j",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 57
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:wang|j",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 57
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:li|x",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 78
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:li|x",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 78
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:wang|y",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 104
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:wang|y",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 104
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sin:sangiovannivincentelli|al",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 54
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sin:sangiovannivincentelli|al",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 54
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:chen|y",
+            "stat": "MAX_BLOCK_BEFORE_SPLIT",
+            "value": 74
+          },
+          {
+            "ref": "AUTHOR_MENTION\trbk-v2:sfi:chen|y",
+            "stat": "MAX_BLOCK_AFTER_SPLIT",
+            "value": 74
+          }
+        ]
+      },
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "MATCH_CANDIDATES_AUTHOR_MENTION",
+            "value": 102900
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "MATCH_CANDIDATES_WORK",
+            "value": 2505
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "PAIR_OBSERVATIONS",
+            "value": 178690
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "SAME_ENTITY_ID_PAIRS_SKIPPED",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 15369
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "match-candidates",
+            "value": 105405
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 105405
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 73285
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 15381
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          }
+        ],
+        "duration_seconds": 117,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 8585818
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 25691482
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 2472
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 6296429
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 8627461
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 106
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 50
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 206628960
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 320680416
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 70570
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 54761
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 206628960
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 320680416
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 70570
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 54761
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 8382316544
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 152200
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 1184
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 15381
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 207579220
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 11790936
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 178690
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 1111179264
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4478234624
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 64
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 11043581952
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 105405
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 178690
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 650960896
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 11790936
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7038451712
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 64
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 357380
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 2472
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 91997671424
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 6296429
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 8,
+        "name": "j05-candidate-features",
+        "reduceTasks": 8,
+        "stats": []
+      },
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "EXPECTED_PAIRS",
+            "value": 44844
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "TEAMS",
+            "value": 5425
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "TEAMS_WITHOUT_PAIRS",
+            "value": 727
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 5425
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-papers",
+            "value": 20410
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-pair-candidates",
+            "value": 44844
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-teams",
+            "value": 5425
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "stats",
+            "value": 14
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 70679
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 44844
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 5425
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          }
+        ],
+        "duration_seconds": 96,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 5186871
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 15306034
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 2126
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 7
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 2701187
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 4296617
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 292
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 194
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 7
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 143103072
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 251708448
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 48874
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 42983
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 143103072
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 251708448
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 7
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 8
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 48874
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 42983
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 6429868032
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 70780
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 686
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 5425
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 41819827
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 5133747
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 70679
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 787070976
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4474265600
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 56
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 8312934400
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 70679
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 70679
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 447053824
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 5133747
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7036096512
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 56
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 141358
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 2126
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 87544893440
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 2701187
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 7,
+        "name": "j06-team-expansion",
+        "reduceTasks": 8,
+        "stats": [
+          {
+            "ref": "doi:10.1145/1146909.1146986\tDBLP\tconf/dac/HattoriIIYKSYNYKTHAHTSMYHMYHTYIKMYITAAO06",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 33
+          },
+          {
+            "ref": "doi:10.1145/1146909.1146986\tDBLP\tconf/dac/HattoriIIYKSYNYKTHAHTSMYHMYHTYIKMYITAAO06",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 528
+          },
+          {
+            "ref": "doi:10.1145/217474.217485\tDBLP\tconf/dac/CaoABDDDDDDFGGGILMMMPPPRRSSSSVWYYZZ95",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 33
+          },
+          {
+            "ref": "doi:10.1145/217474.217485\tDBLP\tconf/dac/CaoABDDDDDDFGGGILMMMPPPRRSSSSVWYYZZ95",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 528
+          },
+          {
+            "ref": "doi:10.1145/1146909.1146985\tDBLP\tconf/dac/PanCHCLCLLHWLLTYMCCPHCH06",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 21
+          },
+          {
+            "ref": "doi:10.1145/1146909.1146985\tDBLP\tconf/dac/PanCHCLCLLHWLLTYMCCPHCH06",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 210
+          },
+          {
+            "ref": "doi:10.1109/dac18072.2020.9218553\tDBLP\tconf/dac/BahrBBCDDDFFHHH20",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 32
+          },
+          {
+            "ref": "doi:10.1109/dac18072.2020.9218553\tDBLP\tconf/dac/BahrBBCDDDFFHHH20",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 496
+          },
+          {
+            "ref": "doi:10.1201/9781420011296.ch29\tCROSSREF\t10.1201/9781420011296.ch29",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 17
+          },
+          {
+            "ref": "doi:10.1201/9781420011296.ch29\tCROSSREF\t10.1201/9781420011296.ch29",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 136
+          },
+          {
+            "ref": "doi:10.1201/9781420011296.ch29\tOPENALEX\tW2293348808",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 17
+          },
+          {
+            "ref": "doi:10.1201/9781420011296.ch29\tOPENALEX\tW2293348808",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 136
+          },
+          {
+            "ref": "doi:10.1002/9780470050118.ecse472\tOPENALEX\tW4211079928",
+            "stat": "MAX_TEAM_SIZE",
+            "value": 16
+          },
+          {
+            "ref": "doi:10.1002/9780470050118.ecse472\tOPENALEX\tW4211079928",
+            "stat": "MAX_PAIR_EXPANSION",
+            "value": 120
+          }
+        ]
+      },
+      {
+        "counters": [
+          {
+            "group": "scholarchain.detail",
+            "name": "ENTITY_NAME_CONFLICTS_venues",
+            "value": 2
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "ENTITY_OBSERVATIONS_MERGED_institutions",
+            "value": 1
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "ENTITY_OBSERVATIONS_MERGED_topics",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.detail",
+            "name": "ENTITY_OBSERVATIONS_MERGED_venues",
+            "value": 5412
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "ACCEPTED",
+            "value": 235908
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "CONFLICT",
+            "value": 22
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "DUPLICATE",
+            "value": 5391
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "OUT_OF_SCOPE",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outcomes",
+            "name": "REJECTED",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-mentions/source=CROSSREF",
+            "value": 34
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-mentions/source=DBLP",
+            "value": 20340
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-mentions/source=OPENALEX",
+            "value": 36
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-papers/source=CROSSREF",
+            "value": 34
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-papers/source=DBLP",
+            "value": 20340
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "author-papers/source=OPENALEX",
+            "value": 36
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-links/source=CROSSREF",
+            "value": 13
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-links/source=DBLP",
+            "value": 33789
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-links/source=OPENALEX",
+            "value": 120
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "identifier-links/source=ORCID",
+            "value": 9
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "institutions/source=OPENALEX",
+            "value": 20
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "institutions/source=ORCID",
+            "value": 5
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "match-candidates/entity_type=AUTHOR_MENTION",
+            "value": 102900
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "match-candidates/entity_type=WORK",
+            "value": 2505
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-pair-candidates/source=CROSSREF",
+            "value": 256
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-pair-candidates/source=DBLP",
+            "value": 44331
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-pair-candidates/source=OPENALEX",
+            "value": 257
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-teams/source=CROSSREF",
+            "value": 4
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-teams/source=DBLP",
+            "value": 5417
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "mention-teams/source=OPENALEX",
+            "value": 4
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "topics/source=OPENALEX",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "venues/source=CROSSREF",
+            "value": 2
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "venues/source=DBLP",
+            "value": 3
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "venues/source=OPENALEX",
+            "value": 4
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "work-topic-links/source=OPENALEX",
+            "value": 12
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "works/source=CROSSREF",
+            "value": 4
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "works/source=DBLP",
+            "value": 5417
+          },
+          {
+            "group": "scholarchain.outputs",
+            "name": "works/source=OPENALEX",
+            "value": 4
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "ACCEPTED_RECORDS",
+            "value": 235908
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "CONFLICT_RECORDS",
+            "value": 2
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "DUPLICATE_RECORDS",
+            "value": 5413
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "EMITTED_PAIRS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "INPUT_RECORDS",
+            "value": 241321
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "MISSING_KEY",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_BLOCKS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "OVERSIZE_TEAMS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "REJECTED_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "scholarchain.pipeline",
+            "name": "SCHEMA_FAILURES",
+            "value": 0
+          }
+        ],
+        "duration_seconds": 279,
+        "framework_counters": [
+          {
+            "group": "Shuffle",
+            "name": "BAD_ID",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "CONNECTION",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "IO_ERROR",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_LENGTH",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_MAP",
+            "value": 0
+          },
+          {
+            "group": "Shuffle",
+            "name": "WRONG_REDUCE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_READ",
+            "value": 24458315
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_BYTES_WRITTEN",
+            "value": 72070094
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "FILE_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ",
+            "value": 20193
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_READ_EC",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_BYTES_WRITTEN",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_READ_OPS",
+            "value": 64
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "HDFS_WRITE_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_READ",
+            "value": 19848622
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_BYTES_WRITTEN",
+            "value": 234717727
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_LARGE_READ_OPS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_READ_OPS",
+            "value": 987
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.FileSystemCounter",
+            "name": "S3A_WRITE_OPS",
+            "value": 660
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "DATA_LOCAL_MAPS",
+            "value": 64
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_MAPS",
+            "value": 950291184
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MB_MILLIS_REDUCES",
+            "value": 387023040
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_MAPS",
+            "value": 324553
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "MILLIS_REDUCES",
+            "value": 66090
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_MAPS",
+            "value": 950291184
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "SLOTS_MILLIS_REDUCES",
+            "value": 387023040
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_MAPS",
+            "value": 64
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "TOTAL_LAUNCHED_REDUCES",
+            "value": 4
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_MAPS",
+            "value": 324553
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.JobCounter",
+            "name": "VCORES_MILLIS_REDUCES",
+            "value": 66090
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_INPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMBINE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "COMMITTED_HEAP_BYTES",
+            "value": 31849447424
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "CPU_MILLISECONDS",
+            "value": 224280
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "FAILED_SHUFFLE",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "GC_TIME_MILLIS",
+            "value": 3233
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_INPUT_RECORDS",
+            "value": 241321
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_BYTES",
+            "value": 256755516
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_MATERIALIZED_BYTES",
+            "value": 24821897
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_OUTPUT_RECORDS",
+            "value": 241321
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 754028544
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MAP_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 4480483328
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "MERGED_MAP_OUTPUTS",
+            "value": 256
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "PHYSICAL_MEMORY_BYTES",
+            "value": 41010257920
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_GROUPS",
+            "value": 235908
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_INPUT_RECORDS",
+            "value": 241321
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_OUTPUT_RECORDS",
+            "value": 0
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_PHYSICAL_MEMORY_BYTES_MAX",
+            "value": 569020416
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_SHUFFLE_BYTES",
+            "value": 24821897
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "REDUCE_VIRTUAL_MEMORY_BYTES_MAX",
+            "value": 7091757056
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SHUFFLED_MAPS",
+            "value": 256
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPILLED_RECORDS",
+            "value": 482642
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "SPLIT_RAW_BYTES",
+            "value": 20193
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.TaskCounter",
+            "name": "VIRTUAL_MEMORY_BYTES",
+            "value": 314364870656
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter",
+            "name": "BYTES_READ",
+            "value": 19848622
+          },
+          {
+            "group": "org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter",
+            "name": "BYTES_WRITTEN",
+            "value": 0
+          }
+        ],
+        "mapTasks": 64,
+        "name": "j07-export",
+        "reduceTasks": 4,
+        "stats": []
+      }
+    ],
+    "manifest_inputs": [
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml",
+      "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml"
+    ],
+    "manifest_parameters": {
+      "build.git-commit": "28185d37c89b2edddd841763ee81da018bd54a28",
+      "build.git-dirty": "false",
+      "er.researcher-blocking.key-set-version": "rbk-v2",
+      "er.researcher-features.feature-set-version": "rft-v2",
+      "er.work-blocking.key-set-version": "wbk-v2",
+      "er.work-features.feature-set-version": "wft-v2",
+      "hadoop.blocking.max-block-size": "1000",
+      "hadoop.blocking.oversize-policy": "SPLIT",
+      "hadoop.dblp.record-types": "article,inproceedings",
+      "hadoop.intermediate-compression-codec": "deflate",
+      "hadoop.policy-version": "hadoop-v1",
+      "hadoop.record-policy-version": "hadoop-v1+rbk-v2+rft-v2+scholarchain-hadoop-pipeline-v2+wbk-v2+wft-v2",
+      "hadoop.reducers.blocking": "8",
+      "hadoop.reducers.candidate-features": "8",
+      "hadoop.reducers.dblp-extract": "4",
+      "hadoop.reducers.default": "4",
+      "hadoop.reducers.export": "4",
+      "hadoop.reducers.identifier-extract": "4",
+      "hadoop.reducers.source-normalize": "4",
+      "hadoop.reducers.team-expansion": "8",
+      "hadoop.rejects.max-excerpt-chars": "512",
+      "hadoop.teams.oversize-team-threshold": "100",
+      "snapshot.CROSSREF": "2026-11-12",
+      "snapshot.DBLP": "2026-11-01",
+      "snapshot.OPENALEX": "2026-11-12",
+      "snapshot.ORCID": "2026-10-13"
+    },
+    "sources": {
+      "counters": "_run-summary.json",
+      "duration_seconds": "gap between S3 LastModified of consecutive _SUCCESS markers (first: _run-manifest.json)",
+      "framework_counters": "step stdout",
+      "job_history": "archived .jhist file names"
+    }
+  },
+  "failure": null,
+  "git_sha": "87057e6e57eb3160c123e1640aba206c42ccbcf9",
+  "inputs": [
+    {
+      "path": "datasets/samples/dblp/dblp-2023-06-28.dtd",
+      "sha256": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d",
+      "source": "dblp-dtd",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd"
+    },
+    {
+      "path": "datasets/samples/openalex/works.jsonl",
+      "sha256": "22c760b2c5db9efd613d9dc0116f2a73785cf7aa9b13d7725f9e3a46cc13c24e",
+      "source": "openalex-works",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl"
+    },
+    {
+      "path": "datasets/samples/openalex/authors.jsonl",
+      "sha256": "c1dd9a91861d6721ed2506108049dd1483719173488a0717b09ca8ecf8a89b97",
+      "source": "openalex-authors",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl"
+    },
+    {
+      "path": "datasets/samples/crossref/works.jsonl",
+      "sha256": "cbd26b8c91f97d53233ddc6fd75f0e8d911528e84f1beb7b6d1ba8979e6cfcfb",
+      "source": "crossref",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl"
+    },
+    {
+      "path": "datasets/samples/orcid/0000-0001-5022-4000.xml",
+      "sha256": "1f025412b9539ea84119e131c3c1129c086ca719467f2818f38ed07aaccd76f2",
+      "source": "orcid",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml"
+    },
+    {
+      "path": "datasets/samples/orcid/0000-0001-5045-1000.xml",
+      "sha256": "77aa2f7eb8dfd89efeccc8ba4888aa000879fef355facb437dd2da41f252a2a2",
+      "source": "orcid",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml"
+    },
+    {
+      "path": "external:dblp/dblp-2026-11-01.head-8388608.slice.xml",
+      "sha256": "dd7bdeba4d8e3a090aeeb2eb536e4de3411d14298e2fa7f2ad66157299ba3ec4",
+      "source": "dblp",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml"
+    }
+  ],
+  "inputs_sha256": "4a4bc344d905cc4869beec010682c8e09cd0f44c18c1e8a9b5bf528d75cd4a30",
+  "job_jar": {
+    "path": "modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar",
+    "sha256": "577ccb42d5881e43ccae41dce568629e2d04e07f9b150b36595f0bf27763b54b"
+  },
+  "outputs": {
+    "emr_log_uri": "s3://scholarchain-dev-653749717498-logs/emr-logs/",
+    "export_manifests_present": null,
+    "j07_export_present": true,
+    "label_index_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-002/",
+    "run_manifest_present": true,
+    "run_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/",
+    "run_summary_present": true,
+    "staging_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-002/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/",
+    "step_log_uri": "s3://scholarchain-dev-653749717498-logs/emr-logs/j-00669301O8IPXHD4P6OM/steps/s-01547751A8CBFMFF39WV/"
+  },
+  "region": "us-east-2",
+  "run": {
+    "cluster_id": "j-00669301O8IPXHD4P6OM",
+    "cluster_may_be_running": false,
+    "cluster_name": "scholarchain-dev-bounded-hadoop-exp-a-hadoop-002",
+    "cluster_state": "TERMINATED",
+    "label": "exp-a-hadoop-002",
+    "run_id": "run-0a8c9d7d27edc29d44b2ac28e6a78691",
+    "run_id_from": "index",
+    "run_id_source": "derived",
+    "step_id": "s-01547751A8CBFMFF39WV",
+    "step_state": "COMPLETED",
+    "timed_out": false
+  },
+  "schema_version": "scholarchain.pipeline-run-record/3",
+  "script": "scripts/run-bounded-pipeline.sh",
+  "spark_run_spec_sha256": null,
+  "stage": "hadoop",
+  "start_utc": "2026-11-24T08:25:47Z",
+  "status": "proven"
+}

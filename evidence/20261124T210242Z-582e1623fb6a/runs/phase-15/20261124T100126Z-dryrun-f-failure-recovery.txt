@@ -1,0 +1,53 @@
+STEP args START
+[run-experiment] mode=dry-run env=dev manifest=experiments/manifests/f-failure-recovery.json runner=v2
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP manifest-structure START
+[run-experiment] experiment_id=f-failure-recovery kind=http-load spec_experiment=F approval=approved
+STEP manifest-structure OK
+STEP manifest-approval START
+[run-experiment] approved by releases/approvals/dev-experiment-f-failure-recovery.md; manifest sha256=da60850adfeed31955dc7d248123492f7b7a13353ebff1c9d76bbe1f79b5085c; budget remaining=21.52 USD
+STEP manifest-approval OK
+STEP kind START
+[run-experiment] kind http-load is implemented by runner v2
+STEP kind OK
+STEP outputs START
+[run-experiment] metric dimensions resolved: [{"ApiId":"gsaqqyw5g0","Stage":"$default"},{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-evidence"},{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-graph"},{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-query"}]
+STEP outputs OK
+STEP limits START
+[run-experiment] http-load: phases=3 planned=1080s max_seconds=1380 actions=1 max_requests=40000 max_llm_calls=2 ecs_max=7 loadgen=load-tests/loadgen.py sha256=3d05ba91a4c6bdf856ca75236beaf2661eae799d7e1133a995ad612bd43a457d
+STEP limits OK
+STEP region START
+[run-experiment] region=us-east-2
+STEP region OK
+STEP credentials START
+[run-experiment] credential mode: profile (scholarchain-process)
+[run-experiment] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+STEP credentials OK
+STEP run-id START
+[run-experiment] run id=f-failure-recovery-20261124t100126z-29f2de7b2c5e raw=experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100126z-29f2de7b2c5e
+STEP run-id OK
+STEP account START
+STEP account DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP account DRY-RUN check: the caller account equals the Terraform outputs account 653749717498
+STEP account OK
+STEP run-dir START
+STEP run-dir DRY-RUN mkdir -p experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100126z-29f2de7b2c5e (append-only raw results; created only after every refusal check passed)
+STEP run-dir OK
+STEP run START
+STEP run DRY-RUN phase load: concurrency=5 duration=600s mix=graph-node:40(6 ids),graph-neighbors:40(6 ids),evidence:15(8 ids),explain:5(1 ids)
+STEP run DRY-RUN phase query-replay: concurrency=1 duration=180s mix=query:1(1 ids)
+STEP run DRY-RUN phase cooldown: concurrency=0 duration=300s mix=
+STEP run DRY-RUN environment: SC_EXPERIMENT_API_KEY=<redacted>
+STEP run DRY-RUN python3 load-tests/loadgen.py --manifest experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100126z-29f2de7b2c5e/manifest.json --base-url https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com --out-dir experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100126z-29f2de7b2c5e --api-key-env SC_EXPERIMENT_API_KEY --max-seconds 1380
+STEP run DRY-RUN every 15s: aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query scholarchain-dev-graph scholarchain-dev-evidence -> ecs-services.jsonl (a failed poll is a line)
+STEP run DRY-RUN action stop-graph-task: at 120s PRINT the stop-task command for one graph task and wait up to 300s for Enter; the human runs it
+STEP run DRY-RUN bounds: max_requests=40000 max_llm_calls=2 checked about every 5s; load stopped at max_duration_minutes
+STEP run DRY-RUN after the load: wait 300s, then read-only: describe-scaling-activities and describe-services per service, get-metric-data for 11 metric(s)
+STEP run OK
+STEP run-record START
+STEP run-record DRY-RUN write experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100126z-29f2de7b2c5e/run-record.json: {"experiment_id":"f-failure-recovery","kind":"http-load","run_id":"f-failure-recovery-20261124t100126z-29f2de7b2c5e","git_sha":"29f2de7b2c5e9e6461b11059f6abd7a74f0da2a1","manifest":{"path":"experiments/manifests/f-failure-recovery.json","sha256":"da60850adfeed31955dc7d248123492f7b7a13353ebff1c9d76bbe1f79b5085c"},"approval_record":"releases/approvals/dev-experiment-f-failure-recovery.md","resource_limits":{"max_duration_minutes":30,"max_emr_instances":0,"max_ecs_tasks":8,"max_concurrency":5,"max_requests":40000,"max_llm_calls":2,"max_cost_usd":0.25},"region":"us-east-2","expectations":{"rule":"the load generator exited 0, every planned phase ran, every request answered 200, every poll and collection read worked, every action was confirmed","sent":0,"ok":0,"failed":0,"stopped_at_deadline":false},"metric_locations":{"cloudwatch":[{"namespace":"AWS/ECS","metric_name":"CPUUtilization","dimensions":{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-graph"},"stat":"Average","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ECS","metric_name":"CPUUtilization","dimensions":{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-graph"},"stat":"Maximum","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ECS","metric_name":"CPUUtilization","dimensions":{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-graph"},"stat":"SampleCount","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ECS","metric_name":"MemoryUtilization","dimensions":{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-graph"},"stat":"Average","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ECS","metric_name":"CPUUtilization","dimensions":{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-evidence"},"stat":"Average","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ECS","metric_name":"CPUUtilization","dimensions":{"ClusterName":"scholarchain-dev","ServiceName":"scholarchain-dev-query"},"stat":"Average","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ApiGateway","metric_name":"Latency","dimensions":{"ApiId":"gsaqqyw5g0","Stage":"$default"},"stat":"p50","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ApiGateway","metric_name":"Latency","dimensions":{"ApiId":"gsaqqyw5g0","Stage":"$default"},"stat":"p95","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ApiGateway","metric_name":"Count","dimensions":{"ApiId":"gsaqqyw5g0","Stage":"$default"},"stat":"Sum","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ApiGateway","metric_name":"5xx","dimensions":{"ApiId":"gsaqqyw5g0","Stage":"$default"},"stat":"Sum","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}},{"namespace":"AWS/ApiGateway","metric_name":"4xx","dimensions":{"ApiId":"gsaqqyw5g0","Stage":"$default"},"stat":"Sum","period_seconds":60,"region":"us-east-2","window":{"start_utc":"2026-11-24T10:01:26Z","end_utc":"2026-11-24T10:01:26Z"}}],"log_groups":["/scholarchain/dev/apigw/access","/aws/neptune/scholarchain-dev-graph/audit","/aws/vendedlogs/states/scholarchain-dev-emr-pipeline","/scholarchain/dev/ecs/query"],"s3_prefixes":[]}}
+STEP run-record DRY-RUN status rule: completed only when every step met its recorded expectation; failed when every request failed (or the execution did not succeed), exit 1; partial when some requests failed, exit 0 with a WARN
+STEP run-record OK
+RESULT dry run complete: the manifest is approved and every local check passed; nothing was sent

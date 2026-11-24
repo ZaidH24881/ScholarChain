@@ -1,0 +1,172 @@
+STEP args START
+[smoke-test] dry_run=false require_query=true api_key=present (value not printed) researcher=Mengying Zhao
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[smoke-test] region=us-east-2
+STEP region OK
+STEP credentials START
+[smoke-test] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[smoke-test] the current temporary credentials of profile scholarchain-process expire at 2026-11-24T03:06:47+00:00 (the profile's credential_process renews them)
+[smoke-test] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP outputs START
+[smoke-test] api=https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com cluster=scholarchain-dev service=scholarchain-dev-query graph=scholarchain-dev-graph evidence=scholarchain-dev-evidence neptune=scholarchain-dev-graph vector bucket=scholarchain-dev-653749717498-vectors
+STEP outputs OK
+STEP http-healthz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/http.RK9M1H -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/healthz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/healthz attempt 1/3 status=200
+{"status":"ok"}
+STEP http-healthz OK
+STEP http-readyz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/http.CjAVZc -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/readyz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/readyz attempt 1 status=200 elapsed=0s (wait up to 600s)
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+RESULT readyz=200 after 1 attempt(s)
+STEP http-readyz OK
+STEP http-graph-readyz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/http.dsfXYQ -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/graph/readyz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/graph/readyz attempt 1 status=200 elapsed=0s (wait up to 600s)
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+RESULT graph_readyz=200 after 1 attempt(s)
+STEP http-graph-readyz OK
+STEP http-evidence-readyz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/http.5CzLAo -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/evidence/readyz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/evidence/readyz attempt 1 status=200 elapsed=0s (wait up to 600s)
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+RESULT evidence_readyz=200 after 1 attempt(s)
+STEP http-evidence-readyz OK
+STEP ecs START
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --output json
+[smoke-test] service scholarchain-dev-query status=ACTIVE running=1 taskDefinition=arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6
+CMD aws ecs describe-task-definition --region us-east-2 --task-definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6 --query taskDefinition.containerDefinitions\[0\].image --output text
+[smoke-test] task definition image=653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030
+CMD aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --service-name scholarchain-dev-query --desired-status RUNNING --query taskArns --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/b940e7b6417f4ae09fd274b7f630641f --output json
+[smoke-test] running task images: ["653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030"]
+[smoke-test] running task digests: ["sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9"]
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-graph --output json
+[smoke-test] service scholarchain-dev-graph status=ACTIVE running=1 taskDefinition=arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-graph:1
+CMD aws ecs describe-task-definition --region us-east-2 --task-definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-graph:1 --query taskDefinition.containerDefinitions\[0\].image --output text
+[smoke-test] task definition image=653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030
+CMD aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --service-name scholarchain-dev-graph --desired-status RUNNING --query taskArns --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/8f8f8d633e7d4d1e92820e4b50d75a6e --output json
+[smoke-test] running task images: ["653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030"]
+[smoke-test] running task digests: ["sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9"]
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-evidence --output json
+[smoke-test] service scholarchain-dev-evidence status=ACTIVE running=2 taskDefinition=arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-evidence:1
+CMD aws ecs describe-task-definition --region us-east-2 --task-definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-evidence:1 --query taskDefinition.containerDefinitions\[0\].image --output text
+[smoke-test] task definition image=653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030
+CMD aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --service-name scholarchain-dev-evidence --desired-status RUNNING --query taskArns --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/1ca47a5d7b9e419094f09bb75215d87b arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/7663a03e49f9409191089a3757c11bb5 --output json
+[smoke-test] running task images: ["653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030","653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030"]
+[smoke-test] running task digests: ["sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9","sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9"]
+STEP ecs OK
+STEP neptune START
+CMD aws neptune describe-db-clusters --region us-east-2 --db-cluster-identifier scholarchain-dev-graph --query DBClusters\[0\].Status --output text
+[smoke-test] neptune cluster scholarchain-dev-graph status=available
+CMD aws neptune describe-db-instances --region us-east-2 --filters Name=db-cluster-id\,Values=scholarchain-dev-graph --output json
+[smoke-test] neptune instances: [{"id":"scholarchain-dev-graph-1","status":"available","class":"db.t4g.medium"}]
+STEP neptune OK
+STEP dynamodb START
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-artifact-registry --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-artifact-registry status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-coauthor-edges --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-coauthor-edges status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-communities --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-communities status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-community-membership --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-community-membership status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-components --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-components status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-entity-link-cache --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-entity-link-cache status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-evidence-bundle --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-evidence-bundle status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-idempotency-keys --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-idempotency-keys status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-path-hops --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-path-hops status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-path-results --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-path-results status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-query-records --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-query-records status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-query-session --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-query-session status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-researcher-bridges --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-researcher-bridges status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-researcher-metrics --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-researcher-metrics status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-run-ledger --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-run-ledger status=ACTIVE
+CMD aws dynamodb describe-table --region us-east-2 --table-name scholarchain-dev-service-jobs --query Table.TableStatus --output text
+[smoke-test] table scholarchain-dev-service-jobs status=ACTIVE
+STEP dynamodb OK
+STEP s3-vectors START
+CMD aws s3vectors get-vector-bucket --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --output json
+[smoke-test] vector bucket scholarchain-dev-653749717498-vectors exists
+CMD aws s3vectors list-indexes --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --query indexes\[\].indexName --output json
+[smoke-test] listed indexes: ["collaboration-community-v1","collaboration-path-v1","paper-abstract-v1","researcher-profile-v1","topic-institution-summary-v1"]
+CMD aws s3vectors get-index --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --index-name collaboration-community-v1 --output json
+[smoke-test] index collaboration-community-v1 dimension=1024 metric=cosine
+CMD aws s3vectors get-index --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --index-name collaboration-path-v1 --output json
+[smoke-test] index collaboration-path-v1 dimension=1024 metric=cosine
+CMD aws s3vectors get-index --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --index-name paper-abstract-v1 --output json
+[smoke-test] index paper-abstract-v1 dimension=1024 metric=cosine
+CMD aws s3vectors get-index --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --index-name researcher-profile-v1 --output json
+[smoke-test] index researcher-profile-v1 dimension=1024 metric=cosine
+CMD aws s3vectors get-index --region us-east-2 --vector-bucket-name scholarchain-dev-653749717498-vectors --index-name topic-institution-summary-v1 --output json
+[smoke-test] index topic-institution-summary-v1 dimension=1024 metric=cosine
+STEP s3-vectors OK
+STEP alarms START
+CMD aws cloudwatch describe-alarms --region us-east-2 --alarm-names scholarchain-dev-api-latency-p95 scholarchain-dev-async-failures scholarchain-dev-errors scholarchain-dev-evidence-running-tasks scholarchain-dev-graph-latency-p95 scholarchain-dev-graph-running-tasks scholarchain-dev-llm-budget-exhausted scholarchain-dev-neptune-cpu scholarchain-dev-query-memory scholarchain-dev-query-running-tasks --alarm-types MetricAlarm CompositeAlarm --output json
+ALARM-STATE scholarchain-dev-api-latency-p95 OK
+ALARM-STATE scholarchain-dev-async-failures OK
+ALARM-STATE scholarchain-dev-errors OK
+ALARM-STATE scholarchain-dev-evidence-running-tasks OK
+ALARM-STATE scholarchain-dev-graph-latency-p95 OK
+ALARM-STATE scholarchain-dev-graph-running-tasks OK
+ALARM-STATE scholarchain-dev-llm-budget-exhausted OK
+ALARM-STATE scholarchain-dev-neptune-cpu OK
+ALARM-STATE scholarchain-dev-query-memory OK
+ALARM-STATE scholarchain-dev-query-running-tasks OK
+RESULT alarms=PASS no critical alarm active (10 alarms; 0 INSUFFICIENT_DATA; target-tracking alarms excluded)
+STEP alarms OK
+STEP graph-route START
+CMD curl -sS -X GET -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/graph-node.5aKHf1 -D /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/graph-headers.91ZNcv -w %\{http_code\} --max-time 90 --max-filesize 1048576 -H @\<header\ file:\ X-Api-Key\ redacted\> https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/v1/graph/nodes/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c
+[smoke-test] GET /v1/graph/nodes/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c status=200 trace_id=d0bb5c606c645d67d5463279fa0cdd32
+{"apiVersion":"v1","nodeId":"sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","nodeType":"RESEARCHER","label":"Mengying Zhao","mentionCount":9,"links":{"neighbors":"/v1/graph/nodes/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c/neighbors"}}
+STEP graph-route OK
+STEP query START
+CMD curl -sS -X POST -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/query-response.SMczmH -D /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/query-headers.x0CkRa -w %\{http_code\} --max-time 90 --max-filesize 1048576 -H @\<header\ file:\ X-Api-Key\ redacted\> -H Content-Type:\ application/json --data-binary @/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/query-body.lH1HX3 -H Idempotency-Key:\ smoke-20261124T025952Z-99f8408080bc9335 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/v1/query
+[smoke-test] POST /v1/query status=200 request_id=req-350988122881cb9db6767c1723357d8a trace_id=062869c11425c1378287d690274d32fe
+{"apiVersion":"v1","queryId":"q:3eed0bd62748de21945b718cfc366ac4","jobId":"job-40cd79ebc2a4f668805107952986ba04","status":"ANSWERED","verificationStatus":"PARTIALLY_SUPPORTED","abstention":null,"answer":{"schemaVersion":"answer-response-v2","queryId":"q:3eed0bd62748de21945b718cfc366ac4","summary":"Over 2015-2026, Mengying Zhao has 30 distinct coauthors. 4 claim(s) failed verification; removed. Per-researcher entity-resolution match confidence is not available in this run; identity rests on an exact normalized-name match, the identifier namespace, mention counts, and coauthor context. No affiliation or institution data exists in this run, so affiliations were not used to disambiguate. Name lookups probe the DBLP homonym numbers 0001 to 0020 and return at most 10 candidates; a namesake numbered beyond 0020 or beyond that limit would not be seen, so a candidate list may be incomplete.","window":{"startYear":2015,"endYear":2026},"researchers":[{"researcherId":"sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","displayName":"Mengying Zhao","publicationCount":6,"distinctCoauthorCount":30,"weightedDegree":37,"averageCoauthorsPerPaper":6.166666666666667,"maximumCoauthorsOnOnePaper":9,"maximumTeamWorkIds":["doi:10.1145/3770743.3804231"],"componentId":"component:orcid:0000-0001-5018-2859","communityId":"community:orcid:0000-0002-0554-3608","bridgeMetric":{"name":"participationCoefficient","value":0.4822222222222222},"claimIds":["c2"]}],"claims":[{"schemaVersion":"answer-claim-v2","claimId":"c1","text":"[removed: this claim failed deterministic verification]","evidenceIds":["ev:5476c862e063b73ad04dac7bbdec4626"],"verificationStatus":"UNSUPPORTED","uncertainty":"Removed by claim verification (UNSUPPORTED); its content is not shown.","provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"q:3eed0bd62748de21945b718cfc366ac4","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"answer-synthesis-v4","contentHash":"sha256:9262847c221237137a49d14ba82708ec6115dd34115fece400b90146aed1ec94","schemaVersion":"answer-claim-v2"}},{"schemaVersion":"answer-claim-v2","claimId":"c2","text":"Over 2015-2026, Mengying Zhao has 30 distinct coauthors.","evidenceIds":["ev:5d926f6bf07c5bc9255cb255bc4b90fb"],"verificationStatus":"VERIFIED","uncertainty":null,"provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"q:3eed0bd62748de21945b718cfc366ac4","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"answer-synthesis-v4","contentHash":"sha256:24fc06aa008993a97a705250f0637dce16c1449844f67352ad7b99fade07d6d8","schemaVersion":"answer-claim-v2"}},{"schemaVersion":"answer-claim-v2","claimId":"c3","text":"[removed: this claim failed deterministic verification]","evidenceIds":["ev:8e22a0f5e7f8cabaf865239bcf613918"],"verificationStatus":"UNSUPPORTED","uncertainty":"Removed by claim verification (UNSUPPORTED); its content is not shown.","provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"q:3eed0bd62748de21945b718cfc366ac4","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"answer-synthesis-v4","contentHash":"sha256:9262847c221237137a49d14ba82708ec6115dd34115fece400b90146aed1ec94","schemaVersion":"answer-claim-v2"}},{"schemaVersion":"answer-claim-v2","claimId":"c4","text":"[removed: this claim failed deterministic verification]","evidenceIds":["ev:e404a9d567308412977540d5b44853e2","ev:d55e3445b269d7634c14257e20849d1d"],"verificationStatus":"UNSUPPORTED","uncertainty":"Removed by claim verification (UNSUPPORTED); its content is not shown.","provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"q:3eed0bd62748de21945b718cfc366ac4","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"answer-synthesis-v4","contentHash":"sha256:9262847c221237137a49d14ba82708ec6115dd34115fece400b90146aed1ec94","schemaVersion":"answer-claim-v2"}},{"schemaVersion":"answer-claim-v2","claimId":"c5","text":"[removed: this claim failed deterministic verification]","evidenceIds":["ev:adfc45abf15f86d4f652a9f3bf09c064","ev:f32e96968d6d9c032294bd4a7d7ab522"],"verificationStatus":"UNSUPPORTED","uncertainty":"Removed by claim verification (UNSUPPORTED); its content is not shown.","provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"q:3eed0bd62748de21945b718cfc366ac4","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"answer-synthesis-v4","contentHash":"sha256:9262847c221237137a49d14ba82708ec6115dd34115fece400b90146aed1ec94","schemaVersion":"answer-claim-v2"}}],"evidenceIds":["ev:5476c862e063b73ad04dac7bbdec4626","ev:5d926f6bf07c5bc9255cb255bc4b90fb","ev:8e22a0f5e7f8cabaf865239bcf613918","ev:e404a9d567308412977540d5b44853e2","ev:d55e3445b269d7634c14257e20849d1d","ev:adfc45abf15f86d4f652a9f3bf09c064","ev:f32e96968d6d9c032294bd4a7d7ab522"],"provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"q:3eed0bd62748de21945b718cfc366ac4","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"answer-synthesis-v4","contentHash":"sha256:de71cd55a6877a3fc8c0caa9b178685d5b0e00f05997eda63bb51b3af28d5ff9","schemaVersion":"answer-response-v2"}},"evidenceIds":["ev:5476c862e063b73ad04dac7bbdec4626","ev:5d926f6bf07c5bc9255cb255bc4b90fb","ev:8e22a0f5e7f8cabaf865239bcf613918","ev:e404a9d567308412977540d5b44853e2","ev:d55e3445b269d7634c14257e20849d1d","ev:adfc45abf15f86d4f652a9f3bf09c064","ev:f32e96968d6d9c032294bd4a7d7ab522"],"constraints":null,"links":{"job":"/v1/jobs/job-40cd79ebc2a4f668805107952986ba04","explain":"/v1/explain/q:3eed0bd62748de21945b718cfc366ac4","evidence":["/v1/evidence/ev:5476c862e063b73ad04dac7bbdec4626","/v1/evidence/ev:5d926f6bf07c5bc9255cb255bc4b90fb","/v1/evidence/ev:8e22a0f5e7f8cabaf865239bcf613918","/v1/evidence/ev:e404a9d567308412977540d5b44853e2","/v1/evidence/ev:d55e3445b269d7634c14257e20849d1d","/v1/evidence/ev:adfc45abf15f86d4f652a9f3bf09c064","/v1/evidence/ev:f32e96968d6d9c032294bd4a7d7ab522"]}}
+RESULT query answered: jobId=job-40cd79ebc2a4f668805107952986ba04 queryId=q:3eed0bd62748de21945b718cfc366ac4 evidence_ids=7 verification=PARTIALLY_SUPPORTED
+STEP query OK
+STEP evidence START
+CMD curl -sS -X GET -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/evidence.kob4of -D /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/evidence-headers.2fdz4i -w %\{http_code\} --max-time 90 --max-filesize 1048576 -H @\<header\ file:\ X-Api-Key\ redacted\> https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/v1/evidence/ev:5476c862e063b73ad04dac7bbdec4626
+[smoke-test] GET /v1/evidence/ev:5476c862e063b73ad04dac7bbdec4626 status=200
+{"apiVersion":"v1","evidenceId":"ev:5476c862e063b73ad04dac7bbdec4626","queryId":"q:3eed0bd62748de21945b718cfc366ac4","context":"graph","evidenceType":"MATCH_DECISION","entityId":"sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","workId":null,"sourceUri":"neptune://researcher-by-id/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","sourceRecord":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"neptune://researcher-by-id/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7"},"provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"neptune://researcher-by-id/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"collab-workflow-v1","contentHash":"sha256:11d7872e2e5a089dd26efa0a2906094928c03cc25c3738810196f69bd52bb6b3","schemaVersion":"evidence-v1"},"graphPath":null,"score":1,"textPointer":null,"supporting":{"kind":"IDENTITY","entityId":"sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","sourceUri":"neptune://researcher-by-id/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","template":"researchers-by-name:mengying zhao","researchers":[{"researcherId":"sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","name":"Mengying Zhao"}],"window":null,"quantities":[{"field":"MENTION_COUNT","researcherId":"sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","otherResearcherId":null,"window":null,"value":9,"derived":false,"inputs":[]}],"works":[],"path":null,"communityId":null,"componentId":null,"detail":{"displayName":"Mengying Zhao","normalizedName":"mengying zhao","namespace":"scholarchain","sourceIdentifiers":[],"matchedBy":"researchers-by-name:mengying zhao","resolutionRule":"single-candidate","coauthorContext":[{"researcherId":"sc:r:v1:adf1e95d37347e0e376578b5aaa9330c","name":"Zhaoyan Shen"},{"researcherId":"orcid:0000-0002-0554-3608","name":"Zhenge Jia"},{"researcherId":"orcid:0000-0002-6431-9868","name":"Chun Jason Xue"}],"erDecisions":{"count":0,"byOutcome":{},"policyVersions":[]},"erConfidenceAvailable":false,"affiliations":"none in this run"},"provenance":{"sourceDataset":"SCHOLARCHAIN","snapshot":"crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13","sourceRecordId":"neptune://researcher-by-id/sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c","runId":"run-038f46c4fec96549c8eff2ff2e90d2d7","policyVersion":"collab-workflow-v1","schemaVersion":"evidence-v1"}}}
+STEP evidence OK
+STEP idempotency START
+CMD curl -sS -X POST -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/replay-response.K0EaZl -D /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/replay-headers.xIK1el -w %\{http_code\} --max-time 90 --max-filesize 1048576 -H @\<header\ file:\ X-Api-Key\ redacted\> -H Content-Type:\ application/json --data-binary @/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/query-body.lH1HX3 -H Idempotency-Key:\ smoke-20261124T025952Z-99f8408080bc9335 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/v1/query
+[smoke-test] replay status=200 (first 200) Idempotent-Replayed=true jobId=job-40cd79ebc2a4f668805107952986ba04 (first job-40cd79ebc2a4f668805107952986ba04) queryId=q:3eed0bd62748de21945b718cfc366ac4 (first q:3eed0bd62748de21945b718cfc366ac4)
+STEP idempotency OK
+STEP error-path START
+CMD curl -sS -X POST -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/error-response.S9eC93 -D /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/error-headers.6Z6T1k -w %\{http_code\} --max-time 90 --max-filesize 1048576 -H Content-Type:\ application/json --data-binary @/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.jf1PFL/error-body.2cuFwa https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/v1/query
+{"error":{"code":"UNAUTHORIZED","message":"authentication required","requestId":"req-c4544e8137d01cb613850aeffedf32ad","traceId":"1a1132615d25b53814b8e2dd24e6c6b1"}}
+[smoke-test] error path: 401 UNAUTHORIZED trace_id=1a1132615d25b53814b8e2dd24e6c6b1
+STEP error-path OK
+STEP emr-network-leftovers START
+CMD aws emr list-clusters --region us-east-2 --active --query Clusters\[\].\[Id\,Name\,Status.State\] --output json
+CMD aws ec2 describe-vpc-endpoints --region us-east-2 --filters Name=vpc-id\,Values=vpc-02794fd45371e8245 --output json
+CMD aws ec2 describe-security-groups --region us-east-2 --filters Name=vpc-id\,Values=vpc-02794fd45371e8245 --output json
+STEP emr-network-leftovers OK
+RESULT emr_network_leftovers=0
+STEP result START
+STEP result OK
+RESULT smoke test passed: env=dev api=https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com sha=1bcef4f798140df4b015bc344a7740c4dc831030 digest=sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9 readyz_ready=true graph_route=true query=true evidence=true idempotency=true aws_checks=true emr_network_leftovers=0
+RESULT smoke=full
+exit=0

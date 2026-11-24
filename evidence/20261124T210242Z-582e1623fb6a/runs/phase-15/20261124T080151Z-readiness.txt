@@ -1,0 +1,56 @@
+STEP args START
+[smoke-test] dry_run=false require_query=false api_key=absent researcher=none
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP region START
+[smoke-test] region=us-east-2
+STEP region OK
+STEP credentials START
+[smoke-test] --http-only: no AWS credential is needed or read; no aws or terraform command runs
+STEP credentials OK
+STEP outputs START
+[smoke-test] api=https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com (--http-only: no AWS resource name is needed)
+STEP outputs OK
+STEP http-healthz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/http.9fjvtt -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/healthz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/healthz attempt 1/3 status=200
+{"status":"ok"}
+STEP http-healthz OK
+STEP http-readyz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/http.P6EfKO -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/readyz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/readyz attempt 1 status=200 elapsed=0s (wait up to 600s)
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+RESULT readyz=200 after 1 attempt(s)
+STEP http-readyz OK
+STEP http-graph-readyz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/http.Fq2S7h -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/graph/readyz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/graph/readyz attempt 1 status=200 elapsed=0s (wait up to 600s)
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+RESULT graph_readyz=200 after 1 attempt(s)
+STEP http-graph-readyz OK
+STEP http-evidence-readyz START
+CMD curl -sS -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/http.j0HYYM -w %\{http_code\} --max-time 10 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/evidence/readyz
+[smoke-test] GET https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/svc/evidence/readyz attempt 1 status=200 elapsed=0s (wait up to 600s)
+{"status":"ready","checks":{"auth":"ok","runtime":"ok","run":"ok","circuits":"ok"}}
+RESULT evidence_readyz=200 after 1 attempt(s)
+STEP http-evidence-readyz OK
+[smoke-test] --http-only: the ecs, neptune, dynamodb, s3-vectors, and alarms checks are not run
+[smoke-test] the graph-route step is skipped (needs SC_SMOKE_API_KEY outside CLAUDECODE and a node ID)
+[smoke-test] SC_SMOKE_API_KEY is not set: the paid query, evidence, and idempotency steps are skipped
+STEP error-path START
+CMD curl -sS -X POST -o /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/error-response.AjHJ3Q -D /var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/error-headers.kO264H -w %\{http_code\} --max-time 90 --max-filesize 1048576 -H Content-Type:\ application/json --data-binary @/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T//scholarchain-smoke-test.sqgFu3/error-body.EmC4q1 https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com/v1/query
+{"error":{"code":"UNAUTHORIZED","message":"authentication required","requestId":"req-5ffa21f8f091845224fa116cc227575e","traceId":"e838484eaa298a1d784c9e53cdfe99d0"}}
+[smoke-test] error path: 401 UNAUTHORIZED trace_id=e838484eaa298a1d784c9e53cdfe99d0
+STEP error-path OK
+STEP emr-network-leftovers START
+[smoke-test] --http-only: the EMR network leftover check is not run
+STEP emr-network-leftovers OK
+STEP result START
+STEP result OK
+RESULT smoke test (HTTP only) passed the checks that ran: env=dev api=https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com readyz_ready=true graph_route=false query=false evidence=false idempotency=false aws_checks=false emr_network_leftovers=not-checked
+RESULT smoke=http-only (graph route not run; query not run; aws checks not run)
+scholarchain-dev-query	1	1	0	arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:7
+scholarchain-dev-graph	1	1	0	arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-graph:2
+scholarchain-dev-evidence	1	1	0	arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-evidence:2
+exit=0

@@ -1,0 +1,721 @@
+{
+  "aborted": null,
+  "account": "653749717498",
+  "api_endpoint": "https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com",
+  "approval_record": "releases/approvals/dev-experiment-d-query-load.md",
+  "budget": {
+    "cumulative_spend_usd_before": "2.48",
+    "remaining_usd_before": "21.52"
+  },
+  "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "end_utc": "2026-11-24T06:45:48Z",
+  "env": "dev",
+  "execution_status": null,
+  "expectations": {
+    "failed": 5,
+    "ok": 186520,
+    "rule": "the load generator exited 0, every planned phase ran, every request answered 200, every poll and collection read worked, every action was confirmed",
+    "sent": 186525,
+    "stopped_at_deadline": false
+  },
+  "experiment_id": "d-query-load",
+  "git_sha": "efed1b81a3dd9fe12ac51b8cf70af377a6aba452",
+  "http_load": {
+    "actions_unconfirmed": 0,
+    "bound_exceeded": null,
+    "collection": {
+      "failed_reads": 0,
+      "metrics_without_data": 3,
+      "window_tail_seconds": 300
+    },
+    "loadgen": {
+      "exit_code": 0,
+      "path": "load-tests/loadgen.py",
+      "sha256": "3d05ba91a4c6bdf856ca75236beaf2661eae799d7e1133a995ad612bd43a457d"
+    },
+    "poller": {
+      "failed_polls": 0,
+      "interval_seconds": 15,
+      "polls": 269
+    },
+    "raw_files": [
+      {
+        "bytes": 45803,
+        "path": "ecs-service-events.json",
+        "sha256": "52fd69bd5b7d9a2da2b4af72fb88310abecba0dee1d1cf5f32ac286f5e100da8"
+      },
+      {
+        "bytes": 103188,
+        "path": "ecs-services.jsonl",
+        "sha256": "2078f33eb93a8693cc87d931391dd429ae58a9fb21f1bfcac8eccbf7a875d4ce"
+      },
+      {
+        "bytes": 584,
+        "path": "loadgen.log",
+        "sha256": "9ab4624339437760533c1e1bf8c454f8844b1b68a9ef04bd820697825bbca837"
+      },
+      {
+        "bytes": 18049,
+        "path": "manifest.json",
+        "sha256": "73bf0e984d3d8296cd7b560565b757369a6d0b1c9e9f0bcca01888c7962f3515"
+      },
+      {
+        "bytes": 5681,
+        "path": "metrics/01-CPUUtilization-Average.json",
+        "sha256": "fb75a44fd8dd8d609354e8382cf5913c8df0383bf2a064743fdce2c2490d45fa"
+      },
+      {
+        "bytes": 5677,
+        "path": "metrics/02-CPUUtilization-Maximum.json",
+        "sha256": "b70c61053dc588878829176eea8cff7c3151770dbc9f7c4de878716076141348"
+      },
+      {
+        "bytes": 4555,
+        "path": "metrics/03-CPUUtilization-SampleCount.json",
+        "sha256": "090184650b5338a8268ed05df85e413dcf251f96040d25f565a45193324b3cc4"
+      },
+      {
+        "bytes": 5637,
+        "path": "metrics/04-MemoryUtilization-Average.json",
+        "sha256": "3b41a81c9ac3c979ca0d04c20c90dcabc95c18c6151fabf9b86a864917fbcd59"
+      },
+      {
+        "bytes": 5631,
+        "path": "metrics/05-MemoryUtilization-Maximum.json",
+        "sha256": "ef6759eaf0c87f9b979a2b5c2574f400edbd9b25abb5654c325acc81a0710236"
+      },
+      {
+        "bytes": 5628,
+        "path": "metrics/06-CPUUtilization-Average.json",
+        "sha256": "cd6b1bfa6636d83257d907b574ecd2192375a19166435b3d891b89edb7cd5908"
+      },
+      {
+        "bytes": 5542,
+        "path": "metrics/07-CPUUtilization-Maximum.json",
+        "sha256": "b2902d68491d100f9259ad683a07cfa3a2aad1af79d14b4591358db119234b33"
+      },
+      {
+        "bytes": 4555,
+        "path": "metrics/08-CPUUtilization-SampleCount.json",
+        "sha256": "165ec18f94c5503f06660d768a9de7daaba34753432497c333295268e11aafc9"
+      },
+      {
+        "bytes": 5538,
+        "path": "metrics/09-MemoryUtilization-Average.json",
+        "sha256": "98f27fd97b9cd229d7c5348d7694ee01f8927e557dfe9c058d41f2e3a64b2a4b"
+      },
+      {
+        "bytes": 5523,
+        "path": "metrics/10-MemoryUtilization-Maximum.json",
+        "sha256": "d0bbf00940f2f14ef90fa3e5cf79c6f6e35431cdbb7ca1826a385812ece6179b"
+      },
+      {
+        "bytes": 4561,
+        "path": "metrics/11-MemoryUtilization-SampleCount.json",
+        "sha256": "227b93a9221a1189a886293e643d4b8843daa2c25edf43985d5a0266400d7b4f"
+      },
+      {
+        "bytes": 5651,
+        "path": "metrics/12-CPUUtilization-Average.json",
+        "sha256": "97628056b64f042ee9ac33e533d19b1e5cb130f61ebe4e0d4691089143d57ad0"
+      },
+      {
+        "bytes": 5623,
+        "path": "metrics/13-CPUUtilization-Maximum.json",
+        "sha256": "e1d879994764d42d93f19cbd924f01457b47f554c523ee913043dd0087517176"
+      },
+      {
+        "bytes": 4558,
+        "path": "metrics/14-CPUUtilization-SampleCount.json",
+        "sha256": "56686e4335daed81a82ec1854b5f91d59dd306d07c7acc040daed95dbfef145d"
+      },
+      {
+        "bytes": 5162,
+        "path": "metrics/15-MemoryUtilization-Average.json",
+        "sha256": "a8efc5cc27eec101287dddc5a79465d82ad6a108686db02a91571ad6d9989f32"
+      },
+      {
+        "bytes": 5154,
+        "path": "metrics/16-MemoryUtilization-Maximum.json",
+        "sha256": "f7484b2d63ddf1156127ba7555e6713735a78db58ade0593d85f03e92ca9b575"
+      },
+      {
+        "bytes": 4564,
+        "path": "metrics/17-MemoryUtilization-SampleCount.json",
+        "sha256": "3b62ac91d844a32b2168cfba5411104f24f37ff9927c5bd4f0fc9eae55614a62"
+      },
+      {
+        "bytes": 2535,
+        "path": "metrics/18-Latency-p50.json",
+        "sha256": "0292d33cec2887d1dd625493d83be24593b81131436b81e280eedbc46bcaf009"
+      },
+      {
+        "bytes": 2537,
+        "path": "metrics/19-Latency-p95.json",
+        "sha256": "177ec3e337119ff0e1d19814ce15b1ded13dd5ee9b54b6cbffa00618b6b27fa0"
+      },
+      {
+        "bytes": 2538,
+        "path": "metrics/20-Latency-p99.json",
+        "sha256": "20f635daa5439546b1f64eb03ca44ea65efef0a1c875514ee5fa133267da32de"
+      },
+      {
+        "bytes": 667,
+        "path": "metrics/21-Latency-p95.json",
+        "sha256": "d58c5b8125f3d3a5f55497c9791657bd8b69367bc2f1eaf3c0be96b80f3d929a"
+      },
+      {
+        "bytes": 2207,
+        "path": "metrics/22-Count-Sum.json",
+        "sha256": "2754ac603bf1b897439df1d20b57fb81cc6795452fa2c824de47a8307a1e0652"
+      },
+      {
+        "bytes": 2124,
+        "path": "metrics/23-5xx-Sum.json",
+        "sha256": "72a51f7bc96fbbfb57bcd341aa282eaa085469f31de857302d6d28703c4c2ba9"
+      },
+      {
+        "bytes": 2124,
+        "path": "metrics/24-4xx-Sum.json",
+        "sha256": "a06cf9f51942ef0f58ca3da51dc35969859757dd0a4841f12bca012a3ecb498f"
+      },
+      {
+        "bytes": 5575,
+        "path": "metrics/25-CPUUtilization-Average.json",
+        "sha256": "d92f0d577664ac76faaa46c112a8e22a4ffe6fcb46e5976631da77fe967f7fc8"
+      },
+      {
+        "bytes": 5575,
+        "path": "metrics/26-CPUUtilization-Maximum.json",
+        "sha256": "1eeb016fcefd10da8f7a3602c6b7d6f88ca714826231afd833a9901d4a6bf941"
+      },
+      {
+        "bytes": 4596,
+        "path": "metrics/27-OpenCypherRequestsPerSec-Average.json",
+        "sha256": "3d12927a88d24f4a1c7d3f14756000feb1545c68ea9630d9778cff437d5af18c"
+      },
+      {
+        "bytes": 4610,
+        "path": "metrics/28-MainRequestQueuePendingRequests-Maximum.json",
+        "sha256": "46fe3fe7b6db563b5aa6cfc3e4fa1ea9dcb0f9e7f597e999eaa803754d253aea"
+      },
+      {
+        "bytes": 621,
+        "path": "metrics/29-ReadThrottleEvents-Sum.json",
+        "sha256": "af678edc32d1405d70935b14e37587cd306edd43712c46a559a6df3ff3139e81"
+      },
+      {
+        "bytes": 623,
+        "path": "metrics/30-WriteThrottleEvents-Sum.json",
+        "sha256": "b5855028d4afd6ceee67c00752bdacc61b6229d97d9ae4f80c2c79340ed611c1"
+      },
+      {
+        "bytes": 2572,
+        "path": "phases.json",
+        "sha256": "2284bc1867becc44f0d0926adb09ca743ddb4c8caf82f9494c7981d6d862e692"
+      },
+      {
+        "bytes": 42603256,
+        "path": "requests.jsonl",
+        "sha256": "019198abb0f683461afb9fd4aff02c7f31d0a278d6ea2da85ecec741f9867015"
+      },
+      {
+        "bytes": 10501,
+        "path": "scaling-activities.json",
+        "sha256": "ca91ae727ea53a490a77ec164aa744b63db3645702dfc9c76d3238e5fee8d2fc"
+      }
+    ],
+    "requests": {
+      "by_status": {
+        "200": 186520,
+        "409": 4,
+        "504": 1
+      },
+      "llm": 6,
+      "malformed": 0,
+      "ok": 186520,
+      "phases_done": 7,
+      "phases_planned": 7,
+      "sent": 186525
+    }
+  },
+  "kind": "http-load",
+  "manifest": {
+    "path": "experiments/manifests/d-query-load.json",
+    "sha256": "73bf0e984d3d8296cd7b560565b757369a6d0b1c9e9f0bcca01888c7962f3515"
+  },
+  "metric_locations": {
+    "cloudwatch": [
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-query"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-query"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-query"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "SampleCount",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-query"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-query"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "SampleCount",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "SampleCount",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "SampleCount",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "SampleCount",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Latency",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "p50",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Latency",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "p95",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Latency",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "p99",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Method": "GET",
+          "Resource": "/v1/graph/{proxy+}",
+          "Stage": "$default"
+        },
+        "metric_name": "Latency",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "p95",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Count",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "5xx",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "4xx",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "DBClusterIdentifier": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/Neptune",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "DBClusterIdentifier": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/Neptune",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "DBClusterIdentifier": "scholarchain-dev-graph"
+        },
+        "metric_name": "OpenCypherRequestsPerSec",
+        "namespace": "AWS/Neptune",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "DBClusterIdentifier": "scholarchain-dev-graph"
+        },
+        "metric_name": "MainRequestQueuePendingRequests",
+        "namespace": "AWS/Neptune",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "TableName": "scholarchain-dev-query-records"
+        },
+        "metric_name": "ReadThrottleEvents",
+        "namespace": "AWS/DynamoDB",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      },
+      {
+        "dimensions": {
+          "TableName": "scholarchain-dev-query-records"
+        },
+        "metric_name": "WriteThrottleEvents",
+        "namespace": "AWS/DynamoDB",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T06:45:48Z",
+          "start_utc": "2026-11-24T05:38:37Z"
+        }
+      }
+    ],
+    "log_groups": [
+      "/scholarchain/dev/apigw/access",
+      "/aws/neptune/scholarchain-dev-graph/audit",
+      "/aws/vendedlogs/states/scholarchain-dev-emr-pipeline",
+      "/scholarchain/dev/ecs/query"
+    ],
+    "s3_prefixes": []
+  },
+  "region": "us-east-2",
+  "resource_limits": {
+    "max_concurrency": 50,
+    "max_cost_usd": 1.0,
+    "max_duration_minutes": 90,
+    "max_ecs_tasks": 8,
+    "max_emr_instances": 0,
+    "max_llm_calls": 6,
+    "max_requests": 300000
+  },
+  "run_id": "d-query-load-20261124t053839z-efed1b81a3dd",
+  "run_ids": {},
+  "runner_version": 2,
+  "schema_version": "scholarchain.experiment-run-record/1",
+  "spec_experiment": "D",
+  "start_utc": "2026-11-24T05:38:37Z",
+  "status": "partial"
+}

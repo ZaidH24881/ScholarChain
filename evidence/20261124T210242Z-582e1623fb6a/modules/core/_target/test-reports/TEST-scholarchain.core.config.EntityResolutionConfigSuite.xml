@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.core.config.EntityResolutionConfigSuite" tests="27" errors="0" failures="0" skipped="0" time="1.173" timestamp="2026-11-24T03:23:36">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: packaged default is 0 (LLM calls disabled) in both loaders" time="0.286">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: environment and file overrides, environment wins" time="0.043">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: the upper limit loads; one over it, or a negative value, is rejected" time="0.044">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: non-integer values are rejected, not truncated" time="0.226">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: a file value of 1.0 is rejected by the section loader" time="0.006">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: a file value of 1.0 is rejected by the full loader" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: whole-number file literals still load in both loaders" time="0.039">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: a configuration without the key is rejected" time="0.011">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="adjudication-model-id: no packaged default; optional while llm-max-calls = 0" time="0.016">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="adjudication-model-id: environment and file overrides, environment wins" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="adjudication-model-id: required when llm-max-calls &gt; 0" time="0.022">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="adjudication-model-id: placeholder and malformed values are rejected" time="0.028">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="adjudication-model-id: CHANGE_ME or blank with llm-max-calls = 0 is an invalid placeholder" time="0.088">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="llm-max-calls: a whole number too large for an Int is a range error, not a format error" time="0.025">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="section loader: succeeds with no cloud keys; the full loader still fails without them" time="0.007">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="section loader: returns the same section as the full loader" time="0.058">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="section loader: ignores malformed cloud keys, which the full loader rejects" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="section loader: rejects an unsupported config-version and works without a hadoop section" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="ordering: reject-threshold must be strictly below llm-band-min" time="0.058">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="ordering: llm-band-min &lt;= llm-band-max &lt;= accept-threshold, equality allowed" time="0.04">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="ordering: thresholds outside [0, 1] are rejected by the section loader too" time="0.088">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="score band: exactly accept-threshold is accepted, never adjudicated" time="0.019">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="score band: exactly llm-band-min is in the LLM band" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="score band: exactly reject-threshold is unresolved, just below it is rejected" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="score band: the effective LLM band is [llm-band-min, min(llm-band-max, accept))" time="0.015">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="score band: NaN and scores outside [0, 1] are refused" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.core.config.EntityResolutionConfigSuite" name="environment bindings for the new keys follow the SCHOLARCHAIN_ER_ convention" time="0.002">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

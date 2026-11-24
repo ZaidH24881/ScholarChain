@@ -1,0 +1,72 @@
+{
+  "schema_version": "scholarchain.experiment-manifest/1",
+  "experiment_id": "d-query-load-100",
+  "title": "Experiment D (optional): 100 clients",
+  "description": "Optional 100-client level of Experiment D, as its own run. It is approved only if the 50-client level of d-query-load finished without errors under the 3-task maximum (P15-R1 P0-e). A 2-minute warmup at 10 clients, then 100 clients for 6 minutes. No LLM call.",
+  "spec_experiment": "D",
+  "kind": "http-load",
+  "env": "dev",
+  "region": "us-east-2",
+  "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "approval": {"status":"not-approved"},
+  "resource_limits": {
+    "max_duration_minutes": 20,
+    "max_emr_instances": 0,
+    "max_ecs_tasks": 8,
+    "max_concurrency": 100,
+    "max_requests": 160000,
+    "max_llm_calls": 0,
+    "max_cost_usd": 0.4
+  },
+  "cost_estimate_usd": 0.25,
+  "parameters": {
+    "graph_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+    "seed": "p15-d-100-001",
+    "think_time_ms": 250,
+    "request_timeout_seconds": 30,
+    "phases": [
+      {
+        "name": "warmup", "concurrency": 10, "duration_seconds": 120,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {
+        "name": "c100", "concurrency": 100, "duration_seconds": 360,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      }
+    ],
+    "stop_conditions": [
+      "max_duration_minutes or max_requests reached (runner and load generator)",
+      "preflight GET /healthz gets no HTTP answer: the run does not start",
+      "human stops (Ctrl-C) if the error rate stays above 50% for 3 minutes; the run is kept and recorded by the runner as failed with its aborted step and exit code (not partial), and the AWS collection after the load may be missing",
+      "human stops if any service shows more than 3 running tasks or the cost ledger projection passes the P15-R7 allowance"
+    ]
+  },
+  "metrics": [
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p50", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p95", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p99", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Count", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "5xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "4xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/DynamoDB", "metric_name": "ReadThrottleEvents", "dimensions": {"TableName": "scholarchain-dev-query-records"}, "stat": "Sum", "period_seconds": 60}
+  ],
+  "notes": "Not approved unless d-query-load's c50 phase is clean. Its think time (250 ms) differs from d-query-load (125 ms) so that the graph routes stay under the 300 rps API Gateway throttle; the two runs are therefore not directly comparable and are reported separately. Placeholders, unmeasured metrics, and client limits are as in d-query-load. No cooldown phase. SQS backlog does not exist (deviation C)."
+}

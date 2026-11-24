@@ -1,0 +1,44 @@
+[
+    {
+        "id": "vpce-0bf0df70aa0d13472",
+        "type": "Gateway",
+        "svc": "com.amazonaws.us-east-2.dynamodb",
+        "state": "available",
+        "dns": false,
+        "groups": [],
+        "subnets": [],
+        "routes": [
+            "rtb-0293d2fdf74bf8198",
+            "rtb-07190a47b9862b4fa",
+            "rtb-0821cd655ea9ad6ca"
+        ]
+    },
+    {
+        "id": "vpce-01659d6cea54e43eb",
+        "type": "Gateway",
+        "svc": "com.amazonaws.us-east-2.s3",
+        "state": "available",
+        "dns": false,
+        "groups": [],
+        "subnets": [],
+        "routes": [
+            "rtb-0293d2fdf74bf8198",
+            "rtb-07190a47b9862b4fa",
+            "rtb-0821cd655ea9ad6ca"
+        ]
+    },
+    {
+        "id": "vpce-0546ed2ed603baaf0",
+        "type": "Interface",
+        "svc": "aws.api.us-east-2.emr-service-cell01",
+        "state": "available",
+        "dns": true,
+        "groups": [
+            "sg-0738775ecb232228f"
+        ],
+        "subnets": [
+            "subnet-01e9cdde8b5288dcc"
+        ],
+        "routes": []
+    }
+]

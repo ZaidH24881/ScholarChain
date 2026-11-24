@@ -1,0 +1,43 @@
+{
+  "schema_version": "scholarchain.experiment-manifest/1",
+  "experiment_id": "b-emr-burst",
+  "title": "NOT PLANNED (human decision pending): Experiment B, EMR burst with managed scaling",
+  "description": "Draft only. Not planned until the human decides (P15-R1 P2: only if everything else is done by Tuesday 08:00 and the budget leaves room). One run with EMR managed scaling, minimum 1 and maximum 3 core nodes, on the same slice with a higher partition count, recording requested, provisioned, and released capacity over time.",
+  "spec_experiment": "B",
+  "kind": "pipeline",
+  "env": "dev",
+  "region": "us-east-2",
+  "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "approval": {"status":"not-approved"},
+  "resource_limits": {
+    "max_duration_minutes": 90,
+    "max_emr_instances": 4,
+    "max_ecs_tasks": 0,
+    "max_concurrency": 1,
+    "max_requests": 0,
+    "max_llm_calls": 0,
+    "max_cost_usd": 1.5
+  },
+  "cost_estimate_usd": 0.7,
+  "parameters": {
+    "planned": false,
+    "executed_by": "scripts/run-bounded-pipeline.sh, human-run, if the human decides to run it",
+    "emr_release": "emr-spark-8.0.0",
+    "instance_type": "m7g.xlarge",
+    "managed_scaling_min_core": 1,
+    "managed_scaling_max_core": 3,
+    "shuffle_partitions": 64,
+    "graph_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+    "stop_conditions": [
+      "not planned: no run without a new human decision, a budget update, and an approval record",
+      "the run-bounded-pipeline.sh per-run cap, budget check, or step timeout stops the run",
+      "more than 3 core nodes, or a cluster older than 1 hour: the human terminates it"
+    ]
+  },
+  "metrics": [
+    {"namespace": "AWS/ElasticMapReduce", "metric_name": "TotalUnitsRequested", "dimensions": {"JobFlowId": "FILL-CLUSTER-ID"}, "stat": "Maximum", "period_seconds": 300},
+    {"namespace": "AWS/ElasticMapReduce", "metric_name": "TotalUnitsRunning", "dimensions": {"JobFlowId": "FILL-CLUSTER-ID"}, "stat": "Maximum", "period_seconds": 300},
+    {"namespace": "AWS/ElasticMapReduce", "metric_name": "ContainerPending", "dimensions": {"JobFlowId": "FILL-CLUSTER-ID"}, "stat": "Maximum", "period_seconds": 300}
+  ],
+  "notes": "NOT PLANNED. The estimate of 0.70 USD is not in the Phase 15 ledger total (5.93 of 6.00), so a run needs room in the actual figures. dev.tfvars has emr_max_instances = 3; 1 primary plus 3 core nodes is 4 instances and would need an infra change, which is another owner's decision. No managed-scaling wiring exists in the scripts as of this draft. The bounded slice is expected to be too small to trigger managed scaling meaningfully."
+}

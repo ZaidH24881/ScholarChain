@@ -1,0 +1,83 @@
+STEP args START
+[load-stores] part=all dry_run=true env=dev run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 neptune_poll=5000ms x 360
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP outputs START
+[load-stores] export=s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ cache=s3://scholarchain-dev-653749717498-rag/semantic-context/embedding-cache/v1/
+STEP outputs OK
+STEP approval START
+[load-stores] approved by releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md; load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 git_sha=e6ae9949120dfce2def71f0255f66edca2575d30 dirty=false
+STEP approval OK
+STEP budget START
+[load-stores] estimate=1.00 USD remaining=21.52 USD
+STEP budget OK
+STEP stage START
+RESULT staged export: objects=259 bytes=174908428
+RESULT staged cache: objects=6038 bytes=35660428
+RESULT expected counts of the load manifests: {"dynamodb": 184161, "neptune": 129068, "s3-vectors": 6039}; plan.tsv sha256=48f851f4ce93584d58b469a8fe6a3d445f03d6e54451161cd28c302e957d8055
+STEP stage OK
+STEP region START
+[load-stores] region=us-east-2
+STEP region OK
+STEP credentials START
+[load-stores] credential mode: profile (scholarchain-process)
+[load-stores] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+STEP credentials OK
+STEP account START
+STEP account DRY-RUN aws sts get-caller-identity --region us-east-2 --query Account --output text
+STEP account OK
+STEP neptune START
+STEP neptune DRY-RUN aws neptune describe-db-clusters --region us-east-2 --db-cluster-identifier scholarchain-dev-graph --query DBClusters\[0\].Status --output text
+STEP neptune OK
+STEP upload-inventory START
+STEP upload-inventory DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-graph --prefix graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ --expected-bucket-owner 653749717498
+STEP upload-inventory DRY-RUN aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-rag --prefix semantic-context/embedding-cache/v1/ --expected-bucket-owner 653749717498
+STEP upload-inventory OK
+STEP upload START
+STEP upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-graph --key graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/\<key\> --body \<staged\ export\ file\> --if-none-match \* --expected-bucket-owner 653749717498 --output json
+STEP upload DRY-RUN aws s3api put-object --region us-east-2 --bucket scholarchain-dev-653749717498-rag --key semantic-context/\<key\> --body \<staged\ cache\ file\> --if-none-match \* --expected-bucket-owner 653749717498 --metadata sc-format=embedding-cache-entry-v1 --output json
+STEP upload DRY-RUN one put-object per missing object, at most 8 at a time
+STEP upload OK
+STEP upload-verify START
+STEP upload-verify DRY-RUN list both prefixes again; every planned object must be there with its MD5 ETag
+STEP upload-verify OK
+STEP upload-record START
+STEP upload-record DRY-RUN write releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.upload-<utc>.json
+STEP upload-record OK
+STEP load-preflight START
+STEP load-preflight DRY-RUN aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --query services\[0\].taskDefinition --output text
+STEP load-preflight DRY-RUN aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --started-by load-stores-038f46c4fec9 --output json
+STEP load-preflight OK
+STEP load-run-task START
+STEP load-run-task DRY-RUN aws ecs run-task --region us-east-2 --cluster scholarchain-dev --task-definition scholarchain-dev-query:\<revision\ of\ the\ query\ service\> --launch-type FARGATE --platform-version LATEST --count 1 --network-configuration \{\"awsvpcConfiguration\":\{\"subnets\":\[\"subnet-01e9cdde8b5288dcc\"\,\"subnet-07fd172163a8a01f4\"\]\,\"securityGroups\":\[\"sg-0173de97b0fbfaad0\"\]\,\"assignPublicIp\":\"DISABLED\"\}\} --overrides \{\"taskRoleArn\":\"arn:aws:iam::653749717498:role/scholarchain-dev-loader-task\"\,\"containerOverrides\":\[\{\"name\":\"query\"\,\"command\":\[\"load-stores\"\,\"--run-id\"\,\"run-038f46c4fec96549c8eff2ff2e90d2d7\"\,\"--export-prefix\"\,\"s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/\"\,\"--stores\"\,\"neptune\,dynamodb\,s3-vectors\"\]\,\"environment\":\[\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_ROLE_ARN\"\,\"value\":\"arn:aws:iam::653749717498:role/scholarchain-dev-neptune-bulk-load\"\}\,\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS\"\,\"value\":\"5000\"\}\,\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS\"\,\"value\":\"360\"\}\]\}\]\} --started-by load-stores-038f46c4fec9 --client-token \<utc\>-load --propagate-tags TASK_DEFINITION --enable-ecs-managed-tags --output json
+STEP load-run-task OK
+STEP load-wait START
+STEP load-wait DRY-RUN poll aws ecs describe-tasks every 20 s, at most 12000 s
+STEP load-wait OK
+STEP load-logs START
+STEP load-logs DRY-RUN aws logs get-log-events of /scholarchain/dev/ecs/query, stream query/query/<task id>
+STEP load-logs OK
+STEP load-record START
+STEP load-record DRY-RUN write releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.json (COMPLETE) or an attempt record
+STEP load-record OK
+STEP verify-preflight START
+STEP verify-preflight DRY-RUN aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --query services\[0\].taskDefinition --output text
+STEP verify-preflight DRY-RUN aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --started-by load-stores-038f46c4fec9 --output json
+STEP verify-preflight OK
+STEP verify-run-task START
+STEP verify-run-task DRY-RUN aws ecs run-task --region us-east-2 --cluster scholarchain-dev --task-definition scholarchain-dev-query:\<revision\ of\ the\ query\ service\> --launch-type FARGATE --platform-version LATEST --count 1 --network-configuration \{\"awsvpcConfiguration\":\{\"subnets\":\[\"subnet-01e9cdde8b5288dcc\"\,\"subnet-07fd172163a8a01f4\"\]\,\"securityGroups\":\[\"sg-0173de97b0fbfaad0\"\]\,\"assignPublicIp\":\"DISABLED\"\}\} --overrides \{\"taskRoleArn\":\"arn:aws:iam::653749717498:role/scholarchain-dev-loader-task\"\,\"containerOverrides\":\[\{\"name\":\"query\"\,\"command\":\[\"verify-stores\"\,\"--run-id\"\,\"run-038f46c4fec96549c8eff2ff2e90d2d7\"\]\,\"environment\":\[\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_ROLE_ARN\"\,\"value\":\"arn:aws:iam::653749717498:role/scholarchain-dev-neptune-bulk-load\"\}\,\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS\"\,\"value\":\"5000\"\}\,\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS\"\,\"value\":\"360\"\}\]\}\]\} --started-by load-stores-038f46c4fec9 --client-token \<utc\>-verify --propagate-tags TASK_DEFINITION --enable-ecs-managed-tags --output json
+STEP verify-run-task OK
+STEP verify-wait START
+STEP verify-wait DRY-RUN poll aws ecs describe-tasks every 20 s, at most 900 s
+STEP verify-wait OK
+STEP verify-logs START
+STEP verify-logs DRY-RUN aws logs get-log-events of /scholarchain/dev/ecs/query, stream query/query/<task id>
+STEP verify-logs OK
+STEP verify-record START
+STEP verify-record DRY-RUN write releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-<utc>.json
+STEP verify-record OK
+STEP result START
+RESULT dry run passed: part=all run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 (nothing was sent)
+STEP result OK
+exit=0

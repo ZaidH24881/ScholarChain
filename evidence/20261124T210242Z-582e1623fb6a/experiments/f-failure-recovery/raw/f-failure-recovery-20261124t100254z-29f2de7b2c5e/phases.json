@@ -1,0 +1,57 @@
+{
+  "bounds": {
+    "llm_calls_left": 0,
+    "max_llm_calls": 2,
+    "max_requests": 40000,
+    "requests_left": 18559
+  },
+  "cap_event": null,
+  "end_utc": "2026-11-24T10:18:16.035Z",
+  "phases": [
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 5,
+      "end_utc": "2026-11-24T10:12:55.563Z",
+      "name": "load",
+      "requests": 21436,
+      "scheduled_end_utc": "2026-11-24T10:12:55.527Z",
+      "start_utc": "2026-11-24T10:02:55.527Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 1,
+      "end_utc": "2026-11-24T10:13:16.020Z",
+      "name": "query-replay",
+      "requests": 4,
+      "scheduled_end_utc": "2026-11-24T10:15:55.564Z",
+      "start_utc": "2026-11-24T10:12:55.564Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 0,
+      "end_utc": "2026-11-24T10:18:16.032Z",
+      "name": "cooldown",
+      "requests": 0,
+      "scheduled_end_utc": "2026-11-24T10:18:16.021Z",
+      "start_utc": "2026-11-24T10:13:16.021Z"
+    }
+  ],
+  "phases_not_run": [],
+  "preflight": {
+    "error": null,
+    "route": "healthz",
+    "status": 200,
+    "ts_utc": "2026-11-24T10:02:55.194Z"
+  },
+  "python": "3.13.1",
+  "request_timeout_seconds": 30,
+  "schema_version": "scholarchain.loadgen-phases/1",
+  "seed": "p15-f-001",
+  "start_utc": "2026-11-24T10:02:55.526Z",
+  "stopped": null,
+  "think_time_ms": 100,
+  "worker_errors": []
+}

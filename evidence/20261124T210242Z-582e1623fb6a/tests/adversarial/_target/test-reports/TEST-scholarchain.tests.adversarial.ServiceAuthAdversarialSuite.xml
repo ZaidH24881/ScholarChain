@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuite hostname="Mac" name="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" tests="15" errors="0" failures="0" skipped="0" time="0.962" timestamp="2026-11-24T03:30:11">
+          <properties>
+      <property name="java.specification.version" value="17"/><property name="sun.jnu.encoding" value="UTF-8"/><property name="sun.arch.data.model" value="64"/><property name="java.vendor.url" value="https://adoptium.net/"/><property name="sun.boot.library.path" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/lib"/><property name="sun.java.command" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar check"/><property name="jdk.debug" value="release"/><property name="java.specification.vendor" value="Oracle Corporation"/><property name="java.version.date" value="2026-10-20"/><property name="java.home" value="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"/><property name="file.separator" value="/"/><property name="java.vm.compressedOopsMode" value="Zero based"/><property name="line.separator" value="
+"/><property name="java.vm.specification.vendor" value="Oracle Corporation"/><property name="java.specification.name" value="Java Platform API Specification"/><property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/><property name="java.runtime.version" value="17.0.21+9"/><property name="user.name" value="zaidhaidry"/><property name="log4j.ignoreTCL" value="true"/><property name="file.encoding" value="UTF-8"/><property name="java.vendor.version" value="Temurin-17.0.21+9"/><property name="java.io.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/"/><property name="java.version" value="17.0.21"/><property name="java.vm.specification.name" value="Java Virtual Machine Specification"/><property name="native.encoding" value="UTF-8"/><property name="java.library.path" value="/Users/zaidhaidry/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/><property name="java.vendor" value="Eclipse Adoptium"/><property name="java.specification.maintenance.version" value="1"/><property name="scala.ext.dirs" value="/Users/zaidhaidry/.sbt/1.0/java9-rt-ext-eclipse_adoptium_17_0_21"/><property name="sun.io.unicode.encoding" value="UnicodeBig"/><property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="java.class.path" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt-launch.jar"/><property name="java.vm.vendor" value="Eclipse Adoptium"/><property name="jline.shutdownhook" value="false"/><property name="user.timezone" value="America/Chicago"/><property name="java.vm.specification.version" value="17"/><property name="os.name" value="Mac OS X"/><property name="sun.java.launcher" value="SUN_STANDARD"/><property name="user.country" value="US"/><property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="sun.cpu.endian" value="little"/><property name="user.home" value="/Users/zaidhaidry"/><property name="user.language" value="en"/><property name="sbt.script" value="/opt/homebrew/Cellar/sbt/2.0.12/libexec/bin/sbt"/><property name="sbt.ipcsocket.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/ipcsocket"/><property name="swoval.tmpdir" value="/var/folders/36/vmjpw0jx11x7fkdx0_93jkc40000gn/T/.sbt38a83edd/swoval"/><property name="jline.esc.timeout" value="0"/><property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/><property name="path.separator" value=":"/><property name="os.version" value="26.6.2"/><property name="jna.nosys" value="true"/><property name="java.runtime.name" value="OpenJDK Runtime Environment"/><property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/><property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/><property name="user.dir" value="/Users/zaidhaidry/ScholarChain"/><property name="os.arch" value="aarch64"/><property name="java.vm.info" value="mixed mode, sharing"/><property name="java.vm.version" value="17.0.21+9"/><property name="java.class.version" value="61.0"/>
+    </properties>
+          <testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. a missing, wrong, longer, shorter, or empty key is one identical 401 with no hint" time="0.014">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. B04-6: a Secrets Manager secret that is a placeholder is refused at startup" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. B04-6: a placeholder secret never authenticates a request that presents it" time="0.0">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. Secrets Manager down before the first read: 503 NOT_READY with Retry-After, never 200" time="0.001">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. B04-5: after the cache TTL, a failing refresh is not retried by every request" time="0.002">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. another role's route is the same typed 404 as a path that does not exist" time="0.023">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. an unauthenticated caller learns nothing about which routes exist" time="0.01">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. the query role's jobs routes need the key even for a job that exists and finished" time="0.028">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. malformed JSON bodies are typed 400 or 422 errors and never start a workflow" time="0.016">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. a wrong or missing Content-Type is 415 before the body is parsed, and runs nothing" time="0.076">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. an oversized Content-Length body is a typed 413 that closes the connection" time="0.328">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. C02-2: an oversized chunked body is a typed 413 PAYLOAD_TOO_LARGE" time="0.009">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. an unauthenticated POST is refused without waiting for its body" time="0.004">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. a sync query past the deadline is 504 DEADLINE_EXCEEDED, and its job still finishes" time="0.342">
+                      
+                    </testcase><testcase classname="scholarchain.tests.adversarial.ServiceAuthAdversarialSuite" name="19. a job-store read that hangs past the downstream timeout is 504 DOWNSTREAM_TIMEOUT" time="0.108">
+                      
+                    </testcase>
+          <system-out><![CDATA[]]></system-out>
+          <system-err><![CDATA[]]></system-err>
+        </testsuite>

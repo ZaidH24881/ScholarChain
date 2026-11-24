@@ -1,0 +1,115 @@
+{
+  "account": "653749717498",
+  "configuration": {
+    "applications": "Spark",
+    "approval_ref": "releases/approvals/dev-pipeline-exp-a-hadoop-001.md",
+    "core_instance_count": 1,
+    "core_instance_type": "m7g.xlarge",
+    "cost_bound_usd": "1.46",
+    "idle_timeout_seconds": 600,
+    "job_uri_scheme": "s3a",
+    "max_runtime_seconds": 3000,
+    "primary_instance_type": "m7g.xlarge",
+    "release_label": "emr-spark-8.0.0",
+    "remaining_budget_usd": "21.52",
+    "step_timeout_seconds": 2340,
+    "user_classpath_first": false
+  },
+  "credential_mode": "profile:scholarchain-process",
+  "dataset_snapshot": {
+    "crossref": "2026-11-12",
+    "dblp": "2026-11-01",
+    "openalex": "2026-11-12",
+    "orcid": "2026-10-13",
+    "tag": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+  },
+  "end_utc": "2026-11-24T05:04:21Z",
+  "env": "dev",
+  "evidence": null,
+  "failure": {
+    "exit_code": 1,
+    "reason": "no label index entry under s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-001/ and no single RUN_ID=run-<32 hex> line in s3://scholarchain-dev-653749717498-logs/emr-logs/j-0357223HXCSFXNR9LF4/steps/s-081066214GTEHII08AGR/stdout.gz (step state CANCELLED); the run ID is unknown",
+    "step": "12-evidence"
+  },
+  "git_sha": "c68c443e30dc71f60d3e7ee09d6e48769f93e7b5",
+  "inputs": [
+    {
+      "path": "datasets/samples/dblp/dblp-2023-06-28.dtd",
+      "sha256": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d",
+      "source": "dblp-dtd",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp-dtd/dblp-2023-06-28.dtd"
+    },
+    {
+      "path": "datasets/samples/openalex/works.jsonl",
+      "sha256": "22c760b2c5db9efd613d9dc0116f2a73785cf7aa9b13d7725f9e3a46cc13c24e",
+      "source": "openalex-works",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-works/works.jsonl"
+    },
+    {
+      "path": "datasets/samples/openalex/authors.jsonl",
+      "sha256": "c1dd9a91861d6721ed2506108049dd1483719173488a0717b09ca8ecf8a89b97",
+      "source": "openalex-authors",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/openalex-authors/authors.jsonl"
+    },
+    {
+      "path": "datasets/samples/crossref/works.jsonl",
+      "sha256": "cbd26b8c91f97d53233ddc6fd75f0e8d911528e84f1beb7b6d1ba8979e6cfcfb",
+      "source": "crossref",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/crossref/works.jsonl"
+    },
+    {
+      "path": "datasets/samples/orcid/0000-0001-5022-4000.xml",
+      "sha256": "1f025412b9539ea84119e131c3c1129c086ca719467f2818f38ed07aaccd76f2",
+      "source": "orcid",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5022-4000.xml"
+    },
+    {
+      "path": "datasets/samples/orcid/0000-0001-5045-1000.xml",
+      "sha256": "77aa2f7eb8dfd89efeccc8ba4888aa000879fef355facb437dd2da41f252a2a2",
+      "source": "orcid",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/orcid/0000-0001-5045-1000.xml"
+    },
+    {
+      "path": "external:dblp/dblp-2026-11-01.head-8388608.slice.xml",
+      "sha256": "dd7bdeba4d8e3a090aeeb2eb536e4de3411d14298e2fa7f2ad66157299ba3ec4",
+      "source": "dblp",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input/dblp/dblp-2026-11-01.head-8388608.slice.xml"
+    }
+  ],
+  "inputs_sha256": "4a4bc344d905cc4869beec010682c8e09cd0f44c18c1e8a9b5bf528d75cd4a30",
+  "job_jar": {
+    "path": "modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar",
+    "sha256": "f0267af42a20a195810cf70f253ebfd5766eb320fa4bed217a6270a0feaa0d13"
+  },
+  "outputs": {
+    "emr_log_uri": "s3://scholarchain-dev-653749717498-logs/emr-logs/",
+    "export_manifests_present": null,
+    "j07_export_present": false,
+    "label_index_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_run-index/label=exp-a-hadoop-001/",
+    "run_manifest_present": false,
+    "run_prefix": null,
+    "run_summary_present": false,
+    "staging_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-hadoop-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/",
+    "step_log_uri": "s3://scholarchain-dev-653749717498-logs/emr-logs/j-0357223HXCSFXNR9LF4/steps/s-081066214GTEHII08AGR/"
+  },
+  "region": "us-east-2",
+  "run": {
+    "cluster_id": "j-0357223HXCSFXNR9LF4",
+    "cluster_may_be_running": false,
+    "cluster_name": "scholarchain-dev-bounded-hadoop-exp-a-hadoop-001",
+    "cluster_state": "TERMINATED_WITH_ERRORS",
+    "label": "exp-a-hadoop-001",
+    "run_id": null,
+    "run_id_from": "none",
+    "run_id_source": "derived",
+    "step_id": "s-081066214GTEHII08AGR",
+    "step_state": "CANCELLED",
+    "timed_out": false
+  },
+  "schema_version": "scholarchain.pipeline-run-record/3",
+  "script": "scripts/run-bounded-pipeline.sh",
+  "spark_run_spec_sha256": null,
+  "stage": "hadoop",
+  "start_utc": "2026-11-24T04:32:09Z",
+  "status": "failed"
+}

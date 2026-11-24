@@ -1,0 +1,29 @@
+plan-summary-02 (scripts/plan.sh)
+status: OK (terraform plan exit 0; errored=false)
+environment: dev
+account: 653749717498
+region: us-east-2
+git sha: 28185d37c89b2edddd841763ee81da018bd54a28
+git dirty: false
+git clean outside docs/agent-runs (source_git_clean): true
+image tag: 28185d37c89b2edddd841763ee81da018bd54a28
+deployment trusted role arns: arn:aws:iam::653749717498:role/managed/AccountFullAccessRole
+target: none
+var file: infra/terraform/environments/dev.tfvars
+terraform version: 1.17.2
+provider versions: registry.terraform.io/hashicorp/aws=6.70.0
+plan output: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-15/plan-output-02.txt
+utc: 2026-11-24T07:50:56Z
+plan file: /Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-02-28185d37c89b.tfplan
+plan sha256: e11587beb4a5a37b7521628a9ffab5714a525264b782b09e42b62c487d1fdf67
+plan_file_sha256=e11587beb4a5a37b7521628a9ffab5714a525264b782b09e42b62c487d1fdf67
+plan_normalized_digest=191f44dbd9e2e2ea79e2d7ab766a65a2751d436ca8d05a4bc0d15270dead8f4d
+plan normalized: /Users/zaidhaidry/ScholarChain/docs/agent-runs/phase-15/plan-normalized-02.txt (206 resource changes; address, actions, and value hashes; unknown values excluded; no other exclusion)
+counts (terraform show -json, jq): add=12 change=3 destroy=3
+stateful deletes or replacements: 0
+deleted or replaced resources:
+  module.runtime.aws_ecs_task_definition.query type=aws_ecs_task_definition actions=delete,create
+  module.runtime.aws_ecs_task_definition.reader["evidence"] type=aws_ecs_task_definition actions=delete,create
+  module.runtime.aws_ecs_task_definition.reader["graph"] type=aws_ecs_task_definition actions=delete,create
+IAM resource changes:
+  none

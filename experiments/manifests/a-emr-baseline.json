@@ -22,10 +22,10 @@
   "parameters": {
     "executed_by": "scripts/run-bounded-pipeline.sh (Hadoop stage, then Spark stage), human-run, with releases/approvals/dev-pipeline-<label>.md records; not executed through run-experiment.sh",
     "emr_release": "emr-spark-8.0.0",
-    "hadoop_approval_record": "releases/approvals/dev-pipeline-exp-a-hadoop-001.md",
-    "hadoop_approval_record_sha256": "PENDING-after-step-8d",
+    "hadoop_approval_record": "releases/approvals/dev-pipeline-exp-a-hadoop-002.md",
+    "hadoop_approval_record_sha256": "1a298ad62097a5f21bc1304a75583a03085e9e14afd4632e726240d1cb982268",
     "spark_approval_record": "releases/approvals/dev-pipeline-exp-a-spark-001.md",
-    "spark_approval_record_sha256": "PENDING-after-step-8j",
+    "spark_approval_record_sha256": "f678ac90d0f7cab59bf5d13ba163489616afd30e1108b1917d2559815ffce6b5",
     "emr_fallback": "one emr-7.x attempt for the Hadoop stage, only if emr-spark-8.0.0 fails and the ledger at that moment shows at least 1.46 USD of Phase 15 allowance remaining (human ruling, section 8 confirmation); otherwise skipped and recorded with the reason; every attempt is recorded",
     "instance_type": "m7g.xlarge",
     "primary_instances": 1,

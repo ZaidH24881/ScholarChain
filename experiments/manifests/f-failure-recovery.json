@@ -8,7 +8,10 @@
   "env": "dev",
   "region": "us-east-2",
   "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
-  "approval": {"status":"not-approved"},
+  "approval": {
+    "status": "approved",
+    "record": "releases/approvals/dev-experiment-f-failure-recovery.md"
+  },
   "resource_limits": {
     "max_duration_minutes": 30,
     "max_emr_instances": 0,
@@ -27,24 +30,85 @@
     "query_replay": true,
     "phases": [
       {
-        "name": "load", "concurrency": 5, "duration_seconds": 600,
+        "name": "load",
+        "concurrency": 5,
+        "duration_seconds": 600,
         "mix": [
-          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
-          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
-          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
-          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+          {
+            "route": "graph-node",
+            "weight": 40,
+            "ids": [
+              "orcid:0000-0001-6406-4810",
+              "orcid:0000-0003-2421-353X",
+              "orcid:0000-0002-3934-7605",
+              "orcid:0000-0001-6302-813X",
+              "orcid:0000-0002-0874-814X",
+              "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"
+            ]
+          },
+          {
+            "route": "graph-neighbors",
+            "weight": 40,
+            "ids": [
+              "orcid:0000-0001-6406-4810",
+              "orcid:0000-0003-2421-353X",
+              "orcid:0000-0002-3934-7605",
+              "orcid:0000-0001-6302-813X",
+              "orcid:0000-0002-0874-814X",
+              "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"
+            ]
+          },
+          {
+            "route": "evidence",
+            "weight": 15,
+            "ids": [
+              "ev:5476c862e063b73ad04dac7bbdec4626",
+              "ev:5d926f6bf07c5bc9255cb255bc4b90fb",
+              "ev:8e22a0f5e7f8cabaf865239bcf613918",
+              "ev:e404a9d567308412977540d5b44853e2",
+              "ev:d55e3445b269d7634c14257e20849d1d",
+              "ev:adfc45abf15f86d4f652a9f3bf09c064",
+              "ev:f32e96968d6d9c032294bd4a7d7ab522",
+              "ev:5d517e239ad2bc21e2a5d5e5dba68b97"
+            ]
+          },
+          {
+            "route": "explain",
+            "weight": 5,
+            "ids": [
+              "q:b8e0c3ca45d5eab8929c86735a124e09"
+            ]
+          }
         ]
       },
       {
-        "name": "query-replay", "concurrency": 1, "duration_seconds": 180,
+        "name": "query-replay",
+        "concurrency": 1,
+        "duration_seconds": 180,
         "mix": [
-          {"route": "query", "weight": 1, "ids": ["Who are the direct coauthors of Mengying Zhao in 2015-2026?"]}
+          {
+            "route": "query",
+            "weight": 1,
+            "ids": [
+              "Who are the direct coauthors of Mengying Zhao in 2015-2026?"
+            ]
+          }
         ]
       },
-      {"name": "cooldown", "concurrency": 0, "duration_seconds": 300, "mix": []}
+      {
+        "name": "cooldown",
+        "concurrency": 0,
+        "duration_seconds": 300,
+        "mix": []
+      }
     ],
     "actions": [
-      {"name": "stop-graph-task", "type": "ecs-stop-task", "service": "graph", "offset_seconds": 120}
+      {
+        "name": "stop-graph-task",
+        "type": "ecs-stop-task",
+        "service": "graph",
+        "offset_seconds": 120
+      }
     ],
     "stop_conditions": [
       "max_duration_minutes, max_requests, or max_llm_calls reached (runner and load generator)",
@@ -54,17 +118,116 @@
     ]
   },
   "metrics": [
-    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
-    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Maximum", "period_seconds": 60},
-    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "SampleCount", "period_seconds": 60},
-    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
-    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Average", "period_seconds": 60},
-    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "Average", "period_seconds": 60},
-    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p50", "period_seconds": 60},
-    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p95", "period_seconds": 60},
-    {"namespace": "AWS/ApiGateway", "metric_name": "Count", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
-    {"namespace": "AWS/ApiGateway", "metric_name": "5xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
-    {"namespace": "AWS/ApiGateway", "metric_name": "4xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60}
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-graph"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-graph"
+      },
+      "stat": "Maximum",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-graph"
+      },
+      "stat": "SampleCount",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "MemoryUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-graph"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-evidence"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ECS",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "ClusterName": "scholarchain-dev",
+        "ServiceName": "scholarchain-dev-query"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "Latency",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "p50",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "Latency",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "p95",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "Count",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "Sum",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "5xx",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "Sum",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/ApiGateway",
+      "metric_name": "4xx",
+      "dimensions": {
+        "ApiId": "UNRESOLVED-scholarchain-dev-api-id",
+        "Stage": "$default"
+      },
+      "stat": "Sum",
+      "period_seconds": 60
+    }
   ],
   "notes": "With one running graph task (min 1), stopping it means every graph request fails until the replacement passes /readyz (expected about 120 to 150 s of data loading, plan finding F-d); evidence requests should continue. If two or more graph tasks run at that moment (left over from Experiment D), the blip is smaller: the poll records the count. Start only after Experiment D's scale-in. The runner only prints the aws ecs stop-task command; the human runs it and the confirmation time is recorded. One action in the run, no second attempt. Placeholders, unmeasured metrics, and client limits are as in d-query-load; no SQS backlog or dead-letter queue exists (deviation C), so retry and dead-letter behaviour is not shown here. The replay record is route query-replay in requests.jsonl (error field replayed=<Idempotent-Replayed header>)."
 }

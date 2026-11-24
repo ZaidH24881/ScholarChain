@@ -8,7 +8,10 @@
   "env": "dev",
   "region": "us-east-2",
   "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
-  "approval": {"status":"not-approved"},
+  "approval": {
+    "status": "approved",
+    "record": "releases/approvals/dev-experiment-e-retrieval-modes.md"
+  },
   "resource_limits": {
     "max_duration_minutes": 20,
     "max_emr_instances": 0,
@@ -22,10 +25,25 @@
   "parameters": {
     "executed_by": "the retrieval-mode tool of rag-engineer work order 08, human-run locally or as a one-off VPC task; runner v2 (scripts/run-experiment.sh) refuses kind retrieval-modes",
     "graph_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
-    "modes": ["graph-only", "s3-vectors-only", "fused"],
+    "modes": [
+      "graph-only",
+      "s3-vectors-only",
+      "fused"
+    ],
     "query_vectors": "stored-document (the subject's stored vector, plan finding F-g); no Voyage call",
     "question_source": "prompts/benchmark/collab-benchmark-v2.json",
-    "question_ids": ["q01", "q03", "q04", "q05", "q06", "q08", "q10", "q14", "q15", "q16"],
+    "question_ids": [
+      "q01",
+      "q03",
+      "q04",
+      "q05",
+      "q06",
+      "q08",
+      "q10",
+      "q14",
+      "q15",
+      "q16"
+    ],
     "questions": [
       "Who are the top 5 researchers by weighted degree in the 2015-2026 window?",
       "Give me the collaboration profile of Mengying Zhao over all years.",
@@ -44,8 +62,24 @@
     ]
   },
   "metrics": [
-    {"namespace": "AWS/Neptune", "metric_name": "OpenCypherRequestsPerSec", "dimensions": {"DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"}, "stat": "Average", "period_seconds": 60},
-    {"namespace": "AWS/Neptune", "metric_name": "CPUUtilization", "dimensions": {"DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"}, "stat": "Average", "period_seconds": 60}
+    {
+      "namespace": "AWS/Neptune",
+      "metric_name": "OpenCypherRequestsPerSec",
+      "dimensions": {
+        "DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    },
+    {
+      "namespace": "AWS/Neptune",
+      "metric_name": "CPUUtilization",
+      "dimensions": {
+        "DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"
+      },
+      "stat": "Average",
+      "period_seconds": 60
+    }
   ],
   "notes": "The questions are fixed here before the tool exists; if the tool reports an unsupported question, it is reported as such and not replaced. The document-as-query vector favours questions about a resolved subject; questions without one (q01) have no query vector in vectors-only mode, and that is a result, not an error. OpenSearch is not deployed, so there is no fourth mode. The raw output goes to experiments/e-retrieval-modes/raw/<run-id>/. No LLM call; 0 of the 20-call budget. Neptune metrics matter only when the aws backend is live; S3 Vectors publishes no query latency in our metric list, so latency is measured in the tool. SQS backlog does not exist (deviation C)."
 }

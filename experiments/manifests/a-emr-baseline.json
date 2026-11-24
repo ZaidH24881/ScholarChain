@@ -10,28 +10,34 @@
   "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
   "approval": {"status":"not-approved"},
   "resource_limits": {
-    "max_duration_minutes": 210,
+    "max_duration_minutes": 120,
     "max_emr_instances": 2,
     "max_ecs_tasks": 0,
     "max_concurrency": 1,
     "max_requests": 0,
     "max_llm_calls": 0,
-    "max_cost_usd": 3.84
+    "max_cost_usd": 4.0
   },
   "cost_estimate_usd": 0.9,
   "parameters": {
     "executed_by": "scripts/run-bounded-pipeline.sh (Hadoop stage, then Spark stage), human-run, with releases/approvals/dev-pipeline-<label>.md records; not executed through run-experiment.sh",
     "emr_release": "emr-spark-8.0.0",
-    "emr_fallback": "the documented emr-7.x fallback once, only if emr-spark-8.0.0 fails; both attempts are recorded",
+    "hadoop_approval_record": "releases/approvals/dev-pipeline-exp-a-hadoop-001.md",
+    "hadoop_approval_record_sha256": "PENDING-after-step-8d",
+    "spark_approval_record": "releases/approvals/dev-pipeline-exp-a-spark-001.md",
+    "spark_approval_record_sha256": "PENDING-after-step-8j",
+    "emr_fallback": "one emr-7.x attempt for the Hadoop stage, only if emr-spark-8.0.0 fails and the ledger at that moment shows at least 1.46 USD of Phase 15 allowance remaining (human ruling, section 8 confirmation); otherwise skipped and recorded with the reason; every attempt is recorded",
     "instance_type": "m7g.xlarge",
     "primary_instances": 1,
     "core_instances": 1,
     "clusters": 2,
-    "cluster_max_runtime_minutes_each": 90,
-    "cluster_idle_timeout_minutes_each": 15,
-    "cost_bound_billed_hours_each": 2,
-    "cost_bound_usd_per_run": 1.92,
-    "cost_bound_usd_two_runs": 3.84,
+    "cluster_max_runtime_seconds_each": 3000,
+    "cluster_idle_timeout_seconds_each": 600,
+    "step_timeout_seconds": 2340,
+    "cost_cap_usd_per_run": 2.0,
+    "cost_bound_billed_hours_each": 1,
+    "cost_bound_usd_per_run": 1.46,
+    "cost_bound_usd_two_runs": 2.92,
     "dblp_input": "dblp-2026-11-01.head-8388608.slice.xml",
     "dblp_input_bytes": 44564216,
     "dblp_input_sha256": "dd7bdeba4d8e3a090aeeb2eb536e4de3411d14298e2fa7f2ad66157299ba3ec4",
@@ -42,14 +48,14 @@
     "er_policy_reason": "N7: current code is er-v4 and cannot reproduce er-v3, which the loaded and served run run-038f46c4fec96549c8eff2ff2e90d2d7 used. Serving and the loaded stores stay on that run. Spark differences from it are expected from the policy change and are labelled a policy difference; that label is no evidence for or against determinism.",
     "stop_conditions": [
       "the run-bounded-pipeline.sh per-run cap or budget check refuses the run before it starts",
-      "the step timeout (60 minutes) fails the step; at the maximum runtime (90 minutes) run-bounded-pipeline.sh terminates the cluster it created, and the run is reported as it ended",
-      "the cost ledger projection passes the P15-R7 allowance: no further EMR run",
-      "one emr-7.x fallback attempt at most; no other retry"
+      "the step timeout (2340 s) fails the step; at the maximum runtime (3000 s) run-bounded-pipeline.sh terminates the cluster it created; an idle cluster ends after 600 s; the run is reported as it ended",
+      "no run beyond the two released by the section 8 confirmation (at most 2.00 USD each); any overrun of the P15-R7 allowance is reported as it is",
+      "one emr-7.x fallback attempt at most, only if the remaining allowance covers its 1.46 USD bound; no other retry"
     ]
   },
   "metrics": [
     {"namespace": "AWS/ElasticMapReduce", "metric_name": "AppsRunning", "dimensions": {"JobFlowId": "FILL-CLUSTER-ID"}, "stat": "Maximum", "period_seconds": 300},
     {"namespace": "AWS/ElasticMapReduce", "metric_name": "ContainerPending", "dimensions": {"JobFlowId": "FILL-CLUSTER-ID"}, "stat": "Maximum", "period_seconds": 300}
   ],
-  "notes": "This manifest is a record: it has no step_name or step_args, so run-experiment.sh refuses it even if approved. EMR runs are approved through pipeline approval records. The cluster IDs are known only after start and are recorded in the pipeline run records. The input is a bounded slice (first 8 MiB of the compressed dump, 44,564,216 bytes of XML), not full DBLP. The Hadoop run ID on EMR differs from the local one when the run label or inputs differ; IDs derived from it can change record content, so a mismatch of a raw hash is reported together with a hash that masks run IDs. Estimate (0.90, cost ledger): 4 instance-hours of m7g.xlarge at about 0.21 plus EBS, for both clusters. Bound, not an estimate: run-bounded-pipeline.sh computes about 1.92 per run (2 instances x 2 h x (0.21 + 0.02) + 1.00 S3 and log allowance; 2 h is 90 min maximum runtime plus 15 min idle timeout, rounded up), so 3.84 for two runs; max_cost_usd is that bound. The times and the 0.21 rate assume the example environment config; the dry run prints the values in force. The bound exceeds the ledger row (0.90), so both runs at their bound would not fit the P15-R7 allowance together with the other ledger rows: check the actual cost after the Hadoop run before starting the Spark run. An emr-7.x fallback run is a third run (about 1.92 more at its bound), outside max_cost_usd, and needs its own approval record. max_duration_minutes is 2 x (90 + 15) and excludes the local entity-resolution step and a fallback. SQS backlog does not exist (deviation C)."
+  "notes": "This manifest is a record: it has no step_name or step_args, so run-experiment.sh refuses it even if approved. EMR runs are approved through pipeline approval records. The cluster IDs are known only after start and are recorded in the pipeline run records. The input is a bounded slice (first 8 MiB of the compressed dump, 44,564,216 bytes of XML), not full DBLP. The Hadoop run ID on EMR differs from the local one when the run label or inputs differ; IDs derived from it can change record content, so a mismatch of a raw hash is reported together with a hash that masks run IDs. Estimate (0.90, cost ledger): 4 instance-hours of m7g.xlarge at about 0.21 plus EBS, for both clusters. Bound, not an estimate: run-bounded-pipeline.sh computes 1.46 per run (2 instances x 1 h x (0.21 + 0.02) + 1.00 S3 and log allowance; 1 h is 3000 s maximum runtime plus 600 s idle timeout), so 2.92 for two runs. max_cost_usd 4.00 is the cap of 2.00 per run (P15-R10) for two runs, not the bound. These times are not the example config's defaults (5400, 900, 3600 s): the human sets them in the environment config, and the dry run prints the values in force. The bound for two runs exceeds the allowance left in the ledger (0.97); the human released both runs knowing this (section 8 confirmation). An emr-7.x fallback run is a third run (1.46 more at its bound), outside max_cost_usd, with its own approval record (releases/approvals/dev-pipeline-exp-a-hadoop-emr7-001.md). A failed Hadoop run without a fallback ends the experiment without a Spark run. The approval record hashes are filled in by the human after the records are written (steps 8d and 8j); PENDING means not yet filled in. max_duration_minutes is 2 x 60 and excludes the local entity-resolution step and a fallback. SQS backlog does not exist (deviation C)."
 }

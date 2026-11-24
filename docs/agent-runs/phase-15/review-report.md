@@ -37,6 +37,9 @@ Not read in either round: run-bounded-pipeline.sh 1-334 and 410-1549 (grep only)
 ## Round 3 (narrow: derive.py, schema): APPROVE by reading (Python never run)
 P15-2-1, P15-2-2, P15-1-10 REPAIRED; `"phases": true` loosens nothing. Gates G1 and G2 still apply. Carried minors, owner experiment-engineer, to fix before the final derivation: P15-3-1 aborted phases not exported; P15-3-2 plots bridge gaps (visual interpolation; CSVs unaffected); P15-3-3 counters keyed by run ID lose an attempt; P15-3-4 E failed runs leave no file (procedure: create the run directory, console as .log, provenance as .md); P15-3-5 run_id_from; P15-3-6 status reasons; P15-3-7 late scaling activities dropped without a count; P15-3-8 run mismatch unreported. Not read: loadgen.py, run-bounded-pipeline.sh, run-experiment.sh, the rest of common.sh, self-tests, manifests.
 
+## Round 4 (narrow: derive.py, A manifest, README after WO 26): APPROVE by reading (not run)
+Repaired: P15-3-3, 3-5, 3-6, 3-7, 3-8. PARTLY: 3-1 (scheduled_end not exported: P15-4-1), 3-2 (null latency still 0 ms in the plot, and 443 can raise: P15-4-2; not reachable with the current loadgen). P15-4-3: the self-test does not cover these; P15-4-4: README spacing. Carried to the final derivation (raw data is unaffected); owner experiment-engineer. No diff against HEAD was available.
+
 Round 1 notes:
 Dependency: WO 09 role groups must be in the same prep commit (Routes.scala still exact-match).
 No finding: guard (parts read), Terraform (own count also add 25, change 3, destroy 1), loader IAM for the first load, external slice, LLM bounds (8 of 20), percentiles. Neptune egress: narrow, plausible, undocumented; reviewer recommends accepting; human decides.

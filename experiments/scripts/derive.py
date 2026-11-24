@@ -33,6 +33,10 @@ without run-record.json is expected there and labelled "tool output, no runner r
 RETRIEVAL_MODES, RETRIEVAL, and RETRIEVAL_RESULT lines are read from .txt files; a row of any status
 is kept, with its backend.
 
+runs.csv gives status_reasons: what the run record, phases.json, or the tool output states about why
+a run is not completed. A run, graph run, or Hadoop run that does not agree between two files is
+listed in missing.csv as RUN MISMATCH. Plot lines break where a sample is missing.
+
 A pipeline record that says its cluster may be running (true or "unknown") or that it is incomplete
 is listed at the top of tables.md and printed.
 
@@ -246,8 +250,20 @@ def color_of(name, names):
     return EXTRA_COLORS[sorted(names).index(name) % len(EXTRA_COLORS)]
 
 
+def segments(pts, max_gap):
+    """The sorted points split wherever two neighbours are more than max_gap seconds apart."""
+    out = []
+    for t, v in sorted(pts):
+        if out and (t - out[-1][-1][0]).total_seconds() <= max_gap:
+            out[-1].append((t, v))
+        else:
+            out.append([(t, v)])
+    return out
+
+
 def svg_timeline(path, title, start, end, phases, panels, marks):
-    """panels: [(label, unit, {series: [(t, v)]}, step)]. No point is drawn that is not in data."""
+    """panels: [(label, unit, {series: [(t, v)]}, step, max_gap)]. No point is drawn that is not in
+    data, and no line bridges a gap longer than max_gap seconds (a lone point is a dot)."""
     width, left, right, ph, gap, top = 1100, 70, 20, 150, 45, 60
     height = top + len(panels) * (ph + gap) + 40
     span = max(1.0, (end - start).total_seconds())
@@ -258,8 +274,8 @@ def svg_timeline(path, title, start, end, phases, panels, marks):
     o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" font-family="sans-serif" font-size="11">' % (width, height),
          '<rect width="100%" height="100%" fill="white"/>',
          '<text x="%d" y="20" font-size="14">%s</text>' % (left, esc(title)),
-         '<text x="%d" y="36">UTC, %s to %s</text>' % (left, iso(start), iso(end))]
-    for i, (label, unit, series, step) in enumerate(panels):
+         '<text x="%d" y="36">UTC, %s to %s; lines break where a sample is missing</text>' % (left, iso(start), iso(end))]
+    for i, (label, unit, series, step, max_gap) in enumerate(panels):
         y0 = top + i * (ph + gap)
         yb = y0 + ph
         values = [v for pts in series.values() for _, v in pts]
@@ -281,16 +297,20 @@ def svg_timeline(path, title, start, end, phases, panels, marks):
         if not values:
             o.append('<text x="%d" y="%d" fill="#a00">no raw data</text>' % (left + 10, y0 + ph // 2))
         for k, name in enumerate(sorted(series)):
-            pts = sorted(series[name])
+            pts = series[name]
             if not pts:
                 continue
             c = color_of(name, series)
-            coords = []
-            for t, v in pts:
-                if step and coords:
-                    coords.append((x(t), coords[-1][1]))
-                coords.append((x(t), yb - ph * v / vmax))
-            o.append('<polyline fill="none" stroke="%s" stroke-width="1.5" points="%s"/>' % (c, " ".join("%.1f,%.1f" % q for q in coords)))
+            for part in segments(pts, max_gap):
+                coords = []
+                for t, v in part:
+                    if step and coords:
+                        coords.append((x(t), coords[-1][1]))
+                    coords.append((x(t), yb - ph * v / vmax))
+                if len(part) == 1:
+                    o.append('<circle cx="%.1f" cy="%.1f" r="1.5" fill="%s"/>' % (coords[0] + (c,)))
+                else:
+                    o.append('<polyline fill="none" stroke="%s" stroke-width="1.5" points="%s"/>' % (c, " ".join("%.1f,%.1f" % q for q in coords)))
             o.append('<text x="%d" y="%d" fill="%s">%s</text>' % (width - right - 130 * (len(series) - k), y0 - 6, c, esc(name)))
     yb = height - 30
     for j in range(7):
@@ -327,7 +347,7 @@ def svg_latency(path, title, rows):
                 v = float(r[k])
                 o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"><title>%s %s</title></rect>' % (
                     left + w * i + w * (0.1 + 0.26 * j), y(v), w * 0.24, max(0.0, bottom - y(v)), c, k, r[k]))
-            o.append('<text x="%.1f" y="%d" text-anchor="middle">%s</text>' % (left + w * (i + 0.5), bottom + 16, esc(r["phase"])))
+            o.append('<text x="%.1f" y="%d" text-anchor="middle">%s</text>' % (left + w * (i + 0.5), bottom + 16, esc(r["phase"] + (" (aborted)" if r["aborted"] else ""))))
             o.append('<text x="%.1f" y="%d" text-anchor="middle" fill="#555">n=%s</text>' % (left + w * (i + 0.5), bottom + 30, r["requests"]))
         o.append('<text x="%d" y="38">blue p50, orange p95, red p99; log scale</text>' % left)
     o.append("</svg>")
@@ -338,7 +358,8 @@ def svg_latency(path, title, rows):
 # --- http-load runs ---------------------------------------------------------------------------
 
 
-def load_phases(run, d):
+def load_phases(run, d, reasons):
+    """The phases; what phases.json says went wrong is appended to reasons."""
     doc = read_json(run, os.path.join(d, "phases.json"))
     if doc is None:
         return []
@@ -350,9 +371,18 @@ def load_phases(run, d):
                         "start": parse_time(first(p, "start_utc", "start")),
                         "end": parse_time(first(p, "end_utc", "end")),
                         "scheduled_end": parse_time(p.get("scheduled_end_utc")),
-                        "aborted": p.get("aborted")})
+                        "aborted": p.get("aborted"), "cap_reached": p.get("cap_reached")})
+            if p.get("aborted"):
+                reasons.append("phase %s aborted" % p.get("name"))
     if isinstance(doc, dict):
+        if doc.get("stopped"):
+            reasons.append("load generator stopped: %s" % doc["stopped"])
+        if doc.get("cap_event"):
+            reasons.append("request cap reached")
+        if doc.get("worker_errors"):
+            reasons.append("%d load generator worker error(s)" % len(doc["worker_errors"]))
         for name in doc.get("phases_not_run") or []:
+            reasons.append("phase %s not run" % name)
             missing(run, "phases.json", "phase %s was not run (stopped: %s)" % (name, doc.get("stopped")))
         if doc.get("cap_event"):
             missing(run, "phases.json", "request cap reached: " + json.dumps(doc["cap_event"], sort_keys=True))
@@ -380,7 +410,7 @@ def phase_rows(run, exp, phases, reqs):
             ok = [r for r in rs if isinstance(r.get("status"), int) and 200 <= r["status"] < 300]
             okl = [float(r["latency_ms"]) for r in ok if r.get("latency_ms") is not None]
             rows.append({"experiment_id": exp, "run_id": run, "phase": p["name"], "concurrency": p["concurrency"],
-                         "route": route, "start_utc": iso(p["start"]), "end_utc": iso(p["end"]),
+                         "aborted": p.get("aborted"), "cap_reached": p.get("cap_reached"), "route": route, "start_utc": iso(p["start"]), "end_utc": iso(p["end"]),
                          "duration_s": num(dur, 1), "requests": len(rs), "ok_2xx": len(ok),
                          "failed": len(rs) - len(ok),
                          "error_rate": num((len(rs) - len(ok)) / float(len(rs)), 5) if rs else "",
@@ -547,7 +577,9 @@ def ecs_series(metrics, metric, stat):
 
 
 def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
-    """One row per Application Auto Scaling activity in the run window.
+    """One row per Application Auto Scaling activity in or after the run window. A row after it has
+    in_window False (no poll covers it) and is also counted in missing.csv, as are the activities
+    before the window, which get no row.
 
     scale-out: detection_s = activity start minus the first 1-minute CPU Average above the target
     since the service's previous activity. The target-tracking alarm needs several such minutes.
@@ -556,6 +588,8 @@ def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
     the activity start (at most one poll interval late)."""
     doc = read_json(run, os.path.join(d, "scaling-activities.json"))
     acts = []
+    late = []
+    early = unreadable = 0
     seen = set()
     for x in walk(doc) if doc is not None else []:
         if x.get("ok") is False:
@@ -567,8 +601,21 @@ def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
             continue
         seen.add(aid)
         t = parse_time(x.get("StartTime"))
-        if t is not None and (start is None or t >= start) and (end is None or t <= end):
+        if t is None:
+            unreadable += 1
+        elif start is not None and t < start:
+            early += 1
+        else:
             acts.append((t, x))
+            if end is not None and t > end:
+                late.append("%s %s" % (short(x["ResourceId"]), iso(t)))
+    if unreadable:
+        missing(run, "scaling-activities.json", "%d activity(ies) with an unreadable start time not listed" % unreadable)
+    if early:
+        missing(run, "scaling-activities.json", "%d activity(ies) before the run window (from %s) not listed" % (early, iso(start)))
+    if late:
+        missing(run, "scaling-activities.json", "%d activity(ies) after the run window (to %s), listed with in_window False: %s" % (
+            len(late), iso(end), "; ".join(sorted(late))))
     acts.sort(key=lambda q: (q[0], str(q[1].get("ResourceId"))))
     cool = next((p["start"] for p in phases if p.get("concurrency") == 0 and p["start"]), None)
     rows = []
@@ -606,6 +653,7 @@ def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
         rows.append({"experiment_id": exp, "run_id": run, "service": svc, "event": kind, "direction_basis": basis,
                      "activity_start_utc": iso(t), "activity_end_utc": iso(parse_time(x.get("EndTime"))),
                      "status": x.get("StatusCode"), "desired_before": old, "desired_after": new,
+                     "in_window": None if end is None else t <= end,
                      "phase": ph[0] if ph else "", "reference_utc": iso(ref), "detection_s": num(det, 1),
                      "effect_s": num(eff, 1), "description": x.get("Description"), "cause": cause[:400]})
         if kind in ("scale-out", "scale-in"):
@@ -649,8 +697,48 @@ def recovery_rows(run, exp, reqs):
     return out
 
 
+def status_reasons(rec, kind):
+    """Why a run record is not completed, by the rules of exp_http_status; only what the record states."""
+    out = []
+    ab = rec.get("aborted")
+    if ab:
+        out.append("aborted at step %s (exit %s)" % (first(ab, "step"), first(ab, "exit_code")))
+    if (rec.get("expectations") or {}).get("stopped_at_deadline"):
+        out.append("stopped at max_duration_minutes")
+    if rec.get("execution_status") not in (None, "SUCCEEDED"):
+        out.append("execution status %s" % rec["execution_status"])
+    if kind != "http-load":
+        return out
+    h = rec.get("http_load")
+    if not isinstance(h, dict):
+        return out + ["the record has no http_load object"]
+    q, lg = h.get("requests") or {}, h.get("loadgen") or {}
+    poll, coll = h.get("poller") or {}, h.get("collection") or {}
+    if h.get("bound_exceeded"):
+        out.append("bound exceeded: %s" % h["bound_exceeded"])
+    if q.get("sent") is not None and q.get("ok") != q["sent"]:
+        out.append("%s of %s request(s) answered 200 (by status %s)" % (
+            q.get("ok"), q["sent"], json.dumps(q.get("by_status"), sort_keys=True)))
+    if q.get("malformed"):
+        out.append("%s malformed request line(s)" % q["malformed"])
+    if q.get("phases_done") != q.get("phases_planned"):
+        out.append("%s of %s planned phase(s) ran" % (q.get("phases_done"), q.get("phases_planned")))
+    if lg and lg.get("exit_code") != 0:
+        out.append("load generator exit code %s" % lg.get("exit_code"))
+    if poll.get("polls") == 0:
+        out.append("no poll")
+    if poll.get("failed_polls"):
+        out.append("%s failed poll(s)" % poll["failed_polls"])
+    if coll.get("failed_reads"):
+        out.append("%s failed collection read(s)" % coll["failed_reads"])
+    if h.get("actions_unconfirmed"):
+        out.append("%s unconfirmed action(s)" % h["actions_unconfirmed"])
+    return out
+
+
 def http_load_run(run, exp, d, t):
-    phases = load_phases(run, d)
+    reasons = []
+    phases = load_phases(run, d, reasons)
     reqs = read_jsonl(run, os.path.join(d, "requests.jsonl"))
     polls, failed_polls = load_polls(run, d)
     metrics = load_metrics(run, d)
@@ -706,17 +794,19 @@ def http_load_run(run, exp, d, t):
             at = parse_time(x.get("ts"))
             if at is not None:
                 marks.append((at, "%s %s" % (x.get("action"), x.get("event"))))
-        panels = [("Running tasks, 15 s poll", "tasks", running, True),
-                  ("ECS CPUUtilization Average, 60 s", "%", inside, False),
-                  ("Requests per second, 10 s", "rps", rps, False),
-                  ("Failed requests per second, 10 s", "rps", fail, False),
-                  ("Client p95 latency, 10 s", "ms", p95, False)]
+        # The last value is 1.5 sampling periods: one missing sample breaks the line.
+        bucket_gap = 1.5 * BUCKET_SECONDS
+        panels = [("Running tasks, 15 s poll", "tasks", running, True, 22.5),
+                  ("ECS CPUUtilization Average, 60 s", "%", inside, False, 90.0),
+                  ("Requests per second, 10 s", "rps", rps, False, bucket_gap),
+                  ("Failed requests per second, 10 s", "rps", fail, False, bucket_gap),
+                  ("Client p95 latency, 10 s", "ms", p95, False, bucket_gap)]
         svg_timeline(os.path.join(t["out"], "timeline-%s.svg" % run), "%s: %s" % (exp, run), start, end, phases, panels, marks)
         svg_latency(os.path.join(t["out"], "latency-%s.svg" % run), "%s: latency per phase" % run,
                     [r for r in rows if r["route"] == "ALL"])
     else:
         missing(run, "plots", "no timestamps in phases.json or ecs-services.jsonl; no plot")
-    return {"requests_recorded": len(reqs), "failed_polls": failed_polls}
+    return {"requests_recorded": len(reqs), "failed_polls": failed_polls}, reasons
 
 
 # --- EMR --------------------------------------------------------------------------------------
@@ -779,10 +869,18 @@ def policy_for(directory, policies):
         d = up
 
 
+def add_counter(label, source, one, key, value):
+    """Adds a counter; a second, different value for the same counter is reported, not hidden."""
+    if key in one and one[key] != value:
+        missing(label, source, "counter %s appears twice (%s, %s); the last is used" % ("/".join(key), one[key], value))
+    one[key] = value
+
+
 def hadoop_jobs(side, docs, t):
-    """Counters per job: {(job, group, name): value}; several summaries are keyed by path too."""
+    """One (source, run ID, {(job, group, name): value}) per summary, so that two attempts with the
+    same run ID are both kept."""
     found = False
-    result = {}
+    result = []
     for path, doc in docs:
         if not (isinstance(doc, dict) and str(doc.get("schemaVersion", "")).startswith("hadoop-run-summary")):
             continue
@@ -798,10 +896,10 @@ def hadoop_jobs(side, docs, t):
                                   **attempt_counts(j.get("counters"))))
             for c in j.get("counters") or []:
                 key = (str(j.get("name")), str(c.get("group")), str(c.get("name")))
-                one[key] = c.get("value")
+                add_counter(side, path, one, key, c.get("value"))
                 t["counters"].append({"side": side, "run_id": doc.get("runId"), "job": key[0], "group": key[1],
                                       "counter": key[2], "value": c.get("value"), "source": path})
-        result[str(doc.get("runId"))] = one
+        result.append((path, str(doc.get("runId")), one))
     if not found:
         missing(side, "hadoop run summary", "no hadoop-run-summary file found")
     return result
@@ -830,6 +928,9 @@ def spark_jobs(side, docs, policies, t):
         if not (isinstance(doc, dict) and str(doc.get("schemaVersion", "")).startswith("spark-run-summary")):
             continue
         found = True
+        stated = policies.get(os.path.dirname(path))
+        if stated is not None and stated[0] != doc.get("runId"):
+            missing(side, path, "RUN MISMATCH: the summary names %s, the run manifest beside it %s" % (doc.get("runId"), stated[0]))
         spark_rows(side, doc.get("runId"), policy_for(os.path.dirname(path), policies), doc.get("sparkStatistics"), doc, path, t)
     if not found:
         missing(side, "spark run summary", "no spark-run-summary file found")
@@ -853,11 +954,13 @@ def attention(doc, run):
 
 
 def pipeline_records(folder, t):
-    """Every pipeline run record. Returns {Hadoop run ID: counters} and {Spark run ID: ER policy}."""
-    counters, policies = {}, {}
+    """Every pipeline run record. Returns [(record file, Hadoop run ID, counters)], {Spark run ID: ER
+    policy}, and {stage: set of run IDs}."""
+    counters, policies = [], {}
+    run_ids, consumed = {"hadoop": set(), "spark": set()}, []
     if not os.path.isdir(folder):
         missing("pipeline runs", folder, "directory not found")
-        return counters, policies
+        return counters, policies, run_ids
     names = [f for f in logical_names(os.listdir(folder)) if f.endswith(".json")]
     if not names:
         missing("pipeline runs", folder, "no pipeline run record")
@@ -883,6 +986,7 @@ def pipeline_records(folder, t):
             "record": fn, "attention": attention(doc, run), "cluster_state": run.get("cluster_state"),
             "cluster_may_be_running": run.get("cluster_may_be_running"), "record_incomplete": doc.get("record_incomplete"),
             "schema_version": doc.get("schema_version"), "stage": stage, "label": run.get("label"), "run_id": rid,
+            "run_id_source": run.get("run_id_source"), "run_id_from": run.get("run_id_from"),
             "er_policy": policy, "hadoop_run_id": (ev or {}).get("hadoop_run_id"), "status": first(doc, "status") or first(run, "status"),
             "step_state": run.get("step_state"), "timed_out": run.get("timed_out"),
             "failure": json.dumps(failure, sort_keys=True) if failure else "",
@@ -895,6 +999,12 @@ def pipeline_records(folder, t):
             "invariant_failure_count": (ev or {}).get("invariant_failure_count"),
             "export_manifests": json.dumps(ev["export_manifests"], sort_keys=True) if (ev or {}).get("export_manifests") else "",
             "evidence": "present" if ev is not None else "MISSING"})
+        if rid:
+            run_ids.setdefault(str(stage), set()).add(str(rid))
+            if run.get("run_id_from") == "none":
+                missing(label, path, "run ID %s was given, not confirmed by the run (run_id_from none)" % rid)
+        if stage == "spark" and (ev or {}).get("hadoop_run_id"):
+            consumed.append((label, path, str(ev["hadoop_run_id"])))
         if ev is None:
             missing(label, path, "no evidence object in the record")
             continue
@@ -923,13 +1033,13 @@ def pipeline_records(folder, t):
                                   **attempt_counts(fc)))
             for c in (j.get("counters") or []) + (fc or []):
                 key = (str(j.get("name")), str(c.get("group")), str(c.get("name")))
-                one[key] = c.get("value")
+                add_counter(label, path, one, key, c.get("value"))
                 t["counters"].append({"side": "emr record", "run_id": rid, "job": key[0], "group": key[1],
                                       "counter": key[2], "value": c.get("value"), "source": path})
         if not one:
             missing(label, path, "evidence holds no job counters")
-        elif rid:
-            counters[str(rid)] = one
+        else:
+            counters.append((fn, str(rid or ""), one))
         hist = ev.get("job_history")
         if not hist:
             missing(label, path, "no job history (.jhist names)")
@@ -939,7 +1049,10 @@ def pipeline_records(folder, t):
                                  "submit_utc": iso(ms_time(h.get("submit_ms"))), "start_utc": iso(ms_time(a)),
                                  "finish_utc": iso(ms_time(b)), "run_ms": b - a if a and b else None,
                                  "maps_finished": h.get("maps"), "reduces_finished": h.get("reduces")})
-    return counters, policies
+    for label, path, hid in consumed:
+        if hid not in run_ids["hadoop"]:
+            missing(label, path, "RUN MISMATCH: the Spark run read Hadoop run %s, which no Hadoop record names" % hid)
+    return counters, policies, run_ids
 
 
 def ms_time(v):
@@ -968,8 +1081,8 @@ def data_lines(path):
 
 
 def j07_tables(root):
-    """{table directory: (lines, raw hash, hash with run IDs masked)} of every j07-export below root.
-    The hash is over the sorted lines, so part-file layout does not matter. Binary data: the hash
+    """{j07-export directory: {table directory: (lines, raw hash, hash with run IDs masked)}} below
+    root; several attempts stay apart. The hash is over the sorted lines, so part-file layout does not matter. Binary data: the hash
     covers the sorted file hashes and lines is None."""
     tables = {}
     for base, dirs, files in os.walk(root) if root and os.path.isdir(root) else []:
@@ -980,7 +1093,9 @@ def j07_tables(root):
         data = sorted(f for f in files if not f.startswith((".", "_")))
         if not data:
             continue
-        rel = "/".join(parts[parts.index("j07-export") + 1:]) or "."
+        at = parts.index("j07-export") + 1
+        rel = "/".join(parts[at:]) or "."
+        one = tables.setdefault(os.sep.join(parts[:at]), {})
         lines, masked, files_h, text = [], [], [], True
         for fn in data:
             raw = data_lines(os.path.join(base, fn))
@@ -991,10 +1106,10 @@ def j07_tables(root):
                 lines += raw.splitlines()
                 masked += RUN_ID_RE.sub(b"run-MASKED", raw).splitlines()
         if text:
-            tables[rel] = (len(lines), hashlib.sha256(b"\n".join(sorted(lines))).hexdigest(),
-                           hashlib.sha256(b"\n".join(sorted(masked))).hexdigest())
+            one[rel] = (len(lines), hashlib.sha256(b"\n".join(sorted(lines))).hexdigest(),
+                        hashlib.sha256(b"\n".join(sorted(masked))).hexdigest())
         else:
-            tables[rel] = (None, hashlib.sha256(b"\n".join(sorted(files_h))).hexdigest(), None)
+            one[rel] =(None, hashlib.sha256(b"\n".join(sorted(files_h))).hexdigest(), None)
     return tables
 
 
@@ -1017,7 +1132,7 @@ def spark_verdict(local, emr, local_policy, emr_policy):
 
 
 def emr_tables(a, t):
-    rc, rp = pipeline_records(a.pipeline_runs, t)
+    rc, rp, recorded = pipeline_records(a.pipeline_runs, t)
     docs = {}
     for side, hroot, sroot in (("local", a.local_hadoop, a.local_spark), ("emr", a.emr_hadoop, a.emr_spark)):
         docs[(side, "h")] = find_docs(hroot, side + " hadoop")
@@ -1030,20 +1145,26 @@ def emr_tables(a, t):
             missing("emr spark", where, "ER policy %s differs from the pipeline record's %s" % (policy, rp[str(rid)]))
     spark_jobs("local", docs[("local", "s")], lp, t)
     spark_jobs("emr", docs[("emr", "s")], ep, t)
-    for rid in sorted(rc):  # a record counts only where no fetched summary exists; disagreement is reported
-        for key in sorted(set(rc[rid]) & set(ec.get(rid, {}))):
-            if rc[rid][key] != ec[rid][key]:
-                missing("emr hadoop", rid, "counter %s differs between the record and the fetched summary" % "/".join(key))
-        ec.setdefault(rid, rc[rid])
-    local = next(iter(lc.values())) if len(lc) == 1 else None
+    for stage, docs_key, prefix in (("hadoop", "h", "hadoop-run-summary"), ("spark", "s", "spark-run-summary")):
+        for path, doc in docs[("emr", docs_key)]:
+            if isinstance(doc, dict) and str(doc.get("schemaVersion", "")).startswith(prefix):
+                if str(doc.get("runId")) not in recorded[stage]:
+                    missing("emr " + stage, path, "RUN MISMATCH: no %s pipeline record names run %s" % (stage, doc.get("runId")))
+    for rsrc, rid, rcnt in rc:  # every record and every fetched summary is compared; disagreement is reported
+        for esrc, erid, ecnt in ec:
+            for key in sorted(set(rcnt) & set(ecnt)) if rid == erid else []:
+                if rcnt[key] != ecnt[key]:
+                    missing("emr hadoop", rid, "counter %s differs between the record %s and the fetched summary %s" % (
+                        "/".join(key), rsrc, esrc))
+    local = lc[0][2] if len(lc) == 1 else None
     if len(lc) > 1:
         missing("local hadoop", str(a.local_hadoop), "several local summaries; counters are not compared")
-    for rid in sorted(ec):
-        for key in sorted(set(ec[rid]) | set(local or {})) if local is not None else []:
-            lv, ev = local.get(key), ec[rid].get(key)
+    for source, rid, cnt in ec + rc:
+        for key in sorted(set(cnt) | set(local)) if local is not None else []:
+            lv, ev = local.get(key), cnt.get(key)
             # Engine counters (shuffle, spill, time) are expected to differ; only ours are compared.
             if key[1].startswith("scholarchain."):
-                t["counter_cmp"].append({"emr_run_id": rid, "job": key[0], "group": key[1], "counter": key[2],
+                t["counter_cmp"].append({"emr_run_id": rid, "source": source, "job": key[0], "group": key[1], "counter": key[2],
                                          "local": lv, "emr": ev, "result": verdict(lv, ev)})
     ls, es = spark_hashes(docs[("local", "s")]), spark_hashes(docs[("emr", "s")])
     if len(ls) == 1:
@@ -1070,13 +1191,17 @@ def emr_tables(a, t):
     lj, ej = j07_tables(a.local_hadoop), j07_tables(a.emr_hadoop)
     if not ej:
         missing("emr hadoop", str(a.emr_hadoop), "no j07-export data; Hadoop content not compared")
-    for key in sorted(set(lj) | set(ej)) if ej else []:
-        l, e = lj.get(key), ej.get(key)
-        t["hashes"].append({"stage": "hadoop j07", "emr_source": str(a.emr_hadoop), "table": key,
-                            "local_rows": l[0] if l else None, "emr_rows": e[0] if e else None,
-                            "local_hash": l[1] if l else None, "emr_hash": e[1] if e else None,
-                            "result": verdict(l[1] if l else None, e[1] if e else None),
-                            "masked_result": verdict(l[2], e[2]) if l and e and l[2] and e[2] else ""})
+    if len(lj) > 1:
+        missing("local hadoop", str(a.local_hadoop), "several local j07-export directories; Hadoop content not compared")
+    lt = next(iter(lj.values())) if len(lj) == 1 else {}
+    for where in sorted(ej) if len(lj) <= 1 else []:
+        for key in sorted(set(lt) | set(ej[where])):
+            l, e = lt.get(key), ej[where].get(key)
+            t["hashes"].append({"stage": "hadoop j07", "emr_source": where, "table": key,
+                                "local_rows": l[0] if l else None, "emr_rows": e[0] if e else None,
+                                "local_hash": l[1] if l else None, "emr_hash": e[1] if e else None,
+                                "result": verdict(l[1] if l else None, e[1] if e else None),
+                                "masked_result": verdict(l[2], e[2]) if l and e and l[2] and e[2] else ""})
 
 
 # --- cost -------------------------------------------------------------------------------------
@@ -1118,8 +1243,11 @@ def number(v):
     return int(v) if isinstance(v, float) and v.is_integer() else v
 
 
-def retrieval_row(run, fn, r, head_backend):
+def retrieval_row(run, fn, r, head_backend, head_run):
     """One row of the retrieval tool. A row of any status is kept."""
+    if head_run and r.get("runId") != head_run:
+        missing(run, fn, "RUN MISMATCH: row %s %s says graph run %s, the header says %s" % (
+            r.get("questionId"), r.get("mode"), r.get("runId"), head_run))
     v = dict((k, number(r.get(k))) for k in RETRIEVAL_NUMBERS)
     lists = dict((k, r[k] if isinstance(r.get(k), list) else None) for k in RETRIEVAL_LISTS)
     question, mode, status = r.get("questionId"), r.get("mode"), r.get("status")
@@ -1173,7 +1301,7 @@ def retrieval_file(run, path, fn, t):
                     except ValueError:
                         doc = None
                     if isinstance(doc, dict):
-                        rows.append(retrieval_row(run, fn, doc, (head or {}).get("backend")))
+                        rows.append(retrieval_row(run, fn, doc, (head or {}).get("backend"), (head or {}).get("run")))
                     else:
                         missing(run, fn, "unreadable RETRIEVAL row (line %d)" % i)
                         rows.append({"run_id": run, "file": fn, "backend": (head or {}).get("backend") or "UNKNOWN",
@@ -1288,16 +1416,30 @@ def main(argv):
             rec = {} if tool_run else read_json(run, os.path.join(d, "run-record.json")) or {}
             status = rec.get("status") or "NO RUN RECORD"
             kind =rec.get("kind") or ("http-load" if actual(os.path.join(d, "requests.jsonl")) else "")
-            extra = {}
+            extra, notes = {}, []
+            for key, want in (("run_id", run), ("experiment_id", exp)):
+                if rec.get(key) is not None and rec[key] != want:
+                    missing(run, os.path.join(d, "run-record.json"), "RUN MISMATCH: the record's %s is %s, the directory says %s" % (
+                        key, rec[key], want))
+            reasons = status_reasons(rec, kind) if rec else []
             if kind == "http-load":
-                extra = http_load_run(run, exp, d, t)
+                extra, notes = http_load_run(run, exp, d, t)
             elif is_e:
                 kind = kind or "retrieval-modes"
                 outputs = retrieval_rows(run, d, t)
                 if tool_run:
                     status = "tool output, no runner record" if outputs else "NO TOOL OUTPUT, no runner record"
+                notes = ["%s: %s" % (f["file"], f["outcome"]) for f in t["retrieval_files"]
+                         if f["run_id"] == run and f["outcome"] != "all rows OK"]
+            reasons += notes
+            if status == "completed" and reasons:
+                missing(run, os.path.join(d, "run-record.json"), "status completed, but the raw data say: " + "; ".join(reasons))
+            elif not rec and not tool_run:
+                reasons.append("no readable run-record.json")
+            elif rec and status != "completed" and not reasons:
+                reasons.append("the raw data state no reason")
             t["runs"].append(dict({"experiment_id": exp, "run_id": run, "kind": kind,
-                                   "status": status,
+                                   "status": status, "status_reasons": "; ".join(reasons),
                                    "aborted": json.dumps(rec["aborted"], sort_keys=True) if rec.get("aborted") else "",
                                    "git_sha": rec.get("git_sha"), "manifest_sha256": (rec.get("manifest") or {}).get("sha256"),
                                    "dataset_snapshot": rec.get("dataset_snapshot"), "region": rec.get("region"),
@@ -1311,16 +1453,16 @@ def main(argv):
     cost = cost_rows(a.cost_ledger)
     ret_sum = retrieval_summary(t["retrieval"])
 
-    run_f = ["experiment_id", "run_id", "kind", "status", "aborted", "start_utc", "end_utc", "git_sha", "manifest_sha256",
+    run_f = ["experiment_id", "run_id", "kind", "status", "status_reasons", "aborted", "start_utc", "end_utc", "git_sha", "manifest_sha256",
              "dataset_snapshot", "region", "requests_recorded", "failed_polls"]
     phase_f = ["experiment_id", "run_id", "phase", "concurrency", "route", "start_utc", "end_utc", "duration_s", "requests",
                "ok_2xx", "failed", "error_rate", "throughput_rps", "throughput_2xx_rps", "p50_ms", "p95_ms", "p99_ms", "max_ms",
-               "p50_2xx_ms", "p95_2xx_ms", "p99_2xx_ms"]
+               "p50_2xx_ms", "p95_2xx_ms", "p99_2xx_ms", "aborted", "cap_reached"]
     err_f = ["experiment_id", "run_id", "phase", "route", "status", "error", "requests", "share_of_phase"]
     query_f = ["experiment_id", "run_id", "question", "start_utc", "post_status", "post_latency_ms", "polls", "answered",
                "answer_seconds", "replay_status", "replay_latency_ms", "replay_note"]
     scale_f = ["experiment_id", "run_id", "service", "event", "direction_basis", "activity_start_utc", "activity_end_utc", "status",
-               "desired_before", "desired_after", "phase", "reference_utc", "detection_s", "effect_s", "description", "cause"]
+               "desired_before", "desired_after", "phase", "in_window", "reference_utc", "detection_s", "effect_s", "description", "cause"]
     change_f = ["experiment_id", "run_id", "poll_utc", "service", "desired_before", "desired", "running_before", "running",
                 "pending_before", "pending"]
     rec_f = ["experiment_id", "run_id", "service", "requests", "failed", "first_failure_utc", "last_failure_utc",
@@ -1336,7 +1478,7 @@ def main(argv):
     retsum_f = ["run_id", "file", "backend", "mode", "rows", "ok", "failed", "unsupported", "other", "values_matched",
                 "values_expected", "units_found_raw", "units_beyond_self", "units_expected", "latency_p50_ms", "latency_max_ms"]
     pipe_f = ["record", "attention", "cluster_may_be_running", "cluster_state", "record_incomplete",
-              "stage", "label", "run_id", "status", "step_state", "timed_out", "failure", "er_policy", "hadoop_run_id",
+              "stage", "label", "run_id", "run_id_source", "run_id_from", "status", "step_state", "timed_out", "failure", "er_policy", "hadoop_run_id",
               "release_label", "applications", "core_instance_count", "cost_bound_usd", "start_utc", "end_utc", "evidence",
               "run_summary_present", "output_present", "invariant_failure_count", "cluster_id", "step_id", "git_sha",
               "inputs_sha256", "schema_version", "export_manifests"]
@@ -1344,7 +1486,7 @@ def main(argv):
               "maps_finished", "reduces_finished"]
     hash_f = ["stage", "emr_source", "table", "local_er_policy", "emr_er_policy", "local_rows", "emr_rows", "result",
               "masked_result", "local_hash", "emr_hash"]
-    cmp_f = ["emr_run_id", "job", "group", "counter", "local", "emr", "result"]
+    cmp_f = ["emr_run_id", "source", "job", "group", "counter", "local", "emr", "result"]
     miss_f = ["run", "file", "reason"]
     for name, fields, rows in (
             ("runs.csv", run_f, t["runs"]),
@@ -1386,11 +1528,11 @@ def main(argv):
         md += ["## ATTENTION: pipeline records", ""] + ["- **%s**" % x.replace("\n", " ") for x in alerts] + [""]
         print("\n".join(alerts))
     md += md_table("Runs (all, including failed and partial)", run_f, t["runs"])
-    md += md_table("Phases (all routes)", phase_f[:4] + phase_f[7:17], [r for r in t["phases"] if r["route"] == "ALL"])
+    md += md_table("Phases (all routes)", phase_f[:4] + phase_f[7:17] + phase_f[-2:], [r for r in t["phases"] if r["route"] == "ALL"])
     md += md_table("Phases by route", phase_f[:5] + phase_f[8:17], [r for r in t["phases"] if r["route"] != "ALL"])
     md += md_table("Requests by status", err_f, t["errors"])
     md += md_table("Full queries", query_f, t["queries"])
-    md += md_table("Scaling activities", scale_f[:14], t["scaling"])
+    md += md_table("Scaling activities", scale_f[:15], t["scaling"])
     md += md_table("Task count changes in the poll", change_f, t["changes"])
     md += md_table("CPU SampleCount against the poll (minutes)", ["run_id", "service", "agrees", "minutes"], agree_rows)
     total = len(t["check"])
@@ -1406,7 +1548,7 @@ def main(argv):
            "`units_beyond_self` excludes it. s3-vectors-only matches no graph value by construction. The modes ran once each, "
            "in a fixed order, so latency includes cache effects.", ""]
     md += md_table("Retrieval modes: every row", ret_f[:19], t["retrieval"])
-    md += md_table("Pipeline runs (all records, including failed and aborted)", pipe_f[:24], t["pipeline"])
+    md += md_table("Pipeline runs (all records, including failed and aborted)", pipe_f[:26], t["pipeline"])
     md += ["`cluster_may_be_running` and `cluster_state` are as of the time the record was written; an empty cell means that the "
            "record does not state the value.", ""]
     md += ["A Hadoop duration from a pipeline record (side `emr record`) is the gap between S3 _SUCCESS times and includes "
@@ -1414,7 +1556,7 @@ def main(argv):
     md += md_table("EMR job history (.jhist file names)", hist_f, t["history"])
     md += md_table("EMR and local jobs", job_f[:15], t["jobs"])
     md += md_table("EMR counters that differ from the local run", cmp_f, cmp_bad)
-    md += ["Compared project counters: %d; not matching: %d." % (len(t["counter_cmp"]), len(cmp_bad)), ""]
+    md += ["Compared project counters (each record and each fetched summary is a source of its own): %d; not matching: %d." % (len(t["counter_cmp"]), len(cmp_bad)), ""]
     md += md_table("Logical hash comparison (summary)", sum_f, hash_rows)
     md += ["`policy difference` means that the two Spark runs used different entity-resolution policies, so their hashes are not "
            "expected to match; it is neither a match nor a mismatch, and it does not show that the policy caused every difference.", ""]
@@ -1466,7 +1608,15 @@ def self_test():
     check(spark_verdict("a", "a", "er-v3", "er-v4") == "match", "match under two policies")
     check(spark_verdict("a", None, "er-v3", "er-v4") == "no EMR data", "missing stays missing")
 
-    rh, rs_local, rs_emr = "run-" + "a" * 32, "run-" + "b" * 32, "run-" + "c" * 32
+    t0 = dt.datetime(2026, 1, 1, tzinfo=UTC)
+    pts = [(t0 + dt.timedelta(seconds=q), q) for q in (0, 15, 60, 75)]
+    check([[v for _, v in s] for s in segments(pts, 22.5)] == [[0, 15], [60, 75]], "a gap breaks the line")
+    check(segments([], 1.0) == [], "no points, no segments")
+    check(status_reasons({"status": "completed", "http_load": {
+        "requests": {"sent": 1, "ok": 1, "phases_done": 1, "phases_planned": 1}, "loadgen": {"exit_code": 0},
+        "poller": {"polls": 1, "failed_polls": 0}}}, "http-load") == [], "a clean run has no reason")
+
+    rh, rs_local, rs_emr ="run-" + "a" * 32, "run-" + "b" * 32, "run-" + "c" * 32
 
     def hadoop_summary(root, run_id, value):
         put_json(os.path.join(root, "_run-summary.json"), {
@@ -1501,16 +1651,22 @@ def self_test():
                  {"ts": ts(45), "ok": False, "error": "timeout", "services": []}]
         for run, gz in (("plain", ""), ("zipped", ".gz")):
             d = os.path.join(raw, "d-query-load", "raw", run)
-            put_json(os.path.join(d, "run-record.json" + gz), {"kind": "http-load", "status": "partial", "run_id": run})
+            put_json(os.path.join(d, "run-record.json" + gz), {
+                "kind": "http-load", "status": "partial", "run_id": run if gz else "another-run", "http_load": {
+                    "requests": {"sent": 10, "ok": 9, "by_status": {"200": 9, "503": 1}, "phases_done": 1, "phases_planned": 2},
+                    "loadgen": {"exit_code": 0}, "poller": {"polls": 3, "failed_polls": 1}, "actions_unconfirmed": 0}})
             put(os.path.join(d, "requests.jsonl" + gz), "".join(json.dumps(r) + "\n" for r in requests))
             put_json(os.path.join(d, "phases.json" + gz), {"phases": [
-                {"name": "c1", "concurrency": 1, "start_utc": ts(0), "end_utc": ts(60)},
-                {"name": "cooldown", "concurrency": 0, "start_utc": ts(60), "end_utc": ts(120)}]})
+                {"name": "c1", "concurrency": 1, "start_utc": ts(0), "end_utc": ts(60), "aborted": False},
+                {"name": "cooldown", "concurrency": 0, "start_utc": ts(60), "end_utc": ts(120), "aborted": True}]})
             put(os.path.join(d, "ecs-services.jsonl" + gz), "".join(json.dumps(p) + "\n" for p in polls))
             put_json(os.path.join(d, "ecs-service-events.json" + gz), {"services": []})
             put_json(os.path.join(d, "scaling-activities.json" + gz), {"services": [{"service": "sc-dev-graph", "ok": True, "response": {
                 "ScalingActivities": [{"ActivityId": "a1", "ResourceId": "service/sc-dev/sc-dev-graph", "StartTime": ts(20),
-                                       "StatusCode": "Successful", "Description": "Setting desired count to 2.", "Cause": "AlarmHigh"}]}}]})
+                                       "StatusCode": "Successful", "Description": "Setting desired count to 2.", "Cause": "AlarmHigh"},
+                                      {"ActivityId": "a0", "ResourceId": "service/sc-dev/sc-dev-graph", "StartTime": ts(-100)},
+                                      {"ActivityId": "a2", "ResourceId": "service/sc-dev/sc-dev-graph", "StartTime": ts(500),
+                                       "Description": "Setting desired count to 1.", "Cause": "AlarmLow"}]}}]})
             put_json(os.path.join(d, "metrics", "01-CPUUtilization-Average.json" + gz), {
                 "metric": {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "stat": "Average",
                            "dimensions": {"ServiceName": "sc-dev-graph"}},
@@ -1536,6 +1692,15 @@ def self_test():
              "counters": [], "framework_counters": None}],
             "job_history": [{"job_id": "job_1_1", "name": "j01", "status": "SUCCEEDED", "submit_ms": 1000, "start_ms": 2000,
                              "finish_ms": 5000, "maps": 2, "reduces": 4}]}))
+        second = record("hadoop", rh, {"jobs": [
+            {"name": "j01-x", "mapTasks": 2, "reduceTasks": 4, "duration_seconds": 1, "stats": None, "framework_counters": [],
+             "counters": [{"group": "scholarchain.pipeline", "name": "IN", "value": 11}]}]})
+        second["run"].update({"run_id_source": "given", "run_id_from": "none"})
+        put_json(os.path.join(pr, "dev-a-hadoop-2.json"), second)
+        put_json(os.path.join(pr, "dev-b-spark.json"), record("spark", "run-" + "e" * 32, {"hadoop_run_id": "run-" + "f" * 32}))
+        for attempt, text in (("one", "x\n"), ("two", "y\n")):
+            put(os.path.join(eh, attempt, "j07-export", "works", "part-0"), text)
+        put(os.path.join(lh, "j07-export", "works", "part-0"), "x\n")
         put_json(os.path.join(pr, "dev-a-spark.json"), record("spark", rs_emr, {
             "er_policy_version": "er-v4", "hadoop_run_id": rh, "spark_statistics": {"shuffleReadBytes": 7},
             "durations_ms": {"durationMs.total": 5}, "invariant_failure_count": 0}))
@@ -1553,9 +1718,9 @@ def self_test():
         put_json(os.path.join(pr, "dev-c-left.json"), cluster_record("RUNNING", True, status="failed"))
         put_json(os.path.join(pr, "dev-c-minimal.json"), cluster_record(None, "unknown", status="failed", record_incomplete=True))
 
-        def retrieval(question, mode, status, micros, found, beyond):
+        def retrieval(question, mode, status, micros, found, beyond, graph_run=rs_local):
             return "RETRIEVAL " + json.dumps({
-                "backend": "image-standin", "runId": rs_local, "questionId": question, "mode": mode, "status": status,
+                "backend": "image-standin", "runId": graph_run, "questionId": question, "mode": mode, "status": status,
                 "graphIds": [], "vectorKeys": ["k"] * found, "resolutionMatched": 1, "resolutionExpected": 1,
                 "valuesMatched": 0, "valuesExpected": 2, "unitsFound": found, "unitsBeyondSelf": beyond, "unitsExpected": 2,
                 "selfHits": ["k"] * (found - beyond), "notes": [] if status == "OK" else ["why"],
@@ -1567,7 +1732,7 @@ def self_test():
             head % (rs_local, 3) + retrieval("q03", "fused", "OK", 1500, 2, 1) + retrieval("q04", "fused", "FAILED", 2000, 0, 0)
             + retrieval("q16", "fused", "UNSUPPORTED", 0, 0, 0) + "RETRIEVAL_RESULT FAILED=1 OK=1 UNSUPPORTED=1\n")
         put(os.path.join(e, "e-cut", "out.txt.gz"),
-            head % (rs_local, 3) + retrieval("q03", "fused", "OK", 1500, 2, 1) + "RETRIEVAL {cut\n" + "noise\n")
+            head % (rs_local, 3) + retrieval("q03", "fused", "OK", 1500, 2, 1, rs_emr) + "RETRIEVAL {cut\n" + "noise\n")
         put(os.path.join(e, "e-error", "out.txt"), "RETRIEVAL_RESULT error: x\n")
         os.makedirs(os.path.join(e, "e-empty"))
         ledger = os.path.join(tmp, "ledger.md")
@@ -1619,11 +1784,38 @@ def self_test():
             check(got["plain"] and got["plain"] == got["zipped"], "gzipped equals plain: " + n)
         ph = [r for r in rows_of(out, "http-load-phases.csv") if r["run_id"] == "plain" and r["phase"] == "c1" and r["route"] == "ALL"][0]
         check(ph["requests"] == "10" and ph["ok_2xx"] == "9" and ph["p95_ms"] == "10.00", "phase row")
-        ev = [r for r in rows_of(out, "scaling-events.csv") if r["run_id"] == "plain"][0]
-        check(ev["event"] == "scale-out" and ev["detection_s"] == "20.0" and ev["effect_s"] == "10.0", "scale-out")
+        cool = [r for r in rows_of(out, "http-load-phases.csv") if r["run_id"] == "plain" and r["phase"] == "cooldown"][0]
+        check(ph["aborted"] == "False" and cool["aborted"] == "True", "aborted phases are exported")
+        evs = [r for r in rows_of(out, "scaling-events.csv") if r["run_id"] == "plain"]
+        ev = evs[0]
+        check(ev["event"] == "scale-out" and ev["detection_s"] == "20.0" and ev["effect_s"] == "10.0" and ev["in_window"] == "True",
+              "scale-out")
+        check(len(evs) == 2 and evs[1]["event"] == "scale-in" and evs[1]["in_window"] == "False" and evs[1]["effect_s"] == "",
+              "a late activity is kept and labelled")
+        why = [r["reason"] for r in miss if r["run"] == "plain"]
+        check(any(x.startswith("1 activity(ies) after the run window") for x in why)
+              and any(x.startswith("1 activity(ies) before the run window") for x in why), "late and early activities are counted")
+        check(any(x.startswith("RUN MISMATCH: the record's run_id is another-run") for x in why), "run directory mismatch")
+        check(not any(r["run"] == "zipped" and "RUN MISMATCH" in r["reason"] for r in miss), "no false run mismatch")
+        check(any(r["run"] == "e-cut" and r["reason"].startswith("RUN MISMATCH: row q03 fused") for r in miss), "E graph run mismatch")
+        check(any(r["run"] == "dev-b-spark" and r["reason"].startswith("RUN MISMATCH") for r in miss)
+              and not any(r["run"] == "dev-a-spark" and r["reason"].startswith("RUN MISMATCH") for r in miss), "Spark input run mismatch")
+        check("9 of 10 request(s) answered 200" in runs["plain"]["status_reasons"]
+              and "1 of 2 planned phase(s) ran" in runs["plain"]["status_reasons"]
+              and "1 failed poll(s)" in runs["plain"]["status_reasons"]
+              and "phase cooldown aborted" in runs["plain"]["status_reasons"], "reasons of a partial run")
+        check("aborted at step run (exit 130)" in runs["stopped"]["status_reasons"], "reason of an aborted run")
+        check(runs["no-record"]["status_reasons"] == "no readable run-record.json", "reason without a record")
+        check(runs["e-tool"]["status_reasons"] == "image-standin.txt: some rows FAILED or UNSUPPORTED", "E reason")
+        with open(os.path.join(out, "timeline-plain.svg"), encoding="utf-8") as f:
+            svg = f.read()
+        # Polls at 0 s and 30 s with none between: two dots in the task panel, no line across the gap.
+        check('<circle cx="70.0"' in svg and svg.count("<circle") >= 2, "plot breaks on a gap")
 
         pipe = dict((r["record"], r) for r in rows_of(out, "pipeline-runs.csv"))
-        check(len(pipe) == 7, "every record is listed")
+        check(len(pipe) == 9, "every record is listed")
+        check(pipe["dev-a-hadoop-2.json"]["run_id_from"] == "none" and pipe["dev-a-hadoop-2.json"]["run_id_source"] == "given"
+              and any(r["run"] == "dev-a-hadoop-2" and "not confirmed" in r["reason"] for r in miss), "run_id_from")
         clean, left, minimal = pipe["dev-c-clean.json"], pipe["dev-c-left.json"], pipe["dev-c-minimal.json"]
         check(clean["cluster_state"] == "TERMINATED" and clean["cluster_may_be_running"] == "False" and clean["attention"] == ""
               and clean["record_incomplete"] == "", "terminated cluster")
@@ -1652,7 +1844,12 @@ def self_test():
         pol = set((r["side"], r["er_policy"]) for r in rows_of(out, "emr-jobs.csv") if r["stage"] == "spark")
         check(pol == set([("local", "er-v3"), ("emr", "er-v4"), ("emr record", "er-v4")]), "Spark policies")
         cmp_rows = rows_of(out, "emr-counter-comparison.csv")
-        check([(r["counter"], r["local"], r["emr"], r["result"]) for r in cmp_rows] == [("IN", "10", "10", "match")], "counters from the record")
+        check([(r["source"], r["counter"], r["local"], r["emr"], r["result"]) for r in cmp_rows]
+              == [("dev-a-hadoop-2.json", "IN", "10", "11", "MISMATCH"), ("dev-a-hadoop.json", "IN", "10", "10", "match")],
+              "two attempts with one run ID are both compared")
+        j07 = [(r["emr_source"], r["table"], r["result"]) for r in rows_of(out, "emr-hash-comparison.csv") if r["stage"] == "hadoop j07"]
+        check(j07 == [(os.path.join(eh, "one", "j07-export"), "works", "match"),
+                      (os.path.join(eh, "two", "j07-export"), "works", "MISMATCH")], "two j07 attempts stay apart")
         hashes = dict((r["table"], r["result"]) for r in rows_of(out, "emr-hash-comparison.csv") if r["stage"] == "spark")
         check(hashes == {"NEPTUNE/same": "match", "NEPTUNE/differs": "policy difference (er-v3 vs er-v4)"}, "hash labels")
         reasons = [r["reason"] for r in rows_of(out, "missing.csv")]

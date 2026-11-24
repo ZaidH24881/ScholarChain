@@ -9,6 +9,15 @@ Owner: `experiment-engineer`.
 - `<experiment_id>/raw/<run-id>/`: raw results of one run. Raw results are append-only: they are never edited or overwritten, and a rerun gets a new `<run-id>` directory. Failed runs are kept and reported.
 - Derived tables and plots are produced by scripts from the raw data, so they can be regenerated.
 
+## Large raw files (ruling P15-R11)
+
+The runner writes `requests.jsonl` (the per-request log) uncompressed into the raw run directory and records its sha256 in `run-record.json` (`http_load.raw_files`). The human handles it once, before committing the run:
+
+- Keep the uncompressed file, unchanged, in `~/scholarchain-runs/phase-15/<run-id>/requests.jsonl`.
+- If the gzipped file is 25 MB or less, commit `requests.jsonl.gz` in the run directory instead of the plain file, and list it in `SHA256SUMS`. `derive.py` reads either form. The sha256 of the decompressed file must equal the one in `run-record.json`.
+- If it is larger, exclude it from Git and record the path, size, and sha256 of the kept copy. The derivation then needs a `--raw-root` copy of the tree that holds the file.
+
+Compressing is not editing: the content stays byte-identical. No other raw file is changed or removed.
 ## Running
 
 Only the human runs `scripts/run-experiment.sh --env dev`, outside Claude Code. `experiment-engineer` prepares the exact command and later derives results from the recorded raw data. The runner executes only manifests under `experiments/manifests/` that are approved, within their resource limits, the 8 USD per-run cap, and the remaining budget in the cost ledger.

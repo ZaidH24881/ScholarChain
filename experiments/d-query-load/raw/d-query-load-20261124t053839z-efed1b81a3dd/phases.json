@@ -1,0 +1,97 @@
+{
+  "bounds": {
+    "llm_calls_left": 0,
+    "max_llm_calls": 6,
+    "max_requests": 300000,
+    "requests_left": 113474
+  },
+  "cap_event": null,
+  "end_utc": "2026-11-24T06:45:44.278Z",
+  "phases": [
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 1,
+      "end_utc": "2026-11-24T05:39:44.089Z",
+      "name": "llm-latency",
+      "requests": 11,
+      "scheduled_end_utc": "2026-11-24T05:42:40.164Z",
+      "start_utc": "2026-11-24T05:38:40.164Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 1,
+      "end_utc": "2026-11-24T05:41:44.103Z",
+      "name": "warmup",
+      "requests": 762,
+      "scheduled_end_utc": "2026-11-24T05:41:44.090Z",
+      "start_utc": "2026-11-24T05:39:44.090Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 1,
+      "end_utc": "2026-11-24T05:47:44.125Z",
+      "name": "c1",
+      "requests": 2259,
+      "scheduled_end_utc": "2026-11-24T05:47:44.104Z",
+      "start_utc": "2026-11-24T05:41:44.104Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 10,
+      "end_utc": "2026-11-24T05:53:44.144Z",
+      "name": "c10",
+      "requests": 22935,
+      "scheduled_end_utc": "2026-11-24T05:53:44.126Z",
+      "start_utc": "2026-11-24T05:47:44.126Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 25,
+      "end_utc": "2026-11-24T05:59:44.151Z",
+      "name": "c25",
+      "requests": 56262,
+      "scheduled_end_utc": "2026-11-24T05:59:44.144Z",
+      "start_utc": "2026-11-24T05:53:44.144Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 50,
+      "end_utc": "2026-11-24T06:05:44.256Z",
+      "name": "c50",
+      "requests": 104296,
+      "scheduled_end_utc": "2026-11-24T06:05:44.151Z",
+      "start_utc": "2026-11-24T05:59:44.151Z"
+    },
+    {
+      "aborted": false,
+      "cap_reached": false,
+      "concurrency": 0,
+      "end_utc": "2026-11-24T06:45:44.268Z",
+      "name": "cooldown",
+      "requests": 0,
+      "scheduled_end_utc": "2026-11-24T06:45:44.257Z",
+      "start_utc": "2026-11-24T06:05:44.257Z"
+    }
+  ],
+  "phases_not_run": [],
+  "preflight": {
+    "error": null,
+    "route": "healthz",
+    "status": 200,
+    "ts_utc": "2026-11-24T05:38:40.030Z"
+  },
+  "python": "3.13.1",
+  "request_timeout_seconds": 30,
+  "schema_version": "scholarchain.loadgen-phases/1",
+  "seed": "p15-d-001",
+  "start_utc": "2026-11-24T05:38:40.164Z",
+  "stopped": null,
+  "think_time_ms": 125,
+  "worker_errors": []
+}

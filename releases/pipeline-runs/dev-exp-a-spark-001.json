@@ -1,0 +1,330 @@
+{
+  "account": "653749717498",
+  "configuration": {
+    "applications": "Spark",
+    "approval_ref": "releases/approvals/dev-pipeline-exp-a-spark-001.md",
+    "core_instance_count": 1,
+    "core_instance_type": "m7g.xlarge",
+    "cost_bound_usd": "1.46",
+    "idle_timeout_seconds": 600,
+    "job_uri_scheme": "s3a",
+    "max_runtime_seconds": 3000,
+    "primary_instance_type": "m7g.xlarge",
+    "release_label": "emr-spark-8.0.0",
+    "remaining_budget_usd": "21.52",
+    "step_timeout_seconds": 2340,
+    "user_classpath_first": false
+  },
+  "credential_mode": "profile:scholarchain-process",
+  "dataset_snapshot": {
+    "crossref": "2026-11-12",
+    "dblp": "2026-11-01",
+    "openalex": "2026-11-12",
+    "orcid": "2026-10-13",
+    "tag": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+  },
+  "end_utc": "2026-11-24T09:10:54Z",
+  "env": "dev",
+  "evidence": {
+    "build": {
+      "gitCommit": "28185d37c89b2edddd841763ee81da018bd54a28",
+      "gitDirty": false,
+      "source": "jar-manifest"
+    },
+    "durations_ms": {
+      "durationMs.job1": 16043,
+      "durationMs.job10": 7350,
+      "durationMs.job11": 152363,
+      "durationMs.job1Clustering": 33367,
+      "durationMs.job2": 8485,
+      "durationMs.job3": 3095,
+      "durationMs.job4": 42537,
+      "durationMs.job5": 204815,
+      "durationMs.job6": 41197,
+      "durationMs.job7": 6663,
+      "durationMs.job8": 67152,
+      "durationMs.job9": 13550,
+      "durationMs.metricsMerge": 5740,
+      "durationMs.total": 633833
+    },
+    "er_policy_version": "er-v4",
+    "export_manifests": [
+      {
+        "name": "dynamodb.json",
+        "sha256": "ce3b1900b0c9286c957626f5d93601f9a2bac43f92975bcba793213ee149605d"
+      },
+      {
+        "name": "neptune.json",
+        "sha256": "edc900ec364b5f93658a2ba1dcaf6386ffdf5e3ff056bceb238f48ed79b8b007"
+      },
+      {
+        "name": "s3.json",
+        "sha256": "5d06ddcf4067b14bb4a1ae284a3b3cab7529ad27f780bb2ad9a8dabb86614c49"
+      },
+      {
+        "name": "s3-vectors.json",
+        "sha256": "fcf33bf3a29f4b914e233d09ae6f2d2e4f6fc645507fdbe1a283cbfec57a35ea"
+      }
+    ],
+    "hadoop_run_id": "run-0a8c9d7d27edc29d44b2ac28e6a78691",
+    "invariant_failure_count": 0,
+    "spark": {
+      "adaptiveExecution": true,
+      "checkpointDir": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark-checkpoints/label=exp-a-spark-001/run-385436a37a11a715761d802b20c3f01d",
+      "master": "yarn",
+      "outputPartitions": 4,
+      "shufflePartitions": 8,
+      "version": "4.0.2-amzn-0"
+    },
+    "spark_statistics": {
+      "drained": true,
+      "jobsEnded": 2200,
+      "jobsStarted": 2200,
+      "perLogicalJob": {
+        "checks": {
+          "firstSparkJobId": 1794,
+          "lastSparkJobId": 1811,
+          "shuffleReadBytes": 192380,
+          "shuffleReadRecords": 5568,
+          "shuffleWriteBytes": 192380,
+          "shuffleWriteRecords": 5568,
+          "sparkJobs": 18,
+          "stages": 28,
+          "stagesRun": 18
+        },
+        "inputs": {
+          "firstSparkJobId": 0,
+          "lastSparkJobId": 17,
+          "shuffleReadBytes": 650,
+          "shuffleReadRecords": 13,
+          "shuffleWriteBytes": 650,
+          "shuffleWriteRecords": 13,
+          "sparkJobs": 18,
+          "stages": 25,
+          "stagesRun": 18
+        },
+        "job1": {
+          "firstSparkJobId": 18,
+          "lastSparkJobId": 267,
+          "shuffleReadBytes": 101637999,
+          "shuffleReadRecords": 1823467,
+          "shuffleWriteBytes": 97768435,
+          "shuffleWriteRecords": 1725509,
+          "sparkJobs": 250,
+          "stages": 437,
+          "stagesRun": 249
+        },
+        "job10": {
+          "firstSparkJobId": 1839,
+          "lastSparkJobId": 1901,
+          "shuffleReadBytes": 7161401,
+          "shuffleReadRecords": 65447,
+          "shuffleWriteBytes": 7161401,
+          "shuffleWriteRecords": 65447,
+          "sparkJobs": 63,
+          "stages": 122,
+          "stagesRun": 66
+        },
+        "job11": {
+          "firstSparkJobId": 1902,
+          "lastSparkJobId": 2151,
+          "shuffleReadBytes": 121570250,
+          "shuffleReadRecords": 1271931,
+          "shuffleWriteBytes": 121570250,
+          "shuffleWriteRecords": 1271931,
+          "sparkJobs": 250,
+          "stages": 383,
+          "stagesRun": 250
+        },
+        "job2": {
+          "firstSparkJobId": 268,
+          "lastSparkJobId": 290,
+          "shuffleReadBytes": 23291863,
+          "shuffleReadRecords": 258939,
+          "shuffleWriteBytes": 23291863,
+          "shuffleWriteRecords": 258939,
+          "sparkJobs": 23,
+          "stages": 34,
+          "stagesRun": 23
+        },
+        "job3": {
+          "firstSparkJobId": 291,
+          "lastSparkJobId": 305,
+          "shuffleReadBytes": 8684027,
+          "shuffleReadRecords": 201217,
+          "shuffleWriteBytes": 8684027,
+          "shuffleWriteRecords": 201217,
+          "sparkJobs": 15,
+          "stages": 27,
+          "stagesRun": 15
+        },
+        "job4": {
+          "firstSparkJobId": 306,
+          "lastSparkJobId": 451,
+          "shuffleReadBytes": 130206112,
+          "shuffleReadRecords": 2981321,
+          "shuffleWriteBytes": 130206112,
+          "shuffleWriteRecords": 2981321,
+          "sparkJobs": 146,
+          "stages": 269,
+          "stagesRun": 146
+        },
+        "job5": {
+          "firstSparkJobId": 452,
+          "lastSparkJobId": 1019,
+          "shuffleReadBytes": 411705840,
+          "shuffleReadRecords": 9012897,
+          "shuffleWriteBytes": 412984742,
+          "shuffleWriteRecords": 9041256,
+          "sparkJobs": 568,
+          "stages": 1726,
+          "stagesRun": 568
+        },
+        "job6": {
+          "firstSparkJobId": 1020,
+          "lastSparkJobId": 1282,
+          "shuffleReadBytes": 276896089,
+          "shuffleReadRecords": 5148141,
+          "shuffleWriteBytes": 276896089,
+          "shuffleWriteRecords": 5148141,
+          "sparkJobs": 263,
+          "stages": 745,
+          "stagesRun": 263
+        },
+        "job7": {
+          "firstSparkJobId": 1283,
+          "lastSparkJobId": 1294,
+          "shuffleReadBytes": 9069952,
+          "shuffleReadRecords": 148567,
+          "shuffleWriteBytes": 9069952,
+          "shuffleWriteRecords": 148567,
+          "sparkJobs": 12,
+          "stages": 20,
+          "stagesRun": 12
+        },
+        "job8": {
+          "firstSparkJobId": 1295,
+          "lastSparkJobId": 1782,
+          "shuffleReadBytes": 438149830,
+          "shuffleReadRecords": 8644132,
+          "shuffleWriteBytes": 428271623,
+          "shuffleWriteRecords": 8330340,
+          "sparkJobs": 488,
+          "stages": 1240,
+          "stagesRun": 488
+        },
+        "job9": {
+          "firstSparkJobId": 1812,
+          "lastSparkJobId": 1838,
+          "shuffleReadBytes": 37828659,
+          "shuffleReadRecords": 478361,
+          "shuffleWriteBytes": 37828155,
+          "shuffleWriteRecords": 478354,
+          "sparkJobs": 27,
+          "stages": 48,
+          "stagesRun": 27
+        },
+        "metricsMerge": {
+          "firstSparkJobId": 1783,
+          "lastSparkJobId": 1793,
+          "shuffleReadBytes": 9494473,
+          "shuffleReadRecords": 125305,
+          "shuffleWriteBytes": 9494473,
+          "shuffleWriteRecords": 125305,
+          "sparkJobs": 11,
+          "stages": 24,
+          "stagesRun": 11
+        },
+        "summary": {
+          "firstSparkJobId": 2152,
+          "lastSparkJobId": 2199,
+          "shuffleReadBytes": 26452730,
+          "shuffleReadRecords": 371368,
+          "shuffleWriteBytes": 20234254,
+          "shuffleWriteRecords": 302890,
+          "sparkJobs": 48,
+          "stages": 80,
+          "stagesRun": 48
+        }
+      },
+      "shuffleReadBytes": 1602342255,
+      "shuffleReadRecords": 30536674,
+      "shuffleWriteBytes": 1583654406,
+      "shuffleWriteRecords": 30084798,
+      "source": "SparkFirehoseListener",
+      "stagesCompleted": 2202,
+      "stagesFailed": 0,
+      "stagesSubmitted": 2202
+    }
+  },
+  "failure": null,
+  "git_sha": "11b981238acfaaddd96725a4a2d1a1e41818e2ba",
+  "inputs": [
+    {
+      "path": "decisions/_decision-manifest.json",
+      "sha256": "d022b54aecf1f5daa7074e3fb974b1b5ff68fce3a40ba9bdde27086dbbfd4707",
+      "source": "decisions",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions/_decision-manifest.json"
+    },
+    {
+      "path": "decisions/researcher-decisions/part-00000.jsonl",
+      "sha256": "3e41a949c744987192d72557f7857cb38ad29ca9a56dd7fa71930617fca33390",
+      "source": "decisions",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions/researcher-decisions/part-00000.jsonl"
+    },
+    {
+      "path": "decisions/work-decisions/part-00000.jsonl",
+      "sha256": "bded82f804e0406e83b36c136466fa6b8c159a84867f1f2348ba8a7f607c87da",
+      "source": "decisions",
+      "staged_uri": "s3a://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/decisions/work-decisions/part-00000.jsonl"
+    },
+    {
+      "path": "spec-template/spark-run-spec.template.json",
+      "sha256": "a4b6d7aae80486db2d5fd34a06e222967afba0dc79bebae95566a1d6c67682e7",
+      "source": "spec-template",
+      "staged_uri": null
+    },
+    {
+      "path": "hadoop-run/run-0a8c9d7d27edc29d44b2ac28e6a78691/crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/_run-manifest.json",
+      "sha256": "fd0946aacf4a195b2f3bd03d022fb9563a70b253bfc364aa54031bc95717d50f",
+      "source": "hadoop-run",
+      "staged_uri": null
+    }
+  ],
+  "inputs_sha256": "7fe8ef4e68142f4214b71090d077272365b96bb5f49e8cc23a61062dd92f3cf8",
+  "job_jar": {
+    "path": "modules/spark/target/scala-3.3.7/scholarchain-spark-assembly-0.1.0-SNAPSHOT.jar",
+    "sha256": "f81070d627070b1e0867369c81fec057019d708196874146354c5b484260d123"
+  },
+  "outputs": {
+    "emr_log_uri": "s3://scholarchain-dev-653749717498-logs/emr-logs/",
+    "export_manifests_present": true,
+    "j07_export_present": null,
+    "label_index_prefix": null,
+    "run_manifest_present": true,
+    "run_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/spark/label=exp-a-spark-001/run_id=run-385436a37a11a715761d802b20c3f01d/",
+    "run_summary_present": true,
+    "staging_prefix": "s3://scholarchain-dev-653749717498-artifacts/smoke/hadoop/_staging/label=exp-a-spark-001/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/",
+    "step_log_uri": "s3://scholarchain-dev-653749717498-logs/emr-logs/j-04566492Z5B95SQSMUF2/steps/s-063006029LUTJE7LW1LE/"
+  },
+  "region": "us-east-2",
+  "run": {
+    "cluster_id": "j-04566492Z5B95SQSMUF2",
+    "cluster_may_be_running": false,
+    "cluster_name": "scholarchain-dev-bounded-spark-exp-a-spark-001",
+    "cluster_state": "TERMINATED",
+    "label": "exp-a-spark-001",
+    "run_id": "run-385436a37a11a715761d802b20c3f01d",
+    "run_id_from": "output-prefix",
+    "run_id_source": "derived",
+    "step_id": "s-063006029LUTJE7LW1LE",
+    "step_state": "COMPLETED",
+    "timed_out": false
+  },
+  "schema_version": "scholarchain.pipeline-run-record/3",
+  "script": "scripts/run-bounded-pipeline.sh",
+  "spark_run_spec_sha256": "a3499d980ae37899c02062b991b35c5afdad9a21a89d4117137d21ee366c391e",
+  "stage": "spark",
+  "start_utc": "2026-11-24T08:53:47Z",
+  "status": "proven"
+}

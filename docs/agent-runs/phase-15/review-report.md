@@ -60,6 +60,9 @@ Not read: the git diff, parts of scripts, AWS docs, live AWS, requests file, mod
 ## Round 7 (narrow: WO 41 and morning-sheet.md): REQUEST_CHANGES for the sheet text only; WO 41 code APPROVED by reading
 P15-6-1, -2, -3, -5 REPAIRED. P15-7-1 (major, sheet cost rule could not stop a paid run), P15-7-2 (gate: check must be complete and contain emr-security-groups), P15-7-3 to 7-7 (minor, sheet text): repaired by the orchestrator in morning-sheet.md; re-read: APPROVE, no blocker; P15-8-1 to 8-6 (minor, text) then repaired without another read. Not read: git diff; parts of scripts; storage loader skip code; AWS pages; live AWS.
 
+## Round 8 (WO 44, Track 2 switch, by reading): REQUEST_CHANGES for morning-sheet 8a only; the code, Terraform, IAM and network acceptable by reading; full check still required
+P15-9-1 major (8a omitted infra-design.md; repaired in the sheet). Minors, carried: P15-9-2 one slow first DynamoDB call leaves the query task unready for life; P15-9-3 a denied or mismatched document read appears only in the audit record, so semanticItems 0 is silent; P15-9-4 the expected semantic item is the self-match (1 item), no ranking claim; P15-9-5 about 106 GetItems and 23 Neptune queries per smoke, 504 plausible; P15-9-6 several Neptune read templates never run on real Neptune; P15-9-7 no test pins the switch values. Reviewer disclosed one Glob of infra/terraform names and one Grep over infra/terraform/tests (not refused). Not read: git diff, live AWS, several bodies listed in the session.
+
 Round 1 notes:
 Dependency: WO 09 role groups must be in the same prep commit (Routes.scala still exact-match).
 No finding: guard (parts read), Terraform (own count also add 25, change 3, destroy 1), loader IAM for the first load, external slice, LLM bounds (8 of 20), percentiles. Neptune egress: narrow, plausible, undocumented; reviewer recommends accepting; human decides.

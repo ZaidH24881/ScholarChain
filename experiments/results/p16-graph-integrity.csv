@@ -1,0 +1,105 @@
+group,check,window,count,denominator,rate,note
+referential,authored :START_ID without researcher node,all,0,20378,0.000000,
+referential,authored :END_ID without work node,all,0,20378,0.000000,
+referential,coauthored-with :START_ID without researcher node,all,0,82282,0.000000,
+referential,coauthored-with :END_ID without researcher node,all,0,82282,0.000000,
+referential,has-topic :START_ID without work node,all,0,12,0.000000,
+referential,has-topic :END_ID without topic node,all,0,12,0.000000,
+referential,published-in :START_ID without work node,all,0,5419,0.000000,
+referential,published-in :END_ID without venue node,all,0,5419,0.000000,
+duplicate,researcher node id,all,0,15510,0.000000,
+duplicate,work node id,all,0,5421,0.000000,
+duplicate,venue node id,all,0,9,0.000000,
+duplicate,institution node id,all,0,25,0.000000,
+duplicate,topic node id,all,0,12,0.000000,
+duplicate,node id across kinds,all,0,20977,0.000000,
+duplicate,edge id across types,all,0,108091,0.000000,
+duplicate,"authored (start, end)",all,0,20378,0.000000,
+duplicate,"has-topic (start, end)",all,0,12,0.000000,
+duplicate,"published-in (start, end)",all,0,5419,0.000000,
+duplicate,coauthor undirected key (Neptune csv),2000-2009,0,6597,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),2000-2009,0,6597,0.000000,
+consistency,self loops,2000-2009,0,6597,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",2000-2009,0,6597,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,2000-2009,0,6597,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,2000-2009,6597,6597,1.000000,
+edge-support,S2 both authored it,2000-2009,6597,6597,1.000000,
+edge-support,S3 and year in window,2000-2009,6597,6597,1.000000,
+recomputation,weight equals joint publication count,2000-2009,6597,6597,1.000000,
+duplicate,coauthor undirected key (Neptune csv),2010-2014,0,4202,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),2010-2014,0,4202,0.000000,
+consistency,self loops,2010-2014,0,4202,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",2010-2014,0,4202,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,2010-2014,0,4202,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,2010-2014,4202,4202,1.000000,
+edge-support,S2 both authored it,2010-2014,4202,4202,1.000000,
+edge-support,S3 and year in window,2010-2014,4202,4202,1.000000,
+recomputation,weight equals joint publication count,2010-2014,4202,4202,1.000000,
+duplicate,coauthor undirected key (Neptune csv),2015-2026,0,24227,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),2015-2026,0,24227,0.000000,
+consistency,self loops,2015-2026,0,24227,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",2015-2026,0,24227,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,2015-2026,0,24227,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,2015-2026,24227,24227,1.000000,
+edge-support,S2 both authored it,2015-2026,24227,24227,1.000000,
+edge-support,S3 and year in window,2015-2026,24227,24227,1.000000,
+recomputation,weight equals joint publication count,2015-2026,24227,24227,1.000000,
+duplicate,coauthor undirected key (Neptune csv),all-years,0,40396,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),all-years,0,40396,0.000000,
+consistency,self loops,all-years,0,40396,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",all-years,0,40396,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,all-years,0,40396,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,all-years,40396,40396,1.000000,
+edge-support,S2 both authored it,all-years,40396,40396,1.000000,
+edge-support,S3 and year in window,all-years,40396,40396,1.000000,
+recomputation,weight equals joint publication count,all-years,40396,40396,1.000000,
+duplicate,coauthor undirected key (Neptune csv),year-2022,0,1665,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),year-2022,0,1665,0.000000,
+consistency,self loops,year-2022,0,1665,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",year-2022,0,1665,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,year-2022,0,1665,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,year-2022,1665,1665,1.000000,
+edge-support,S2 both authored it,year-2022,1665,1665,1.000000,
+edge-support,S3 and year in window,year-2022,1665,1665,1.000000,
+recomputation,weight equals joint publication count,year-2022,1665,1665,1.000000,
+duplicate,coauthor undirected key (Neptune csv),year-2023,0,1990,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),year-2023,0,1990,0.000000,
+consistency,self loops,year-2023,0,1990,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",year-2023,0,1990,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,year-2023,0,1990,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,year-2023,1990,1990,1.000000,
+edge-support,S2 both authored it,year-2023,1990,1990,1.000000,
+edge-support,S3 and year in window,year-2023,1990,1990,1.000000,
+recomputation,weight equals joint publication count,year-2023,1990,1990,1.000000,
+duplicate,coauthor undirected key (Neptune csv),year-2024,0,3205,0.000000,
+duplicate,coauthor undirected key (DynamoDB json),year-2024,0,3205,0.000000,
+consistency,self loops,year-2024,0,3205,0.000000,
+consistency,"Neptune and DynamoDB edges differ (key, count, or weight)",year-2024,0,3205,0.000000,
+recomputation,edges recomputed from AUTHORED differ from exported,year-2024,0,3205,0.000000,missing in export 0; extra in export 0; count differs 0
+edge-support,S1 existing work,year-2024,3205,3205,1.000000,
+edge-support,S2 both authored it,year-2024,3205,3205,1.000000,
+edge-support,S3 and year in window,year-2024,3205,3205,1.000000,
+recomputation,weight equals joint publication count,year-2024,3205,3205,1.000000,
+orphan,researcher,all,0,15510,0.000000,
+orphan,work,all,2,5421,0.000369,dblp:dblpnote/error; dblp:dblpnote/neverpublished
+orphan,venue,all,2,9,0.222222,openalex:S4210211149; openalex:S4210234626
+orphan,institution,all,25,25,1.000000,the export has no institution edge type
+orphan,topic,all,0,12,0.000000,
+orphan,any kind,all,29,20977,0.001382,
+isolated,researcher without a coauthor edge (not an orphan),all-years,716,15510,0.046164,
+recorded,integrity-violations CLUSTER_CONTAINS_REJECTED_PAIR/ISOLATED,all,196,,n/a,_run-summary.json; the table itself is Parquet and was not read
+recorded,integrity-violations WORK_DANGLING_VENUE/REPORTED,all,2,,n/a,_run-summary.json; the table itself is Parquet and was not read
+recorded,contract validation errors (sampled rows),all,0,2546,0.000000,_run-summary.json
+recorded,neptune verify load-state,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T081823Z.json: VERIFY store=neptune check=load-state expected=COMPLETE:run-038f46c4fec96549c8eff2ff2e90d2d7:129068 actual=COMPLETE:run-038f46c4fec96549c8eff2ff2e90d2d7:129068 ok=true
+recorded,neptune verify vertex-count,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T081823Z.json: VERIFY store=neptune check=vertex-count expected=20977 actual=20977 ok=true
+recorded,neptune verify edge-count,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T081823Z.json: VERIFY store=neptune check=edge-count expected=108091 actual=108091 ok=true
+recorded,neptune verify coauthors,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T081823Z.json: VERIFY store=neptune check=coauthors expected=38 actual=38 ok=true
+recorded,neptune verify load-state,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T082112Z.json: VERIFY store=neptune check=load-state expected=COMPLETE:run-038f46c4fec96549c8eff2ff2e90d2d7:129068 actual=COMPLETE:run-038f46c4fec96549c8eff2ff2e90d2d7:129068 ok=true
+recorded,neptune verify vertex-count,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T082112Z.json: VERIFY store=neptune check=vertex-count expected=20977 actual=20977 ok=true
+recorded,neptune verify edge-count,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T082112Z.json: VERIFY store=neptune check=edge-count expected=108091 actual=108091 ok=true
+recorded,neptune verify coauthors,all,1,1,1.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T082112Z.json: VERIFY store=neptune check=coauthors expected=38 actual=38 ok=true
+recorded,local export vertices,all,20977,,n/a,compare neptune verify vertex-count
+recorded,local export edges,all,108091,,n/a,compare neptune verify edge-count
+recorded,neptune load rejected,all,0,129068,0.000000,dev-run-038f46c4fec96549c8eff2ff2e90d2d7.json
+provenance,sampled edges traced to a source record,all-years,40,40,1.000000,"bootstrap 95% CI [1.000000, 1.000000]; Wilson 95% CI [0.912378, 1.000000]; seed 20261124"
+provenance,both researchers' source names in the DBLP record (extra check),all-years,38,39,0.974359,"bootstrap 95% CI [0.923077, 1.000000]; Wilson 95% CI [0.868190, 0.995459]; seed 20261124"

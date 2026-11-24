@@ -1,0 +1,54 @@
+{
+  "caveats": [
+    "Graph and evidence readers were on image-standin in D and F: no Neptune latency is measured.",
+    "One client host; client latency includes its network path.",
+    "The offset between the host clock and the AWS clock is unknown; every host-to-AWS interval carries it.",
+    "Single run per level; the intervals do not cover run-to-run variation.",
+    "Closed loop with think time (D 125 ms, F 100 ms): throughput is not a capacity figure.",
+    "D stopped at 50 clients; 300 rps throttle; maximum 3 graph tasks.",
+    "F is one induced outage of a one-task service: replacement and recovery, not failover. Its error-rate interval describes the sampled windows of that event and is not a failure probability.",
+    "llm-latency and query-replay phases mix queries and job polls and are too small for intervals.",
+    "Cost rows are ESTIMATES copied from the ledger, not measurements."
+  ],
+  "compared": {
+    "http-load-phases": [
+      270,
+      0
+    ],
+    "scaling-events": [
+      42,
+      0
+    ]
+  },
+  "inputs_sha256": {
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/ecs-services.jsonl": "2078f33eb93a8693cc87d931391dd429ae58a9fb21f1bfcac8eccbf7a875d4ce",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/metrics/01-CPUUtilization-Average.json": "fb75a44fd8dd8d609354e8382cf5913c8df0383bf2a064743fdce2c2490d45fa",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/metrics/06-CPUUtilization-Average.json": "cd6b1bfa6636d83257d907b574ecd2192375a19166435b3d891b89edb7cd5908",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/metrics/12-CPUUtilization-Average.json": "97628056b64f042ee9ac33e533d19b1e5cb130f61ebe4e0d4691089143d57ad0",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/metrics/25-CPUUtilization-Average.json": "d92f0d577664ac76faaa46c112a8e22a4ffe6fcb46e5976631da77fe967f7fc8",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/phases.json": "2284bc1867becc44f0d0926adb09ca743ddb4c8caf82f9494c7981d6d862e692",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/requests.jsonl.gz": "c249a61a4961fa3ecb5c9756c507d957b7618ac2d3a8fa1f56155d7fe8234db6",
+    "experiments/d-query-load/raw/d-query-load-20261124t053839z-efed1b81a3dd/scaling-activities.json": "ca91ae727ea53a490a77ec164aa744b63db3645702dfc9c76d3238e5fee8d2fc",
+    "experiments/evaluation/p16-evaluation.json": "a75ddf5a4dd409c698e33aaf35a110b713c75b51ae3daf0a5d89e403670b2d61",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/actions.jsonl": "6a9534c349e3a8d901ed5dc0bff0a602f2ce8ef5cc365d7fe5124ea903249976",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/ecs-service-events.json": "99da7bf4f301297b36d836a2c31c57b80a1754c070133073751a4c30f754cc31",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/ecs-services.jsonl": "2f9357a40173006b414478f7e780a9e8a5fb041fb59e08ab7ae29838cdc1fff7",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/metrics/01-CPUUtilization-Average.json": "7bb09d24362b7616b6c627f71ede23621913a43d68938f7120366f7cd3e6c180",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/metrics/05-CPUUtilization-Average.json": "2b09d25913a9ac19133c5ebd80ff7d715a1faefad49b57e1acd876b3e4f88025",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/metrics/06-CPUUtilization-Average.json": "ecb17b2098ca0001d2a54eee1b1dcf28f200d8eae1ce8e943249ca46c546c237",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/phases.json": "49ed30f040df98c3cbfcefaa762ca1e058625291f0155f1cbb7e793b78a7f6d7",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/requests.jsonl": "540aaf8b0824c2888bc58cc7727ac9186d2519585a398e69d276aa95d2301245",
+    "experiments/f-failure-recovery/raw/f-failure-recovery-20261124t100254z-29f2de7b2c5e/scaling-activities.json": "ba9f2e07b18409af298434f67c4517bb78250c7ecf60932be9b4894f874779e4",
+    "experiments/results/cost.csv": "42e510be736ddebd129b060fe427f19835b1b2fe478f622f65f403706bf2fb2b",
+    "experiments/results/http-load-phases.csv": "89da2cc19b61cb5467c1a3cffba444387ff1d95f2b72032ea37318a1b103a47c",
+    "experiments/results/recovery.csv": "217172fea3f791de8f6189060ee60ae057103f94cc47e7b1ea24a4bec1e6d60d",
+    "experiments/results/scaling-events.csv": "ab60fcb8242d91dfeef162ce805618242240b6718a14ce700941c02778acea0d"
+  },
+  "label": "20261124T223000Z",
+  "python": "3.13.1",
+  "resamples": 1000,
+  "schema_version": "scholarchain.p16-performance/1",
+  "script_sha256": "375a1e50dbe8daae23e373a50ea92a73f825da87c1e22fc756b4ee07c1767339",
+  "seed": 20261124,
+  "window_seconds": 10
+}

@@ -1,0 +1,45 @@
+run,phase,route,status,error,requests,of,rate,iid_ci95_low,iid_ci95_high,note
+D,llm-latency,ALL,200,,6,11,0.54545,n/a,n/a,single run; interval assumes independent requests
+D,llm-latency,ALL,409,JOB_NOT_COMPLETE,4,11,0.36364,n/a,n/a,single run; interval assumes independent requests
+D,llm-latency,ALL,504,DEADLINE_EXCEEDED,1,11,0.09091,n/a,n/a,single run; interval assumes independent requests
+D,llm-latency,query,200,,5,6,0.83333,n/a,n/a,single run; interval assumes independent requests
+D,llm-latency,query,504,DEADLINE_EXCEEDED,1,6,0.16667,n/a,n/a,single run; interval assumes independent requests
+D,llm-latency,query-result,200,,1,5,0.20000,n/a,n/a,single run; interval assumes independent requests
+D,llm-latency,query-result,409,JOB_NOT_COMPLETE,4,5,0.80000,n/a,n/a,single run; interval assumes independent requests
+D,warmup,ALL,200,,762,762,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,warmup,graph-neighbors,200,,397,397,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,warmup,graph-node,200,,365,365,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c1,ALL,200,,2259,2259,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c1,graph-neighbors,200,,1166,1166,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c1,graph-node,200,,1093,1093,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c10,ALL,200,,22935,22935,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c10,graph-neighbors,200,,11387,11387,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c10,graph-node,200,,11548,11548,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c25,ALL,200,,56262,56262,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c25,graph-neighbors,200,,28074,28074,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c25,graph-node,200,,28188,28188,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c50,ALL,200,,104296,104296,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c50,graph-neighbors,200,,52329,52329,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+D,c50,graph-node,200,,51967,51967,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+F,load,ALL,200,,16662,21436,0.77729,0.77179,0.78266,single run; interval assumes independent requests
+F,load,ALL,500,HTTP_500,871,21436,0.04063,0.03793,0.04338,single run; interval assumes independent requests
+F,load,ALL,503,HTTP_503,6,21436,0.00028,0.00009,0.00051,single run; interval assumes independent requests
+F,load,ALL,503,NOT_READY,3897,21436,0.18180,0.17671,0.18660,single run; interval assumes independent requests
+F,load,evidence,200,,3225,3225,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+F,load,explain,200,,1104,1104,1.00000,1.00000,1.00000,single run; interval assumes independent requests
+F,load,graph-neighbors,200,,6207,8631,0.71915,0.71000,0.72796,single run; interval assumes independent requests
+F,load,graph-neighbors,500,HTTP_500,440,8631,0.05098,0.04634,0.05596,single run; interval assumes independent requests
+F,load,graph-neighbors,503,HTTP_503,2,8631,0.00023,0.00000,0.00058,single run; interval assumes independent requests
+F,load,graph-neighbors,503,NOT_READY,1982,8631,0.22964,0.22095,0.23844,single run; interval assumes independent requests
+F,load,graph-node,200,,6126,8476,0.72275,0.71248,0.73171,single run; interval assumes independent requests
+F,load,graph-node,500,HTTP_500,431,8476,0.05085,0.04637,0.05569,single run; interval assumes independent requests
+F,load,graph-node,503,HTTP_503,4,8476,0.00047,0.00012,0.00106,single run; interval assumes independent requests
+F,load,graph-node,503,NOT_READY,1915,8476,0.22593,0.21685,0.23431,single run; interval assumes independent requests
+F,query-replay,ALL,200,,1,4,0.25000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,ALL,409,JOB_NOT_COMPLETE,1,4,0.25000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,ALL,504,DEADLINE_EXCEEDED,1,4,0.25000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,ALL,504,DEADLINE_EXCEEDED replayed=true,1,4,0.25000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,query,504,DEADLINE_EXCEEDED,1,1,1.00000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,query-replay,504,DEADLINE_EXCEEDED replayed=true,1,1,1.00000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,query-result,200,,1,2,0.50000,n/a,n/a,single run; interval assumes independent requests
+F,query-replay,query-result,409,JOB_NOT_COMPLETE,1,2,0.50000,n/a,n/a,single run; interval assumes independent requests

@@ -1,0 +1,48 @@
+{
+  "caveats": [
+    "Single run; local image-standin, not S3 Vectors, Neptune, or DynamoDB.",
+    "The query vector is the stored profile vector of the first resolved researcher, not an embedding of the question.",
+    "Every question with a name has the same first subject, so all searches used one query vector; the CI over questions does not cover other subjects.",
+    "Graph-only has no vector keys by design; its unit recall of 0 is not a measurement of quality.",
+    "Values: the question set is bound to the run it is scored on, so value recall is a consistency check; vectors-only supplies no graph fact by design.",
+    "Lists were cut at 5 per index. A missing gold unit cannot be shown to be absent below the cut.",
+    "Precision@K: n/a, at most one gold unit per question and hits outside the gold set are unjudged.",
+    "nDCG: n/a, the units carry no grades (binary).",
+    "OpenSearch: not run (not deployed)."
+  ],
+  "inputs_sha256": {
+    "experiments/e-retrieval-modes/raw/e-retrieval-modes-20261124t202535z-da95dc40575f/image-standin.txt": "b2eb410f54dd75f515c6dffdfde6932b41d97dc53408e530222da9339b9cd211",
+    "experiments/evaluation/p16-evaluation.json": "a75ddf5a4dd409c698e33aaf35a110b713c75b51ae3daf0a5d89e403670b2d61",
+    "experiments/results/retrieval-summary.csv": "89da8e9dff84e3fd50f0fccf8ceefd6e00e0f29513db06e63a9c24be02d5ca6d",
+    "prompts/benchmark/collab-benchmark-v2.json": "54f72d72769278c036836d5c10b5a72117ecacc21e82972d5b429bb3a20fa523"
+  },
+  "label": "20261124T223000Z",
+  "python": "3.13.1",
+  "resamples": 1000,
+  "schema_version": "scholarchain.p16-retrieval/1",
+  "script_sha256": "df273e1c05f36a92a61b0956ee65b7289bccee8ebf315e01fddc57e40186f211",
+  "seed": 20261124,
+  "totals": {
+    "fused": {
+      "units_beyond_self": 0,
+      "units_expected": 7,
+      "units_found_raw": 5,
+      "values_expected": 25,
+      "values_matched": 25
+    },
+    "graph-only": {
+      "units_beyond_self": 0,
+      "units_expected": 7,
+      "units_found_raw": 0,
+      "values_expected": 25,
+      "values_matched": 25
+    },
+    "s3-vectors-only": {
+      "units_beyond_self": 0,
+      "units_expected": 7,
+      "units_found_raw": 6,
+      "values_expected": 25,
+      "values_matched": 0
+    }
+  }
+}

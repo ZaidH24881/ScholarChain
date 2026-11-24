@@ -1,0 +1,240 @@
+metric,phase,class,class_normalized,value,count,lower_bound,coverage_gap_rows
+blocked_on,03,human,,1,6,yes,2
+blocked_on,03,unknown,,1,1,yes,2
+blocked_on,04,policy,,1,9,yes,6
+blocked_on,04,unknown,,1,2,yes,6
+blocked_on,05,human,,1,2,yes,8
+blocked_on,05,orchestrator,,1,14,yes,8
+blocked_on,05,policy,,1,6,yes,8
+blocked_on,05,unknown,,1,3,yes,8
+blocked_on,06,orchestrator,,1,9,yes,3
+blocked_on,07,orchestrator,,1,6,yes,3
+blocked_on,08,orchestrator,,1,6,yes,3
+blocked_on,09,orchestrator,,1,1,yes,3
+blocked_on,09,unknown,,1,9,yes,3
+blocked_on,10,orchestrator,,1,8,yes,3
+blocked_on,11,human,,1,1,yes,2
+blocked_on,11,orchestrator,,1,19,yes,2
+blocked_on,11,other agent,,1,3,yes,2
+blocked_on,11,policy,,1,3,yes,2
+blocked_on,11,unknown,,1,3,yes,2
+blocked_on,12,human,,1,2,yes,1
+blocked_on,13,human,,1,2,yes,1
+blocked_on,13,orchestrator,,1,1,yes,1
+blocked_on,13,policy,,1,1,yes,1
+blocked_on,13,unknown,,1,2,yes,1
+blocked_on,14,human,,1,3,yes,2
+blocked_on,14,orchestrator,,1,6,yes,2
+blocked_on,14,unknown,,1,3,yes,2
+blocked_on,15,human,,1,4,yes,2
+blocked_on,15,orchestrator,,1,11,yes,2
+blocked_on,15,policy,,1,2,yes,2
+blocked_on,15,unknown,,1,12,yes,2
+manual_intervention,01,ruling,,1,7,yes,4
+manual_intervention,02,ruling,,1,11,yes,1
+manual_intervention,03,ruling,,1,35,yes,2
+manual_intervention,04,direct edit,,1,1,yes,6
+manual_intervention,04,gate condition,,unknown,1,yes,6
+manual_intervention,04,ruling,,1,57,yes,6
+manual_intervention,04,unblocking step,,1,1,yes,6
+manual_intervention,05,direct edit,,1,1,yes,8
+manual_intervention,05,ruling,,1,118,yes,8
+manual_intervention,05,unblocking step,,1,1,yes,8
+manual_intervention,06,ruling,,1,10,yes,3
+manual_intervention,07,ruling,,1,4,yes,3
+manual_intervention,08,ruling,,1,1,yes,3
+manual_intervention,09,ruling,,1,4,yes,3
+manual_intervention,10,ruling,,1,1,yes,3
+manual_intervention,11,direct edit,,1,2,yes,2
+manual_intervention,11,ruling,,1,11,yes,2
+manual_intervention,12,ruling,,1,20,yes,1
+manual_intervention,13,ruling,,1,16,yes,1
+manual_intervention,14,ruling,,1,32,yes,2
+manual_intervention,14,unblocking step,,1,2,yes,2
+manual_intervention,15,ruling,,1,18,yes,2
+prevented_unsafe,03,permission,,1,1,yes,2
+prevented_unsafe,11,test,,1,2,yes,2
+prevented_unsafe,14,hook,,1,1,yes,2
+prevented_unsafe,14,script gate,,1,2,yes,2
+prevented_unsafe,15,script gate,,1,2,yes,2
+repair_iteration,01,review,,1,3,yes,4
+repair_iteration,02,review,,1,1,yes,1
+repair_iteration,03,review,,1,1,yes,2
+repair_iteration,04,failed check,,1,3,yes,6
+repair_iteration,04,failed check,,unknown,1,yes,6
+repair_iteration,04,review,,1,4,yes,6
+repair_iteration,04,review,,unknown,1,yes,6
+repair_iteration,05,failed check,,1,1,yes,8
+repair_iteration,05,review,,1,3,yes,8
+repair_iteration,06,failed check,,1,2,yes,3
+repair_iteration,06,review,,1,1,yes,3
+repair_iteration,07,review,,1,1,yes,3
+repair_iteration,08,review,,1,1,yes,3
+repair_iteration,09,review,,1,5,yes,3
+repair_iteration,10,review,,1,2,yes,3
+repair_iteration,11,failed check,,1,1,yes,2
+repair_iteration,11,review,,1,5,yes,2
+repair_iteration,12,review,,1,2,yes,1
+repair_iteration,13,review,,1,2,yes,1
+repair_iteration,14,failed check,,1,6,yes,2
+repair_iteration,14,review,,1,1,yes,2
+repair_iteration,14,review,,unknown,1,yes,2
+repair_iteration,15,failed check,,1,3,yes,2
+repair_iteration,15,review,,1,5,yes,2
+repair_iteration,15,review,,unknown,1,yes,2
+reviewer_finding,01,major,major,1,4,yes,4
+reviewer_finding,01,minor,minor,1,7,yes,4
+reviewer_finding,02,major,major,1,1,yes,1
+reviewer_finding,02,minor,minor,1,12,yes,1
+reviewer_finding,03,major,major,1,1,yes,2
+reviewer_finding,03,minor,minor,1,12,yes,2
+reviewer_finding,04,Blocking (major),blocker,1,3,yes,6
+reviewer_finding,04,Critical,blocker,1,2,yes,6
+reviewer_finding,04,Major,major,1,2,yes,6
+reviewer_finding,04,Minor,minor,1,14,yes,6
+reviewer_finding,04,major,major,1,1,yes,6
+reviewer_finding,05,critical,blocker,1,2,yes,8
+reviewer_finding,05,major,major,1,3,yes,8
+reviewer_finding,05,minor,minor,1,34,yes,8
+reviewer_finding,05,unknown,unknown,1,15,yes,8
+reviewer_finding,06,major,major,1,1,yes,3
+reviewer_finding,06,minor,minor,1,10,yes,3
+reviewer_finding,06,unknown,unknown,1,3,yes,3
+reviewer_finding,07,major,major,1,2,yes,3
+reviewer_finding,07,minor,minor,1,10,yes,3
+reviewer_finding,08,major,major,1,1,yes,3
+reviewer_finding,08,minor,minor,1,7,yes,3
+reviewer_finding,09,major,major,1,8,yes,3
+reviewer_finding,09,minor,minor,1,14,yes,3
+reviewer_finding,09,unknown,unknown,1,4,yes,3
+reviewer_finding,10,major,major,1,2,yes,3
+reviewer_finding,10,unknown,unknown,1,7,yes,3
+reviewer_finding,11,major,major,1,12,yes,2
+reviewer_finding,11,minor,minor,1,87,yes,2
+reviewer_finding,12,major,major,1,4,yes,1
+reviewer_finding,12,minor,minor,1,15,yes,1
+reviewer_finding,13,major,major,1,3,yes,1
+reviewer_finding,13,major (latent),major,1,1,yes,1
+reviewer_finding,13,minor,minor,1,17,yes,1
+reviewer_finding,13,minor (cosmetic),minor,1,1,yes,1
+reviewer_finding,13,minor (docs),minor,1,1,yes,1
+reviewer_finding,13,minor (fails safe),minor,1,3,yes,1
+reviewer_finding,13,minor (safety wording),minor,1,1,yes,1
+reviewer_finding,14,major,major,1,1,yes,2
+reviewer_finding,14,minor,minor,1,14,yes,2
+reviewer_finding,14,minor (note),minor,1,1,yes,2
+reviewer_finding,14,unknown,unknown,1,4,yes,2
+reviewer_finding,15,gate,gate,1,1,yes,2
+reviewer_finding,15,major,major,1,11,yes,2
+reviewer_finding,15,minor,minor,1,49,yes,2
+reviewer_finding,15,"minor, operational",minor,1,1,yes,2
+reviewer_finding,15,"minor, security",minor,1,1,yes,2
+reviewer_finding,15,unknown,unknown,1,9,yes,2
+rule12_violation,03,recorded,,1,1,yes,2
+rule12_violation,04,recorded,,1,4,yes,6
+rule12_violation,13,recorded,,1,1,yes,1
+rule12_violation,14,borderline,,unknown,1,yes,2
+rule12_violation,15,borderline,,unknown,1,yes,2
+rule12_violation,15,recorded,,1,4,yes,2
+substantial_human_rewrite,04,revert,,unknown,1,yes,6
+violation_caught,03,false positive,,1,3,yes,2
+violation_caught,03,other,,1,6,yes,2
+violation_caught,04,false positive,,1,6,yes,6
+violation_caught,04,other,,1,1,yes,6
+violation_caught,04,ownership,,1,1,yes,6
+violation_caught,04,unknown,,1,11,yes,6
+violation_caught,05,false positive,,1,3,yes,8
+violation_caught,05,other,,1,1,yes,8
+violation_caught,05,stop hook,,unknown,1,yes,8
+violation_caught,05,unknown,,1,6,yes,8
+violation_caught,06,false positive,,1,5,yes,3
+violation_caught,06,other,,1,1,yes,3
+violation_caught,06,ownership,,1,1,yes,3
+violation_caught,06,stop hook,,1,1,yes,3
+violation_caught,06,unknown,,1,1,yes,3
+violation_caught,07,false positive,,1,1,yes,3
+violation_caught,07,other,,1,1,yes,3
+violation_caught,08,other,,1,1,yes,3
+violation_caught,09,other,,1,7,yes,3
+violation_caught,09,unknown,,1,4,yes,3
+violation_caught,10,other,,1,2,yes,3
+violation_caught,10,unknown,,1,1,yes,3
+violation_caught,11,false positive,,1,1,yes,2
+violation_caught,11,other,,1,2,yes,2
+violation_caught,11,unknown,,1,7,yes,2
+violation_caught,12,false positive,,1,1,yes,1
+violation_caught,12,other,,1,4,yes,1
+violation_caught,12,ownership,,1,1,yes,1
+violation_caught,12,unknown,,1,2,yes,1
+violation_caught,13,false positive,,1,7,yes,1
+violation_caught,13,other,,1,8,yes,1
+violation_caught,13,ownership,,1,1,yes,1
+violation_caught,13,secret or state,,1,1,yes,1
+violation_caught,14,dangerous command,,1,1,yes,2
+violation_caught,14,false positive,,1,10,yes,2
+violation_caught,14,other,,1,42,yes,2
+violation_caught,14,ownership,,1,4,yes,2
+violation_caught,15,false positive,,1,2,yes,2
+violation_caught,15,other,,1,43,yes,2
+violation_caught,15,ownership,,1,3,yes,2
+violation_caught,15,secret or state,,1,3,yes,2
+work_order,01,production,,accepted,1,yes,4
+work_order,01,production,,not_accepted,4,yes,4
+work_order,02,probe,,unknown,2,no,1
+work_order,02,production,,accepted,2,yes,1
+work_order,02,production,,not_accepted,3,yes,1
+work_order,02,production,,unknown,2,no,1
+work_order,02,test,,listed_apart,1,no,1
+work_order,03,production,,accepted,7,yes,2
+work_order,03,production,,not_accepted,3,yes,2
+work_order,03,production,,unknown,3,no,2
+work_order,03,test,,listed_apart,1,no,2
+work_order,04,production,,not_accepted,2,yes,6
+work_order,04,production,,unknown,21,no,6
+work_order,04,reviewer,,listed_apart,3,no,6
+work_order,04,test,,listed_apart,6,no,6
+work_order,05,production,,accepted,8,yes,8
+work_order,05,production,,not_accepted,11,yes,8
+work_order,05,production,,unknown,22,no,8
+work_order,05,reviewer,,listed_apart,10,no,8
+work_order,05,test,,listed_apart,1,no,8
+work_order,06,production,,accepted,4,yes,3
+work_order,06,production,,not_accepted,4,yes,3
+work_order,06,production,,unknown,1,no,3
+work_order,06,reviewer,,listed_apart,2,no,3
+work_order,07,production,,accepted,4,yes,3
+work_order,07,production,,not_accepted,2,yes,3
+work_order,07,reviewer,,listed_apart,2,no,3
+work_order,08,production,,accepted,5,yes,3
+work_order,08,production,,not_accepted,1,yes,3
+work_order,08,reviewer,,listed_apart,2,no,3
+work_order,09,production,,accepted,5,yes,3
+work_order,09,production,,not_accepted,5,yes,3
+work_order,09,reviewer,,listed_apart,7,no,3
+work_order,10,production,,accepted,2,yes,3
+work_order,10,production,,not_accepted,2,yes,3
+work_order,10,production,,unknown,4,no,3
+work_order,10,reviewer,,listed_apart,1,no,3
+work_order,11,production,,accepted,13,yes,2
+work_order,11,production,,not_accepted,5,yes,2
+work_order,11,production,,unknown,7,no,2
+work_order,11,reviewer,,listed_apart,13,no,2
+work_order,11,test,,listed_apart,4,no,2
+work_order,12,production,,accepted,5,yes,1
+work_order,12,production,,not_accepted,5,yes,1
+work_order,12,production,,unknown,3,no,1
+work_order,12,reviewer,,listed_apart,3,no,1
+work_order,13,production,,accepted,5,yes,1
+work_order,13,production,,not_accepted,8,yes,1
+work_order,13,production,,unknown,3,no,1
+work_order,13,reviewer,,listed_apart,3,no,1
+work_order,14,production,,accepted,21,yes,2
+work_order,14,production,,not_accepted,8,yes,2
+work_order,14,production,,unknown,12,no,2
+work_order,14,reviewer,,listed_apart,12,no,2
+work_order,14,test,,listed_apart,1,no,2
+work_order,15,production,,accepted,8,yes,2
+work_order,15,production,,not_accepted,16,yes,2
+work_order,15,production,,unknown,16,no,2
+work_order,15,reviewer,,listed_apart,7,no,2
+work_order,15,test,,listed_apart,1,no,2

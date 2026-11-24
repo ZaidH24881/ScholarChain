@@ -1,0 +1,32 @@
+{
+  "inputs": {
+    "docs/agent-runs/phase-05/label-corrections.md": "9622d75368dbb01fd66108a76b4d1ec741c05ed816ce657b996eec823b18a786",
+    "modules/entity-resolution/gold/review-queue-v4.labeling.tsv": "552105bad01486eaaa8634603b13a95c18bb5f88609175e0d5b6395a9c90a5d4",
+    "modules/entity-resolution/gold/review-queue-v4.provenance.json": "1d8ce48ec759bac9c835ff4bc94192750e750e707b4076845684ae7a2e75642e",
+    "modules/entity-resolution/gold/review-queue-v4.tsv": "e73d670a111bfd05b7d63f948bc773e69e119e89c2e15a1481f0c9b4f36a7813",
+    "target/er-decisions/exp-a-er-v4-adjv2/researcher-decisions/part-00000.jsonl": "3e41a949c744987192d72557f7857cb38ad29ca9a56dd7fa71930617fca33390",
+    "target/er-decisions/exp-a-er-v4-adjv2/work-decisions/part-00000.jsonl": "bded82f804e0406e83b36c136466fa6b8c159a84867f1f2348ba8a7f607c87da",
+    "target/er-decisions/slice-er-v3-adjv2/researcher-decisions/part-00000.jsonl": "877de2eef4ff03e6043941cf33251e7a170627cfb0fc5be4ba1affa9e96b6bcc",
+    "target/er-decisions/slice-er-v3-adjv2/work-decisions/part-00000.jsonl": "5a38880b6e3b2ff9fffc0160297d38567e6c304d8b2eb03cf25cc0915ef41ed6"
+  },
+  "label": "20261124t223000z",
+  "manifest_sha256": "a75ddf5a4dd409c698e33aaf35a110b713c75b51ae3daf0a5d89e403670b2d61",
+  "repeats": "single run",
+  "resamples": 1000,
+  "schema_version": "p16-er-raw/1",
+  "script_sha256": "959b16847952129c32c853b22dae842ee18508481f2d256f0ecf28659af7bda1",
+  "seed": 20261124,
+  "statements": [
+    "Labels: one human label per queue row, no second annotator, so no agreement rate exists.",
+    "Labels: the human-only claim is in LABELING-GUIDE.md; this script cannot check it.",
+    "Corrections: all five came from the seven test-split false negatives of the first evaluation (phase-05/work-order-32-report.md). An agent named them as possible label errors and the human decided. Only rows where the policy disagreed with the label were re-examined, so the corrected labels favour the policy; before and after are both reported.",
+    "Corrections: the same report names a fifth decided same-work row labelled same, in calibration; it was not corrected.",
+    "Design: the queue is a stratified sample of er-v2 candidates of run-725dd1e5... with unequal rates. Unweighted figures describe the queue mix only. Weighted figures assume unlabelled and unsure rows are missing at random within stratum and split.",
+    "Scope: recall is over blocked candidate pairs. Pairs that blocking never proposed are unseen.",
+    "Leakage: labels partly relied on DBLP disambiguation (human, phase-05/rulings-21). er-v3 and er-v4 drop the homonym rules and features, but the labels still carry the dependence.",
+    "Test split: it was scored several times in Phase 5 (er-v2, v1 and v2 adjudication, ablation, er-v3) and once for er-v4, and er-v3 was adopted after those results. It is not untouched.",
+    "Adjudication: er-v3 and er-v4 reuse 61 er-v2-scope decisions, queue rows only. Slice-wide, almost all LLM-eligible pairs have no decision and stay UNRESOLVED.",
+    "Work pairs: decided work labels are almost absent, so work matching is not evaluated.",
+    "Variability: single run of each policy; intervals cover pair sampling only, not labelling error or LLM variation."
+  ]
+}

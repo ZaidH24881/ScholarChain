@@ -1,0 +1,298 @@
+{
+ "sparkSuites": {
+  "ClusterResolutionSuite": [
+   0,
+   0,
+   3
+  ],
+  "ConnectedComponentsSuite": [
+   0,
+   0,
+   3
+  ],
+  "GraphAlgorithmsSuite": [
+   0,
+   0,
+   13
+  ],
+  "LogicalHashSuite": [
+   0,
+   0,
+   3
+  ],
+  "PipelineSuite": [
+   0,
+   0,
+   24
+  ],
+  "RunSpecSuite": [
+   0,
+   0,
+   5
+  ],
+  "SparkIdsSuite": [
+   0,
+   0,
+   4
+  ],
+  "SummaryTextSuite": [
+   0,
+   0,
+   2
+  ],
+  "TemporalAnalysisSuite": [
+   0,
+   0,
+   3
+  ],
+  "TopKAndCheckpointSuite": [
+   0,
+   0,
+   5
+  ]
+ },
+ "tests": [
+  [
+   "degree",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "job 2: windowed edges with inclusive bounds, spans, weights, and representative works",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ],
+  [
+   "degree",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "job 3: P, C, T, A, M (with ties), W, and solo papers per window",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ],
+  [
+   "component",
+   "modules/spark/src/test/scala/scholarchain/spark/ConnectedComponentsSuite.scala",
+   "components: path, pair, singleton, and per-group isolation",
+   "yes",
+   "no",
+   3,
+   3,
+   0,
+   0
+  ],
+  [
+   "component",
+   "modules/spark/src/test/scala/scholarchain/spark/ConnectedComponentsSuite.scala",
+   "an iteration cap below convergence is reported, not hidden",
+   "yes",
+   "no",
+   3,
+   3,
+   0,
+   0
+  ],
+  [
+   "component",
+   "modules/spark/src/test/scala/scholarchain/spark/ConnectedComponentsSuite.scala",
+   "checkpoint interval larger than one gives the same components",
+   "yes",
+   "no",
+   3,
+   3,
+   0,
+   0
+  ],
+  [
+   "component",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "job 4: components per window (path, triangle, singletons) and summary",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ],
+  [
+   "path",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "BFS: shortest path on a known graph, with hop evidence",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "path",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "BFS: the tie-break does not depend on input order or partitioning",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "path",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "BFS: a frontier above the cap is reported, not hidden",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "path",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "path length: every source sampled on a path graph gives the exact values",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "path",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "jobs 5 to 8 in the pipeline: merged metrics, configured path, Spark statistics",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ],
+  [
+   "path",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "job 11: path statuses map onto core statuses; nothing without one is exported",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ],
+  [
+   "community",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "label propagation: two cliques joined by one edge give two communities",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "community",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "label propagation: the work order 03 oscillating bipartite edge now converges",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "community",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "label propagation: the cap stops a run before its fixed point and says so",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "community",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "label propagation: a window stopped by the change threshold is not converged",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "community",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "label propagation: per-window rounds to the fixed point and to the stop rule",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "community",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "label propagation: results do not depend on partitioning",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "bridge",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "bridges: cross-community degree and participation by hand, including k = 0",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "k-core",
+   "modules/spark/src/test/scala/scholarchain/spark/GraphAlgorithmsSuite.scala",
+   "k-core: 4-clique with a pendant path, triangle with a tail, isolated vertex",
+   "yes",
+   "no",
+   13,
+   13,
+   0,
+   0
+  ],
+  [
+   "integrity",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "integrity violations are recorded, never hidden",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ],
+  [
+   "integrity",
+   "modules/spark/src/test/scala/scholarchain/spark/PipelineSuite.scala",
+   "run manifest, contract validation, and invariants",
+   "yes",
+   "no",
+   24,
+   24,
+   0,
+   0
+  ]
+ ]
+}

@@ -1,0 +1,80 @@
+question,in_subset,field,researcher_or_name,window,gold,recomputed,status,reason
+q01,yes,RANK,orcid:0000-0001-6406-4810,2015-2026,1,1,MATCH,"ranked by recomputed WEIGHTED_DEGREE, ties by researcher ID descending"
+q01,yes,WEIGHTED_DEGREE,orcid:0000-0001-6406-4810,2015-2026,169,169,MATCH,from AUTHORED and work years
+q01,yes,RANK,orcid:0000-0003-2421-353X,2015-2026,2,2,MATCH,"ranked by recomputed WEIGHTED_DEGREE, ties by researcher ID descending"
+q01,yes,WEIGHTED_DEGREE,orcid:0000-0003-2421-353X,2015-2026,125,125,MATCH,from AUTHORED and work years
+q01,yes,RANK,orcid:0000-0002-3934-7605,2015-2026,3,3,MATCH,"ranked by recomputed WEIGHTED_DEGREE, ties by researcher ID descending"
+q01,yes,WEIGHTED_DEGREE,orcid:0000-0002-3934-7605,2015-2026,117,117,MATCH,from AUTHORED and work years
+q01,yes,RANK,orcid:0000-0001-6302-813X,2015-2026,4,4,MATCH,"ranked by recomputed WEIGHTED_DEGREE, ties by researcher ID descending"
+q01,yes,WEIGHTED_DEGREE,orcid:0000-0001-6302-813X,2015-2026,103,103,MATCH,from AUTHORED and work years
+q01,yes,RANK,orcid:0000-0002-0874-814X,2015-2026,5,5,MATCH,"ranked by recomputed WEIGHTED_DEGREE, ties by researcher ID descending"
+q01,yes,WEIGHTED_DEGREE,orcid:0000-0002-0874-814X,2015-2026,97,97,MATCH,from AUTHORED and work years
+q02,no,RANK,orcid:0000-0001-6406-4810,all-years,1,1,MATCH,"ranked by recomputed DISTINCT_COAUTHOR_COUNT, ties by researcher ID descending"
+q02,no,DISTINCT_COAUTHOR_COUNT,orcid:0000-0001-6406-4810,all-years,117,117,MATCH,from AUTHORED and work years
+q02,no,RANK,orcid:0000-0003-2421-353X,all-years,2,2,MATCH,"ranked by recomputed DISTINCT_COAUTHOR_COUNT, ties by researcher ID descending"
+q02,no,DISTINCT_COAUTHOR_COUNT,orcid:0000-0003-2421-353X,all-years,100,100,MATCH,from AUTHORED and work years
+q02,no,RANK,sc:r:v1:4bd82d28b08cd18ba774d14d8ed76a5d,all-years,3,3,MATCH,"ranked by recomputed DISTINCT_COAUTHOR_COUNT, ties by researcher ID descending"
+q02,no,DISTINCT_COAUTHOR_COUNT,sc:r:v1:4bd82d28b08cd18ba774d14d8ed76a5d,all-years,86,86,MATCH,from AUTHORED and work years
+q02,no,RANK,sc:r:v1:22f775bac2cd5f1df9545d02f45659ec,all-years,4,4,MATCH,"ranked by recomputed DISTINCT_COAUTHOR_COUNT, ties by researcher ID descending"
+q02,no,DISTINCT_COAUTHOR_COUNT,sc:r:v1:22f775bac2cd5f1df9545d02f45659ec,all-years,69,69,MATCH,from AUTHORED and work years
+q02,no,RANK,orcid:0000-0002-3934-7605,all-years,5,5,MATCH,"ranked by recomputed DISTINCT_COAUTHOR_COUNT, ties by researcher ID descending"
+q02,no,DISTINCT_COAUTHOR_COUNT,orcid:0000-0002-3934-7605,all-years,69,69,MATCH,from AUTHORED and work years
+q03,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q03,yes,PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,9,9,MATCH,from AUTHORED and work years
+q03,yes,DISTINCT_COAUTHOR_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,38,38,MATCH,from AUTHORED and work years
+q03,yes,WEIGHTED_DEGREE,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,48,48,MATCH,from AUTHORED and work years
+q04,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q04,yes,RESOLUTION:RESOLVED,Zhenge Jia,,orcid:0000-0002-0554-3608,orcid:0000-0002-0554-3608,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q04,yes,JOINT_PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,2,2,MATCH,distinct works in the window with both in AUTHORED
+q04,yes,EDGE_WEIGHT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,2,2,MATCH,distinct works in the window with both in AUTHORED
+q05,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q05,yes,JOINT_PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,3,3,MATCH,value at position 1 of the sorted joint counts; gold names no coauthor
+q05,yes,JOINT_PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,2,2,MATCH,value at position 2 of the sorted joint counts; gold names no coauthor
+q05,yes,JOINT_PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,2,2,MATCH,value at position 3 of the sorted joint counts; gold names no coauthor
+q06,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q06,yes,RESOLUTION:RESOLVED,Ahmed Abbasi,,orcid:0000-0001-7698-7794,orcid:0000-0001-7698-7794,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q06,yes,PATH_LENGTH,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,2,2,MATCH,breadth-first search on the recomputed window graph
+q07,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q07,yes,COMPONENT_SIZE,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,2602,2602,MATCH,breadth-first search on the recomputed window graph
+q08,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q08,yes,COMMUNITY_SIZE,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,30,,NOT_RECOMPUTABLE,label propagation is not reimplemented; consistency only: exported membership rows of the subject's community = 30
+q09,no,RANK,sc:r:v1:22f9620e4f3597b206b53a49097c9251,2015-2026,1,,NOT_RECOMPUTABLE,depends on the exported communities
+q09,no,BRIDGE_SCORE,sc:r:v1:22f9620e4f3597b206b53a49097c9251,2015-2026,0.884765625,,NOT_RECOMPUTABLE,depends on the exported communities; consistency only: 1 - sum((k_c/k)^2) over recomputed neighbours = 0.884765625000
+q09,no,RANK,orcid:0000-0002-2965-8987,2015-2026,2,,NOT_RECOMPUTABLE,depends on the exported communities
+q09,no,BRIDGE_SCORE,orcid:0000-0002-2965-8987,2015-2026,0.8707482993197279,,NOT_RECOMPUTABLE,depends on the exported communities; consistency only: 1 - sum((k_c/k)^2) over recomputed neighbours = 0.870748299320
+q09,no,RANK,orcid:0000-0003-1028-3860,2015-2026,3,,NOT_RECOMPUTABLE,depends on the exported communities
+q09,no,BRIDGE_SCORE,orcid:0000-0003-1028-3860,2015-2026,0.8637715645449138,,NOT_RECOMPUTABLE,depends on the exported communities; consistency only: 1 - sum((k_c/k)^2) over recomputed neighbours = 0.863771564545
+q09,no,RANK,orcid:0000-0002-6431-9868,2015-2026,4,,NOT_RECOMPUTABLE,depends on the exported communities
+q09,no,BRIDGE_SCORE,orcid:0000-0002-6431-9868,2015-2026,0.8566329565734682,,NOT_RECOMPUTABLE,depends on the exported communities; consistency only: 1 - sum((k_c/k)^2) over recomputed neighbours = 0.856632956573
+q09,no,RANK,orcid:0000-0002-0977-2774,2015-2026,5,,NOT_RECOMPUTABLE,depends on the exported communities
+q09,no,BRIDGE_SCORE,orcid:0000-0002-0977-2774,2015-2026,0.8503213957759412,,NOT_RECOMPUTABLE,depends on the exported communities; consistency only: 1 - sum((k_c/k)^2) over recomputed neighbours = 0.850321395776
+q10,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q10,yes,DEGREE,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,30,30,MATCH,from AUTHORED and work years
+q10,yes,BRIDGE_SCORE,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,0.4822222222222222,,NOT_RECOMPUTABLE,depends on the exported communities; consistency only: 1 - sum((k_c/k)^2) over recomputed neighbours = 0.482222222222
+q11,no,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q11,no,CORENESS,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,9,9,MATCH,peeling on the recomputed window graph
+q12,no,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q12,no,AVERAGE_COAUTHORS_PER_PAPER,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,5.333333333333333,5.333333333333333,MATCH,from AUTHORED and work years
+q12,no,MAXIMUM_COAUTHORS_ON_ONE_PAPER,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,9,9,MATCH,from AUTHORED and work years
+q13,no,RANK,sc:r:v1:f798f149e8cafd86cb322ac71ab539b5,2015-2026,1,1,MATCH,"ranked by recomputed MAXIMUM_COAUTHORS_ON_ONE_PAPER, ties by researcher ID descending"
+q13,no,MAXIMUM_COAUTHORS_ON_ONE_PAPER,sc:r:v1:f798f149e8cafd86cb322ac71ab539b5,2015-2026,31,31,MATCH,from AUTHORED and work years
+q13,no,RANK,sc:r:v1:ea828c2e6dce319994a9ac6e4d2c1abc,2015-2026,2,2,MATCH,"ranked by recomputed MAXIMUM_COAUTHORS_ON_ONE_PAPER, ties by researcher ID descending"
+q13,no,MAXIMUM_COAUTHORS_ON_ONE_PAPER,sc:r:v1:ea828c2e6dce319994a9ac6e4d2c1abc,2015-2026,31,31,MATCH,from AUTHORED and work years
+q13,no,RANK,sc:r:v1:e6bf8d2ca6c3401652eb1225005dc7e1,2015-2026,3,3,MATCH,"ranked by recomputed MAXIMUM_COAUTHORS_ON_ONE_PAPER, ties by researcher ID descending"
+q13,no,MAXIMUM_COAUTHORS_ON_ONE_PAPER,sc:r:v1:e6bf8d2ca6c3401652eb1225005dc7e1,2015-2026,31,31,MATCH,from AUTHORED and work years
+q13,no,RANK,sc:r:v1:e682a27bc9f0271907c115294a296b32,2015-2026,4,4,MATCH,"ranked by recomputed MAXIMUM_COAUTHORS_ON_ONE_PAPER, ties by researcher ID descending"
+q13,no,MAXIMUM_COAUTHORS_ON_ONE_PAPER,sc:r:v1:e682a27bc9f0271907c115294a296b32,2015-2026,31,31,MATCH,from AUTHORED and work years
+q13,no,RANK,sc:r:v1:dc06ee8d9a4ce99fe9ff25ccc2c03e4f,2015-2026,5,5,MATCH,"ranked by recomputed MAXIMUM_COAUTHORS_ON_ONE_PAPER, ties by researcher ID descending"
+q13,no,MAXIMUM_COAUTHORS_ON_ONE_PAPER,sc:r:v1:dc06ee8d9a4ce99fe9ff25ccc2c03e4f,2015-2026,31,31,MATCH,from AUTHORED and work years
+q14,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q14,yes,PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,derived,3,3,MATCH,later window minus earlier window
+q14,yes,DISTINCT_COAUTHOR_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,derived,21,21,MATCH,later window minus earlier window
+q15,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q15,yes,PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,9,9,MATCH,from AUTHORED and work years
+q17,yes,RESOLUTION:AMBIGUOUS,Kanak Agarwal,,sc:r:v1:20248414456ca0337376e19ded1f7941|sc:r:v1:480d3c8c6e8d871b9299de75048d943d,sc:r:v1:20248414456ca0337376e19ded1f7941|sc:r:v1:480d3c8c6e8d871b9299de75048d943d,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q18,no,RESOLUTION:AMBIGUOUS,Frank Liu,,sc:r:v1:3862e02b4aea60c43fbb9fc44ee7783c|sc:r:v1:aa9d4c52ac389e32bef86c9a3e1d240a|sc:r:v1:d9fc0fa785c09ee1a31f25e4141cbd8b|sc:r:v1:ea103e7884b64c08d58d4570b1670a4b,sc:r:v1:3862e02b4aea60c43fbb9fc44ee7783c|sc:r:v1:aa9d4c52ac389e32bef86c9a3e1d240a|sc:r:v1:d9fc0fa785c09ee1a31f25e4141cbd8b|sc:r:v1:ea103e7884b64c08d58d4570b1670a4b,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q19,yes,RESOLUTION:NOT_FOUND,Zyxwv Qutsrp,,,,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q22,yes,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q22,yes,CORENESS,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,2015-2026,9,9,MATCH,peeling on the recomputed window graph
+q23,no,RESOLUTION:RESOLVED,Mengying Zhao,,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,MATCH,exact normalized-name lookup in the researcher nodes (own rule)
+q23,no,PUBLICATION_COUNT,sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c,all-years,9,9,MATCH,from AUTHORED and work years

@@ -1,0 +1,9 @@
+metric,value_s,from_utc,to_utc,clock,summary_value,agrees,definition
+client_outage_s,183.5,2026-11-24T10:06:12.994Z,2026-11-24T10:09:16.482Z,host,183.5,True,first failed graph request start to last failed graph request end
+no_success_gap_s,175.7,2026-11-24T10:06:20.918Z,2026-11-24T10:09:16.619Z,host,175.7,True,last 200 end before the gap to first 200 end after the last failure
+launch_to_first_ok_s,178.1,2026-11-24T10:06:18.478Z,2026-11-24T10:09:16.619Z,"AWS to host, offset unknown",178.1,True,ECS started event to first new 200 end
+not_ready_span_s,149.9,2026-11-24T10:06:46.583Z,2026-11-24T10:09:16.482Z,host,149.9,True,first NOT_READY answer end to last NOT_READY answer end
+launch_to_steady_s,252.0,2026-11-24T10:06:18.478Z,2026-11-24T10:10:30.458Z,AWS,252.0,True,ECS started event to ECS steady state event
+failure_window_s,183.6,2026-11-24T10:06:13.014Z,2026-11-24T10:09:16.619Z,host,183.6,True,first failure end to first 200 end after the last failure (recovery.csv)
+first_30s_without_failure,n/a,2026-11-24T10:09:16.482Z,,host,,,starts at from_utc; a graph failure follows it: no
+running_poll_bracket,15.0,2026-11-24T10:06:40.000Z,2026-11-24T10:06:55.000Z,"host, 15 s poll",,,last poll with running 0 to first later poll with running >= 1

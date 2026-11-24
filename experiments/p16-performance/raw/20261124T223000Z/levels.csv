@@ -1,0 +1,244 @@
+run,phase,concurrency,route,set,metric,n,value,iid_ci95_low,iid_ci95_high,windows,block_ci95_low,block_ci95_high,note
+D,llm-latency,1,ALL,all,throughput_rps,11,0.17,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+D,llm-latency,1,ALL,all,throughput_2xx_rps,11,0.09,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+D,llm-latency,1,ALL,all,error_rate,11,0.45455,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; 5 of 11 not 2xx"
+D,llm-latency,1,ALL,answered,p50_ms,11,3944.27,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,ALL,answered,p95_ms,11,15116.49,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,ALL,answered,p99_ms,11,15116.49,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,ALL,2xx,p50_ms,6,6112.59,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,ALL,2xx,p95_ms,6,10758.67,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,ALL,2xx,p99_ms,6,10758.67,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query,all,throughput_rps,6,0.09,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+D,llm-latency,1,query,all,throughput_2xx_rps,6,0.08,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+D,llm-latency,1,query,all,error_rate,6,0.16667,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; 1 of 6 not 2xx"
+D,llm-latency,1,query,answered,p50_ms,6,6576.62,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query,answered,p95_ms,6,15116.49,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query,answered,p99_ms,6,15116.49,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query,2xx,p50_ms,5,6576.62,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query,2xx,p95_ms,5,10758.67,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query,2xx,p99_ms,5,10758.67,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query-result,all,throughput_rps,5,0.08,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+D,llm-latency,1,query-result,all,throughput_2xx_rps,5,0.02,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+D,llm-latency,1,query-result,all,error_rate,5,0.80000,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval; 4 of 5 not 2xx"
+D,llm-latency,1,query-result,answered,p50_ms,5,76.36,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query-result,answered,p95_ms,5,87.49,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query-result,answered,p99_ms,5,87.49,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query-result,2xx,p50_ms,1,59.35,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query-result,2xx,p95_ms,1,59.35,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,llm-latency,1,query-result,2xx,p99_ms,1,59.35,n/a,n/a,6,n/a,n/a,"single run; n < 30, no interval"
+D,warmup,1,ALL,all,throughput_rps,762,6.35,n/a,n/a,12,6.13,6.48,single run; no iid interval: a resample keeps n
+D,warmup,1,ALL,all,throughput_2xx_rps,762,6.35,n/a,n/a,12,6.13,6.48,single run; no iid interval
+D,warmup,1,ALL,all,error_rate,762,0.00000,0.00000,0.00000,12,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.003924 if requests were independent
+D,warmup,1,ALL,answered,p50_ms,762,24.50,24.18,24.77,12,23.80,25.36,single run
+D,warmup,1,ALL,answered,p95_ms,762,57.93,49.64,67.30,12,37.22,81.57,single run
+D,warmup,1,ALL,answered,p99_ms,762,92.81,77.81,104.55,12,53.81,105.22,single run
+D,warmup,1,ALL,2xx,p50_ms,762,24.50,24.20,24.80,12,23.80,25.36,single run
+D,warmup,1,ALL,2xx,p95_ms,762,57.93,49.03,65.36,12,37.22,81.57,single run
+D,warmup,1,ALL,2xx,p99_ms,762,92.81,77.81,104.55,12,53.81,105.22,single run
+D,warmup,1,graph-neighbors,all,throughput_rps,397,3.31,n/a,n/a,12,3.16,3.47,single run; no iid interval: a resample keeps n
+D,warmup,1,graph-neighbors,all,throughput_2xx_rps,397,3.31,n/a,n/a,12,3.16,3.47,single run; no iid interval
+D,warmup,1,graph-neighbors,all,error_rate,397,0.00000,0.00000,0.00000,12,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.007518 if requests were independent
+D,warmup,1,graph-neighbors,answered,p50_ms,397,26.19,25.89,26.47,12,25.55,27.66,single run
+D,warmup,1,graph-neighbors,answered,p95_ms,397,65.36,51.51,77.81,12,37.51,87.03,single run
+D,warmup,1,graph-neighbors,answered,p99_ms,397,97.95,86.23,105.22,12,54.27,105.22,single run
+D,warmup,1,graph-neighbors,2xx,p50_ms,397,26.19,25.83,26.58,12,25.55,27.66,single run
+D,warmup,1,graph-neighbors,2xx,p95_ms,397,65.36,50.11,75.46,12,37.51,87.03,single run
+D,warmup,1,graph-neighbors,2xx,p99_ms,397,97.95,86.23,105.22,12,54.27,105.22,single run
+D,warmup,1,graph-node,all,throughput_rps,365,3.04,n/a,n/a,12,2.79,3.27,single run; no iid interval: a resample keeps n
+D,warmup,1,graph-node,all,throughput_2xx_rps,365,3.04,n/a,n/a,12,2.79,3.27,single run; no iid interval
+D,warmup,1,graph-node,all,error_rate,365,0.00000,0.00000,0.00000,12,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.008174 if requests were independent
+D,warmup,1,graph-node,answered,p50_ms,365,20.23,20.10,20.34,12,19.98,20.42,single run
+D,warmup,1,graph-node,answered,p95_ms,365,50.57,39.98,60.50,12,31.73,69.47,single run
+D,warmup,1,graph-node,answered,p99_ms,365,76.36,68.37,121.68,12,50.13,93.27,single run
+D,warmup,1,graph-node,2xx,p50_ms,365,20.23,20.08,20.34,12,19.98,20.42,single run
+D,warmup,1,graph-node,2xx,p95_ms,365,50.57,39.98,60.50,12,31.73,69.47,single run
+D,warmup,1,graph-node,2xx,p99_ms,365,76.36,68.37,93.27,12,50.13,93.27,single run
+D,c1,1,ALL,all,throughput_rps,2259,6.27,n/a,n/a,36,6.22,6.32,single run; no iid interval: a resample keeps n
+D,c1,1,ALL,all,throughput_2xx_rps,2259,6.27,n/a,n/a,36,6.22,6.32,single run; no iid interval
+D,c1,1,ALL,all,error_rate,2259,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.001325 if requests were independent
+D,c1,1,ALL,answered,p50_ms,2259,25.75,25.52,25.97,36,25.46,26.02,single run
+D,c1,1,ALL,answered,p95_ms,2259,47.66,43.39,50.88,36,39.96,56.34,single run
+D,c1,1,ALL,answered,p99_ms,2259,64.24,59.97,70.05,36,55.78,74.79,single run
+D,c1,1,ALL,2xx,p50_ms,2259,25.75,25.52,25.97,36,25.46,26.02,single run
+D,c1,1,ALL,2xx,p95_ms,2259,47.66,43.46,50.96,36,39.96,56.34,single run
+D,c1,1,ALL,2xx,p99_ms,2259,64.24,60.49,70.09,36,55.78,74.79,single run
+D,c1,1,graph-neighbors,all,throughput_rps,1166,3.24,n/a,n/a,36,3.06,3.41,single run; no iid interval: a resample keeps n
+D,c1,1,graph-neighbors,all,throughput_2xx_rps,1166,3.24,n/a,n/a,36,3.06,3.41,single run; no iid interval
+D,c1,1,graph-neighbors,all,error_rate,1166,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.002566 if requests were independent
+D,c1,1,graph-neighbors,answered,p50_ms,1166,27.69,27.55,27.93,36,27.52,27.90,single run
+D,c1,1,graph-neighbors,answered,p95_ms,1166,51.35,47.80,54.06,36,43.72,58.88,single run
+D,c1,1,graph-neighbors,answered,p99_ms,1166,70.05,61.80,74.79,36,58.39,79.05,single run
+D,c1,1,graph-neighbors,2xx,p50_ms,1166,27.69,27.55,27.92,36,27.52,27.90,single run
+D,c1,1,graph-neighbors,2xx,p95_ms,1166,51.35,47.65,53.97,36,43.72,58.88,single run
+D,c1,1,graph-neighbors,2xx,p99_ms,1166,70.05,61.80,74.79,36,58.39,79.05,single run
+D,c1,1,graph-node,all,throughput_rps,1093,3.04,n/a,n/a,36,2.87,3.21,single run; no iid interval: a resample keeps n
+D,c1,1,graph-node,all,throughput_2xx_rps,1093,3.04,n/a,n/a,36,2.87,3.21,single run; no iid interval
+D,c1,1,graph-node,all,error_rate,1093,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.002737 if requests were independent
+D,c1,1,graph-node,answered,p50_ms,1093,22.40,22.27,22.55,36,22.26,22.59,single run
+D,c1,1,graph-node,answered,p95_ms,1093,40.98,35.28,46.89,36,32.65,54.75,single run
+D,c1,1,graph-node,answered,p99_ms,1093,61.53,56.87,64.64,36,51.83,69.32,single run
+D,c1,1,graph-node,2xx,p50_ms,1093,22.40,22.27,22.57,36,22.26,22.59,single run
+D,c1,1,graph-node,2xx,p95_ms,1093,40.98,35.06,46.89,36,32.65,54.75,single run
+D,c1,1,graph-node,2xx,p99_ms,1093,61.53,56.49,64.64,36,51.83,69.32,single run
+D,c10,10,ALL,all,throughput_rps,22935,63.71,n/a,n/a,36,63.49,63.88,single run; no iid interval: a resample keeps n
+D,c10,10,ALL,all,throughput_2xx_rps,22935,63.71,n/a,n/a,36,63.49,63.88,single run; no iid interval
+D,c10,10,ALL,all,error_rate,22935,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000131 if requests were independent
+D,c10,10,ALL,answered,p50_ms,22935,23.69,23.64,23.75,36,23.56,23.83,single run
+D,c10,10,ALL,answered,p95_ms,22935,40.02,39.25,40.83,36,38.18,42.35,single run
+D,c10,10,ALL,answered,p99_ms,22935,58.81,57.77,60.13,36,56.01,64.60,single run
+D,c10,10,ALL,2xx,p50_ms,22935,23.69,23.64,23.75,36,23.56,23.83,single run
+D,c10,10,ALL,2xx,p95_ms,22935,40.02,39.23,40.85,36,38.18,42.35,single run
+D,c10,10,ALL,2xx,p99_ms,22935,58.81,57.74,60.12,36,56.01,64.60,single run
+D,c10,10,graph-neighbors,all,throughput_rps,11387,31.63,n/a,n/a,36,31.26,32.01,single run; no iid interval: a resample keeps n
+D,c10,10,graph-neighbors,all,throughput_2xx_rps,11387,31.63,n/a,n/a,36,31.26,32.01,single run; no iid interval
+D,c10,10,graph-neighbors,all,error_rate,11387,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000263 if requests were independent
+D,c10,10,graph-neighbors,answered,p50_ms,11387,25.49,25.42,25.58,36,25.32,25.70,single run
+D,c10,10,graph-neighbors,answered,p95_ms,11387,42.72,41.44,43.81,36,40.58,44.93,single run
+D,c10,10,graph-neighbors,answered,p99_ms,11387,61.16,59.38,63.63,36,58.17,65.99,single run
+D,c10,10,graph-neighbors,2xx,p50_ms,11387,25.49,25.42,25.58,36,25.32,25.70,single run
+D,c10,10,graph-neighbors,2xx,p95_ms,11387,42.72,41.42,43.80,36,40.58,44.93,single run
+D,c10,10,graph-neighbors,2xx,p99_ms,11387,61.16,59.17,63.63,36,58.17,65.99,single run
+D,c10,10,graph-node,all,throughput_rps,11548,32.08,n/a,n/a,36,31.69,32.41,single run; no iid interval: a resample keeps n
+D,c10,10,graph-node,all,throughput_2xx_rps,11548,32.08,n/a,n/a,36,31.69,32.41,single run; no iid interval
+D,c10,10,graph-node,all,error_rate,11548,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000259 if requests were independent
+D,c10,10,graph-node,answered,p50_ms,11548,20.11,20.07,20.15,36,20.02,20.21,single run
+D,c10,10,graph-node,answered,p95_ms,11548,36.39,34.90,37.73,36,33.51,38.70,single run
+D,c10,10,graph-node,answered,p99_ms,11548,56.03,54.74,57.24,36,52.54,63.04,single run
+D,c10,10,graph-node,2xx,p50_ms,11548,20.11,20.07,20.15,36,20.02,20.21,single run
+D,c10,10,graph-node,2xx,p95_ms,11548,36.39,34.73,37.88,36,33.51,38.70,single run
+D,c10,10,graph-node,2xx,p99_ms,11548,56.03,54.74,57.17,36,52.54,63.04,single run
+D,c25,25,ALL,all,throughput_rps,56262,156.28,n/a,n/a,36,153.92,158.09,single run; no iid interval: a resample keeps n
+D,c25,25,ALL,all,throughput_2xx_rps,56262,156.28,n/a,n/a,36,153.92,158.09,single run; no iid interval
+D,c25,25,ALL,all,error_rate,56262,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000053 if requests were independent
+D,c25,25,ALL,answered,p50_ms,56262,24.27,24.23,24.33,36,23.91,24.80,single run
+D,c25,25,ALL,answered,p95_ms,56262,55.38,54.78,56.11,36,48.19,65.35,single run
+D,c25,25,ALL,answered,p99_ms,56262,94.90,91.41,98.79,36,70.75,119.10,single run
+D,c25,25,ALL,2xx,p50_ms,56262,24.27,24.22,24.33,36,23.91,24.80,single run
+D,c25,25,ALL,2xx,p95_ms,56262,55.38,54.84,56.05,36,48.19,65.35,single run
+D,c25,25,ALL,2xx,p99_ms,56262,94.90,92.19,98.52,36,70.75,119.10,single run
+D,c25,25,graph-neighbors,all,throughput_rps,28074,77.98,n/a,n/a,36,76.59,79.29,single run; no iid interval: a resample keeps n
+D,c25,25,graph-neighbors,all,throughput_2xx_rps,28074,77.98,n/a,n/a,36,76.59,79.29,single run; no iid interval
+D,c25,25,graph-neighbors,all,error_rate,28074,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000107 if requests were independent
+D,c25,25,graph-neighbors,answered,p50_ms,28074,26.68,26.60,26.78,36,26.24,27.35,single run
+D,c25,25,graph-neighbors,answered,p95_ms,28074,59.85,59.07,60.75,36,51.69,70.92,single run
+D,c25,25,graph-neighbors,answered,p99_ms,28074,103.47,98.48,108.36,36,75.14,128.74,single run
+D,c25,25,graph-neighbors,2xx,p50_ms,28074,26.68,26.60,26.77,36,26.24,27.35,single run
+D,c25,25,graph-neighbors,2xx,p95_ms,28074,59.85,59.03,60.77,36,51.69,70.92,single run
+D,c25,25,graph-neighbors,2xx,p99_ms,28074,103.47,98.61,109.16,36,75.14,128.74,single run
+D,c25,25,graph-node,all,throughput_rps,28188,78.30,n/a,n/a,36,77.01,79.37,single run; no iid interval: a resample keeps n
+D,c25,25,graph-node,all,throughput_2xx_rps,28188,78.30,n/a,n/a,36,77.01,79.37,single run; no iid interval
+D,c25,25,graph-node,all,error_rate,28188,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000106 if requests were independent
+D,c25,25,graph-node,answered,p50_ms,28188,20.80,20.74,20.86,36,20.43,21.26,single run
+D,c25,25,graph-node,answered,p95_ms,28188,50.26,49.20,51.07,36,41.72,58.88,single run
+D,c25,25,graph-node,answered,p99_ms,28188,84.60,81.11,88.77,36,61.95,109.21,single run
+D,c25,25,graph-node,2xx,p50_ms,28188,20.80,20.74,20.86,36,20.43,21.26,single run
+D,c25,25,graph-node,2xx,p95_ms,28188,50.26,49.22,51.15,36,41.72,58.88,single run
+D,c25,25,graph-node,2xx,p99_ms,28188,84.60,81.11,88.77,36,61.95,109.21,single run
+D,c50,50,ALL,all,throughput_rps,104296,289.63,n/a,n/a,36,281.83,296.17,single run; no iid interval: a resample keeps n
+D,c50,50,ALL,all,throughput_2xx_rps,104296,289.63,n/a,n/a,36,281.83,296.17,single run; no iid interval
+D,c50,50,ALL,all,error_rate,104296,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000029 if requests were independent
+D,c50,50,ALL,answered,p50_ms,104296,30.67,30.53,30.84,36,29.94,31.49,single run
+D,c50,50,ALL,answered,p95_ms,104296,92.50,91.69,93.28,36,82.14,121.06,single run
+D,c50,50,ALL,answered,p99_ms,104296,213.26,208.04,218.62,36,140.43,283.51,single run
+D,c50,50,ALL,2xx,p50_ms,104296,30.67,30.53,30.83,36,29.94,31.49,single run
+D,c50,50,ALL,2xx,p95_ms,104296,92.50,91.67,93.31,36,82.14,121.06,single run
+D,c50,50,ALL,2xx,p99_ms,104296,213.26,207.60,218.34,36,140.43,283.51,single run
+D,c50,50,graph-neighbors,all,throughput_rps,52329,145.32,n/a,n/a,36,141.56,148.51,single run; no iid interval: a resample keeps n
+D,c50,50,graph-neighbors,all,throughput_2xx_rps,52329,145.32,n/a,n/a,36,141.56,148.51,single run; no iid interval
+D,c50,50,graph-neighbors,all,error_rate,52329,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000057 if requests were independent
+D,c50,50,graph-neighbors,answered,p50_ms,52329,37.06,36.83,37.31,36,36.04,38.23,single run
+D,c50,50,graph-neighbors,answered,p95_ms,52329,107.15,105.42,109.45,36,90.74,161.88,single run
+D,c50,50,graph-neighbors,answered,p99_ms,52329,269.43,262.97,275.99,36,168.44,357.60,single run
+D,c50,50,graph-neighbors,2xx,p50_ms,52329,37.06,36.82,37.29,36,36.04,38.23,single run
+D,c50,50,graph-neighbors,2xx,p95_ms,52329,107.15,105.32,109.43,36,90.74,161.88,single run
+D,c50,50,graph-neighbors,2xx,p99_ms,52329,269.43,264.00,276.22,36,168.44,357.60,single run
+D,c50,50,graph-node,all,throughput_rps,51967,144.31,n/a,n/a,36,140.01,147.57,single run; no iid interval: a resample keeps n
+D,c50,50,graph-node,all,throughput_2xx_rps,51967,144.31,n/a,n/a,36,140.01,147.57,single run; no iid interval
+D,c50,50,graph-node,all,error_rate,51967,0.00000,0.00000,0.00000,36,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000058 if requests were independent
+D,c50,50,graph-node,answered,p50_ms,51967,25.46,25.32,25.61,36,24.91,25.98,single run
+D,c50,50,graph-node,answered,p95_ms,51967,76.10,75.03,77.02,36,68.39,92.84,single run
+D,c50,50,graph-node,answered,p99_ms,51967,166.55,162.37,171.48,36,102.19,211.87,single run
+D,c50,50,graph-node,2xx,p50_ms,51967,25.46,25.34,25.60,36,24.91,25.98,single run
+D,c50,50,graph-node,2xx,p95_ms,51967,76.10,75.05,76.97,36,68.39,92.84,single run
+D,c50,50,graph-node,2xx,p99_ms,51967,166.55,162.37,171.40,36,102.19,211.87,single run
+F,load,5,ALL,all,throughput_rps,21436,35.72,n/a,n/a,60,34.87,36.55,single run; no iid interval: a resample keeps n
+F,load,5,ALL,all,throughput_2xx_rps,21436,27.77,n/a,n/a,60,24.27,31.29,single run; no iid interval
+F,load,5,ALL,all,error_rate,21436,0.22271,0.21739,0.22868,60,0.13333,0.30935,single run; 4774 of 21436 not 2xx
+F,load,5,ALL,answered,p50_ms,21436,25.61,25.54,25.68,60,25.36,25.92,single run
+F,load,5,ALL,answered,p95_ms,21436,88.31,86.56,90.35,60,70.96,95.91,single run
+F,load,5,ALL,answered,p99_ms,21436,180.83,172.70,202.09,60,121.36,246.89,single run
+F,load,5,ALL,2xx,p50_ms,16662,25.54,25.48,25.60,60,25.33,25.80,single run
+F,load,5,ALL,2xx,p95_ms,16662,83.23,75.70,85.97,60,51.76,94.26,single run
+F,load,5,ALL,2xx,p99_ms,16662,135.69,117.72,149.96,60,102.23,213.89,single run
+F,load,5,evidence,all,throughput_rps,3225,5.37,n/a,n/a,60,5.16,5.59,single run; no iid interval: a resample keeps n
+F,load,5,evidence,all,throughput_2xx_rps,3225,5.37,n/a,n/a,60,5.16,5.59,single run; no iid interval
+F,load,5,evidence,all,error_rate,3225,0.00000,0.00000,0.00000,60,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.000928 if requests were independent
+F,load,5,evidence,answered,p50_ms,3225,26.48,26.36,26.61,60,26.25,26.75,single run
+F,load,5,evidence,answered,p95_ms,3225,79.60,64.20,86.95,60,54.27,93.48,single run
+F,load,5,evidence,answered,p99_ms,3225,176.63,147.81,218.58,60,111.38,236.85,single run
+F,load,5,evidence,2xx,p50_ms,3225,26.48,26.37,26.60,60,26.25,26.75,single run
+F,load,5,evidence,2xx,p95_ms,3225,79.60,63.71,87.16,60,54.27,93.48,single run
+F,load,5,evidence,2xx,p99_ms,3225,176.63,145.16,216.09,60,111.38,236.85,single run
+F,load,5,explain,all,throughput_rps,1104,1.84,n/a,n/a,60,1.72,1.97,single run; no iid interval: a resample keeps n
+F,load,5,explain,all,throughput_2xx_rps,1104,1.84,n/a,n/a,60,1.72,1.97,single run; no iid interval
+F,load,5,explain,all,error_rate,1104,0.00000,0.00000,0.00000,60,0.00000,0.00000,single run; 0 errors: exact one-sided 95% upper bound 0.002710 if requests were independent
+F,load,5,explain,answered,p50_ms,1104,27.27,27.05,27.44,60,26.98,27.65,single run
+F,load,5,explain,answered,p95_ms,1104,69.75,57.80,85.63,60,55.57,94.05,single run
+F,load,5,explain,answered,p99_ms,1104,125.43,104.64,206.97,60,100.50,220.11,single run
+F,load,5,explain,2xx,p50_ms,1104,27.27,27.05,27.44,60,26.98,27.65,single run
+F,load,5,explain,2xx,p95_ms,1104,69.75,58.38,85.63,60,55.57,94.05,single run
+F,load,5,explain,2xx,p99_ms,1104,125.43,104.64,206.97,60,100.50,220.11,single run
+F,load,5,graph-neighbors,all,throughput_rps,8631,14.38,n/a,n/a,60,13.96,14.83,single run; no iid interval: a resample keeps n
+F,load,5,graph-neighbors,all,throughput_2xx_rps,8631,10.34,n/a,n/a,60,8.62,11.90,single run; no iid interval
+F,load,5,graph-neighbors,all,error_rate,8631,0.28085,0.27158,0.29000,60,0.18206,0.39458,single run; 2424 of 8631 not 2xx
+F,load,5,graph-neighbors,answered,p50_ms,8631,26.69,26.57,26.80,60,26.35,27.17,single run
+F,load,5,graph-neighbors,answered,p95_ms,8631,94.35,91.68,96.33,60,72.65,101.16,single run
+F,load,5,graph-neighbors,answered,p99_ms,8631,196.35,174.74,235.10,60,129.86,270.77,single run
+F,load,5,graph-neighbors,2xx,p50_ms,6207,26.61,26.51,26.70,60,26.34,27.00,single run
+F,load,5,graph-neighbors,2xx,p95_ms,6207,90.91,85.85,93.40,60,53.25,99.01,single run
+F,load,5,graph-neighbors,2xx,p99_ms,6207,137.11,116.74,153.26,60,102.19,175.60,single run
+F,load,5,graph-node,all,throughput_rps,8476,14.13,n/a,n/a,60,13.74,14.52,single run; no iid interval: a resample keeps n
+F,load,5,graph-node,all,throughput_2xx_rps,8476,10.21,n/a,n/a,60,8.52,11.86,single run; no iid interval
+F,load,5,graph-node,all,error_rate,8476,0.27725,0.26782,0.28634,60,0.17087,0.38701,single run; 2350 of 8476 not 2xx
+F,load,5,graph-node,answered,p50_ms,8476,21.62,21.54,21.70,60,21.33,22.04,single run
+F,load,5,graph-node,answered,p95_ms,8476,85.66,82.13,87.73,60,71.20,93.06,single run
+F,load,5,graph-node,answered,p99_ms,8476,177.16,158.97,207.90,60,111.89,230.40,single run
+F,load,5,graph-node,2xx,p50_ms,6126,21.26,21.20,21.32,60,21.09,21.50,single run
+F,load,5,graph-node,2xx,p95_ms,6126,72.70,61.48,81.84,60,44.20,90.68,single run
+F,load,5,graph-node,2xx,p99_ms,6126,107.44,101.74,123.59,60,93.79,165.36,single run
+F,query-replay,1,ALL,all,throughput_rps,4,0.20,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+F,query-replay,1,ALL,all,throughput_2xx_rps,4,0.05,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+F,query-replay,1,ALL,all,error_rate,4,0.75000,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; 3 of 4 not 2xx"
+F,query-replay,1,ALL,answered,p50_ms,4,36.05,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,ALL,answered,p95_ms,4,15226.60,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,ALL,answered,p99_ms,4,15226.60,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,ALL,2xx,p50_ms,1,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,ALL,2xx,p95_ms,1,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,ALL,2xx,p99_ms,1,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query,all,throughput_rps,1,0.05,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+F,query-replay,1,query,all,throughput_2xx_rps,1,0.00,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+F,query-replay,1,query,all,error_rate,1,1.00000,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; 1 of 1 not 2xx"
+F,query-replay,1,query,answered,p50_ms,1,15226.60,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query,answered,p95_ms,1,15226.60,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query,answered,p99_ms,1,15226.60,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query,2xx,p50_ms,0,n/a,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query,2xx,p95_ms,0,n/a,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query,2xx,p99_ms,0,n/a,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-replay,all,throughput_rps,1,0.05,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+F,query-replay,1,query-replay,all,throughput_2xx_rps,1,0.00,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+F,query-replay,1,query-replay,all,error_rate,1,1.00000,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; 1 of 1 not 2xx"
+F,query-replay,1,query-replay,answered,p50_ms,1,29.59,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-replay,answered,p95_ms,1,29.59,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-replay,answered,p99_ms,1,29.59,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-replay,2xx,p50_ms,0,n/a,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-replay,2xx,p95_ms,0,n/a,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-replay,2xx,p99_ms,0,n/a,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-result,all,throughput_rps,2,0.10,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval: a resample keeps n"
+F,query-replay,1,query-result,all,throughput_2xx_rps,2,0.05,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; no iid interval"
+F,query-replay,1,query-result,all,error_rate,2,0.50000,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval; 1 of 2 not 2xx"
+F,query-replay,1,query-result,answered,p50_ms,2,36.05,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-result,answered,p95_ms,2,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-result,answered,p99_ms,2,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-result,2xx,p50_ms,1,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-result,2xx,p95_ms,1,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"
+F,query-replay,1,query-result,2xx,p99_ms,1,36.24,n/a,n/a,2,n/a,n/a,"single run; n < 30, no interval"

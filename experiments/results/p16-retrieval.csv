@@ -1,0 +1,59 @@
+mode,variant,metric,n_questions,numerator,denominator,value,ci95_low,ci95_high,undefined_resamples,note
+graph-only,with_self,recall_at_1,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,with_self,recall_at_3,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,with_self,recall_at_5,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,with_self,recall_at_10,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,with_self,mrr,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design
+graph-only,beyond_self,recall_at_1,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,beyond_self,recall_at_3,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,beyond_self,recall_at_5,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,beyond_self,recall_at_10,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design; list shorter than K in 7 of 7
+graph-only,beyond_self,mrr,7,0,7,0.0000,0.0000,0.0000,0,no vector keys by design
+graph-only,self_gold_excluded,recall_at_1,7,0,1,0.0000,0.0000,0.0000,336,no vector keys by design; list shorter than K in 7 of 7
+graph-only,self_gold_excluded,recall_at_3,7,0,1,0.0000,0.0000,0.0000,351,no vector keys by design; list shorter than K in 7 of 7
+graph-only,self_gold_excluded,recall_at_5,7,0,1,0.0000,0.0000,0.0000,328,no vector keys by design; list shorter than K in 7 of 7
+graph-only,self_gold_excluded,recall_at_10,7,0,1,0.0000,0.0000,0.0000,364,no vector keys by design; list shorter than K in 7 of 7
+graph-only,self_gold_excluded,mrr,1,0,1,0.0000,0.0000,0.0000,0,no vector keys by design
+graph-only,values,value_recall_micro,9,25,25,1.0000,1.0000,1.0000,0,"graph values, apart from vector units; consistency check"
+graph-only,values,value_recall_macro,9,9,9,1.0000,1.0000,1.0000,0,mean of per-question value recall
+graph-only,all,precision_at_k,,,,n/a,n/a,n/a,,not computed: labels are not exhaustive
+graph-only,all,ndcg,,,,n/a,n/a,n/a,,not computed: no graded labels
+s3-vectors-only,with_self,recall_at_1,7,5,7,0.7143,0.2857,1.0000,0,concatenated index lists; ranked within one index; list shorter than K in 1 of 7
+s3-vectors-only,with_self,recall_at_3,7,6,7,0.8571,0.5714,1.0000,0,concatenated index lists; ranked within one index; list shorter than K in 6 of 7
+s3-vectors-only,with_self,recall_at_5,7,6,7,0.8571,0.5714,1.0000,0,concatenated index lists; ranked within one index; list shorter than K in 6 of 7
+s3-vectors-only,with_self,recall_at_10,7,6,7,0.8571,0.5714,1.0000,0,concatenated index lists; ranked within one index; list shorter than K in 7 of 7
+s3-vectors-only,with_self,mrr,7,5.5,7,0.7857,0.5000,1.0000,0,concatenated index lists; ranked within one index
+s3-vectors-only,beyond_self,recall_at_1,7,0,7,0.0000,0.0000,0.0000,0,concatenated index lists; ranked within one index; list shorter than K in 5 of 7
+s3-vectors-only,beyond_self,recall_at_3,7,0,7,0.0000,0.0000,0.0000,0,concatenated index lists; ranked within one index; list shorter than K in 6 of 7
+s3-vectors-only,beyond_self,recall_at_5,7,0,7,0.0000,0.0000,0.0000,0,concatenated index lists; ranked within one index; list shorter than K in 6 of 7
+s3-vectors-only,beyond_self,recall_at_10,7,0,7,0.0000,0.0000,0.0000,0,concatenated index lists; ranked within one index; list shorter than K in 7 of 7
+s3-vectors-only,beyond_self,mrr,7,0,7,0.0000,0.0000,0.0000,0,concatenated index lists; ranked within one index
+s3-vectors-only,self_gold_excluded,recall_at_1,7,0,1,0.0000,0.0000,0.0000,327,concatenated index lists; ranked within one index; list shorter than K in 5 of 7
+s3-vectors-only,self_gold_excluded,recall_at_3,7,0,1,0.0000,0.0000,0.0000,340,concatenated index lists; ranked within one index; list shorter than K in 6 of 7
+s3-vectors-only,self_gold_excluded,recall_at_5,7,0,1,0.0000,0.0000,0.0000,348,concatenated index lists; ranked within one index; list shorter than K in 6 of 7
+s3-vectors-only,self_gold_excluded,recall_at_10,7,0,1,0.0000,0.0000,0.0000,361,concatenated index lists; ranked within one index; list shorter than K in 7 of 7
+s3-vectors-only,self_gold_excluded,mrr,1,0,1,0.0000,0.0000,0.0000,0,concatenated index lists; ranked within one index
+s3-vectors-only,values,value_recall_micro,9,0,25,0.0000,0.0000,0.0000,0,"graph values, apart from vector units; consistency check"
+s3-vectors-only,values,value_recall_macro,9,0,9,0.0000,0.0000,0.0000,0,mean of per-question value recall
+s3-vectors-only,all,precision_at_k,,,,n/a,n/a,n/a,,not computed: labels are not exhaustive
+s3-vectors-only,all,ndcg,,,,n/a,n/a,n/a,,not computed: no graded labels
+fused,with_self,recall_at_1,7,5,7,0.7143,0.2857,1.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 2 of 7"
+fused,with_self,recall_at_3,7,5,7,0.7143,0.2857,1.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 6 of 7"
+fused,with_self,recall_at_5,7,5,7,0.7143,0.4286,1.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 6 of 7"
+fused,with_self,recall_at_10,7,5,7,0.7143,0.2857,1.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 7 of 7"
+fused,with_self,mrr,7,5,7,0.7143,0.4286,1.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds"
+fused,beyond_self,recall_at_1,7,0,7,0.0000,0.0000,0.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 5 of 7"
+fused,beyond_self,recall_at_3,7,0,7,0.0000,0.0000,0.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 6 of 7"
+fused,beyond_self,recall_at_5,7,0,7,0.0000,0.0000,0.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 6 of 7"
+fused,beyond_self,recall_at_10,7,0,7,0.0000,0.0000,0.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 7 of 7"
+fused,beyond_self,mrr,7,0,7,0.0000,0.0000,0.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds"
+fused,self_gold_excluded,recall_at_1,7,0,1,0.0000,0.0000,0.0000,309,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 5 of 7"
+fused,self_gold_excluded,recall_at_3,7,0,1,0.0000,0.0000,0.0000,326,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 6 of 7"
+fused,self_gold_excluded,recall_at_5,7,0,1,0.0000,0.0000,0.0000,342,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 6 of 7"
+fused,self_gold_excluded,recall_at_10,7,0,1,0.0000,0.0000,0.0000,349,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds; list shorter than K in 7 of 7"
+fused,self_gold_excluded,mrr,1,0,1,0.0000,0.0000,0.0000,0,"ranked across indexes by score, highest first, ties by key; cut by evidence bounds"
+fused,values,value_recall_micro,9,25,25,1.0000,1.0000,1.0000,0,"graph values, apart from vector units; consistency check"
+fused,values,value_recall_macro,9,9,9,1.0000,1.0000,1.0000,0,mean of per-question value recall
+fused,all,precision_at_k,,,,n/a,n/a,n/a,,not computed: labels are not exhaustive
+fused,all,ndcg,,,,n/a,n/a,n/a,,not computed: no graded labels
+opensearch,all,all,0,,,n/a,n/a,n/a,,not run (not deployed)

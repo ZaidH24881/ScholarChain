@@ -1,0 +1,66 @@
+{
+  "account": "653749717498",
+  "approval": {
+    "approved_by": "Zaid Haidry",
+    "data_index_sha256": "6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0",
+    "load_manifest_sha256": "c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae",
+    "record": "releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md"
+  },
+  "cost_estimate_usd": "1.00",
+  "credential_mode": "profile:scholarchain-process",
+  "end_utc": "2026-11-24T08:17:09Z",
+  "env": "dev",
+  "git_dirty": "false",
+  "git_sha": "44f738ee00fe23824bff8d353bf08ac15485042d",
+  "phase": "load",
+  "region": "us-east-2",
+  "result": {
+    "complete": true,
+    "problems": [],
+    "result_status": "COMPLETE",
+    "stores": [
+      {
+        "duration_ms": 21391,
+        "expected": 129068,
+        "loaded": 129068,
+        "manifest_expected": 129068,
+        "rejected": 0,
+        "run": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "status": "COMPLETE",
+        "store": "neptune"
+      },
+      {
+        "duration_ms": 629,
+        "expected": 184161,
+        "loaded": 184161,
+        "manifest_expected": 184161,
+        "rejected": 0,
+        "run": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "status": "COMPLETE",
+        "store": "dynamodb"
+      },
+      {
+        "duration_ms": 605164,
+        "expected": 6039,
+        "loaded": 6039,
+        "manifest_expected": 6039,
+        "rejected": 0,
+        "run": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "status": "COMPLETE",
+        "store": "s3-vectors"
+      }
+    ]
+  },
+  "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+  "schema_version": "scholarchain.load-run/1",
+  "start_utc": "2026-11-24T08:05:11Z",
+  "status": "COMPLETE",
+  "task": {
+    "arn": "arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/7893d9fa09b245b5a4e65d5d4f11a425",
+    "exit_code": "0",
+    "log_file": "target/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7-20261124T080511Z/load-task.log",
+    "stopped_reason": "EssentialContainerExited: Essential container in task exited",
+    "task_definition": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:7"
+  },
+  "upload_plan_sha256": "48f851f4ce93584d58b469a8fe6a3d445f03d6e54451161cd28c302e957d8055"
+}

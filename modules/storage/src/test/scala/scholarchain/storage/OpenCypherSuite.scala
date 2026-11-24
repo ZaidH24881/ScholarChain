@@ -31,7 +31,9 @@ class OpenCypherSuite extends munit.FunSuite:
         Set(EdgeType.CoauthoredWith, EdgeType.Authored),
         10
       )
-    )
+    ),
+    "count-nodes" -> ok(q.countNodes(scope)),
+    "count-edges" -> ok(q.countEdges(scope))
   )
 
   test("every template matches its golden query text and parameters") {
@@ -52,7 +54,9 @@ class OpenCypherSuite extends munit.FunSuite:
       "coauthor-edge-of-pair" -> Vector("a", "e", "b"),
       "works-of-researcher"   -> Vector("r", "au", "w"),
       "bounded-path"          -> Vector("e", "n"),
-      "bounded-neighbourhood" -> Vector("r", "e", "n", "au")
+      "bounded-neighbourhood" -> Vector("r", "e", "n", "au"),
+      "count-nodes"           -> Vector("n"),
+      "count-edges"           -> Vector("e")
     )
     samples.foreach { (name, query) =>
       assertEquals(query.parameters("runId").str, RunA, name)

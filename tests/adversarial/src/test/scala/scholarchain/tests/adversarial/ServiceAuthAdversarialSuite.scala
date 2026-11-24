@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import scholarchain.core.config.{AuthConfig, ServiceRole}
 import scholarchain.services.*
+import scholarchain.storage.NeighbourhoodReads
 import SvcAdv.*
 
 /**
@@ -123,38 +124,120 @@ class ServiceAuthAdversarialSuite extends munit.FunSuite:
 
   // ------------------------------------------------------------------ authorization (roles)
 
+  // Every /v1 route: its name, method, a path that binds it, and the error code that only its
+  // handler gives for the request (Phase 15, prep-interfaces section 2).
+  private val v1Routes = Vector(
+    ("query", "POST", "/v1/query", "INVALID_REQUEST"),
+    ("job", "GET", "/v1/jobs/job-x", "JOB_NOT_FOUND"),
+    ("job-result", "GET", "/v1/jobs/job-x/result", "JOB_NOT_FOUND"),
+    ("evidence", "GET", "/v1/evidence/ev-x", "EVIDENCE_NOT_FOUND"),
+    ("graph-node", "GET", "/v1/graph/nodes/openalex:X9", "NODE_NOT_FOUND"),
+    ("graph-neighbors", "GET", "/v1/graph/nodes/openalex:X9/neighbors", "NODE_NOT_FOUND"),
+    ("explain", "GET", "/v1/explain/q-x", "QUERY_NOT_FOUND")
+  )
+
+  // The routes of each deployed role. Literals, so a wider `RouteTable.serves` fails here.
+  private val deployed = Vector(
+    ServiceRole.Query    -> Set("query", "job", "job-result"),
+    ServiceRole.Graph    -> Set("graph-node", "graph-neighbors"),
+    ServiceRole.Evidence -> Set("evidence", "explain")
+  )
+
+  private val methods = Vector("GET", "POST", "PUT", "DELETE", "HEAD")
+
+  private def call(method: String, path: String, key: Option[String] = Some(ApiKeyValue)) =
+    request(method, path, Option.when(method == "POST" || method == "PUT")("{}"), key = key)
+
+  /** A refusal with its header names, so a header such as Allow cannot tell two refusals apart. */
+  private def refusal(r: ApiResponse): (Int, ujson.Value, Vector[String]) =
+    val (status, error) = shape(r)
+    (status, error, r.headers.map(_._1.toLowerCase(java.util.Locale.ROOT)).sorted)
+
   test("19. another role's route is the same typed 404 as a path that does not exist") {
-    using(harness(config(role = ServiceRole.Query))) { h =>
-      val foreign = Vector(
-        request("GET", "/v1/jobs/job-x"),
-        request("GET", "/v1/jobs/job-x/result"),
-        request("GET", "/v1/evidence/ev-x"),
-        request("GET", "/v1/graph/nodes/openalex:A1"),
-        request("GET", "/v1/explain/q-x"),
-        request("POST", "/v1/jobs/job-x", Some("{}"))
-      ).map(h.app.handle)
-      val unknown = h.app.handle(request("GET", "/v1/no-such-route"))
-      assertEquals(unknown.status, 404, unknown.body)
-      foreign.foreach(r => assertEquals(shape(r), shape(unknown), r.body))
-      // The role's own route still answers.
-      assertEquals(h.app.handle(post(queryBody("async"))).status, 202)
-      val wrongMethod = h.app.handle(request("GET", "/v1/query"))
-      assertEquals(wrongMethod.status, 405, wrongMethod.body)
+    assertEquals(
+      v1Routes.map(_._1).toSet,
+      RouteTable.all.filter(_.path.startsWith("/v1")).map(_.name).toSet,
+      "a /v1 route is missing from this suite"
+    )
+    // A graph with no nodes: the graph routes are composed, so they reach their own 404.
+    val noNodes: NeighbourhoodReads = _ => Right(None)
+    deployed.foreach { (role, own) =>
+      using(harness(config(role = role), hoods = Some(noNodes))) { h =>
+        val unknown = methods.map(m => m -> h.app.handle(call(m, "/v1/no-such-route"))).toMap
+        unknown.values.foreach { u =>
+          assertEquals((u.status, errorCode(u)), (404, "NOT_FOUND"), u.body)
+        }
+        assertEquals(unknown.values.map(refusal).toSet.size, 1)
+        v1Routes.foreach { (name, method, path, code) =>
+          val clue = s"${role.wire} $name"
+          if own(name) then
+            // The role's own routes still answer, and only with their own method.
+            assertEquals(errorCode(h.app.handle(call(method, path))), code, clue)
+            methods.filterNot(_ == method).foreach { m =>
+              val wrong = h.app.handle(call(m, path))
+              assertEquals(wrong.status, 405, s"$clue $m ${wrong.body}")
+              assertEquals(wrong.header("Allow"), Some(method), s"$clue $m")
+            }
+          else
+            methods.foreach { m =>
+              val r = h.app.handle(call(m, path))
+              assertEquals(refusal(r), refusal(unknown(m)), s"$clue $m ${r.body}")
+            }
+        }
+        if role == ServiceRole.Query then
+          assertEquals(h.app.handle(post(queryBody("async"))).status, 202)
+        else
+          val r = h.app.handle(post(queryBody("async")))
+          assertEquals(refusal(r), refusal(unknown("POST")), s"${role.wire} ${r.body}")
+      }
     }
   }
 
   test("19. an unauthenticated caller learns nothing about which routes exist") {
+    deployed.foreach { (role, _) =>
+      using(harness(config(role = role))) { h =>
+        Vector(None, Some("wrong")).foreach { key =>
+          val paths = v1Routes.map(_._3) :+ "/v1/no-such-route"
+          val reqs  = (for
+            p <- paths
+            m <- methods
+          yield call(m, p, key)) ++ Vector(
+            request("POST", "/v1/query", Some(queryBody()), key = key),
+            request("GET", "/metrics", key = key)
+          )
+          val outs = reqs.map(r => r -> h.app.handle(r))
+          outs.foreach { (r, o) =>
+            assertEquals(o.status, 401, s"${role.wire} ${r.method} ${r.path} ${o.body}")
+          }
+          assertEquals(outs.map((_, o) => refusal(o)).distinct.size, 1, role.wire)
+        }
+        assertEquals(h.app.handle(request("GET", "/healthz", key = None)).status, 200)
+      }
+    }
+  }
+
+  test("19. the query role's jobs routes need the key even for a job that exists and finished") {
     using(harness(config(role = ServiceRole.Query))) { h =>
-      val outs = Vector(
-        request("GET", "/v1/jobs/job-x", key = None),
-        request("GET", "/v1/no-such-route", key = None),
-        request("POST", "/v1/query", Some(queryBody()), key = None),
-        request("DELETE", "/v1/query", key = None),
-        request("GET", "/metrics", key = None)
-      ).map(h.app.handle)
-      outs.foreach(o => assertEquals(o.status, 401, o.body))
-      assertEquals(outs.map(shape).distinct.size, 1)
-      assertEquals(h.app.handle(request("GET", "/healthz", key = None)).status, 200)
+      val accepted = h.app.handle(post(queryBody("async")))
+      assertEquals(accepted.status, 202, accepted.body)
+      val jobId = json(accepted)("jobId").str
+      val path  = s"/v1/jobs/$jobId"
+      val end   = System.currentTimeMillis() + 3000
+      var state = ""
+      while state != "SUCCEEDED" && System.currentTimeMillis() < end do
+        state = json(h.app.handle(request("GET", path)))("state").str
+        if state != "SUCCEEDED" then Thread.sleep(20)
+      assertEquals(state, "SUCCEEDED")
+      assertEquals(h.app.handle(request("GET", s"$path/result")).status, 200)
+      val unknown = h.app.handle(request("GET", "/v1/no-such-route", key = None))
+      for
+        p   <- Vector(path, s"$path/result")
+        key <- Vector(None, Some("wrong"), Some(""), Some(ApiKeyValue + "x"))
+      do
+        val r = h.app.handle(request("GET", p, key = key))
+        assertEquals(r.status, 401, s"$p ${r.body}")
+        assertEquals(refusal(r), refusal(unknown), s"$p ${r.body}")
+        assert(!r.body.contains(jobId), r.body)
     }
   }
 

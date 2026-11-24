@@ -23,7 +23,11 @@
 #                RESULT readyz=503 expected, and the result is partial ("readyz unready
 #                (expected)"); a 200 passes too (RESULT readyz=200); any other status fails.
 #                Without the flag a 503 fails as before
-#   ecs, neptune, dynamodb, s3-vectors  read-only AWS checks (timed, retried reads). ecs: with
+#   http-graph-readyz, http-evidence-readyz  (Phase 15) GET /svc/graph/readyz and
+#                /svc/evidence/readyz (API Gateway forwards them to the reader services as /readyz):
+#                the same poll, bound (--readyz-wait, per service), and --expect-unready rule
+#   ecs, neptune, dynamodb, s3-vectors  read-only AWS checks (timed, retried reads). ecs: the
+#                query, graph, and evidence services, each ACTIVE with a running task; with
 #                --expect-sha every running container has that image tag, and with
 #                --expect-digest sha256:<64-hex> (the pushed_digest of the deployment record)
 #                every running container also reports exactly that imageDigest
@@ -34,7 +38,15 @@
 #                <name> <state> line per alarm, then RESULT alarms=PASS no critical alarm active
 #                (<n> alarms; <k> INSUFFICIENT_DATA) or RESULT alarms=FAIL critical alarm(s)
 #                active: <names> (STEP alarms FAIL); an alarm in the output that does not exist
-#                also fails
+#                also fails. Phase 15: while the ONLY problem is running-task alarms (names ending
+#                -running-tasks) in ALARM, the check is repeated every 30 s for at most --alarm-wait
+#                seconds (default 300, 0 to 900; a new service has no samples for a few minutes);
+#                each repeat prints the alarms. Still in ALARM at the bound is RESULT alarms=FAIL.
+#                Nothing is suppressed; any other active or missing alarm fails at once
+#   graph-route  (Phase 15; human only, needs SC_SMOKE_API_KEY; no LLM call) one authenticated GET
+#                /v1/graph/nodes/<id> answers 200 with that nodeId. The id is --graph-node, or
+#                --researcher when it is an ID. The route goes to the graph service; the query role
+#                would answer 404
 #   query        (paid; human only; needs SC_SMOKE_API_KEY and --researcher) one authenticated
 #                POST /v1/query, mode sync, with the request model of
 #                modules/services/.../QueryService.scala (top-level keys question, mode,
@@ -46,7 +58,9 @@
 #                ANSWERED and at least one evidence ID passes; a 504 DEADLINE_EXCEEDED is followed
 #                by at most 12 GETs of /v1/jobs/<jobId>/result (5 s apart)
 #   evidence     (paid run's evidence) GET /v1/evidence/<first evidence ID of the answer>
-#                answers 200 and names that ID
+#                answers 200 and names that ID. API Gateway sends the route to the evidence service
+#                (Phase 15), which reads the records the query service wrote; the query role alone
+#                would answer 404
 #   idempotency  the same POST with the same Idempotency-Key and body: the API replays the stored
 #                response (QueryService.idempotent: same status, the same body byte for byte for a
 #                success, header Idempotent-Replayed: true), so the status, jobId, and queryId
@@ -71,9 +85,16 @@
 # --api-endpoint <url>. With --api-endpoint and no outputs file, the AWS checks (ecs, neptune,
 # dynamodb, s3-vectors, emr-network-leftovers) are not run and the result is partial.
 #
-# Result (P13-1-B08-13): the last line is RESULT smoke=full only when the query, evidence, and
-# idempotency steps all ran and passed, the AWS checks (alarms included) ran, and /readyz answered
-# 200; otherwise RESULT smoke=partial (<what was not run>), for example RESULT smoke=partial
+# --http-only (Phase 14 carry-forward 6; agents may run it): HTTP steps only (healthz, the three
+# readyz checks, error-path). It needs no AWS credentials, skips the credential guard, and runs no
+# aws or terraform command; it needs --terraform-outputs or --api-endpoint. SC_SMOKE_API_KEY is
+# ignored for a human run (no authenticated or paid request) and still refused under CLAUDECODE.
+# Not with --require-query, --expect-sha, or --expect-digest (exit 2). The last line of a passing run
+# is RESULT smoke=http-only (<what was not run>), never smoke=full or smoke=partial.
+#
+# Result (P13-1-B08-13): the last line is RESULT smoke=full only when the graph-route, query,
+# evidence, and idempotency steps all ran and passed, the AWS checks (alarms included) ran, and
+# /readyz of all three services answered 200; otherwise RESULT smoke=partial (<what was not run>), for example RESULT smoke=partial
 # (query not run) or RESULT smoke=partial (readyz unready (expected); query not run).
 # --require-query makes a partial result a failure (exit 1); docs/reproduce.md uses it for the
 # release gate; it cannot be combined with --expect-unready (exit 2). A dry run ends
@@ -84,7 +105,7 @@
 # would send (method, URL, headers with the key redacted, body) and every AWS call as STEP <name>
 # DRY-RUN. It sends nothing and runs no terraform command. Exit 0, or 2 on bad input.
 #
-# Exit codes: 0 all checks that ran passed (RESULT smoke=full or smoke=partial); 1 a check failed
+# Exit codes: 0 all checks that ran passed (RESULT smoke=full, smoke=partial, or smoke=http-only); 1 a check failed
 # (including the CLAUDECODE refusal of the paid query) or, with --require-query, the result is
 # partial; 2 usage (including --require-query without SC_SMOKE_API_KEY); 3 missing prerequisite;
 # 4 refused (environment, Region, static key, or the terraform output path under CLAUDECODE).
@@ -113,6 +134,11 @@ readonly RESULT_POLL_SECONDS=5
 # data verification and LocalRuntime.open finish (estimated 30-120 s, unmeasured).
 readonly READYZ_WAIT_MAX=900
 readonly READYZ_POLL_SECONDS=10
+# Running-task alarms settle a few minutes after a new service starts (bounded wait).
+readonly ALARM_WAIT_MAX=900
+readonly ALARM_POLL_SECONDS=30
+readonly RUNNING_TASKS_ALARM_SUFFIX=-running-tasks
+readonly GRAPH_NODE_RE='^(orcid|sc):[A-Za-z0-9:-]{1,120}$'
 readonly RESEARCHER_RE="^[A-Za-z0-9][A-Za-z0-9 .,'_:/()-]{0,119}$"
 readonly API_RE='^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'
 
@@ -138,8 +164,17 @@ Options:
                               ready): RESULT readyz=503 expected, result partial; 200 also passes
   --readyz-wait <seconds>     how long to poll /readyz for 200, every 10 s (default 300,
                               0 to 900; 0 = one attempt); not used with --expect-unready
-  --require-query             a partial result (query, evidence, idempotency, or the AWS checks
-                              not run) is a failure (exit 1); use it for the release gate; not
+  --graph-node <id>           researcher node ID of the graph-route step (orcid:... or sc:r:v1:...);
+                              default: --researcher when it is an ID. With --require-query an ID is
+                              required (exit 2)
+  --alarm-wait <seconds>      bounded wait, every 30 s, while only running-task alarms are in ALARM
+                              (default 300, 0 to 900; 0 = one check); then alarms=FAIL
+  --http-only                 HTTP steps only (healthz, readyz of the three services, error-path):
+                              no AWS credentials, no aws or terraform command; RESULT
+                              smoke=http-only; needs --terraform-outputs or --api-endpoint; not
+                              with --require-query, --expect-sha, or --expect-digest
+  --require-query             a partial result (graph route, query, evidence, idempotency, or the
+                              AWS checks not run) is a failure (exit 1); use it for the release gate; not
                               with --expect-unready
   --dry-run                   validate the inputs and print every request; send nothing
   -h, --help                  this help
@@ -154,7 +189,8 @@ Environment:
                               Log line: credential mode: profile (<name>) | env.
 
 Markers: STEP <name> START | OK | FAIL <reason> | DRY-RUN <request>; RESULT lines; the last
-line is RESULT smoke=full, RESULT smoke=partial (<what was not run>), or RESULT smoke=dry-run.
+line is RESULT smoke=full, RESULT smoke=partial (<what was not run>), RESULT smoke=http-only
+(<what was not run>), or RESULT smoke=dry-run.
 Exit codes: 0 OK, 1 a check failed (or partial with --require-query), 2 usage, 3 missing
 prerequisite, 4 refused.
 EOF
@@ -169,11 +205,17 @@ REQUIRE_QUERY=false
 EXPECT_DIGEST=""
 EXPECT_UNREADY=false
 READYZ_WAIT=300
+ALARM_WAIT=300
+GRAPH_NODE=""
+HTTP_ONLY=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --require-query)     REQUIRE_QUERY=true; shift ;;
     --expect-unready)    EXPECT_UNREADY=true; shift ;;
+    --http-only)         HTTP_ONLY=true; shift ;;
+    --graph-node)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; GRAPH_NODE="$2"; shift 2 ;;
+    --alarm-wait)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ALARM_WAIT="$2"; shift 2 ;;
     --env)               [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
     --expect-sha)        [[ $# -ge 2 ]] || { usage >&2; exit 2; }; EXPECT_SHA="$2"; shift 2 ;;
     --expect-digest)     [[ $# -ge 2 ]] || { usage >&2; exit 2; }; EXPECT_DIGEST="$2"; shift 2 ;;
@@ -206,6 +248,33 @@ if [[ ! "$READYZ_WAIT" =~ ^[0-9]{1,4}$ ]] || (( 10#$READYZ_WAIT > READYZ_WAIT_MA
   sc_fail "--readyz-wait must be a whole number of seconds from 0 to $READYZ_WAIT_MAX, was '$READYZ_WAIT'" 2
 fi
 READYZ_WAIT=$((10#$READYZ_WAIT))
+if [[ ! "$ALARM_WAIT" =~ ^[0-9]{1,4}$ ]] || (( 10#$ALARM_WAIT > ALARM_WAIT_MAX )); then
+  sc_fail "--alarm-wait must be a whole number of seconds from 0 to $ALARM_WAIT_MAX, was '$ALARM_WAIT'" 2
+fi
+ALARM_WAIT=$((10#$ALARM_WAIT))
+if [[ "$HTTP_ONLY" == true ]]; then
+  if [[ "$REQUIRE_QUERY" == true || -n "$EXPECT_SHA" || -n "$EXPECT_DIGEST" ]]; then
+    sc_fail "--http-only cannot be combined with --require-query, --expect-sha, or --expect-digest (they need AWS or paid steps)" 2
+  fi
+  if [[ -z "$OUTPUTS_ARG" && -z "$API_ARG" ]]; then
+    sc_fail "--http-only needs --terraform-outputs <file> or --api-endpoint <url> (it runs no terraform command)" 2
+  fi
+  # A human's key is ignored: this mode sends no authenticated request. Under CLAUDECODE the key
+  # stays refused at step query, as in every other mode.
+  if [[ "$KEY_SET" == true && "$UNDER_AGENT" != true ]]; then
+    sc_warn "--http-only: SC_SMOKE_API_KEY is ignored; no authenticated or paid request is sent"
+    KEY_SET=false
+  fi
+fi
+if [[ -n "$GRAPH_NODE" && ! "$GRAPH_NODE" =~ $GRAPH_NODE_RE ]]; then
+  sc_fail "--graph-node must be a researcher node ID (orcid:... or sc:r:v1:...)" 2
+fi
+if [[ -z "$GRAPH_NODE" && "$RESEARCHER" =~ $GRAPH_NODE_RE ]]; then
+  GRAPH_NODE="$RESEARCHER"
+fi
+if [[ "$REQUIRE_QUERY" == true && -z "$GRAPH_NODE" ]]; then
+  sc_fail "--require-query needs --graph-node <id> (or --researcher <id>): without it the graph-route step cannot run and the result would be partial" 2
+fi
 if [[ "$EXPECT_UNREADY" == true && "$REQUIRE_QUERY" == true ]]; then
   sc_fail "--expect-unready and --require-query cannot be combined: an unready service cannot answer the release-gate query" 2
 fi
@@ -234,7 +303,7 @@ sc_log "dry_run=$SC_DRY_RUN require_query=$REQUIRE_QUERY api_key=$(if [[ "$KEY_S
 # without --terraform-outputs reads them from the local state; with only --api-endpoint they are
 # not run under an agent.
 AWS_CHECKS=true
-if [[ -z "$OUTPUTS_ARG" && ( "$UNDER_AGENT" == true || "$SC_DRY_RUN" == true ) ]]; then
+if [[ "$HTTP_ONLY" == true ]] || [[ -z "$OUTPUTS_ARG" && ( "$UNDER_AGENT" == true || "$SC_DRY_RUN" == true ) ]]; then
   AWS_CHECKS=false
 fi
 
@@ -242,14 +311,16 @@ sc_step tools
 sc_require_tools jq curl
 if [[ "$SC_DRY_RUN" != true ]]; then
   if [[ "$AWS_CHECKS" == true ]]; then sc_require_tools aws; fi
-  if [[ -z "$OUTPUTS_ARG" && "$UNDER_AGENT" != true ]]; then sc_require_tools terraform; fi
+  if [[ -z "$OUTPUTS_ARG" && "$UNDER_AGENT" != true && "$HTTP_ONLY" != true ]]; then sc_require_tools terraform; fi
 fi
 
 sc_step region
 sc_guard_region
 
 sc_step credentials
-if [[ "$SC_DRY_RUN" == true ]]; then
+if [[ "$HTTP_ONLY" == true ]]; then
+  sc_log "--http-only: no AWS credential is needed or read; no aws or terraform command runs"
+elif [[ "$SC_DRY_RUN" == true ]]; then
   sc_guard_credentials dry-run
 else
   sc_guard_credentials
@@ -261,6 +332,8 @@ HAVE_OUTPUTS=false
 if [[ -n "$OUTPUTS_ARG" ]]; then
   sc_outputs_file "$OUTPUTS_ARG" "$OUTPUTS"
   HAVE_OUTPUTS=true
+elif [[ "$HTTP_ONLY" == true ]]; then
+  sc_log "--http-only with --api-endpoint: no outputs are read"
 elif [[ "$UNDER_AGENT" == true ]]; then
   # Never terraform output under an agent (B08-4); only --api-endpoint was given.
   sc_warn "no --terraform-outputs under CLAUDECODE: the AWS checks are not run (pass $(sc_outputs_file_path "$ENV_NAME") to run them)"
@@ -287,9 +360,13 @@ if [[ ! "$API" =~ $API_RE ]]; then
 fi
 API="${API%/}"
 NAMES_OK=false
-if [[ "$HAVE_OUTPUTS" == true ]]; then
+if [[ "$HTTP_ONLY" == true ]]; then
+  sc_log "api=$API (--http-only: no AWS resource name is needed)"
+elif [[ "$HAVE_OUTPUTS" == true ]]; then
   CLUSTER="$(sc_out "$OUTPUTS" ecs_cluster_name)"
   SERVICE="$(sc_out "$OUTPUTS" query_service_name)"
+  GRAPH_SERVICE="$(sc_out "$OUTPUTS" graph_service_name)"
+  EVIDENCE_SERVICE="$(sc_out "$OUTPUTS" evidence_service_name)"
   NEPTUNE_ID="$(sc_out "$OUTPUTS" neptune_cluster_identifier)"
   VECTOR_BUCKET="$(sc_out "$OUTPUTS" vector_bucket_name)"
   TABLES="$(sc_out "$OUTPUTS" dynamodb_table_names '[.[]] | sort | .[]')"
@@ -298,7 +375,7 @@ if [[ "$HAVE_OUTPUTS" == true ]]; then
   TF_EMR_SGS="$(sc_out "$OUTPUTS" emr_security_group_ids '[.[]] | sort | .[]')"
   ALARM_NAMES="$(sc_out "$OUTPUTS" alarm_names '[.[] | select(startswith("TargetTracking-") | not)] | sort | .[]')"
   NAMES_OK=true
-  sc_log "api=$API cluster=$CLUSTER service=$SERVICE neptune=$NEPTUNE_ID vector bucket=$VECTOR_BUCKET"
+  sc_log "api=$API cluster=$CLUSTER service=$SERVICE graph=$GRAPH_SERVICE evidence=$EVIDENCE_SERVICE neptune=$NEPTUNE_ID vector bucket=$VECTOR_BUCKET"
 else
   sc_log "api=$API (no Terraform outputs: the AWS checks are shown with placeholders)"
 fi
@@ -432,50 +509,57 @@ readyz_poll() {
 
 # --- HTTP -----------------------------------------------------------------------------------
 READYZ_READY=true
-for path in healthz readyz; do
-  sc_step "http-$path"
+for path in healthz readyz svc/graph/readyz svc/evidence/readyz; do
+  # step: the marker name; label: the RESULT key (readyz, graph_readyz, evidence_readyz).
+  case "$path" in
+    svc/graph/readyz)    step=http-graph-readyz;    label=graph_readyz ;;
+    svc/evidence/readyz) step=http-evidence-readyz; label=evidence_readyz ;;
+    *)                   step="http-$path";         label="$path" ;;
+  esac
+  sc_step "$step"
   if [[ "$SC_DRY_RUN" == true ]]; then
     show_request GET "$API/$path" none
-    if [[ "$path" == readyz && "$EXPECT_UNREADY" == true ]]; then
-      sc_dry_note "--expect-unready: 503 passes (RESULT readyz=503 expected; result partial), 200 passes (RESULT readyz=200)"
-    elif [[ "$path" == readyz ]]; then
+    if [[ "$path" != healthz && "$EXPECT_UNREADY" == true ]]; then
+      sc_dry_note "--expect-unready: 503 passes (RESULT $label=503 expected; result partial), 200 passes (RESULT $label=200)"
+    elif [[ "$path" != healthz ]]; then
       sc_dry_note "poll every ${READYZ_POLL_SECONDS}s until 200 or ${READYZ_WAIT}s have passed (--readyz-wait); each further attempt is a RETRY line"
     fi
     sc_step_done
-  elif [[ "$path" == readyz && "$EXPECT_UNREADY" == true ]]; then
-    if readyz_unready_ok "$API/readyz"; then
+  elif [[ "$path" != healthz && "$EXPECT_UNREADY" == true ]]; then
+    if readyz_unready_ok "$API/$path"; then
       if [[ "$READYZ_CODE" == 503 ]]; then
         READYZ_READY=false
-        sc_result "readyz=503 expected"
+        sc_result "$label=503 expected"
       else
-        sc_result "readyz=200 (ready; --expect-unready was not needed)"
+        sc_result "$label=200 (ready; --expect-unready was not needed)"
       fi
       sc_step_done
     else
       READYZ_READY=false
-      check_fail http-readyz "GET /readyz answered ${READYZ_CODE:-no status}, neither the expected 503 nor 200"
+      check_fail "$step" "GET /$path answered ${READYZ_CODE:-no status}, neither the expected 503 nor 200"
     fi
-  elif [[ "$path" == readyz ]]; then
-    if readyz_poll "$API/readyz"; then
-      sc_result "readyz=200 after $READYZ_ATTEMPTS attempt(s)"
+  elif [[ "$path" != healthz ]]; then
+    if readyz_poll "$API/$path"; then
+      sc_result "$label=200 after $READYZ_ATTEMPTS attempt(s)"
       sc_step_done
     else
       READYZ_READY=false
-      check_fail http-readyz "GET /readyz did not answer 200 within ${READYZ_WAIT}s ($READYZ_ATTEMPTS attempt(s), last status ${READYZ_CODE:-none}); the data verification or LocalRuntime.open did not finish or failed (see the service log)"
+      check_fail "$step" "GET /$path did not answer 200 within ${READYZ_WAIT}s ($READYZ_ATTEMPTS attempt(s), last status ${READYZ_CODE:-none}); the data verification or LocalRuntime.open did not finish or failed (see the service log)"
     fi
   elif sc_http_expect "$API/$path" 200 3; then
     sc_step_done
   else
-    check_fail "http-$path" "GET /$path did not answer 200"
+    check_fail "$step" "GET /$path did not answer 200"
   fi
 done
 
 # --- Read-only AWS checks -------------------------------------------------------------------
 dry_aws_checks() {
-  local c="${CLUSTER:-<ecs_cluster_name>}" s="${SERVICE:-<query_service_name>}" n="${NEPTUNE_ID:-<neptune_cluster_identifier>}" v="${VECTOR_BUCKET:-<vector_bucket_name>}"
+  local c="${CLUSTER:-<ecs_cluster_name>}" s="${SERVICE:-<query_service_name>}" g="${GRAPH_SERVICE:-<graph_service_name>}" e="${EVIDENCE_SERVICE:-<evidence_service_name>}" n="${NEPTUNE_ID:-<neptune_cluster_identifier>}" v="${VECTOR_BUCKET:-<vector_bucket_name>}"
   sc_step ecs
   sc_dry_cmd aws ecs describe-services --region "$SC_REGION" --cluster "$c" --services "$s" --output json
-  sc_dry_note "aws ecs describe-task-definition, list-tasks, describe-tasks (image tag ${EXPECT_SHA:-not checked}; image digest ${EXPECT_DIGEST:-not checked})"
+  sc_dry_note "the same for the graph service $g and the evidence service $e"
+  sc_dry_note "for each service: aws ecs describe-task-definition, list-tasks, describe-tasks (image tag ${EXPECT_SHA:-not checked}; image digest ${EXPECT_DIGEST:-not checked})"
   sc_step neptune
   sc_dry_cmd aws neptune describe-db-clusters --region "$SC_REGION" --db-cluster-identifier "$n" --query 'DBClusters[0].Status' --output text
   sc_dry_cmd aws neptune describe-db-instances --region "$SC_REGION" --filters "Name=db-cluster-id,Values=$n" --output json
@@ -485,7 +569,7 @@ dry_aws_checks() {
   sc_dry_cmd aws s3vectors get-vector-bucket --region "$SC_REGION" --vector-bucket-name "$v" --output json
   sc_dry_note "aws s3vectors list-indexes and get-index for each of vector_index_names: ${INDEXES//$'\n'/ }"
   sc_step alarms
-  sc_dry_note "aws cloudwatch describe-alarms --region $SC_REGION --alarm-names <each of alarm_names without TargetTracking-*: ${ALARM_NAMES//$'\n'/ }> --alarm-types MetricAlarm CompositeAlarm --output json; RESULT alarms=PASS when none is in ALARM and every name exists"
+  sc_dry_note "aws cloudwatch describe-alarms --region $SC_REGION --alarm-names <each of alarm_names without TargetTracking-*: ${ALARM_NAMES//$'\n'/ }> --alarm-types MetricAlarm CompositeAlarm --output json; RESULT alarms=PASS when none is in ALARM and every name exists; repeated every ${ALARM_POLL_SECONDS}s for at most ${ALARM_WAIT}s while only *${RUNNING_TASKS_ALARM_SUFFIX} alarms are in ALARM, then FAIL"
   sc_step_done
 }
 TABLES="${TABLES:-}"
@@ -495,7 +579,7 @@ ALARM_NAMES="${ALARM_NAMES:-}"
 # alarm_check: read-only alarm state of the module alarms (the alarm_names output). Prints one
 # ALARM-STATE line per alarm and the RESULT alarms=PASS or FAIL line; returns 1 on FAIL.
 alarm_check() {
-  local out err active missing n insufficient
+  local out err active missing n insufficient other start now
   local -a names=()
   local a
   while IFS= read -r a; do
@@ -509,6 +593,8 @@ alarm_check() {
     sc_result "alarms=FAIL more than 100 alarm names (describe-alarms accepts at most 100)"
     return 1
   fi
+  start="$(date +%s)"
+  while :; do
   if ! sc_try out err aws cloudwatch describe-alarms --region "$SC_REGION" --alarm-names "${names[@]}" \
     --alarm-types MetricAlarm CompositeAlarm --output json; then
     printf 'EVIDENCE %s\n' "$err" >&2
@@ -520,6 +606,15 @@ alarm_check() {
   active="$(jq -r '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(select(.StateValue == "ALARM") | .AlarmName) | sort | join(" ")' <<<"$out")"
   insufficient="$(jq -r '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(select(.StateValue == "INSUFFICIENT_DATA")) | length' <<<"$out")"
   missing="$(jq -r --args '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(.AlarmName) as $found | [$ARGS.positional[] | select(. as $x | $found | index($x) | not)] | join(" ")' "${names[@]}" <<<"$out")"
+  # Wait only while every active alarm is a running-task alarm and none is missing.
+  other="$(jq -r --arg s "$RUNNING_TASKS_ALARM_SUFFIX" '[(.MetricAlarms // [])[], (.CompositeAlarms // [])[]] | map(select(.StateValue == "ALARM" and (.AlarmName | endswith($s) | not))) | length' <<<"$out")"
+  now="$(date +%s)"
+  if [[ -z "$active" || -n "$missing" || "$other" != 0 ]] || (( now - start + ALARM_POLL_SECONDS > ALARM_WAIT )); then
+    break
+  fi
+  printf 'RETRY %s running-task alarm(s) in ALARM: %s (elapsed %ss, wait up to %ss)\n' "$(sc_current_step)" "$active" "$((now - start))" "$ALARM_WAIT" >&2
+  sleep "$ALARM_POLL_SECONDS"
+  done
   if [[ -n "$active" || -n "$missing" ]]; then
     sc_result "alarms=FAIL critical alarm(s) active: ${active:-none}; missing: ${missing:-none}"
     return 1
@@ -528,14 +623,18 @@ alarm_check() {
   return 0
 }
 
-if [[ "$SC_DRY_RUN" == true ]]; then
+if [[ "$HTTP_ONLY" == true ]]; then
+  sc_log "--http-only: the ecs, neptune, dynamodb, s3-vectors, and alarms checks are not run"
+elif [[ "$SC_DRY_RUN" == true ]]; then
   dry_aws_checks
 elif [[ "$NAMES_OK" != true ]]; then
   AWS_CHECKS=false
   sc_log "no Terraform outputs: the ecs, neptune, dynamodb, and s3-vectors checks are not run (result: partial)"
 else
   sc_step ecs
+  # ecs_check <service name>
   ecs_check() {
+    local SERVICE="$1"
     local svc out err td image status running tasks bad
     if ! sc_try svc err aws ecs describe-services --region "$SC_REGION" --cluster "$CLUSTER" --services "$SERVICE" --output json; then
       printf 'EVIDENCE %s\n' "$err" >&2
@@ -595,7 +694,11 @@ else
     fi
     return 0
   }
-  if ecs_check; then sc_step_done; else check_fail ecs "the query service is not ACTIVE on the expected image with a running task"; fi
+  ECS_BAD=""
+  for s in "$SERVICE" "$GRAPH_SERVICE" "$EVIDENCE_SERVICE"; do
+    if ! ecs_check "$s"; then ECS_BAD="${ECS_BAD:+$ECS_BAD }$s"; fi
+  done
+  if [[ -z "$ECS_BAD" ]]; then sc_step_done; else check_fail ecs "not ACTIVE on the expected image with a running task: $ECS_BAD"; fi
 
   sc_step neptune
   neptune_check() {
@@ -670,6 +773,31 @@ else
 
   sc_step alarms
   if alarm_check; then sc_step_done; else check_fail alarms "a critical alarm is active or an alarm is missing (see ALARM-STATE lines)"; fi
+fi
+
+# --- Graph route (human only: needs the API key; no LLM call) -----------------------------------
+GRAPH_DONE=false
+if [[ "$KEY_SET" == true && "$UNDER_AGENT" != true && -n "$GRAPH_NODE" ]]; then
+  sc_step graph-route
+  if [[ "$SC_DRY_RUN" == true ]]; then
+    show_request GET "$API/v1/graph/nodes/$GRAPH_NODE" key
+    sc_step_done
+  else
+    RG="$(sc_tmpfile graph-node)"
+    HG="$(sc_tmpfile graph-headers)"
+    GC="$(http GET "$API/v1/graph/nodes/$GRAPH_NODE" key "" "$RG" "$HG")"
+    sc_log "GET /v1/graph/nodes/$GRAPH_NODE status=$GC trace_id=$(header_value "$HG" X-Trace-Id)"
+    cat -- "$RG"
+    printf '\n'
+    if [[ "$GC" == 200 ]] && jq -e --arg id "$GRAPH_NODE" '.nodeId == $id' "$RG" >/dev/null 2>&1; then
+      GRAPH_DONE=true
+      sc_step_done
+    else
+      check_fail graph-route "GET /v1/graph/nodes/$GRAPH_NODE answered $GC or did not return that nodeId"
+    fi
+  fi
+else
+  sc_log "the graph-route step is skipped (needs SC_SMOKE_API_KEY outside CLAUDECODE and a node ID)"
 fi
 
 # --- Paid steps: query, evidence, idempotency (human only, B08-5) -----------------------------
@@ -789,7 +917,11 @@ fi
 # --- EMR-created network resources (read-only; human-rulings-02 item 5) ------------------------
 sc_step emr-network-leftovers
 LEFTOVERS=0
-if [[ "$SC_DRY_RUN" == true ]]; then
+if [[ "$HTTP_ONLY" == true ]]; then
+  LEFTOVERS="not-checked"
+  sc_log "--http-only: the EMR network leftover check is not run"
+  sc_step_done
+elif [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_cmd aws emr list-clusters --region "$SC_REGION" --active --query 'Clusters[].[Id,Name,Status.State]' --output json
   sc_dry_cmd aws ec2 describe-vpc-endpoints --region "$SC_REGION" --filters "Name=vpc-id,Values=${VPC_ID:-<vpc_id>}" --output json
   sc_dry_cmd aws ec2 describe-security-groups --region "$SC_REGION" --filters "Name=vpc-id,Values=${VPC_ID:-<vpc_id>}" --output json
@@ -848,16 +980,25 @@ NOT_RUN=()
 if [[ "$READYZ_READY" != true ]]; then
   NOT_RUN+=("readyz unready (expected)")
 fi
+if [[ "$GRAPH_DONE" != true ]]; then
+  NOT_RUN+=("graph route not run")
+fi
 if [[ "$QUERY_DONE" != true || "$EVIDENCE_DONE" != true || "$IDEMPOTENCY_DONE" != true ]]; then
   NOT_RUN+=("query not run")
 fi
 if [[ "$AWS_CHECKS" != true ]]; then
   NOT_RUN+=("aws checks not run")
 fi
-SUMMARY="env=$ENV_NAME api=$API${EXPECT_SHA:+ sha=$EXPECT_SHA}${EXPECT_DIGEST:+ digest=$EXPECT_DIGEST} readyz_ready=$READYZ_READY query=$QUERY_DONE evidence=$EVIDENCE_DONE idempotency=$IDEMPOTENCY_DONE aws_checks=$AWS_CHECKS emr_network_leftovers=$LEFTOVERS"
+SUMMARY="env=$ENV_NAME api=$API${EXPECT_SHA:+ sha=$EXPECT_SHA}${EXPECT_DIGEST:+ digest=$EXPECT_DIGEST} readyz_ready=$READYZ_READY graph_route=$GRAPH_DONE query=$QUERY_DONE evidence=$EVIDENCE_DONE idempotency=$IDEMPOTENCY_DONE aws_checks=$AWS_CHECKS emr_network_leftovers=$LEFTOVERS"
 if [[ "${#NOT_RUN[@]}" -gt 0 ]]; then
   PARTIAL="$(printf '%s; ' "${NOT_RUN[@]}")"
   PARTIAL="${PARTIAL%; }"
+  if [[ "$HTTP_ONLY" == true ]]; then
+    sc_step_done
+    sc_result "smoke test (HTTP only) passed the checks that ran: $SUMMARY"
+    sc_result "smoke=http-only ($PARTIAL)"
+    exit 0
+  fi
   if [[ "$REQUIRE_QUERY" == true ]]; then
     sc_result "$SUMMARY"
     sc_result "smoke=partial ($PARTIAL)"

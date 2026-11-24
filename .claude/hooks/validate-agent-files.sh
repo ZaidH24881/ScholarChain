@@ -1129,7 +1129,41 @@ EOF
   probe block "$P" Glob "" pattern "**/*.tfplan"
   probe block "$P" Glob infra-engineer pattern "infra/terraform/plans/*.tfplan"
   probe block "$P" Grep code-reviewer path "$PROJ/infra/terraform/plans/dev-01-2c88ced4ec89.tfplan"
-  probe allow "$P" Grep code-reviewer path "$PROJ/infra/terraform"
+  # Terraform state reach (Phase 15 work order 01). probe_json sends no glob or type.
+  probe block "$P" Grep code-reviewer path "$PROJ/infra/terraform"
+  probe block "$P" Grep code-reviewer path "$PROJ"
+  probe allow "$P" Grep code-reviewer path "$PROJ/modules"
+  while IFS='|' read -r AG CMD; do
+    [ -n "$CMD" ] || continue
+    SMSG="$(probe_json Bash "$AG" command "$CMD" | CLAUDE_PROJECT_DIR="$PROJ" "$PROJ/.claude/hooks/$G" 2>&1 >/dev/null)"; SRC=$?
+    case "$SRC:$SMSG" in
+      2:*"would reach Terraform state"*) pass "blocked with the state-reach message: ${AG:-orchestrator} $CMD" ;;
+      *) fail "state-reach message missing (rc=$SRC): ${AG:-orchestrator} $CMD" ;;
+    esac
+  done <<'EOF'
+|rg word
+|rg -F -n word .
+|rg -F -n word infra/terraform
+infra-engineer|grep -rn word infra/terraform
+deploy-engineer|find infra/terraform -type f
+|ls -R infra/terraform
+|cat infra/terraform/*
+|nice -n 5 rg word infra
+EOF
+  while IFS='|' read -r AG CMD; do
+    [ -n "$CMD" ] || continue
+    probe allow "$G" Bash "$AG" command "$CMD"
+  done <<'EOF'
+|rg -F -n word modules/services/src
+|rg -F -n word docs scripts
+infra-engineer|rg -F -n word -g '*.tf' infra/terraform
+infra-engineer|grep -rn word --include='*.tf' infra/terraform
+|rg -n -g '!*.tfstate*' word
+|find infra/terraform -name '*.tf'
+|git diff | rg word
+|git status --porcelain
+infra-engineer|terraform fmt -check
+EOF
 fi
 
 # 14. Self-contained hook tests. Any failing check fails validation.

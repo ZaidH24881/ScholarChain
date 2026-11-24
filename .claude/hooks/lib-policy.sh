@@ -232,6 +232,60 @@ sc_is_secret_path() {
   return 1
 }
 
+# --- Terraform state reach (Phase 15 work order 01, incident I-12) ---------------------
+# Shared by guard-dangerous.sh (recursive shell search and listing) and guard-paths.sh (Grep).
+SC_STATE_ROUTE="Terraform state (*.tfstate*) must not be reached by a recursive search or listing. Name the files or directories (rg -F -n word modules/services/src), or exclude state or use a filter that cannot match it: rg -F -n word -g '!*.tfstate*' infra/terraform; rg -F -n word -g '*.tf' infra/terraform; grep -rn word --include='*.tf' infra/terraform; find infra/terraform -name '*.tf'. ls <dir> (not recursive) is allowed. Known limitation 19 in docs/agents.md lists what this check covers."
+
+# sc_state_glob_safe <glob> : 0 when the glob cannot match a state file: its last component
+# ends in a literal listed extension, or in .{a,b} with only listed extensions.
+sc_state_glob_safe() {
+  local v b pre items e oldifs
+  v="$(sc_lower "$1")"
+  case "$v" in *tfstate*|*' '*) return 1 ;; esac
+  b="${v##*/}"
+  case "$b" in
+    *.\{*\}) pre="${b%.\{*}"; items="${b##*.\{}"; items="${items%\}}" ;;
+    *.*) pre="${b%.*}"; items="${b##*.}" ;;
+    *) return 1 ;;
+  esac
+  case "$pre" in *[,{}]*) return 1 ;; esac
+  case "$items" in ''|,*|*,|*,,*|*[!a-z0-9,]*) return 1 ;; esac
+  case "$b" in *.\{*\}) ;; *,*) return 1 ;; esac
+  oldifs="$IFS"; IFS=,
+  for e in $items; do
+    case "$e" in
+      scala|sbt|sc|java|tf|tfvars|hcl|sh|bash|zsh|py|rb|js|mjs|ts|md|txt|json|jsonl|yaml|yml|toml|conf|properties|xml|csv|tsv|sql|html|css|svg|avsc|log) ;;
+      *) IFS="$oldifs"; return 1 ;;
+    esac
+  done
+  IFS="$oldifs"
+  return 0
+}
+
+# sc_state_type_safe <type> : 0 when the search-tool file type cannot match a state file.
+sc_state_type_safe() {
+  case "$1" in scala|java|py|python|sh|md|markdown|yaml|json|toml|sql|html|css|js|ts|xml|csv|txt) return 0 ;; esac
+  return 1
+}
+
+# sc_state_reaches <existing dir> : 0 when a recursive read from <dir> could reach Terraform
+# state: the directory is, is inside, or contains infra/terraform, or holds a *.tfstate* name
+# at any depth. Fails closed (0) when that cannot be determined in time.
+sc_state_reaches() {
+  local d tf out rc
+  d="$(sc_phys_dir "$1")" || return 0
+  d="$(sc_lower "${d%/}")"
+  tf="$(sc_phys_dir "$SC_PROJECT_DIR")" || return 0
+  tf="$(sc_lower "${tf%/}/infra/terraform")"
+  case "$d/" in "$tf"/*) return 0 ;; esac
+  if [ -d "${SC_PROJECT_DIR%/}/infra/terraform" ]; then case "$tf/" in "$d"/*) return 0 ;; esac; fi
+  [ "$SECONDS" -lt 10 ] || return 0
+  out="$(perl -e 'alarm 4; exec @ARGV; exit 127' find -H "$1" -iname '*.tfstate*' -print 2>/dev/null)"; rc=$?
+  [ -n "$out" ] && return 0
+  case "$rc" in 0|1) return 1 ;; esac
+  return 0
+}
+
 # sc_resolve_rel <path> <cwd> : sets SC_REL (repo-relative, lowercase-insensitive match later),
 # SC_ABS (the absolute path, when known), and SC_LOC to one of:
 # repo | tmp | tmplink | dev | outside | unknown

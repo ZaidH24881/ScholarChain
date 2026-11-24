@@ -527,11 +527,12 @@ object TestSupport:
       keys: ApiKeySource = keySource(),
       hoodsOf: Option[Fx.Reads => NeighbourhoodReads] = None,
       newReads: () => Fx.Reads = () => Fx.Reads(),
-      activeRun: Option[() => Either[StorageError, String]] = None
+      activeRun: Option[() => Either[StorageError, String]] = None,
+      shared: Option[SharedRecords] = None
   ): Harness =
     val reads  = newReads()
     val sink   = CapturingSink()
-    val stores = Stores.inMemory(rc, clock)
+    val stores = Stores.inMemory(rc, clock).copy(shared = shared)
     val hoods  = hoodsOf.fold(Fx.Hoods(reads, Fx.limitsOf(rc)))(_(reads))
     val ports  = RuntimePorts(
       workflowOf(reads),

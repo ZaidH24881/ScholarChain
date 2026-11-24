@@ -245,6 +245,9 @@ class LocalRuntimeSuite extends munit.FunSuite:
       )
       assertEquals(hits.head.key, records(1).summaryId)
       assertEquals(ok(rt.semanticContext.read(hits.head.metadata.textRef)).text, records(1).text)
+      // the stored document vector is the one ingested (Phase 15)
+      val stored = ok(rt.storedVectors.vectorOf(SummaryKind.ResearcherProfile, hits.head.key))
+      assertEquals(stored.map(_.toVector), Some(embedder.vectorOf(records(1).text).toVector))
 
       // the report
       val rep = rt.report

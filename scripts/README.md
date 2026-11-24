@@ -36,7 +36,7 @@ these same scripts.
   account must equal `--expect-account` (exit 4), and every script prints
   `[<script>] credential mode: profile (<name>)` or `[<script>] credential mode: env`. The
   deployment and rollback records (`scholarchain.deployment-record/3`) and the pipeline run record
-  (`scholarchain.pipeline-run-record/2`) carry `credential_mode` (`"profile:<name>"` or `"env"`).
+  (`scholarchain.pipeline-run-record/3`) carry `credential_mode` (`"profile:<name>"` or `"env"`).
 - No secret value is printed, logged, or read by a script. `SC_SMOKE_API_KEY` and
   `SC_EXPERIMENT_API_KEY` are read from the environment, written only to a mode-600 header file in
   the script's temporary directory, passed to curl as `-H @file`, and shown as `<redacted>`.
@@ -156,7 +156,7 @@ pipeline uploads, and every query.
 
 ### Dry runs (P13-R2)
 
-`deploy.sh`, `rollback.sh`, `run-bounded-pipeline.sh`, `run-experiment.sh`,
+`deploy.sh`, `rollback.sh`, `run-bounded-pipeline.sh`, `run-experiment.sh`, `load-stores.sh`,
 `archive-evidence.sh`, and `cleanup.sh` take `--dry-run`; `smoke-test.sh` too. A dry run makes no
 AWS call, no `curl` or other network call, no `docker push` or `docker login`, and no `terraform`
 command (not even `terraform show -json` of a saved plan, so a plan's contents are checked only in
@@ -169,15 +169,16 @@ one exits 1. The human runs the dry runs (the scripts are human-only).
 
 | Script | Executors | `--env` | CLAUDECODE refusal | AWS | Flags |
 |---|---|---|---|---|---|
-| `check.sh` | `*` (agents and orchestrator) | optional | none | none | `--env`, `--skip-sbt` |
+| `check.sh` | `*` (agents and orchestrator) | optional | none | none | `--env`, `--skip-sbt`; one self-test only: `--records-selftest`, `--credentials-selftest`, `--evidence-selftest`, `--load-selftest`, `--experiment-selftest`, `--pipeline-selftest` |
 | `package.sh` | `infra-engineer`, `deploy-engineer` | required | none | none (local build; no push) | `--env`, `--data-run`, `--data-run-root`, `--data-store`, `--data-er` (all four together), `--data-index-only` |
 | `plan.sh` | `infra-engineer` (the human runs it with credentials) | required | none | read-only | `--env`, `--phase` or `--out-dir`, `--plan-number`, `--image-tag`, `--expect-account`, `--deployment-trust-role-arn`, `--target ecr-bootstrap` |
 | `verify-release-tree.sh` | `deploy-engineer`, `infra-engineer` | required | none | none (read-only git) | `--env`, `--source-sha`, `--plan-sha256` |
 | `collect-evidence.sh` | `*` | optional | none | none (local) | `--env`, `--phase`, `--runs-dir` |
-| `smoke-test.sh` | `infra-engineer`, `deploy-engineer`, `incident-responder` | required | the paid query steps, and the `terraform output` path (exit 4) | read-only (+ the human-only paid query) | `--env`, `--terraform-outputs`, `--api-endpoint`, `--researcher`, `--expect-sha`, `--expect-digest`, `--expect-unready`, `--require-query`, `--dry-run`; `SC_SMOKE_API_KEY` |
+| `smoke-test.sh` | `infra-engineer`, `deploy-engineer`, `incident-responder` | required | the paid query steps, and the `terraform output` path (exit 4) | read-only (+ the human-only paid query) | `--env`, `--terraform-outputs`, `--api-endpoint`, `--researcher`, `--expect-sha`, `--expect-digest`, `--expect-unready`, `--require-query` (with a researcher name it also needs `--graph-node <id>`), `--graph-node`, `--http-only`, `--alarm-wait`, `--dry-run`; `SC_SMOKE_API_KEY` |
 | `deploy.sh` | human only | required | yes | EMR service-linked role, apply, ECR push | `--env`, `--plan-file`, `--approved-plan-sha256`, `--package-manifest`, `--expect-account`, `--bootstrap-ecr`, `--allow-stateful-destroy`, `--dry-run` |
 | `rollback.sh` | human only | required | yes | apply | `--env`, `--to-sha`, `--plan-file`, `--approved-plan-sha256`, `--expect-account`, `--dry-run` |
-| `run-bounded-pipeline.sh` | human only | required | yes | `--execute`: EMR cluster, S3 puts | `--env`, `--cost-ledger`, `--terraform-outputs [<file>]`, `--stage`, `--config`, `--inputs`, `--label`, `--run-id`, `--[no-]user-classpath-first`, `--dry-run`, `--execute`, `--approval-ref` |
+| `run-bounded-pipeline.sh` | human only | required | yes | `--execute`: EMR cluster, S3 puts | `--env`, `--cost-ledger`, `--terraform-outputs [<file>]`, `--stage hadoop\|spark`, `--hadoop-run-id`, `--hadoop-snapshot`, `--decisions-dir` (all three for `spark`), `--config`, `--inputs`, `--label`, `--run-id`, `--[no-]user-classpath-first`, `--dry-run`, `--execute`, `--approval-ref` |
+| `load-stores.sh` | human only | required | yes | S3 puts, two ECS tasks | `--env`, `--run-id`, `--terraform-outputs`, `--expect-account`, `--cost-ledger`, `--run-root`, `--data-store`, `--upload-only` or `--load-only` or `--verify-only`, `--dry-run`, `--data-index`, `--cost-estimate-usd`, `--neptune-poll-interval-ms`, `--neptune-max-status-polls` |
 | `run-experiment.sh` | human only | required | yes | `--execute`: state machine or queries | `--env`, `--manifest`, `--cost-ledger`, `--terraform-outputs`, `--dry-run` or `--execute`, `--run-id`; `SC_EXPERIMENT_API_KEY` |
 | `archive-evidence.sh` | human only | required | yes | `--execute`: CloudWatch reads, S3 puts | `--env`, `--evidence-dir`, `--terraform-outputs`, `--export-metrics`, `--from`, `--to`, `--dry-run` or `--execute` |
 | `cleanup.sh` | human only | required | yes | deletes the environment | `--env`, `--confirm-account`, `--dry-run`, `--list-only`, `--no-preserve-reports`, `--keep-log-groups` |
@@ -210,7 +211,9 @@ for the outputs of the current state.
   `*.json` git lists), `hook-syntax`, `agent-files` (`.claude/hooks/validate-agent-files.sh`, which
   runs the hook tests), `shell-syntax` (`bash -n` on every script; every top-level `scripts/*.sh`
   must be executable and, when tracked, have git index mode `100755`; `lib/*.sh` is sourced and
-  exempt), `shell-lint` (`shellcheck -x`), `terraform-fmt`,
+  exempt), `shell-lint` (`shellcheck -x`), the self-tests `record-parsing`,
+  `credential-modes`, `evidence-screen`, `load-stores`, `experiment-http-load`, and
+  `pipeline-record`, `terraform-fmt`,
   `terraform-init` (`-backend=false`), `terraform-validate`, `schema-validation` (every JSON
   Schema under `prompts/schemas/`, `experiments/schema/`, and the module resources declares
   `$schema` and passes a stdlib-only structural meta-check, recursing into nested schemas: known
@@ -261,10 +264,16 @@ for the outputs of the current state.
   4; `git check-ignore --no-index` on every destination, exit 1 if any is ignored, nothing
   written), `write` (`index.json` lists `source`, `destination`, and `remapped` per file),
   `checksums`, `ignore-check` (the same check on every written file). Also gathered:
+  every file of an experiment run directory (`experiments/*/raw/<run>/**`; `.jsonl`, `.log`, and
+  `.tsv` are allowed there; a raw file over 5 MB is stored as `<file>.gz` with both sha256 values
+  in `index.json`, and an excluded raw file is listed in `index.json` `excluded` with its sha256 and
+  bytes, both null when it is excluded by name, location, or as token-like),
   `releases/deployments/*.md`, `releases/load-runs/*.json`, and the human's run logs from
   `--runs-dir <dir>` or, with `--phase <NN>`, `~/scholarchain-runs/phase-<NN>/` when it exists
   (copied to `runs/<dir name>/`, source recorded with `~`, same screen and secret patterns).
-- `smoke-test.sh`: `args`, `tools`, `region`, `credentials`, `outputs`, `http-healthz`,
+- `smoke-test.sh` (also the graph and evidence readyz checks, `ecs` over the three services, a
+  `graph-route` step, `--http-only` with `RESULT smoke=http-only`, and `--alarm-wait`, which waits,
+  bounded, only for the `-running-tasks` alarms): `args`, `tools`, `region`, `credentials`, `outputs`, `http-healthz`,
   `http-readyz` (`--expect-unready`: 503 passes as `RESULT readyz=503 expected`, result
   partial), `ecs` (`--expect-sha` tag and `--expect-digest` image digest of every running
   container), `neptune`, `dynamodb`, `s3-vectors`, `alarms` (read-only `describe-alarms` over the
@@ -287,7 +296,7 @@ for the outputs of the current state.
   `data-approval` (the manifest's `data` values equal the committed, unmodified
   `releases/approvals/<env>-load-<run-id>.md` and the image's data labels; exit 4 otherwise; dry
   runs and bootstrap too), `account`, then `image-push`, `emr-service-linked-role`, `apply`,
-  `outputs`, `verify` (every running container: tag `<sha>` and `imageDigest` = the pushed
+  `outputs`, `verify` (the query, graph, and evidence services, newest revision, rollout COMPLETED; every running container: tag `<sha>` and `imageDigest` = the pushed
   digest), `record` (`scholarchain.deployment-record/3`: `/2` added the `data` block and
   `image.running_digest_verified`, `/3` adds `credential_mode`; rollback.sh writes the same schema
   with `data: null`)
@@ -297,14 +306,40 @@ for the outputs of the current state.
   `verify` (tag `<to-sha>` and the ECR digest of that tag on every running container), `record`.
 - `run-bounded-pipeline.sh`: `00-arguments` to `06-approval-checklist`, `budget`,
   `approval-record` (`--approval-ref releases/approvals/<env>-pipeline-<label>.md`, committed and
-  matching; `--execute` needs `--label` or `--run-id`), `07-emr-steps` to `13-result`.
-- `run-experiment.sh`: `args`, `tools`, `manifest-structure`, `manifest-approval`, `kind`,
+  matching; `--execute` needs `--label` or `--run-id`), `07-emr-steps` to `13-result`. Stages
+  `hadoop` (committed samples, plus the pinned DBLP slice with
+  `--inputs scripts/config/bounded-pipeline.slice.conf`) and `spark` (a Hadoop run and the local ER
+  decisions made for it). Run record `releases/pipeline-runs/<env>-<label>.json`
+  (`scholarchain.pipeline-run-record/3`, `lib/pipeline-record.sh`): written once on every exit of an
+  execute run after create-cluster was sent, also after a signal; `status` is `proven` or `failed`,
+  `failure` is null or `{step, reason, exit_code}`, `run` holds the cluster ID, name, and state, the
+  step ID and state, and `cluster_may_be_running` (`"unknown"` when create-cluster returned no ID),
+  `evidence` holds the stage's counters and durations (null when not available). `/3` adds `stage`,
+  `status`, `failure`, `inputs_sha256`, and `evidence`. `record_incomplete: true` marks a minimal
+  record. An existing record is refused before any upload and never overwritten; a record that cannot
+  be written is printed in full with `ERROR RUN RECORD NOT WRITTEN`. A cluster that may still run is a
+  `LEFTOVER emr-cluster` line; the script terminates one only at its maximum runtime.
+- `load-stores.sh`: `args`, `tools`, `outputs`, `approval`, `budget`, `stage`, `region`,
+  `credentials`, `account`, `neptune` (must be `available`), `upload-*`, `load-*`, `verify-*`,
+  `result`. Uploads are one conditional `put-object` per object. The load wait is at most 12000 s
+  (the loader's store bounds add up to 10500 s), the verify wait 900 s; a task is never stopped or
+  rerun automatically. A load is COMPLETE only with one `LOAD_RESULT status=COMPLETE` line; a
+  verification passes only with one `VERIFY_RESULT status=OK run=<run-id> exit=0` line, every check
+  `ok=true`, and a check of every store. Records (`scholarchain.load-run/1`) in `releases/load-runs/`:
+  `<env>-<run-id>.json` (COMPLETE), `.upload-<utc>`, `.verify-<utc>`, and `.attempt-<utc>` (a failure,
+  with `task_may_still_be_running` `true`, `false`, or `"unknown"` when run-task was sent and no task
+  came back).
+- `run-experiment.sh` (runner v2; kinds `pipeline`, `query-load`, `http-load`): `args`, `tools`, `manifest-structure`, `manifest-approval`, `kind`,
   `outputs`, `limits`, `region`, `credentials`, `run-id`, `account`, `run-dir` (created only
   after every refusal check), `run`, `run-record`. Status: `completed` (every request answered
   200, or the execution SUCCEEDED; exit 0), `partial` (query-load: some requests failed or the
   deadline stopped it; exit 0 with a WARN), `failed` (every request failed, or the execution did
   not succeed; exit 1). A run that aborts after `run-dir` still writes `run-record.json` with
-  status `failed` and `aborted: {step, exit_code}`.
+  status `failed` and `aborted: {step, exit_code}`. `http-load` (`lib/experiment-http-load.sh`) runs
+  the committed `load-tests/loadgen.py`, polls ECS every 15 s, waits 300 s, then collects scaling
+  activities, service events, and the manifest's metrics; it only prints the `stop-task` command of an
+  action. Its parameter rules are those of the manifest schema. An aborted `http-load` run has no such
+  collection; the AWS sources keep the data for a later read.
 - `archive-evidence.sh`: `args`, `tools`, `verify-sums`, `outputs`, `region`, `credentials`,
   `account`, `export-metrics`, `upload`, `verify-upload`.
 - `cleanup.sh`: `args`, `tools`, `region`, `credentials`, `account`, `names`, `inventory-tagged`,
@@ -390,7 +425,7 @@ apply (`-cleanup-destroy`), copy it to
 
 `scripts/collect-evidence.sh` (agents may run it) writes `evidence/<utc>-<sha12>/` with
 `index.json` and `SHA256SUMS`: test reports, plan summaries and normalized lists, check evidence,
-package manifests, experiment manifests and run records, pipeline run records, approval and
+package manifests, experiment manifests and raw run files, pipeline run records, approval and
 deployment records. It never includes secrets, `.env*`, keys, state, plans, jars, or binaries,
 and refuses (exit 4) a file that matches a secret pattern. **Decision: `evidence/` is committed
 (small text evidence only), not gitignored.** Because `.gitignore` has `target/` (any depth), a

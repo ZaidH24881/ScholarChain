@@ -237,7 +237,11 @@ final class CollaborationWorkflow(
       val ids   = subjects.map(_.researcherId)
       val stage = SemanticStage(reads, vectors, indexName, metric, topK, transform)
       val out   = timed("semantic")(stage.run(question, d, ids, runId))
-      t = t.copy(droppedHits = out.dropped, missing = t.missing ++ out.missing)
+      t = t.copy(
+        droppedHits = out.dropped,
+        missing = t.missing ++ out.missing,
+        disclosures = t.disclosures ++ out.disclosures
+      )
       val ok   = needsGraph(d, subjects) || out.items.nonEmpty
       val none = ("no semantic context was retrieved" +: t.missing).mkString("; ")
       out.failClosed match

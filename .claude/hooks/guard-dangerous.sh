@@ -154,7 +154,7 @@ BEGIN {
   UNTERM = "The command has an unterminated quote or backquote, so its words cannot be inspected."
   UNBAL = "The command has an unbalanced parenthesis or brace, so its words cannot be inspected."
   PFLAG = "zsh parameter flags ${(...)} and the forms ${~...} and $~... can evaluate or glob a variable value, which policy cannot inspect."
-  PH = "\001"
+  PH = "\001"; US = "\037"
   m = split("bash sh zsh dash ksh fish csh tcsh eval", a, " "); for (k = 1; k <= m; k++) SHELLS[a[k]] = 1
   m = split("then do else elif if while until ! { } time nohup command builtin exec noglob nocorrect - coproc", a, " "); for (k = 1; k <= m; k++) PRE[a[k]] = 1
   m = split("env nice timeout xargs stdbuf sudo doas", a, " "); for (k = 1; k <= m; k++) WRAP[a[k]] = 1
@@ -305,7 +305,15 @@ function scan_text(t, d,    n, j, c, k, u) {
   }
   return 0
 }
+# emit <depth>: print the simple command just read, for the Terraform state check.
+function emit(d) {
+  if (WL[d] != "") print "CMD" US d US (PP[d] && !XA[d] ? 1 : 0) WL[d]
+  WL[d] = ""; PP[d] = 0; XA[d] = 0
+}
+# wl <word> <glob flag>: one word for emit (newlines and separators become spaces).
+function wl(t, g) { gsub(/[\n\037]/, " ", t); return US (g ? "G" : "-") t }
 function endcmd(d) {
+  emit(d)
   if (EV[d] && EVT[d] != "" && scan(EVT[d], d + 1)) return 1
   EXP[d] = 1; LF[d] = 0; SH[d] = 0; REDIR[d] = 0; EV[d] = 0; EVT[d] = ""; SER[d]++
   return 0
@@ -321,6 +329,7 @@ function endword(d,    t, g, gr, b, h, lw, lit) {
   lw = tolower(t); gsub(/_/, "", lw)
   if (index(lw, "globsubst")) return deny("The word '" t "' names the zsh GLOB_SUBST option, which turns variable values into glob patterns that can run code.")
   if (REDIR[d]) { REDIR[d] = 0; return 0 }
+  if (WL[d] != "") WL[d] = WL[d] wl(t, g)
   if (SH[d] && scan(t, d + 1)) return 1
   if (EV[d]) EVT[d] = EVT[d] " " t
   b = t; sub(/.*\//, "", b); b = tolower(b)
@@ -342,11 +351,12 @@ function endword(d,    t, g, gr, b, h, lw, lit) {
     if (LF[d]) { LF[d] = 0; return 0 }
   } else {
     if (b in PRE) return 0
-    if (b in WRAP) { EXP[d] = 2; LF[d] = 0; return 0 }
+    if (b in WRAP) { EXP[d] = 2; LF[d] = 0; if (b == "xargs") XA[d] = 1; return 0 }
     if (substr(t, 1, 1) == "-") { EXP[d] = 2; LF[d] = (t in VALFLAG); return 0 }
   }
   if (b in ZOPT) return deny("'" t "' changes zsh options (for example GLOB_SUBST), which can make later words run code.")
   EXP[d] = 0
+  if (WL[d] == "") WL[d] = wl(t, g)
   if (b == "eval") EV[d] = 1
   if (gr) {
     lit = t; gsub(/[()"'\\]/, "", lit)
@@ -360,6 +370,7 @@ function scan(s, d,    n, i, c, k, t, h, e, line, cc, body, delim, hq, hs, nx) {
   if (d > 12) return deny("The command nests shells, substitutions, or here-documents too deeply to inspect.")
   n = length(s); i = 1
   INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0; NH[d] = 0; SER[d] = 0; PB[d] = 1
+  WL[d] = ""; PP[d] = 0; print "ENTER" US d
   EXP[d] = 1; LF[d] = 0; SH[d] = 0; REDIR[d] = 0; EV[d] = 0; EVT[d] = ""
   while (i <= n) {
     c = substr(s, i, 1)
@@ -389,7 +400,11 @@ function scan(s, d,    n, i, c, k, t, h, e, line, cc, body, delim, hq, hs, nx) {
       continue
     }
     if (c == "#" && !INW[d] && PB[d]) { e = index(substr(s, i), "\n"); i = e ? i + e - 1 : n + 1; continue }
-    if (c == ";" || c == "|") { if (endword(d) || endcmd(d)) return 1; PB[d] = 1; i++; continue }
+    if (c == ";" || c == "|") {
+      if (endword(d) || endcmd(d)) return 1
+      PP[d] = (c == "|" && substr(s, i + 1, 1) != "|" && substr(s, i - 1, 1) != "|")
+      PB[d] = 1; i++; continue
+    }
     if (c == "&") {
       if (substr(s, i + 1, 1) == ">") {
         if (endword(d)) return 1
@@ -411,6 +426,7 @@ function scan(s, d,    n, i, c, k, t, h, e, line, cc, body, delim, hq, hs, nx) {
     if (c == "<" || c == ">") {
       if (INW[d] && WT[d] ~ /^[0-9]+$/ && !WG[d]) { INW[d] = 0; WT[d] = "" }
       else if (endword(d)) return 1
+      if (c == "<") PP[d] = 0   # a redirected stdin replaces the pipe
       if (substr(s, i, 3) == "<<<") { REDIR[d] = 1; i += 3; PB[d] = 1; continue }
       if (substr(s, i, 2) == "<<") {
         i += 2; hs = 0
@@ -484,6 +500,7 @@ function scan(s, d,    n, i, c, k, t, h, e, line, cc, body, delim, hq, hs, nx) {
       WT[d] = WT[d] "(" t ")"; WGRP[d] = 1; INW[d] = 1; PB[d] = 0; i = k + 1; continue
     }
     if (c == ")") {
+      emit(d)
       INW[d] = 0; WT[d] = ""; WG[d] = 0; WB[d] = 0; WGRP[d] = 0
       EXP[d] = 1; LF[d] = 0; REDIR[d] = 0; PB[d] = 1; i++; continue
     }
@@ -500,9 +517,12 @@ AWK
 ROUTE_ZSH="Write every command word literally (no glob or wildcard characters and no leading '='), keep parentheses that are data inside quotes, and do not use zsh glob qualifiers, glob flags, parameter flags, or option changes. Known limitation 10 in docs/agents.md lists what this check covers."
 ZSCAN_OUT="$(printf '%s' "$CMD" | awk "$ZSCAN_AWK")" \
   || block "The zsh expansion scan of the command failed, so the command cannot be inspected." "$ROUTE_ZSH"
+ST_LINES=""   # simple commands for the Terraform state check at the end of this file
 while IFS= read -r ZL; do
   [ -n "$ZL" ] || continue
   case "$ZL" in
+    "CMD$(printf '\037')"*|"ENTER$(printf '\037')"*) ST_LINES="$ST_LINES$ZL
+" ;;
     'DENY '*) block "${ZL#DENY }" "$ROUTE_ZSH" ;;
     'GROUP '*)
       ZW="${ZL#GROUP }"
@@ -1403,6 +1423,247 @@ while read -r SEG; do
   fi
 done <<EOF
 $SEGS
+EOF
+
+# --- Terraform state reach (Phase 15 work order 01, incident I-12) ----------------------
+# Uses the words of the raw-text scan above, so quoted pattern text is never read as a path
+# or a separator, and wrappers, -c strings, substitutions, and here-documents read by a
+# shell are covered. Each word carries a first character: G (unquoted glob or brace) or '-'.
+st_block() { block "$1 would reach Terraform state ('$2')." "$SC_STATE_ROUTE"; }
+st_path() {
+  # st_path <word> <cwd> : sets SP, or fails when the word is not a literal path.
+  case "$1" in
+    '~') SP="$HOME" ;;
+    '~/'*) SP="$HOME/${1#??}" ;;
+    '$HOME'|'$HOME'/*) SP="$HOME${1#?????}" ;;
+    '$TMPDIR'|'$TMPDIR'/*) SP="${TMPDIR:-/tmp}${1#???????}" ;;
+    '~'*|*'$'*|*"$SEP"*) return 1 ;;
+    /*) SP="$1" ;;
+    *) SP="${2%/}/$1" ;;
+  esac
+}
+ST_CUT='[*?[{(^<#]*'
+st_prefix() {
+  # st_prefix <glob word> : sets ST_PRE to its literal directory.
+  ST_PRE="${1%%$ST_CUT}"
+  case "$ST_PRE" in */*) ST_PRE="${ST_PRE%/*}/" ;; *) ST_PRE="." ;; esac
+}
+st_dir() {
+  # st_dir <cmd> <word> <cwd> <strict> : refuse when recursion from the operand reaches state.
+  local w="${2#?}"
+  case "$2" in G*) st_prefix "$w"; w="$ST_PRE" ;; esac
+  if ! st_path "$w" "$3"; then
+    [ "$4" = 1 ] && st_block "Recursive search or listing by '$1' of a path that policy cannot resolve" "${2#?}"
+    return 0
+  fi
+  if [ -d "$SP" ] && sc_state_reaches "$SP"; then st_block "Recursive search or listing by '$1'" "${2#?}"; fi
+  return 0
+}
+st_fileglob() {
+  # st_fileglob <cmd> <word> <cwd> : refuse a glob operand that could expand to a state file.
+  case "$2" in G*) ;; *) return 0 ;; esac
+  sc_state_glob_safe "${2#?}" && return 0
+  st_prefix "${2#?}"
+  st_path "$ST_PRE" "$3" || return 0
+  if [ -d "$SP" ] && sc_state_reaches "$SP"; then st_block "Reading by '$1' with a glob that could match state" "${2#?}"; fi
+  return 0
+}
+st_filter() {
+  # st_filter <i|x> <glob> : record an inclusive or exclusive filter (dynamic scope).
+  if [ "$1" = i ]; then
+    if sc_state_glob_safe "$2"; then INC=1; else BAD=1; fi
+  else
+    case "$2" in
+      '*.tfstate*'|'*tfstate*') EXC=1 ;;
+      '**/*.tfstate*'|'**/*tfstate*') [ "$TOOLC" = rg ] && EXC=1 ;;
+    esac
+  fi
+  return 0
+}
+st_opt() {
+  # st_opt <option> <value> : one rg or grep-family option (dynamic scope).
+  case "$1" in
+    -e|--regexp) PAT=1 ;;
+    -f|--file) PAT=1; NOSTD=1 ;;
+    -g|--glob|--iglob) case "$2" in '!'*) st_filter x "${2#?}" ;; *) st_filter i "$2" ;; esac ;;
+    -V|--version|--help) INFO=1 ;;
+  esac
+  if [ "$TOOLC" = rg ]; then
+    case "$1" in
+      --files) PAT=1; NOSTD=1 ;;
+      -t|--type) if sc_state_type_safe "$2"; then TY=1; else TYBAD=1; fi ;;
+      --type-add|--type-clear) TYBAD=1 ;;
+      -h|--type-list) INFO=1 ;;
+    esac
+  else
+    case "$1" in
+      --include) st_filter i "$2" ;;
+      --exclude) st_filter x "$2" ;;
+      -r|-R|--rec*|--dereference-r*|--depth) REC=1 ;;
+      -d|--dir*) case "$2" in *recurse*) REC=1 ;; esac ;;
+      --reg*) PAT=1 ;;
+    esac
+  fi
+  return 0
+}
+st_search() {
+  # st_search <rg|grep|...> <piped> <cwd> <words...>
+  local TOOLC="$1" piped="$2" cwd="$3" REC=0 PAT=0 NOSTD=0 INFO=0 INC=0 EXC=0 BAD=0 TY=0 TYBAD=0
+  local shortv longv a w k ch skip="" dd=0 safe=0 ops
+  shift 3; ops=()
+  if [ "$TOOLC" = rg ]; then
+    REC=1; shortv="ABCEMTdefgjmrt"
+    longv=" --after-context --before-context --context --encoding --max-count --max-columns --max-depth --maxdepth --file --regexp --glob --iglob --type --type-not --type-add --type-clear --threads --replace --sort --sortr --color --colors --context-separator --dfa-size-limit --regex-size-limit --engine --field-context-separator --field-match-separator --ignore-file --max-filesize --path-separator --generate --hyperlink-format "
+  else
+    shortv="ABCDdefmgtOMJKN"
+    longv=" --after-context --before-context --context --max-count --file --regexp --include --exclude --exclude-dir --include-dir --exclude-from --include-from --label --binary-files --directories --devices --glob --iglob --file-type --file-extension "
+  fi
+  for a in "$@"; do
+    w="${a#?}"
+    if [ -n "$skip" ]; then st_opt "$skip" "$w"; skip=""; continue; fi
+    if [ "$dd" = 1 ]; then ops+=("$a"); continue; fi
+    case "$w" in
+      --) dd=1 ;;
+      --*=*) st_opt "${w%%=*}" "${w#*=}" ;;
+      --*) case "$longv" in *" $w "*) skip="$w" ;; *) st_opt "$w" "" ;; esac ;;
+      -?*)
+        k="${w#-}"
+        while [ -n "$k" ]; do
+          ch="${k:0:1}"; k="${k:1}"
+          case "$shortv" in
+            *"$ch"*) if [ -n "$k" ]; then st_opt "-$ch" "${k#=}"; else skip="-$ch"; fi; break ;;
+            *) st_opt "-$ch" "" ;;
+          esac
+        done ;;
+      *) ops+=("$a") ;;
+    esac
+  done
+  [ "$INFO" = 1 ] && return 0
+  if [ "$PAT" = 0 ] && [ "${#ops[@]}" -gt 0 ]; then
+    if [ "${#ops[@]}" -gt 1 ]; then ops=("${ops[@]:1}"); else ops=(); fi
+  fi
+  if [ "${#ops[@]}" -eq 0 ]; then
+    # No path: rg reads a piped stdin; grep without -r reads stdin; otherwise the directory.
+    if [ "$TOOLC" = rg ] || [ "$TOOLC" = ugrep ]; then
+      if [ "$piped" = 1 ] && [ "$NOSTD" = 0 ] && { [ "$TOOLC" = rg ] || [ "$REC" = 0 ]; }; then return 0; fi
+      REC=1
+    fi
+    [ "$REC" = 1 ] || return 0
+    ops=("-.")
+  fi
+  if [ "$BAD" = 0 ]; then
+    if [ "$INC" = 1 ] || [ "$EXC" = 1 ] || { [ "$TY" = 1 ] && [ "$TYBAD" = 0 ]; }; then safe=1; fi
+  fi
+  for a in "${ops[@]}"; do
+    case "$a" in
+      G*) st_fileglob "$TOOLC" "$a" "$cwd" ;;
+      *) [ "$safe" = 1 ] || st_dir "$TOOLC" "$a" "$cwd" "$REC" ;;
+    esac
+  done
+  return 0
+}
+st_find() {
+  # st_find <cwd> <words...> : every -o alternative needs a name filter that cannot match
+  # state, or an explicit state exclusion, before its first action.
+  local cwd="$1" a w v bad=0 ok=0 prune=0 act=0 neg=0 shallow=0 ex=0 TOOLC=find INC EXC BAD paths sub
+  shift; paths=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      ?-H|?-L|?-P|?-E|?-X|?-d|?-s|?-x|?-O*) shift ;;
+      ?-D) shift; [ "$#" -gt 0 ] && shift ;;
+      ?-f) shift; [ "$#" -gt 0 ] && { paths+=("$1"); shift; } ;;
+      ?-*|?'('|?'!') break ;;
+      *) paths+=("$1"); shift ;;
+    esac
+  done
+  [ "${#paths[@]}" -gt 0 ] || paths=("-.")
+  while [ "$#" -gt 0 ]; do
+    w="${1#?}"; shift
+    case "$w" in
+      ',') bad=1 ;;
+      -o|-or)
+        if [ "$ok" = 0 ] && ! { [ "$prune" = 1 ] && [ "$act" = 0 ]; }; then bad=1; fi
+        ok=0; prune=0; act=0 ;;
+      '!'|-not)
+        [ "$neg" = 1 ] && bad=1
+        neg=1; continue ;;
+      '(') [ "$neg" = 1 ] && bad=1 ;;
+      -name|-iname|-path|-ipath|-wholename|-iwholename)
+        v="${1-}"; v="${v#?}"; [ "$#" -gt 0 ] && shift
+        if [ "$act" = 0 ]; then
+          INC=0; EXC=0; BAD=0
+          if [ "$neg" = 1 ]; then st_filter x "$v"; else
+            st_filter i "$v"
+            case "$w:$v" in
+              *[*?\[\\]*|*[tT][fF][sS][tT][aA][tT][eE]*) ;;
+              -name:?*|-iname:?*) INC=1 ;;
+            esac
+          fi
+          if [ "$INC" = 1 ] || [ "$EXC" = 1 ]; then ok=1; fi
+        fi ;;
+      -maxdepth) v="${1-}"; [ "$#" -gt 0 ] && shift; case "${v#?}" in 0|1) shallow=1 ;; esac ;;
+      -exec|-execdir|-ok|-okdir)
+        act=1; ex=1; sub=()
+        while [ "$#" -gt 0 ]; do
+          case "${1#?}" in ';'|+) shift; break ;; esac
+          sub+=("$1"); shift
+        done
+        [ "${#sub[@]}" -gt 0 ] && st_cmd 0 "$cwd" "${sub[@]}" ;;
+      -print*|-ls|-fprint*|-fls) act=1 ;;
+      -prune) prune=1 ;;
+    esac
+    neg=0
+  done
+  if [ "$ok" = 0 ] && ! { [ "$prune" = 1 ] && [ "$act" = 0 ]; }; then bad=1; fi
+  [ "$bad" = 0 ] && return 0
+  [ "$shallow" = 1 ] && [ "$ex" = 0 ] && return 0   # one level of names, like ls <dir>
+  for a in "${paths[@]}"; do st_dir find "$a" "$cwd" 1; done
+  return 0
+}
+st_cmd() {
+  # st_cmd <piped> <cwd> <words...> : judge one simple command.
+  local piped="$1" cwd="$2" c="${3#?}" a w rec=0 n=0
+  shift 3
+  c="${c##*/}"
+  case "$c" in *[A-Z]*) c="$(sc_lower "$c")" ;; esac
+  case "$c" in
+    rg|grep|egrep|fgrep|ugrep|ggrep|zgrep|zegrep|zfgrep|bsdgrep) st_search "$c" "$piped" "$cwd" "$@" ;;
+    find|gfind|bfs) st_find "$cwd" "$@" ;;
+    ls|gls|tree|ag|ack|fd)
+      case "$c" in ls|gls) ;; *) rec=1 ;; esac
+      for a in "$@"; do case "${a#?}" in --rec*) rec=1 ;; --*) ;; -*R*) rec=1 ;; esac; done
+      [ "$rec" = 1 ] || return 0
+      for a in "$@"; do
+        case "${a#?}" in -*) continue ;; esac
+        case "$c" in ag|ack|fd) n=$((n+1)); [ "$n" -gt 1 ] || continue ;; *) n=2 ;; esac
+        st_dir "$c" "$a" "$cwd" 1
+      done
+      [ "$n" -gt 1 ] || st_dir "$c" "-." "$cwd" 1 ;;
+    cat|less|more|head|tail|awk|gawk|mawk|nawk|sed|gsed|cut|base64|xxd|od|hexdump|strings|nl|tac|sort|uniq|diff|cmp|jq|yq|bat|zcat)
+      for a in "$@"; do
+        case "${a#?}" in -*) continue ;; esac
+        st_fileglob "$c" "$a" "$cwd"
+      done ;;
+  esac
+  return 0
+}
+US="$(printf '\037')"
+ST_CWD=(); ST_CWD[0]="$CWD"
+while IFS= read -r ZL; do
+  [ -n "$ZL" ] || continue
+  OLDIFS="$IFS"; IFS="$US"; TOK=($ZL); IFS="$OLDIFS"
+  D="${TOK[1]}"
+  if [ "${TOK[0]}" = ENTER ]; then ST_CWD[$D]="${ST_CWD[$((D-1))]:-$CWD}"; continue; fi
+  case "${TOK[3]}" in
+    -cd|-pushd|-popd)
+      A="${TOK[4]:--~}"; A="${A#?}"
+      case "$A" in -*) SP="$SC_PROJECT_DIR" ;; *) st_path "$A" "${ST_CWD[$D]}" || SP="$SC_PROJECT_DIR" ;; esac
+      [ "${TOK[3]}" = -popd ] && SP="$SC_PROJECT_DIR"
+      [ -d "$SP" ] && ST_CWD[$D]="$SP" ;;
+    *) st_cmd "${TOK[2]}" "${ST_CWD[$D]}" "${TOK[@]:3}" ;;
+  esac
+done <<EOF
+$ST_LINES
 EOF
 
 exit 0

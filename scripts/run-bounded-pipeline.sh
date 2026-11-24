@@ -38,8 +38,36 @@
 # termination); the state machine is the Phase 14/15 pipeline path.
 #
 # Implemented stages: hadoop (the MapReduce job graph J01..J07 through
-# scholarchain.hadoop.HadoopPipelineMain). Every other stage is refused with exit 4 ("stage not
-# implemented by this runner") until it is implemented.
+# scholarchain.hadoop.HadoopPipelineMain) and spark (the graph run scholarchain.spark.SparkGraphJob).
+# Every other stage is refused with exit 4 ("stage not implemented by this runner").
+#
+# Stage hadoop, external slice. Every input is a committed sample under datasets/samples/, except
+# one: an inputs config may name the pinned DBLP slice (SC_EXTERNAL_DBLP, relative to
+# ${SC_DATA_ROOT:-$HOME/scholarchain-data}, with SC_EXTERNAL_DBLP_SHA256 and SC_EXTERNAL_DBLP_BYTES;
+# scripts/config/bounded-pipeline.slice.conf). Only ALLOWED_EXTERNAL_DBLP is accepted, as a regular
+# file outside the repository, at most HARD_MAX_EXTERNAL_BYTES, with the pinned size and sha256.
+# It is identified as external:dblp/<file name> (as in the local run manifest) in inputs_sha256.
+#
+# Stage spark. --hadoop-run-id, --hadoop-snapshot, and --decisions-dir name a Hadoop run under this
+# work prefix and the local ER decisions made for it. The decision manifest's input.runId and
+# input.datasetSnapshot must name that run, every output file must match the manifest's size and
+# sha256, and (execute) the run's _run-manifest.json in S3 must have the manifest's
+# input.runManifestSha256. The run spec is scripts/config/spark-run-spec.template.json with the five
+# @...@ values filled in. inputs_sha256 covers the decision files (path decisions/<file>), the spec
+# template (path spec-template/spark-run-spec.template.json), and the Hadoop run manifest (path
+# hadoop-run/<run ID>/<snapshot>/_run-manifest.json). One cluster with the same bounds runs the jar
+# copy and spark-submit. Outputs: s3://<bucket>/<prefix>/spark/label=<label>/run_id=<run ID>/ and
+# checkpoints in <prefix>/spark-checkpoints/label=<label>/. Spark needs emr-spark-8.x.y.
+#
+# Evidence (both stages). After the step the script waits (bounded, read-only) for the cluster to
+# end, so that its logs are in S3, and keeps local copies of summaries, manifests, and step logs in
+# target/pipeline-runs/<env>-<label>/ (created once, never overwritten). Hadoop: the run record
+# holds each job's task counts and counters (_run-summary.json; the MapReduce framework counters,
+# such as shuffle bytes, from the step stdout), each job's duration from the S3 times of its
+# _SUCCESS marker (the gap since the previous marker, so it includes submission), and the job
+# history times from the archived .jhist file names. Spark: the run record holds sparkStatistics
+# and the durationMs.* values of _run-summary.json, and the sha256 of every export manifest. A
+# part that is not available is null, never estimated.
 #
 # DRY RUN IS THE DEFAULT. Without --execute the script makes no AWS call, no network call, and no
 # terraform call, uploads nothing, and creates nothing: it validates configuration, prints the
@@ -51,14 +79,17 @@
 # attempts on transient errors, each printed as RETRY. create-cluster (RunJobFlow), put-object,
 # and terminate-clusters are never retried. The polling loop is bounded by the maximum runtime.
 #
-# Run record (execute mode): releases/pipeline-runs/<env>-<run label>.json, written once at the
-# end, proven or not: dataset snapshot (tag and per-source dates), run label, run ID and its
+# Run record (execute mode): releases/pipeline-runs/<env>-<run label>.json, written once (an existing
+# one is refused before any upload) by scripts/lib/pipeline-record.sh on EVERY exit after
+# create-cluster was sent (P15-1-1): status "proven" or "failed" with failure {step, reason,
+# exit_code}, also after a signal or when create-cluster returned no ID. Content: dataset snapshot (tag and per-source dates), run label, run ID and its
 # source, cluster and step IDs, the step state, the non-secret configuration (release label,
 # applications, scheme, instance types and counts, time bounds, user-classpath-first, approval
 # reference, cost bound, remaining budget), the inputs with sha256, the jar sha256, the Git SHA,
 # and the output locations (staging, label index, and run prefixes, the EMR log URI and step log
 # URI), the credential mode (credential_mode: "profile:<name>" or "env"; schema
-# scholarchain.pipeline-run-record/2 since human ruling C1, /1 before), start and end UTC. The
+# scholarchain.pipeline-run-record/3 since Phase 15, which adds stage spark, inputs_sha256, and the
+# evidence object; /2 since human ruling C1, /1 before), start and end UTC. The
 # human commits it before the next run (the run needs a clean tree).
 #
 # Run identity. The script passes a run LABEL to HadoopPipelineMain --run-id. The job turns a
@@ -83,8 +114,9 @@
 #   label: <label>   inputs_sha256: <64-hex>   env: <env>   account: <SC_AWS_ACCOUNT_ID>
 #   max_cost_usd: <decimal, >= the run estimate, <= 8>   approved_by: <name>
 #   approved_utc: <ISO-8601>
-# inputs_sha256 is the sha256 of the text of one "<sha256>  <path>\n" line per configured bounded
-# input, sorted by path (LC_ALL=C). Step approval-record (after the budget step, before any AWS
+# inputs_sha256 is the sha256 of the text of one "<sha256>  <path>\n" line per bounded input, the
+# lines sorted with LC_ALL=C sort -u (the same recipe for both stages; stage spark's input paths
+# are listed under "Stage spark" above). Step approval-record (after the budget step, before any AWS
 # call) prints the values to pin as a RESULT line in every run, refuses a missing or mismatched
 # record with exit 4 in execute mode, and only warns in a dry run.
 #
@@ -141,7 +173,7 @@
 #     are unset for the run.
 # A static long-term key (an access key ID starting with AKIA) is refused in every mode. The log
 # prints "[run-bounded-pipeline] credential mode: profile (<name>)" or "... credential mode: env",
-# and the run record (schema scholarchain.pipeline-run-record/2) has credential_mode
+# and the run record (schema scholarchain.pipeline-run-record/3) has credential_mode
 # ("profile:<name>" or "env"). No credential value is printed.
 #
 # Cost (docs/spec/aws-account-setup.md: $24/month spend limit; the project pauses at the limit).
@@ -164,10 +196,14 @@ fi
 SC_SCRIPT="run-bounded-pipeline"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib/common.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/pipeline-record.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib/pipeline-record.sh"
 
 readonly SCRIPT_NAME="run-bounded-pipeline"
 readonly MARK="[${SCRIPT_NAME}]"
-readonly MAIN_CLASS="scholarchain.hadoop.HadoopPipelineMain"
+readonly HADOOP_MAIN_CLASS="scholarchain.hadoop.HadoopPipelineMain"
+readonly SPARK_MAIN_CLASS="scholarchain.spark.SparkGraphJob"
+readonly SPARK_SPEC_TEMPLATE="scripts/config/spark-run-spec.template.json"
 
 # Mirrors the approved-environment block in docs/agents.md (owned by factory-engineer).
 readonly -a APPROVED_ENVS=(dev)
@@ -182,6 +218,16 @@ readonly HARD_MAX_CORE_INSTANCES=2
 readonly HARD_MAX_STEP_TIMEOUT_SECONDS=7200
 readonly HARD_MAX_RUNTIME_SECONDS=10800
 readonly HARD_MAX_INPUT_BYTES=1048576   # datasets/dataset-manifest.yaml sample_budget_bytes
+# The one external input (P0-d): this DBLP slice only, at its exact size, pinned by the inputs
+# config. Not counted in HARD_MAX_INPUT_BYTES.
+readonly ALLOWED_EXTERNAL_DBLP="dblp/snapshot_date=2026-11-01/dblp-2026-11-01.head-8388608.slice.xml"
+readonly HARD_MAX_EXTERNAL_BYTES=44564216
+# ER decisions of the slice are about 165 MB.
+readonly HARD_MAX_DECISION_BYTES=268435456
+# Uploads above this size use the S3 copy timeout instead of the 120 s API timeout.
+readonly LARGE_UPLOAD_BYTES=16777216
+# Bounded wait for the cluster to end, so that EMR has archived its logs.
+readonly CLUSTER_END_WAIT_SECONDS=900
 # Cost cap per run. The account spend limit is 24 USD per month and the project pauses at the
 # limit (docs/spec/aws-account-setup.md). 8 USD is one third of the limit: one run alone stays
 # below the 50% (12 USD) notification, and at least 16 USD of the month remains for the
@@ -233,12 +279,13 @@ readonly -a ENV_KEYS=(
   SC_EMR_IDLE_TIMEOUT_SECONDS
   SC_COST_USD_PER_INSTANCE_HOUR SC_COST_CAP_USD SC_PROJECT_CAP_USD
   SC_COST_EBS_USD_PER_INSTANCE_HOUR SC_COST_S3_LOGS_USD_PER_RUN
-  SC_PROJECT_TAG SC_HADOOP_JAR
+  SC_PROJECT_TAG SC_HADOOP_JAR SC_SPARK_JAR
 )
 # Keys accepted from the inputs config file.
 readonly -a INPUT_KEYS=(
   SC_INPUT_DBLP SC_INPUT_DBLP_DTD SC_INPUT_OPENALEX_WORKS SC_INPUT_OPENALEX_AUTHORS
-  SC_INPUT_CROSSREF SC_INPUT_ORCID
+  SC_INPUT_CROSSREF SC_INPUT_ORCID SC_INPUT_DBLP_DTD_SHA256
+  SC_EXTERNAL_DBLP SC_EXTERNAL_DBLP_SHA256 SC_EXTERNAL_DBLP_BYTES
   SC_SNAPSHOT_DBLP SC_SNAPSHOT_OPENALEX SC_SNAPSHOT_CROSSREF SC_SNAPSHOT_ORCID
 )
 
@@ -272,6 +319,10 @@ readonly RUN_ID_RE='^run-[0-9a-f]{32}$'
 readonly RUN_LABEL_RE='^[A-Za-z0-9._-]{1,128}$'
 readonly APPROVAL_RE='^[A-Za-z0-9._/:=+@,-]{1,200}$'
 readonly SG_RE='^sg-[0-9a-f]{8,17}$'
+readonly SHA256_RE='^[0-9a-f]{64}$'
+readonly SNAPSHOT_TAG_RE='^crossref-[0-9]{4}-[0-9]{2}-[0-9]{2}_dblp-[0-9]{4}-[0-9]{2}-[0-9]{2}_openalex-[0-9]{4}-[0-9]{2}-[0-9]{2}_orcid-[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+readonly DECISION_PATH_RE='^(researcher|work)-decisions/part-[0-9]{5}\.jsonl$'
+readonly CLUSTER_ID_RE='^j-[A-Z0-9]{1,40}$'
 readonly FROM_TF=FROM_TERRAFORM
 
 # ---------------------------------------------------------------------------
@@ -298,6 +349,8 @@ warn() { printf '%s WARN %s\n' "$MARK" "$*" >&2; }
 die()  {
   local code="$1"
   shift
+  PR_FAIL_STEP="${CURRENT_STEP:-main}"
+  PR_FAIL_REASON="$*"
   printf '%s ERROR %s\n' "$MARK" "$*" >&2
   printf 'STEP %s FAIL %s\n' "${CURRENT_STEP:-main}" "$*" >&2
   exit "$code"
@@ -306,6 +359,8 @@ die()  {
 # shellcheck disable=SC2329 # invoked by the ERR trap below
 on_err() {
   local rc="$1" line="$2" cmd="$3"
+  PR_FAIL_STEP="${CURRENT_STEP:-main}"
+  PR_FAIL_REASON="command failed at line $line (exit $rc)"
   printf '%s ERROR command failed at line %s (exit %s)\n' "$MARK" "$line" "$rc" >&2
   printf '%s EVIDENCE failing command: %s\n' "$MARK" "$cmd" >&2
   if [[ -n "${CLUSTER_ID:-}" && "${CLUSTER_ID}" != "<dry-run>" ]]; then
@@ -324,12 +379,25 @@ SC_TMP="$(mktemp -d "${TMPDIR:-/tmp}/scholarchain-${SCRIPT_NAME}.XXXXXX")"
 chmod 700 "$SC_TMP"
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup_tmp() {
+  # First the run record of a run that fails after create-cluster was sent (P15-1-1); it reads
+  # files in SC_TMP. Never fails.
+  pr_exit_hook "$1" || true
   # No timeout watchdog of the shared helpers outlives the script (P13-2-7).
   sc_stop_watchdogs
   if [[ -n "$STEPS_FILE" && -f "$STEPS_FILE" ]]; then rm -f -- "$STEPS_FILE"; fi
   if [[ -n "$SC_TMP" && -d "$SC_TMP" ]]; then rm -rf -- "$SC_TMP"; fi
 }
-trap cleanup_tmp EXIT
+trap 'cleanup_tmp "$?"' EXIT
+# shellcheck disable=SC2329 # invoked by the signal traps below
+on_signal() {
+  PR_FAIL_STEP="${CURRENT_STEP:-main}"
+  PR_FAIL_REASON="interrupted by SIG$1"
+  printf 'STEP %s FAIL interrupted by SIG%s\n' "${CURRENT_STEP:-main}" "$1" >&2
+  exit 1
+}
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
+trap 'on_signal HUP' HUP
 
 usage() {
   cat <<'EOF'
@@ -346,7 +414,10 @@ Options:
                                configuration, and the three EMR security groups from <file> (a
                                saved terraform output -json) or, with --execute and no file, from
                                terraform output -json (local state; no AWS call)
-  --stage <name>               stage to run; only "hadoop" is implemented (default: hadoop)
+  --stage <name>               stage to run: hadoop or spark (default: hadoop)
+  --hadoop-run-id <run-<32 hex>>  spark: the Hadoop run to read (below the work prefix)
+  --hadoop-snapshot <tag>      spark: that run's dataset snapshot tag
+  --decisions-dir <dir>        spark: local ER decision export made for that run
   --config <file>              environment config, outside the repository (default:
                                ${XDG_CONFIG_HOME:-$HOME/.config}/scholarchain/bounded-pipeline.<env>.conf);
                                --execute refuses a file inside the repository or a symbolic link
@@ -510,6 +581,9 @@ STAGE="hadoop"
 CONFIG_FILE=""
 INPUTS_FILE=""
 RUN_ID_ARG=""
+HADOOP_RUN_ID=""
+HADOOP_SNAPSHOT=""
+DECISIONS_DIR=""
 LABEL_ARG=""
 APPROVAL_REF=""
 UCF_ARG=""
@@ -525,6 +599,9 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --env)          [[ $# -ge 2 ]] || die 2 "--env needs a value"; ENV_NAME="$2"; shift 2 ;;
     --stage)        [[ $# -ge 2 ]] || die 2 "--stage needs a value"; STAGE="$2"; shift 2 ;;
+    --hadoop-run-id)   [[ $# -ge 2 ]] || die 2 "--hadoop-run-id needs a value"; HADOOP_RUN_ID="$2"; shift 2 ;;
+    --hadoop-snapshot) [[ $# -ge 2 ]] || die 2 "--hadoop-snapshot needs a value"; HADOOP_SNAPSHOT="$2"; shift 2 ;;
+    --decisions-dir)   [[ $# -ge 2 ]] || die 2 "--decisions-dir needs a value"; DECISIONS_DIR="$2"; shift 2 ;;
     --config)       [[ $# -ge 2 ]] || die 2 "--config needs a value"; CONFIG_FILE="$2"; shift 2 ;;
     --inputs)       [[ $# -ge 2 ]] || die 2 "--inputs needs a value"; INPUTS_FILE="$2"; shift 2 ;;
     --run-id)       [[ $# -ge 2 ]] || die 2 "--run-id needs a value"; RUN_ID_ARG="$2"; shift 2 ;;
@@ -558,10 +635,21 @@ is_member "$ENV_NAME" "${APPROVED_ENVS[@]}" \
 [[ -n "$COST_LEDGER" ]] || { usage >&2; die 2 "--cost-ledger <path> is required (dry run too)"; }
 
 case "$STAGE" in
-  hadoop) ;;
-  spark|graph|load|rag|all)
-    die 4 "stage '$STAGE' is not implemented by this runner yet; only --stage hadoop is available" ;;
-  *) die 2 "unknown stage '$STAGE' (implemented: hadoop)" ;;
+  hadoop)
+    [[ -z "$HADOOP_RUN_ID$HADOOP_SNAPSHOT$DECISIONS_DIR" ]] \
+      || die 2 "--hadoop-run-id, --hadoop-snapshot, and --decisions-dir are for --stage spark" ;;
+  spark)
+    [[ -n "$HADOOP_RUN_ID" && -n "$HADOOP_SNAPSHOT" && -n "$DECISIONS_DIR" ]] \
+      || die 2 "--stage spark needs --hadoop-run-id, --hadoop-snapshot, and --decisions-dir"
+    [[ "$HADOOP_RUN_ID" =~ $RUN_ID_RE ]] || die 2 "--hadoop-run-id must be run-<32 lowercase hex>, was $HADOOP_RUN_ID"
+    [[ "$HADOOP_SNAPSHOT" =~ $SNAPSHOT_TAG_RE ]] || die 2 "--hadoop-snapshot is not a dataset snapshot tag: $HADOOP_SNAPSHOT"
+    [[ -z "$RUN_ID_ARG" && -z "$INPUTS_FILE" && -z "$UCF_ARG" ]] \
+      || die 2 "--run-id, --inputs, and --[no-]user-classpath-first are for --stage hadoop"
+    [[ -d "$DECISIONS_DIR" && ! -L "$DECISIONS_DIR" ]] || die 2 "--decisions-dir is not a directory (or is a symbolic link): $DECISIONS_DIR"
+    DECISIONS_DIR="$(cd "$DECISIONS_DIR" && pwd -P)" ;;
+  graph|load|rag|all)
+    die 4 "stage '$STAGE' is not implemented by this runner; use --stage hadoop or --stage spark" ;;
+  *) die 2 "unknown stage '$STAGE' (implemented: hadoop, spark)" ;;
 esac
 
 if [[ "$EXECUTE" == true ]]; then
@@ -637,7 +725,11 @@ fi
 # mode.
 SC_AWS_PROFILE_FROM_ENV="${SC_AWS_PROFILE:-}"
 load_conf "$CONFIG_FILE" "${ENV_KEYS[@]}"
-load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
+if [[ "$STAGE" == hadoop ]]; then
+  # The external slice and its pins come from the inputs file only, never from the environment.
+  unset SC_EXTERNAL_DBLP SC_EXTERNAL_DBLP_SHA256 SC_EXTERNAL_DBLP_BYTES SC_INPUT_DBLP_DTD_SHA256
+  load_conf "$INPUTS_FILE" "${INPUT_KEYS[@]}"
+fi
 if [[ -z "$SC_AWS_PROFILE_FROM_ENV" && -n "${SC_AWS_PROFILE:-}" ]]; then
   warn "SC_AWS_PROFILE in $CONFIG_FILE is ignored; profile mode is selected only by the environment variable SC_AWS_PROFILE"
 fi
@@ -726,6 +818,7 @@ done
 : "${SC_EMR_SECURITY_CONFIGURATION:=}"
 : "${SC_S3_KMS_KEY_ARN:=}"
 : "${SC_HADOOP_JAR:=}"
+: "${SC_SPARK_JAR:=}"
 : "${SC_AWS_REGION:=$DEFAULT_AWS_REGION}"
 : "${SC_PROJECT_CAP_USD:=$HARD_MAX_PROJECT_CAP_USD}"
 : "${SC_EMR_IDLE_TIMEOUT_SECONDS:=900}"
@@ -745,6 +838,13 @@ elif [[ "$SC_EMR_RELEASE_LABEL" =~ $LABEL_EMR7_RE ]]; then
   : "${SC_JOB_URI_SCHEME:=s3}"
 else
   die 4 "SC_EMR_RELEASE_LABEL must be emr-spark-8.x.y (default emr-spark-8.0.0) or the EMR 7.x fallback emr-7.x.y, was $SC_EMR_RELEASE_LABEL"
+fi
+if [[ "$STAGE" == spark ]]; then
+  # The Spark jar targets Spark 4.0.2 and Scala 2.13 (CLAUDE.md), so the EMR 7.x fallback does not apply.
+  [[ "$SC_EMR_RELEASE_LABEL" =~ $LABEL_SPARK8_RE ]] \
+    || die 4 "--stage spark needs SC_EMR_RELEASE_LABEL=emr-spark-8.x.y, was $SC_EMR_RELEASE_LABEL"
+  [[ ",$SC_EMR_APPLICATIONS," == *,Spark,* ]] || die 4 "--stage spark needs Spark in SC_EMR_APPLICATIONS, was $SC_EMR_APPLICATIONS"
+  [[ "$SC_JOB_URI_SCHEME" == s3a ]] || die 4 "--stage spark needs SC_JOB_URI_SCHEME=s3a, was $SC_JOB_URI_SCHEME"
 fi
 
 check SC_AWS_ACCOUNT_ID "$ACCOUNT_RE"
@@ -803,9 +903,22 @@ check SC_COST_EBS_USD_PER_INSTANCE_HOUR "$DECIMAL_RE"
 check SC_COST_S3_LOGS_USD_PER_RUN "$DECIMAL_RE"
 check SC_PROJECT_TAG "$TAG_RE"
 check SC_HADOOP_JAR "$PATH_RE" optional
-for key in SC_SNAPSHOT_DBLP SC_SNAPSHOT_OPENALEX SC_SNAPSHOT_CROSSREF SC_SNAPSHOT_ORCID; do
-  check "$key" "$DATE_RE"
-done
+check SC_SPARK_JAR "$PATH_RE" optional
+if [[ "$STAGE" == hadoop ]]; then
+  for key in SC_SNAPSHOT_DBLP SC_SNAPSHOT_OPENALEX SC_SNAPSHOT_CROSSREF SC_SNAPSHOT_ORCID; do
+    check "$key" "$DATE_RE"
+  done
+  check SC_INPUT_DBLP_DTD_SHA256 "$SHA256_RE" optional
+  if [[ -n "${SC_EXTERNAL_DBLP:-}" ]]; then
+    [[ "$SC_EXTERNAL_DBLP" == "$ALLOWED_EXTERNAL_DBLP" ]] \
+      || die 4 "SC_EXTERNAL_DBLP=$SC_EXTERNAL_DBLP is refused; the only external input is $ALLOWED_EXTERNAL_DBLP"
+    [[ "${SC_EXTERNAL_DBLP_SHA256:-}" =~ $SHA256_RE ]] || die 4 "SC_EXTERNAL_DBLP needs a 64-hex SC_EXTERNAL_DBLP_SHA256 in $INPUTS_FILE"
+    [[ "${SC_EXTERNAL_DBLP_BYTES:-}" =~ ^[1-9][0-9]{0,9}$ ]] || die 4 "SC_EXTERNAL_DBLP needs an integer SC_EXTERNAL_DBLP_BYTES in $INPUTS_FILE"
+    if (( SC_EXTERNAL_DBLP_BYTES > HARD_MAX_EXTERNAL_BYTES )); then
+      die 4 "SC_EXTERNAL_DBLP_BYTES=$SC_EXTERNAL_DBLP_BYTES is above the hard maximum $HARD_MAX_EXTERNAL_BYTES"
+    fi
+  fi
+fi
 
 for key in SC_EMR_PRIMARY_INSTANCE_TYPE SC_EMR_CORE_INSTANCE_TYPE; do
   if ! is_placeholder "$key"; then
@@ -856,11 +969,19 @@ if (( ${#PLACEHOLDERS[@]} > 0 )); then
 fi
 
 # ---------------------------------------------------------------------------
-# Bounded inputs (committed samples only)
+# Bounded inputs (committed samples and the pinned slice; or the ER decisions of stage spark)
 # ---------------------------------------------------------------------------
 step "03 inputs"
+# Parallel arrays, one entry per input: source role, recorded path (approval record and run
+# record), local file, sha256, and the key below the staging prefix (empty: not uploaded).
 INPUT_SRC=()
 INPUT_PATH=()
+INPUT_FILE=()
+INPUT_SHA=()
+INPUT_STAGED=()
+TOTAL_INPUT_BYTES=0
+EXTERNAL_BYTES=0
+if [[ "$STAGE" == hadoop ]]; then
 add_inputs() {
   local src="$1" list="$2" p
   local IFS=' '
@@ -869,6 +990,8 @@ add_inputs() {
   for p in ${parts[@]+"${parts[@]}"}; do
     INPUT_SRC+=("$src")
     INPUT_PATH+=("$p")
+    INPUT_FILE+=("$p")
+    INPUT_STAGED+=("input/${src}/${p##*/}")
   done
 }
 add_inputs dblp-dtd         "${SC_INPUT_DBLP_DTD:-}"
@@ -877,6 +1000,20 @@ add_inputs openalex-works   "${SC_INPUT_OPENALEX_WORKS:-}"
 add_inputs openalex-authors "${SC_INPUT_OPENALEX_AUTHORS:-}"
 add_inputs crossref         "${SC_INPUT_CROSSREF:-}"
 add_inputs orcid            "${SC_INPUT_ORCID:-}"
+if [[ -n "${SC_EXTERNAL_DBLP:-}" ]]; then
+  DATA_ROOT="${SC_DATA_ROOT:-${HOME:-}/scholarchain-data}"
+  EXTERNAL_FILE="${DATA_ROOT%/}/${SC_EXTERNAL_DBLP}"
+  [[ "$EXTERNAL_FILE" == /* && -f "$EXTERNAL_FILE" && ! -L "$EXTERNAL_FILE" ]] \
+    || die 4 "external slice not found, not a regular file, or not an absolute path: $EXTERNAL_FILE"
+  EXTERNAL_DIR_LC="$(cd "$(dirname "$EXTERNAL_FILE")" && pwd -P | tr '[:upper:]' '[:lower:]')"
+  if [[ "$EXTERNAL_DIR_LC" == "$REPO_ROOT_LC" || "$EXTERNAL_DIR_LC" == "$REPO_ROOT_LC"/* ]]; then
+    die 4 "the external slice must be outside the repository: $EXTERNAL_FILE"
+  fi
+  INPUT_SRC+=(dblp)
+  INPUT_PATH+=("external:dblp/${SC_EXTERNAL_DBLP##*/}")
+  INPUT_FILE+=("$EXTERNAL_FILE")
+  INPUT_STAGED+=("input/dblp/${SC_EXTERNAL_DBLP##*/}")
+fi
 (( ${#INPUT_PATH[@]} > 0 )) || die 4 "no bounded input files are configured in $INPUTS_FILE"
 
 for src in dblp-dtd dblp openalex-works openalex-authors crossref orcid; do
@@ -888,25 +1025,95 @@ for src in dblp-dtd dblp openalex-works openalex-authors crossref orcid; do
   if [[ "$src" == dblp-dtd ]] && (( count != 1 )); then die 4 "exactly one DBLP DTD is required, found $count"; fi
 done
 
-TOTAL_INPUT_BYTES=0
 for i in "${!INPUT_PATH[@]}"; do
   p="${INPUT_PATH[$i]}"
-  [[ "$p" =~ $SAMPLE_PATH_RE && "$p" != *..* ]] || die 4 "input $p is not a committed sample under datasets/samples/"
-  [[ -f "$p" ]] || die 4 "input file not found: $p"
-  bytes=$(( $(wc -c < "$p") ))
-  TOTAL_INPUT_BYTES=$((TOTAL_INPUT_BYTES + bytes))
-  log "input ${INPUT_SRC[$i]} $p bytes=$bytes sha256=$(sha256_of "$p")"
+  f="${INPUT_FILE[$i]}"
+  if [[ "$p" != external:* ]]; then
+    [[ "$p" =~ $SAMPLE_PATH_RE && "$p" != *..* ]] || die 4 "input $p is not a committed sample under datasets/samples/"
+  fi
+  [[ -f "$f" ]] || die 4 "input file not found: $f"
+  bytes=$(( $(wc -c < "$f") ))
+  INPUT_SHA[i]="$(sha256_of "$f")"
+  if [[ "$p" == external:* ]]; then
+    [[ "$bytes" == "$SC_EXTERNAL_DBLP_BYTES" && "${INPUT_SHA[$i]}" == "$SC_EXTERNAL_DBLP_SHA256" ]] \
+      || die 4 "external slice $f (bytes $bytes, sha256 ${INPUT_SHA[$i]}) does not match its pins in $INPUTS_FILE"
+    EXTERNAL_BYTES=$((EXTERNAL_BYTES + bytes))
+  else
+    TOTAL_INPUT_BYTES=$((TOTAL_INPUT_BYTES + bytes))
+  fi
+  if [[ "${INPUT_SRC[$i]}" == dblp-dtd && -n "${SC_INPUT_DBLP_DTD_SHA256:-}" && "${INPUT_SHA[$i]}" != "$SC_INPUT_DBLP_DTD_SHA256" ]]; then
+    die 4 "DBLP DTD $p sha256 ${INPUT_SHA[$i]} differs from SC_INPUT_DBLP_DTD_SHA256"
+  fi
+  log "input ${INPUT_SRC[$i]} $p bytes=$bytes sha256=${INPUT_SHA[$i]}"
 done
 if (( TOTAL_INPUT_BYTES > HARD_MAX_INPUT_BYTES )); then
   die 4 "bounded inputs total $TOTAL_INPUT_BYTES bytes, above the hard maximum $HARD_MAX_INPUT_BYTES"
 fi
-log "inputs total bytes=$TOTAL_INPUT_BYTES (hard maximum $HARD_MAX_INPUT_BYTES)"
+log "inputs total bytes=$TOTAL_INPUT_BYTES (hard maximum $HARD_MAX_INPUT_BYTES) external bytes=$EXTERNAL_BYTES (hard maximum $HARD_MAX_EXTERNAL_BYTES)"
 
 # Snapshot tag exactly as HadoopPipeline.snapshotTag: sorted "<source lowercase>-<date>" joined by "_".
 SNAPSHOT_TAG="$(printf '%s\n' \
   "dblp-${SC_SNAPSHOT_DBLP}" "openalex-${SC_SNAPSHOT_OPENALEX}" \
   "crossref-${SC_SNAPSHOT_CROSSREF}" "orcid-${SC_SNAPSHOT_ORCID}" \
   | LC_ALL=C sort | paste -sd '_' -)"
+else
+# Stage spark: the local ER decisions, checked against their manifest, then the spec template.
+add_spark_input() {  # <path> <file> <sha256> <staged key, or empty>
+  INPUT_SRC+=("${1%%/*}")
+  INPUT_PATH+=("$1")
+  INPUT_FILE+=("$2")
+  INPUT_SHA+=("$3")
+  INPUT_STAGED+=("$4")
+}
+DECISION_MANIFEST="$DECISIONS_DIR/_decision-manifest.json"
+[[ -f "$DECISION_MANIFEST" && ! -L "$DECISION_MANIFEST" ]] || die 4 "decision manifest not found: $DECISION_MANIFEST"
+jq -e 'type == "object" and (.outputs | type == "array" and length >= 2)
+  and ([.outputs[].path] | any(startswith("researcher-decisions/")) and any(startswith("work-decisions/")))
+  and (.input.runId | type == "string") and (.input.datasetSnapshot | type == "string")
+  and (.input.runManifestSha256 | type == "string")' "$DECISION_MANIFEST" >/dev/null \
+  || die 4 "$DECISION_MANIFEST lacks outputs or input identity fields"
+DECISION_RUN_ID="$(jq -r '.input.runId' "$DECISION_MANIFEST")"
+DECISION_SNAPSHOT="$(jq -r '.input.datasetSnapshot' "$DECISION_MANIFEST")"
+HADOOP_MANIFEST_SHA="$(jq -r '.input.runManifestSha256 | ltrimstr("sha256:")' "$DECISION_MANIFEST")"
+DECISION_POLICY="$(jq -r '.policyVersion' "$DECISION_MANIFEST")"
+[[ "$DECISION_RUN_ID" == "$HADOOP_RUN_ID" ]] \
+  || die 4 "the decisions were made for Hadoop run $DECISION_RUN_ID, not --hadoop-run-id $HADOOP_RUN_ID"
+[[ "$DECISION_SNAPSHOT" == "$HADOOP_SNAPSHOT" ]] \
+  || die 4 "the decisions were made for snapshot $DECISION_SNAPSHOT, not --hadoop-snapshot $HADOOP_SNAPSHOT"
+[[ "$HADOOP_MANIFEST_SHA" =~ $SHA256_RE ]] || die 4 "$DECISION_MANIFEST has a malformed input.runManifestSha256"
+add_spark_input decisions/_decision-manifest.json "$DECISION_MANIFEST" "$(sha256_of "$DECISION_MANIFEST")" decisions/_decision-manifest.json
+TOTAL_INPUT_BYTES=$(( $(wc -c < "$DECISION_MANIFEST") ))
+DECISION_LIST="$(sc_tmpfile decision-outputs)"
+jq -r '.outputs[] | [.path, (.bytes | tostring), (.sha256 | ltrimstr("sha256:"))] | @tsv' "$DECISION_MANIFEST" >"$DECISION_LIST"
+while IFS=$'\t' read -r p want_bytes want_sha; do
+  [[ "$p" =~ $DECISION_PATH_RE ]] || die 4 "unexpected decision output path: $p"
+  f="$DECISIONS_DIR/$p"
+  [[ -f "$f" && ! -L "$f" ]] || die 4 "decision file not found or a symbolic link: $f"
+  bytes=$(( $(wc -c < "$f") ))
+  sha="$(sha256_of "$f")"
+  [[ "$bytes" == "$want_bytes" && "$sha" == "$want_sha" ]] \
+    || die 4 "decision file $f (bytes $bytes, sha256 $sha) differs from $DECISION_MANIFEST"
+  TOTAL_INPUT_BYTES=$((TOTAL_INPUT_BYTES + bytes))
+  add_spark_input "decisions/$p" "$f" "$sha" "decisions/$p"
+done <"$DECISION_LIST"
+# The job reads every file of these directories, so a file outside the manifest is refused.
+DECISION_FILES="$(find "$DECISIONS_DIR/researcher-decisions" "$DECISIONS_DIR/work-decisions" -type f ! -name '.*' ! -name '_*' | awk 'END { print NR }')"
+DECISION_LISTED="$(sort -u "$DECISION_LIST" | awk 'END { print NR }')"
+[[ "$DECISION_FILES" == "$DECISION_LISTED" ]] \
+  || die 4 "$DECISIONS_DIR holds $DECISION_FILES data files, its manifest lists $DECISION_LISTED"
+if (( TOTAL_INPUT_BYTES > HARD_MAX_DECISION_BYTES )); then
+  die 4 "decision files total $TOTAL_INPUT_BYTES bytes, above the hard maximum $HARD_MAX_DECISION_BYTES"
+fi
+[[ -f "$SPARK_SPEC_TEMPLATE" && ! -L "$SPARK_SPEC_TEMPLATE" ]] || die 4 "spec template not found: $SPARK_SPEC_TEMPLATE"
+jq -e '.nonce == "@NONCE@" and .hadoopRunRoot == "@HADOOP_RUN_ROOT@" and .decisionRoot == "@DECISION_ROOT@"
+  and .outputRoot == "@OUTPUT_ROOT@" and .checkpointDir == "@CHECKPOINT_DIR@" and .overwrite == false' "$SPARK_SPEC_TEMPLATE" >/dev/null \
+  || die 4 "$SPARK_SPEC_TEMPLATE does not hold the expected placeholders"
+add_spark_input "spec-template/${SPARK_SPEC_TEMPLATE##*/}" "$SPARK_SPEC_TEMPLATE" "$(sha256_of "$SPARK_SPEC_TEMPLATE")" ""
+add_spark_input "hadoop-run/${HADOOP_RUN_ID}/${HADOOP_SNAPSHOT}/_run-manifest.json" "" "$HADOOP_MANIFEST_SHA" ""
+for i in "${!INPUT_PATH[@]}"; do log "input ${INPUT_PATH[$i]} sha256=${INPUT_SHA[$i]}"; done
+log "inputs decision bytes=$TOTAL_INPUT_BYTES (hard maximum $HARD_MAX_DECISION_BYTES) decision policy=$DECISION_POLICY"
+SNAPSHOT_TAG="$HADOOP_SNAPSHOT"
+fi
 log "dataset snapshot=$SNAPSHOT_TAG"
 
 # ---------------------------------------------------------------------------
@@ -927,13 +1134,21 @@ else
 fi
 log "git sha=$GIT_SHA tree=$TREE_STATE"
 
-JAR_PATH="$SC_HADOOP_JAR"
+if [[ "$STAGE" == spark ]]; then
+  JAR_PATH="$SC_SPARK_JAR"
+  JAR_MODULE=spark
+  MAIN_CLASS="$SPARK_MAIN_CLASS"
+else
+  JAR_PATH="$SC_HADOOP_JAR"
+  JAR_MODULE=hadoop
+  MAIN_CLASS="$HADOOP_MAIN_CLASS"
+fi
 if [[ -z "$JAR_PATH" ]]; then
   shopt -s nullglob
-  jars=(modules/hadoop/target/scala-*/scholarchain-hadoop-assembly-*.jar)
+  jars=(modules/"$JAR_MODULE"/target/scala-*/scholarchain-"$JAR_MODULE"-assembly-*.jar)
   shopt -u nullglob
   if (( ${#jars[@]} > 1 )); then
-    die 4 "more than one Hadoop assembly jar found; set SC_HADOOP_JAR: $(join_words "${jars[@]}")"
+    die 4 "more than one $JAR_MODULE assembly jar found; set SC_HADOOP_JAR or SC_SPARK_JAR: $(join_words "${jars[@]}")"
   elif (( ${#jars[@]} == 1 )); then
     JAR_PATH="${jars[0]}"
   fi
@@ -963,10 +1178,10 @@ if [[ -n "$JAR_PATH" && -f "$JAR_PATH" ]]; then
   log "jar=$JAR_PATH sha256=$JAR_SHA256 manifest-main-class=${MANIFEST_MAIN:-none}"
 else
   if [[ "$EXECUTE" == true ]]; then
-    die 4 "Hadoop assembly jar not found (${JAR_PATH:-modules/hadoop/target/scala-*/scholarchain-hadoop-assembly-*.jar}); run sbt packageJobs"
+    die 4 "$JAR_MODULE assembly jar not found (${JAR_PATH:-modules/${JAR_MODULE}/target/scala-*/scholarchain-${JAR_MODULE}-assembly-*.jar}); run sbt packageJobs"
   fi
-  JAR_NAME="scholarchain-hadoop-assembly-VERSION.jar"
-  warn "Hadoop assembly jar not found; the dry run shows the placeholder name $JAR_NAME and passes the main class explicitly"
+  JAR_NAME="scholarchain-${JAR_MODULE}-assembly-VERSION.jar"
+  warn "$JAR_MODULE assembly jar not found; the dry run shows the placeholder name $JAR_NAME and passes the main class explicitly"
 fi
 [[ "$JAR_NAME" =~ $SAFE_RE ]] || die 4 "jar file name has unsafe characters: $JAR_NAME"
 
@@ -1007,13 +1222,25 @@ JOB_INPUT_ROOT="${S}://${B}/${STAGING_KEY}/input"
 JOB_JAR_URI="${S}://${B}/${JAR_KEY}"
 LOCAL_JAR="${SC_EMR_LOCAL_JAR_DIR%/}/${RUN_LABEL}-${JAR_NAME}"
 LOG_URI="${SC_EMR_LOG_URI%/}/"
-CLUSTER_NAME="${SC_PROJECT_TAG}-${ENV_NAME}-bounded-hadoop-${RUN_LABEL}"
+CLUSTER_NAME="${SC_PROJECT_TAG}-${ENV_NAME}-bounded-${STAGE}-${RUN_LABEL}"
+# Stage spark only: output and checkpoint roots of this label, the Hadoop run, and the decisions.
+SPARK_OUT_KEY="${SC_PIPELINE_PREFIX}/spark/label=${RUN_LABEL}"
+SPARK_CKPT_KEY="${SC_PIPELINE_PREFIX}/spark-checkpoints/label=${RUN_LABEL}"
+SPARK_SPEC_KEY="${STAGING_KEY}/spec/spark-run-spec.json"
+HADOOP_RUN_KEY="${SC_PIPELINE_PREFIX}/run_id=${HADOOP_RUN_ID}/dataset_snapshot=${SNAPSHOT_TAG}"
+# Local copies of fetched evidence (target/ is ignored by Git).
+FETCH_DIR="target/pipeline-runs/${ENV_NAME}-${RUN_LABEL}"
+RUN_RECORD="releases/pipeline-runs/${ENV_NAME}-${RUN_LABEL}.json"
 
 # The run prefix is known before the step only for --run-id; otherwise it is set after the step
 # from the label index (step 12).
 set_run_keys() {
   RUN_ID_KEY="${SC_PIPELINE_PREFIX}/run_id=${RUN_ID}"
   RUN_KEY="${RUN_ID_KEY}/dataset_snapshot=${SNAPSHOT_TAG}"
+  if [[ "$STAGE" == spark ]]; then
+    RUN_ID_KEY="${SPARK_OUT_KEY}/run_id=${RUN_ID}"
+    RUN_KEY="$RUN_ID_KEY"
+  fi
 }
 set_run_keys
 
@@ -1071,7 +1298,7 @@ ${MARK}   dataset snapshot      : ${SNAPSHOT_TAG}
 ${MARK}   staging prefix        : s3://${B}/${STAGING_LABEL_KEY}/ (must not exist; the derived run ID depends on these URIs)
 ${MARK}   label index prefix    : s3://${B}/${INDEX_LABEL_KEY}/ (must not exist; the job writes exactly one entry)
 ${MARK}   run prefix            : s3://${B}/${RUN_KEY}/ (written by the job; nothing is deleted or overwritten)
-${MARK}   bounded inputs        : ${#INPUT_PATH[@]} committed sample files, ${TOTAL_INPUT_BYTES} bytes
+${MARK}   bounded inputs        : ${#INPUT_PATH[@]} inputs, ${TOTAL_INPUT_BYTES} bytes, plus ${EXTERNAL_BYTES} bytes of the pinned external slice (stage ${STAGE})
 ${MARK}   git sha / tree        : ${GIT_SHA} / ${TREE_STATE}
 ${MARK}   job jar               : ${JAR_PATH:-not built} sha256 ${JAR_SHA256}
 ${MARK}   user classpath first  : ${SC_USER_CLASSPATH_FIRST}
@@ -1107,7 +1334,7 @@ APPROVAL_RECORD_EXPECTED="${SC_APPROVAL_DIR}/${ENV_NAME}-pipeline-${RUN_LABEL}.m
 INPUTS_TEXT="$(sc_tmpfile inputs-sha-text)"
 : >"$INPUTS_TEXT"
 for i in "${!INPUT_PATH[@]}"; do
-  printf '%s  %s\n' "$(sha256_of "${INPUT_PATH[$i]}")" "${INPUT_PATH[$i]}" >>"$INPUTS_TEXT"
+  printf '%s  %s\n' "${INPUT_SHA[$i]}" "${INPUT_PATH[$i]}" >>"$INPUTS_TEXT"
 done
 INPUTS_SORTED="$(sc_tmpfile inputs-sha-sorted)"
 LC_ALL=C sort -u "$INPUTS_TEXT" >"$INPUTS_SORTED"
@@ -1189,6 +1416,21 @@ FETCH_ARGS=(timeout "--kill-after=${KILL_AFTER_SECONDS}" "$FETCH_STEP_TIMEOUT_SE
   hadoop fs -copyToLocal "$JOB_JAR_URI" "$LOCAL_JAR")
 
 RUN_ARGS=(timeout "--kill-after=${KILL_AFTER_SECONDS}" "$SC_EMR_STEP_TIMEOUT_SECONDS")
+SPEC_FILE=""
+SPEC_SHA256=""
+if [[ "$STAGE" == spark ]]; then
+  SPEC_FILE="$(sc_tmpfile spark-run-spec)"
+  jq --arg nonce "$RUN_LABEL" --arg hadoop "${S}://${B}/${HADOOP_RUN_KEY}" \
+    --arg decisions "${S}://${B}/${STAGING_KEY}/decisions" --arg out "${S}://${B}/${SPARK_OUT_KEY}" \
+    --arg ckpt "${S}://${B}/${SPARK_CKPT_KEY}" \
+    '.nonce = $nonce | .hadoopRunRoot = $hadoop | .decisionRoot = $decisions | .outputRoot = $out | .checkpointDir = $ckpt' \
+    "$SPARK_SPEC_TEMPLATE" >"$SPEC_FILE"
+  SPEC_SHA256="$(sha256_of "$SPEC_FILE")"
+  log "spark run spec sha256=$SPEC_SHA256"
+  cat -- "$SPEC_FILE"
+  # Client deploy mode, so the step's stdout holds the driver output (SPARK_GRAPH_RUN runId=...).
+  RUN_ARGS+=(spark-submit --deploy-mode client --class "$MAIN_CLASS" "$LOCAL_JAR" "${S}://${B}/${SPARK_SPEC_KEY}")
+else
 if [[ "$SC_USER_CLASSPATH_FIRST" == true ]]; then
   RUN_ARGS+=(env HADOOP_USER_CLASSPATH_FIRST=true)
 fi
@@ -1205,9 +1447,10 @@ for i in "${!INPUT_PATH[@]}"; do
 done
 RUN_ARGS+=(--snapshot "DBLP=${SC_SNAPSHOT_DBLP}" --snapshot "OPENALEX=${SC_SNAPSHOT_OPENALEX}"
   --snapshot "CROSSREF=${SC_SNAPSHOT_CROSSREF}" --snapshot "ORCID=${SC_SNAPSHOT_ORCID}")
+fi
 
 FETCH_STEP_NAME="${SC_PROJECT_TAG}-fetch-job-jar"
-RUN_STEP_NAME="${SC_PROJECT_TAG}-hadoop-pipeline"
+RUN_STEP_NAME="${SC_PROJECT_TAG}-${STAGE}-pipeline"
 STEPS_JSON="[{\"Type\":\"CUSTOM_JAR\",\"Name\":\"${FETCH_STEP_NAME}\",\"ActionOnFailure\":\"TERMINATE_CLUSTER\",\"Jar\":\"command-runner.jar\",\"Args\":$(json_array "${FETCH_ARGS[@]}")},{\"Type\":\"CUSTOM_JAR\",\"Name\":\"${RUN_STEP_NAME}\",\"ActionOnFailure\":\"TERMINATE_CLUSTER\",\"Jar\":\"command-runner.jar\",\"Args\":$(json_array "${RUN_ARGS[@]}")}]"
 log "steps json=$STEPS_JSON"
 
@@ -1254,8 +1497,29 @@ refuse_existing() {
     die 4 "$what s3://${B}/${prefix}/ already exists (found $found); choose a new label or run ID"
   fi
 }
-refuse_existing "$INDEX_LABEL_KEY" "label index prefix"
+if [[ "$STAGE" == spark ]]; then
+  refuse_existing "$SPARK_OUT_KEY" "Spark output prefix"
+  refuse_existing "$SPARK_CKPT_KEY" "Spark checkpoint prefix"
+  # The Hadoop run the decisions were made for must be the one in S3.
+  print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${HADOOP_RUN_KEY}/_run-manifest.json" -
+  if [[ "$EXECUTE" == true ]]; then
+    HADOOP_MANIFEST_FILE="$(sc_tmpfile hadoop-run-manifest)"
+    awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${HADOOP_RUN_KEY}/_run-manifest.json" - >"$HADOOP_MANIFEST_FILE" \
+      || die 4 "Hadoop run manifest not found at s3://${B}/${HADOOP_RUN_KEY}/_run-manifest.json"
+    [[ "$(sha256_of "$HADOOP_MANIFEST_FILE")" == "$HADOOP_MANIFEST_SHA" ]] \
+      || die 4 "s3://${B}/${HADOOP_RUN_KEY}/_run-manifest.json differs from the run manifest the decisions were made from ($HADOOP_MANIFEST_SHA)"
+    log "Hadoop run manifest sha256 matches the decision manifest"
+  fi
+else
+  refuse_existing "$INDEX_LABEL_KEY" "label index prefix"
+fi
 refuse_existing "$STAGING_LABEL_KEY" "staging prefix"
+if [[ "$EXECUTE" == true && -e "$FETCH_DIR" ]]; then
+  die 4 "local evidence directory $FETCH_DIR already exists; choose a new label"
+fi
+if [[ "$EXECUTE" == true ]] && [[ -e "$RUN_RECORD" || -L "$RUN_RECORD" ]]; then
+  die 4 "run record $RUN_RECORD already exists and is never overwritten; choose a new label"
+fi
 if [[ "$RUN_ID_SOURCE" == given ]]; then
   refuse_existing "$RUN_ID_KEY" "run prefix"
 fi
@@ -1265,21 +1529,37 @@ fi
 # ---------------------------------------------------------------------------
 step "09 upload"
 put_new() {
-  local key="$1" body="$2"
-  aws_run s3api put-object --region "$SC_AWS_REGION" --bucket "$B" --key "$key" --body "$body" \
-    --if-none-match '*' --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" \
-    ${S3_SSE_ARGS[@]+"${S3_SSE_ARGS[@]}"} --query ETag --output text
+  local key="$1" body="$2" size=0
+  local -a put=(s3api put-object --region "$SC_AWS_REGION" --bucket "$B" --key "$key" --body "$body"
+    --if-none-match '*' --expected-bucket-owner "$SC_AWS_ACCOUNT_ID"
+    ${S3_SSE_ARGS[@]+"${S3_SSE_ARGS[@]}"} --query ETag --output text)
+  if [[ -f "$body" ]]; then size=$(( $(wc -c < "$body") )); fi
+  if (( size <= LARGE_UPLOAD_BYTES )); then
+    aws_run "${put[@]}"
+    return 0
+  fi
+  # A large body needs more than the 120 s API timeout; the same guard, one bounded attempt.
+  print_cmd "$(mode_label)" aws "${put[@]}"
+  if [[ "$EXECUTE" == true ]]; then
+    sc_dry_run_guard "aws s3api put-object"
+    sc_timeout "$SC_AWS_S3_COPY_TIMEOUT" aws "${put[@]}"
+  fi
 }
 put_new "$JAR_KEY" "${JAR_PATH:-$JAR_NAME}"
 for i in "${!INPUT_PATH[@]}"; do
-  p="${INPUT_PATH[$i]}"
-  put_new "${STAGING_KEY}/input/${INPUT_SRC[$i]}/${p##*/}" "$p"
+  if [[ -n "${INPUT_STAGED[$i]}" ]]; then
+    put_new "${STAGING_KEY}/${INPUT_STAGED[$i]}" "${INPUT_FILE[$i]}"
+  fi
 done
+if [[ "$STAGE" == spark ]]; then put_new "$SPARK_SPEC_KEY" "$SPEC_FILE"; fi
 
 # ---------------------------------------------------------------------------
 # Cluster
 # ---------------------------------------------------------------------------
 step "10 create-cluster"
+# From here on every exit of an execute run writes the run record (pr_exit_hook), also when
+# create-cluster fails after it was sent.
+PR_CREATE_SENT=true
 aws_capture CLUSTER_ID emr create-cluster --region "$SC_AWS_REGION" \
   --name "$CLUSTER_NAME" \
   --release-label "$SC_EMR_RELEASE_LABEL" \
@@ -1297,6 +1577,11 @@ aws_capture CLUSTER_ID emr create-cluster --region "$SC_AWS_REGION" \
   --steps "$STEPS_REF" \
   --tags "${TAG_ARGS[@]}" \
   --query ClusterId --output text
+if [[ "$EXECUTE" == true && ! "$CLUSTER_ID" =~ $CLUSTER_ID_RE ]]; then
+  CLUSTER_RAW="$CLUSTER_ID"
+  CLUSTER_ID=""
+  die 1 "create-cluster was sent but returned no cluster ID (got '${CLUSTER_RAW:0:100}')"
+fi
 CLUSTER_START="$(date +%s)"
 log "cluster id=$CLUSTER_ID"
 
@@ -1342,6 +1627,39 @@ fi
 # Evidence (read-only)
 # ---------------------------------------------------------------------------
 step "12 evidence"
+if [[ "$EXECUTE" == true ]]; then
+  mkdir -p target/pipeline-runs
+  mkdir "$FETCH_DIR"
+  # EMR archives the logs (step stdout, job history) by the time the cluster has ended.
+  END_DEADLINE=$(( $(date +%s) + CLUSTER_END_WAIT_SECONDS ))
+  while :; do
+    CLUSTER_STATE="$(awsp emr describe-cluster --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
+      --query Cluster.Status.State --output text)"
+    log "POLL cluster=$CLUSTER_ID state=$CLUSTER_STATE"
+    case "$CLUSTER_STATE" in TERMINATED|TERMINATED_WITH_ERRORS) break ;; esac
+    if (( $(date +%s) >= END_DEADLINE )); then
+      warn "cluster $CLUSTER_ID is still $CLUSTER_STATE after ${CLUSTER_END_WAIT_SECONDS}s; check that it ends (idle auto-termination is set)"
+      break
+    fi
+    sleep "$SC_POLL_INTERVAL_SECONDS"
+  done
+else
+  log "dry run: would wait at most ${CLUSTER_END_WAIT_SECONDS}s for the cluster to end and keep fetched evidence in $FETCH_DIR"
+fi
+# fetch <S3 key> <file name in FETCH_DIR>: print the download; in execute mode run it. A missing
+# object is an expected outcome: 1 with a warning, and no file is left.
+fetch() {
+  local key="$1" dest="$FETCH_DIR/$2"
+  print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${key}" -
+  if [[ "$EXECUTE" != true ]]; then return 0; fi
+  if awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${key}" - >"$dest"; then
+    log "fetched $dest sha256=$(sha256_of "$dest")"
+    return 0
+  fi
+  rm -f -- "$dest"
+  warn "not available: s3://${B}/${key}"
+  return 1
+}
 aws_run emr describe-step --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
   --step-id "$RUN_STEP_ID" --query Step.Status --output json
 aws_run emr describe-cluster --region "$SC_AWS_REGION" --cluster-id "$CLUSTER_ID" \
@@ -1363,6 +1681,7 @@ for f in stdout.gz stderr.gz; do
       && gzip -dc <"$LOG_GZ" >"$LOG_TXT"; then
       LOG_TEXT="$(<"$LOG_TXT")"
       printf '%s\n' "$LOG_TEXT"
+      cp -- "$LOG_TXT" "$FETCH_DIR/step-${f%.gz}.txt"
       if [[ "$f" == stdout.gz ]]; then STEP_STDOUT="$LOG_TEXT"; fi
     else
       warn "step log ${f} not available yet at ${STEP_LOG_URI}"
@@ -1370,13 +1689,20 @@ for f in stdout.gz stderr.gz; do
   fi
 done
 
+STAGE_EVIDENCE="$(sc_tmpfile stage-evidence)"
+printf 'null\n' >"$STAGE_EVIDENCE"
+MANIFEST_OK=false
+MANIFEST_COMMIT_MATCH=false
+SUMMARY_OK=false
+EXPORT_OK=false
+RUN_ID_FROM="none"
+if [[ "$STAGE" == hadoop ]]; then
 # Run ID: from the single label index entry written by the job before its first job; the
 # RUN_ID= line of the step stdout is used only when the index is missing.
 log "run-id lookup: label index s3://${B}/${INDEX_LABEL_KEY}/ (expected exactly one entry run_id=<run ID>/dataset_snapshot=${SNAPSHOT_TAG}.json)"
 aws_capture INDEX_KEYS s3api list-objects-v2 --region "$SC_AWS_REGION" \
   --bucket "$B" --prefix "${INDEX_LABEL_KEY}/" \
   --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query 'Contents[].Key' --output text
-RUN_ID_FROM="none"
 if [[ "$EXECUTE" == true ]]; then
   INDEX_ENTRIES=()
   if [[ -n "$INDEX_KEYS" && "$INDEX_KEYS" != "None" ]]; then
@@ -1419,48 +1745,151 @@ else
   log "dry run: would print RESULT run-id <id> from the single label index entry and use it for the checks below"
 fi
 
-MANIFEST_OK=false
-MANIFEST_COMMIT_MATCH=false
-print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" -
+else
+# Stage spark: the output root is new for this label, so it holds at most one run directory.
+aws_capture SPARK_RUNS s3api list-objects-v2 --region "$SC_AWS_REGION" \
+  --bucket "$B" --prefix "${SPARK_OUT_KEY}/run_id=" --delimiter / \
+  --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query 'CommonPrefixes[].Prefix' --output text
 if [[ "$EXECUTE" == true ]]; then
-  # P13-2-2: a missing manifest is an expected outcome; plain command into a temporary file, no
-  # command substitution (see the step log download above).
-  MANIFEST_FILE="$(sc_tmpfile run-manifest)"
-  if awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-manifest.json" - >"$MANIFEST_FILE"; then
-    MANIFEST_BODY="$(<"$MANIFEST_FILE")"
-    printf '%s\n' "$MANIFEST_BODY"
+  FOUND_RUN_ID="${SPARK_RUNS#"${SPARK_OUT_KEY}/run_id="}"
+  FOUND_RUN_ID="${FOUND_RUN_ID%/}"
+  if [[ "$FOUND_RUN_ID" =~ $RUN_ID_RE ]]; then
+    RUN_ID="$FOUND_RUN_ID"
+    RUN_ID_FROM="output-prefix"
+    set_run_keys
+    log "RESULT run-id ${RUN_ID}"
+  else
+    warn "not exactly one Spark run under s3://${B}/${SPARK_OUT_KEY}/ (step state $STEP_STATE)"
+  fi
+fi
+fi
+
+if [[ "$EXECUTE" != true || "$RUN_ID_FROM" != none ]]; then
+  # P13-2-2: a missing object is an expected outcome, so fetch runs in a condition.
+  if fetch "${RUN_KEY}/_run-manifest.json" _run-manifest.json && [[ "$EXECUTE" == true ]]; then
     MANIFEST_OK=true
+    MANIFEST_BODY="$(<"$FETCH_DIR/_run-manifest.json")"
+    if [[ "$STAGE" == hadoop ]]; then printf '%s\n' "$MANIFEST_BODY"; fi
     if [[ "$MANIFEST_BODY" == *"$GIT_SHORT"* ]]; then
       MANIFEST_COMMIT_MATCH=true
     else
       warn "_run-manifest.json does not mention git commit $GIT_SHA; the jar may have been built from another commit"
     fi
-  else
-    warn "_run-manifest.json not found under s3://${B}/${RUN_KEY}/"
+  fi
+  if fetch "${RUN_KEY}/_run-summary.json" _run-summary.json && [[ "$EXECUTE" == true ]]; then
+    if jq -e --arg r "$RUN_ID" '.runId == $r' "$FETCH_DIR/_run-summary.json" >/dev/null; then
+      SUMMARY_OK=true
+    else
+      warn "_run-summary.json does not name run ID $RUN_ID"
+    fi
   fi
 fi
 
-SUMMARY_OK=false
-print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -
-if [[ "$EXECUTE" == true ]]; then
-  if awsp s3 cp --region "$SC_AWS_REGION" "s3://${B}/${RUN_KEY}/_run-summary.json" -; then
-    SUMMARY_OK=true
-  else
-    warn "_run-summary.json not found under s3://${B}/${RUN_KEY}/"
+# json_or_null <file>: the file when it holds exactly one JSON value, else null.
+json_or_null() { if jq -se 'length == 1' "$1" >/dev/null 2>&1; then cat -- "$1"; else printf 'null\n'; fi; }
+
+if [[ "$STAGE" == hadoop ]]; then
+  aws_capture EXPORT_KEY s3api list-objects-v2 --region "$SC_AWS_REGION" \
+    --bucket "$B" --prefix "${RUN_KEY}/j07-export/" --max-items 1 \
+    --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query 'Contents[0].Key' --output text
+  if [[ "$EXECUTE" == true && -n "$EXPORT_KEY" && "$EXPORT_KEY" != "None" ]]; then EXPORT_OK=true; fi
+
+  # Job durations: the S3 times of the run manifest and of each job's _SUCCESS marker.
+  SUCCESS_QUERY="Contents[?ends_with(Key, '/_SUCCESS') || ends_with(Key, '/_run-manifest.json')].{Key: Key, LastModified: LastModified}"
+  LOG_REST="${LOG_URI#s3://}"
+  LOG_BUCKET="${LOG_REST%%/*}"
+  JHIST_PREFIX="${LOG_REST#*/}${CLUSTER_ID}/hadoop-mapreduce/"
+  print_cmd "$(mode_label)" aws s3api list-objects-v2 --region "$SC_AWS_REGION" --bucket "$B" --prefix "${RUN_KEY}/" \
+    --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query "$SUCCESS_QUERY" --output json
+  print_cmd "$(mode_label)" aws s3api list-objects-v2 --region "$SC_AWS_REGION" --bucket "$LOG_BUCKET" --prefix "$JHIST_PREFIX" \
+    --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query 'Contents[].Key' --output json
+  if [[ "$EXECUTE" == true ]]; then
+    MARKERS="$FETCH_DIR/success-markers.json"
+    awsp s3api list-objects-v2 --region "$SC_AWS_REGION" --bucket "$B" --prefix "${RUN_KEY}/" \
+      --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query "$SUCCESS_QUERY" --output json >"$MARKERS" \
+      || warn "success markers not listed"
+    JHIST="$FETCH_DIR/job-history-keys.json"
+    awsp s3api list-objects-v2 --region "$SC_AWS_REGION" --bucket "$LOG_BUCKET" --prefix "$JHIST_PREFIX" \
+      --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query 'Contents[].Key' --output json >"$JHIST" \
+      || warn "job history files not listed"
+    DURATIONS="$(sc_tmpfile durations)"
+    jq --arg run "${RUN_KEY}/" '
+      [(. // [])[] | (.Key | ltrimstr($run)) as $k
+        | select($k == "_run-manifest.json" or ($k | test("^j0[1-7]-[a-z-]+/_SUCCESS$")))
+        | {job: ($k | split("/")[0]), utc: .LastModified,
+           t: (.LastModified | sub("(\\.[0-9]+)?(Z|\\+00:00)$"; "Z") | fromdateiso8601)}]
+      | sort_by(.t, .job) as $m
+      | [range(1; $m | length) as $i | {job: $m[$i].job, finished_utc: $m[$i].utc, seconds: ($m[$i].t - $m[$i - 1].t)}]' \
+      "$MARKERS" >"$DURATIONS" || warn "job durations not derived"
+    # A .jhist file name holds the job ID, the submit, finish, and start times (epoch ms), the
+    # finished map and reduce tasks, and the status; "-" inside a field is written as %2D.
+    HISTORY="$(sc_tmpfile job-history)"
+    jq '[(. // [])[] | split("/")[-1]
+      | capture("^(?<job_id>job_[0-9]+_[0-9]+)-(?<submit>[0-9]{13})-[^-]*-(?<name>[^-]*)-(?<finish>[0-9]{13})-(?<maps>[0-9]+)-(?<reduces>[0-9]+)-(?<status>[A-Z]+)-[^-]*-(?<start>[0-9]{13})\\.jhist")
+      | {job_id, name: (.name | gsub("%2D"; "-")), status, submit_ms: (.submit | tonumber), start_ms: (.start | tonumber),
+         finish_ms: (.finish | tonumber), maps: (.maps | tonumber), reduces: (.reduces | tonumber)}]
+      | unique_by(.job_id)' "$JHIST" >"$HISTORY" || warn "job history names not parsed"
+    # All counters as printed by the job's summary; framework counters are kept for the record.
+    COUNTERS="$(sc_tmpfile framework-counters)"
+    if [[ -f "$FETCH_DIR/step-stdout.txt" ]]; then
+      awk '/^--- [0-9]+\. j0[1-7]-/ { job = $3; group = ""; next }
+        /^    \[[^]]*\]$/ { group = $1; gsub(/[][]/, "", group); next }
+        job != "" && group != "" && group !~ /^scholarchain/ && /^      [A-Za-z0-9_.-]+ = -?[0-9]+$/ { printf "%s\t%s\t%s\t%s\n", job, group, $1, $3 }' \
+        "$FETCH_DIR/step-stdout.txt" \
+        | jq -Rn '[inputs | split("\t") | {job: .[0], group: .[1], name: .[2], value: (.[3] | tonumber)}]' >"$COUNTERS" \
+        || warn "framework counters not parsed"
+    fi
+    if [[ "$SUMMARY_OK" == true && "$MANIFEST_OK" == true ]]; then
+      jq -n --slurpfile s "$FETCH_DIR/_run-summary.json" --slurpfile m "$FETCH_DIR/_run-manifest.json" \
+        --slurpfile d <(json_or_null "$DURATIONS") --slurpfile h <(json_or_null "$HISTORY") --slurpfile c <(json_or_null "$COUNTERS") \
+        '($c[0] | if . == null or length == 0 then null else . end) as $fc
+        | ($d[0] | if . == null or length == 0 then null else . end) as $du
+        | ($h[0] | if . == null or length == 0 then null else . end) as $hi
+        | {manifest_inputs: $m[0].manifest.inputs, manifest_parameters: $m[0].manifest.parameters,
+           sources: {counters: "_run-summary.json", framework_counters: "step stdout",
+                     duration_seconds: "gap between S3 LastModified of consecutive _SUCCESS markers (first: _run-manifest.json)",
+                     job_history: "archived .jhist file names"},
+           jobs: [$s[0].jobs[] | .name as $n
+             | {name, mapTasks, reduceTasks, counters, stats,
+                framework_counters: (if $fc == null then null else [$fc[] | select(.job == $n) | del(.job)] end),
+                duration_seconds: (if $du == null then null else ([$du[] | select(.job == $n) | .seconds] | first) end)}],
+           job_history: $hi}' >"$STAGE_EVIDENCE" || { warn "Hadoop evidence not assembled"; printf 'null\n' >"$STAGE_EVIDENCE"; }
+      jq -r '(.jobs // [])[] | "JOB \(.name) maps=\(.mapTasks) reduces=\(.reduceTasks) seconds=\(.duration_seconds) shuffle_bytes=\([(.framework_counters // [])[] | select(.name == "REDUCE_SHUFFLE_BYTES") | .value] | first) rejected=\([.counters[] | select(.group == "scholarchain.pipeline" and .name == "REJECTED_RECORDS") | .value] | first)"' \
+        "$STAGE_EVIDENCE" || warn "job lines not printed (the evidence is in the run record)"
+    fi
+  fi
+else
+  print_cmd "$(mode_label)" aws s3 cp --region "$SC_AWS_REGION" --recursive "s3://${B}/${RUN_KEY}/export/manifests/" "$FETCH_DIR/export-manifests/"
+  if [[ "$EXECUTE" == true && "$SUMMARY_OK" == true && "$MANIFEST_OK" == true ]]; then
+    mkdir "$FETCH_DIR/export-manifests"
+    awsp s3 cp --region "$SC_AWS_REGION" --recursive "s3://${B}/${RUN_KEY}/export/manifests/" "$FETCH_DIR/export-manifests/" \
+      || warn "export manifests not fetched"
+    EXPORTS="[]"
+    for f in dynamodb neptune s3 s3-vectors; do
+      m="$FETCH_DIR/export-manifests/${f}.json"
+      if [[ -f "$m" ]] && jq -e . "$m" >/dev/null 2>&1; then
+        EXPORTS="$(jq -c --arg n "$f.json" --arg h "$(sha256_of "$m")" '. + [{name: $n, sha256: $h}]' <<<"$EXPORTS")"
+      fi
+    done
+    if [[ "$(jq 'length' <<<"$EXPORTS")" == 4 ]] \
+      && jq -e '.invariantFailureCount == 0' "$FETCH_DIR/_run-summary.json" >/dev/null \
+      && jq -e --arg h "$HADOOP_RUN_ID" '.resolved.hadoopRunId == $h' "$FETCH_DIR/_run-manifest.json" >/dev/null; then
+      EXPORT_OK=true
+    fi
+    jq -n --slurpfile s "$FETCH_DIR/_run-summary.json" --slurpfile m "$FETCH_DIR/_run-manifest.json" --argjson e "$EXPORTS" \
+      '{hadoop_run_id: $m[0].resolved.hadoopRunId, er_policy_version: $m[0].resolved.erPolicyVersion,
+        spark: $m[0].spark, build: $m[0].build, export_manifests: $e,
+        invariant_failure_count: $s[0].invariantFailureCount, spark_statistics: $s[0].sparkStatistics,
+        durations_ms: ($s[0] | with_entries(select(.key | startswith("durationMs."))))}' >"$STAGE_EVIDENCE" \
+      || { warn "Spark evidence not assembled"; printf 'null\n' >"$STAGE_EVIDENCE"; }
+    cat -- "$STAGE_EVIDENCE"
   fi
 fi
-
-aws_capture EXPORT_KEY s3api list-objects-v2 --region "$SC_AWS_REGION" \
-  --bucket "$B" --prefix "${RUN_KEY}/j07-export/" --max-items 1 \
-  --expected-bucket-owner "$SC_AWS_ACCOUNT_ID" --query 'Contents[0].Key' --output text
-EXPORT_OK=false
-if [[ "$EXECUTE" == true && -n "$EXPORT_KEY" && "$EXPORT_KEY" != "None" ]]; then EXPORT_OK=true; fi
 
 # ---------------------------------------------------------------------------
 # Result
 # ---------------------------------------------------------------------------
 step "13 result"
-RUN_RECORD="releases/pipeline-runs/${ENV_NAME}-${RUN_LABEL}.json"
 if [[ "$EXECUTE" != true ]]; then
   printf 'STEP %s DRY-RUN write the run record %s (dataset snapshot, run label and ID, cluster and step IDs, configuration, inputs, jar, output locations, start and end UTC)\n' "$CURRENT_STEP" "$RUN_RECORD"
   log "RESULT dry-run complete; no AWS, network, or terraform call was made. Re-run with --execute --approval-ref <ref> after human approval."
@@ -1468,58 +1897,43 @@ if [[ "$EXECUTE" != true ]]; then
   exit 0
 fi
 
-# Run record (execute mode, proven or not). No secret is in it: names, IDs, sizes, and hashes.
-INPUTS_JSON="[]"
-for i in "${!INPUT_PATH[@]}"; do
-  INPUTS_JSON="$(jq -c --arg s "${INPUT_SRC[$i]}" --arg p "${INPUT_PATH[$i]}" --arg h "$(sha256_of "${INPUT_PATH[$i]}")" \
-    --arg u "${JOB_INPUT_ROOT}/${INPUT_SRC[$i]}/${INPUT_PATH[$i]##*/}" '. + [{source: $s, path: $p, sha256: $h, staged_uri: $u}]' <<<"$INPUTS_JSON")"
-done
-RECORD_DOC="$(jq -n \
-  --arg env "$ENV_NAME" --arg region "$SC_AWS_REGION" --arg account "$SC_AWS_ACCOUNT_ID" --arg sha "$GIT_SHA" \
-  --arg label "$RUN_LABEL" --arg run_id "$RUN_ID" --arg src "$RUN_ID_SOURCE" --arg from "$RUN_ID_FROM" \
-  --arg cluster "$CLUSTER_ID" --arg stepid "$RUN_STEP_ID" --arg state "$STEP_STATE" --arg timed_out "$TIMED_OUT" \
-  --arg snapshot "$SNAPSHOT_TAG" --arg dblp "$SC_SNAPSHOT_DBLP" --arg openalex "$SC_SNAPSHOT_OPENALEX" \
-  --arg crossref "$SC_SNAPSHOT_CROSSREF" --arg orcid "$SC_SNAPSHOT_ORCID" \
-  --arg release "$SC_EMR_RELEASE_LABEL" --arg apps "$SC_EMR_APPLICATIONS" --arg scheme "$SC_JOB_URI_SCHEME" \
-  --arg ptype "$SC_EMR_PRIMARY_INSTANCE_TYPE" --arg ctype "$SC_EMR_CORE_INSTANCE_TYPE" --arg ccount "$SC_EMR_CORE_INSTANCE_COUNT" \
-  --arg steptimeout "$SC_EMR_STEP_TIMEOUT_SECONDS" --arg maxrt "$SC_EMR_MAX_RUNTIME_SECONDS" --arg idle "$SC_EMR_IDLE_TIMEOUT_SECONDS" \
-  --arg ucf "$SC_USER_CLASSPATH_FIRST" --arg approval "$APPROVAL_REF" --arg cost "$RUN_ESTIMATE" --arg remaining "$REMAINING_BUDGET" \
-  --arg jar "${JAR_PATH:-}" --arg jarsha "$JAR_SHA256" --argjson inputs "$INPUTS_JSON" \
-  --arg staging "s3://${B}/${STAGING_KEY}/" --arg index "s3://${B}/${INDEX_LABEL_KEY}/" --arg runprefix "s3://${B}/${RUN_KEY}/" \
-  --arg loguri "$LOG_URI" --arg steplog "$STEP_LOG_URI" --arg start "$START_UTC" --arg end "$(sc_utc)" \
-  --arg export_ok "$EXPORT_OK" --arg manifest_ok "$MANIFEST_OK" --arg summary_ok "$SUMMARY_OK" \
-  --arg credential_mode "$SC_CREDENTIAL_MODE" \
-  '{schema_version: "scholarchain.pipeline-run-record/2", script: "scripts/run-bounded-pipeline.sh", stage: "hadoop",
-    env: $env, region: $region, account: $account, git_sha: $sha, credential_mode: $credential_mode,
-    run: {label: $label, run_id: $run_id, run_id_source: $src, run_id_from: $from, cluster_id: $cluster,
-          step_id: $stepid, step_state: $state, timed_out: ($timed_out == "true")},
-    dataset_snapshot: {tag: $snapshot, dblp: $dblp, openalex: $openalex, crossref: $crossref, orcid: $orcid},
-    configuration: {release_label: $release, applications: $apps, job_uri_scheme: $scheme,
-                    primary_instance_type: $ptype, core_instance_type: $ctype, core_instance_count: ($ccount | tonumber),
-                    step_timeout_seconds: ($steptimeout | tonumber), max_runtime_seconds: ($maxrt | tonumber),
-                    idle_timeout_seconds: ($idle | tonumber), user_classpath_first: ($ucf == "true"),
-                    approval_ref: $approval, cost_bound_usd: $cost, remaining_budget_usd: $remaining},
-    job_jar: {path: $jar, sha256: $jarsha}, inputs: $inputs,
-    outputs: {staging_prefix: $staging, label_index_prefix: $index, run_prefix: $runprefix,
-              emr_log_uri: $loguri, step_log_uri: $steplog,
-              j07_export_present: ($export_ok == "true"), run_manifest_present: ($manifest_ok == "true"),
-              run_summary_present: ($summary_ok == "true")},
-    start_utc: $start, end_utc: $end}')"
-if [[ -e "$RUN_RECORD" ]]; then
-  warn "run record $RUN_RECORD already exists; not overwritten"
+# Run record (execute mode, proven or not; scripts/lib/pipeline-record.sh).
+NOT_PROVEN=""
+if [[ "$STAGE" == spark ]]; then
+  if [[ "$STEP_STATE" != COMPLETED || "$EXPORT_OK" != true ]]; then
+    NOT_PROVEN="the Spark run is not proven (step state $STEP_STATE, export manifests $EXPORT_OK, summary $SUMMARY_OK, manifest $MANIFEST_OK)"
+  fi
+elif [[ "$STEP_STATE" != COMPLETED || "$EXPORT_OK" != true || "$SUMMARY_OK" != true || "$MANIFEST_OK" != true || "$RUN_ID_FROM" != index ]]; then
+  NOT_PROVEN="the run is not proven (step state $STEP_STATE, j07-export $EXPORT_OK, summary $SUMMARY_OK, manifest $MANIFEST_OK, run id from $RUN_ID_FROM)"
+fi
+if [[ -n "$NOT_PROVEN" ]]; then
+  PR_FAIL_STEP="$CURRENT_STEP"
+  PR_FAIL_REASON="$NOT_PROVEN"
+  pr_write_record failed 1 || die 1 "$NOT_PROVEN; the run record was not written (printed above)"
 else
-  mkdir -p releases/pipeline-runs
-  (set -o noclobber && jq -S . <<<"$RECORD_DOC" >"$RUN_RECORD")
-  log "RESULT run record $RUN_RECORD sha256=$(sha256_of "$RUN_RECORD") (commit it before the next run)"
+  pr_write_record proven 0 || die 1 "the run is proven but its record was not written (printed above)"
+fi
+# Stage spark without a run directory: no run ID, and the run prefix is the output root.
+if [[ "$RUN_ID_FROM" == none ]]; then
+  RUN_ID=""
+  RUN_KEY="$SPARK_OUT_KEY"
 fi
 
 log "RESULT run_label=$RUN_LABEL run_id=$RUN_ID run_id_source=$RUN_ID_SOURCE run_id_from=$RUN_ID_FROM cluster=$CLUSTER_ID step=$RUN_STEP_ID state=$STEP_STATE timed_out=$TIMED_OUT git_sha=$GIT_SHA jar_sha256=$JAR_SHA256"
+if [[ "$STAGE" == spark ]]; then
+  log "RESULT export manifests present=$EXPORT_OK run_manifest=$MANIFEST_OK manifest_commit_matches=$MANIFEST_COMMIT_MATCH run_summary=$SUMMARY_OK prefix=s3://${B}/${RUN_KEY}/ local=$FETCH_DIR"
+  if [[ -z "$NOT_PROVEN" ]]; then
+    log "RESULT spark-run PROVEN: $SPARK_MAIN_CLASS ran on ${SC_EMR_RELEASE_LABEL} for Hadoop run $HADOOP_RUN_ID"
+    step_ok
+    exit 0
+  fi
+  die 1 "$NOT_PROVEN; read ${STEP_LOG_URI}"
+fi
 log "RESULT j07-export present=$EXPORT_OK run_manifest=$MANIFEST_OK manifest_commit_matches=$MANIFEST_COMMIT_MATCH run_summary=$SUMMARY_OK prefix=s3://${B}/${RUN_KEY}/"
 if [[ "$RUN_ID_FROM" != index ]]; then
   log "RESULT label index entry missing under s3://${B}/${INDEX_LABEL_KEY}/; the run ID came from ${RUN_ID_FROM}, so the run is not proven"
 fi
-if [[ "$STEP_STATE" == COMPLETED && "$EXPORT_OK" == true && "$SUMMARY_OK" == true \
-  && "$MANIFEST_OK" == true && "$RUN_ID_FROM" == index ]]; then
+if [[ -z "$NOT_PROVEN" ]]; then
   log "RESULT carry-over-1 PROVEN: a Hadoop job jar ran J01..J07 on ${SC_EMR_RELEASE_LABEL} (applications ${SC_EMR_APPLICATIONS}, scheme ${SC_JOB_URI_SCHEME})"
   log "RESULT carry-over-2 OBSERVED: the run succeeded with user-classpath-first=${SC_USER_CLASSPATH_FIRST}"
   step_ok
@@ -1527,4 +1941,4 @@ if [[ "$STEP_STATE" == COMPLETED && "$EXPORT_OK" == true && "$SUMMARY_OK" == tru
 fi
 log "RESULT carry-over-1 NOT PROVEN on ${SC_EMR_RELEASE_LABEL}; read the step logs at ${STEP_LOG_URI}"
 log "RESULT carry-over-2 user-classpath-first=${SC_USER_CLASSPATH_FIRST}; a scala.* NoSuchMethodError or LinkageError in the logs points to the classpath conflict"
-die 1 "the run is not proven (step state $STEP_STATE, j07-export $EXPORT_OK, summary $SUMMARY_OK, manifest $MANIFEST_OK, run id from $RUN_ID_FROM)"
+die 1 "$NOT_PROVEN"

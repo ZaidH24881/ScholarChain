@@ -9,11 +9,12 @@ package scholarchain.core.config
  * are never echoed, in case a secret value was pasted in their place.
  */
 object RuntimeConfigValidation:
-  private val Prefix      = "^([^/\\s][^\\s]*/)?$".r
-  private val EndpointUri = "^https?://\\S+$".r
-  private val RoleArn     = "^arn:aws[a-z-]*:iam::[0-9]{12}:role/\\S+$".r
-  private val Provider    = "^[a-z][a-z0-9-]*$".r
-  private val HeaderToken = "^[A-Za-z0-9-]+$".r
+  private val Prefix       = "^([^/\\s][^\\s]*/)?$".r
+  private val EndpointUri  = "^https?://\\S+$".r
+  private val RoleArn      = "^arn:aws[a-z-]*:iam::[0-9]{12}:role/\\S+$".r
+  private val Provider     = "^[a-z][a-z0-9-]*$".r
+  private val HeaderToken  = "^[A-Za-z0-9-]+$".r
+  private val DynamoDbName = "^[A-Za-z0-9_.-]*$".r
 
   def errors(c: ScholarChainRuntimeConfig): Vector[ConfigError] =
     val b                                                      = Vector.newBuilder[ConfigError]
@@ -130,6 +131,13 @@ object RuntimeConfigValidation:
       1,
       DynamoDbRuntimeConfig.TtlSecondsLimit,
       "dynamodb.entity-link-cache-ttl-seconds"
+    )
+    // Phase 15 work order 06 (G6): the storage rule for table names; empty is allowed.
+    req(
+      DynamoDbName.matches(d.indexPrefix),
+      "dynamodb.index-prefix",
+      "'dynamodb.index-prefix' may hold only A-Z a-z 0-9 _ - . (or be empty), was " +
+        s"'${d.indexPrefix}'"
     )
 
     // neptune.loader

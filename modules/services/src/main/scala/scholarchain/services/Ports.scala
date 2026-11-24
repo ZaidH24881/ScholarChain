@@ -40,6 +40,10 @@ import scholarchain.storage.Clock
 //   - the image-standin backend writes audit records (query sessions, evidence bundles, query
 //     audits) under `services.runtime.image-standin.audit-root` (default `/tmp/scholarchain/audit`),
 //     task-local storage that is lost when the task stops (E1 point 5: accepted and disclosed).
+// PHASE 15: with `services.runtime.request-records = dynamodb` the evidence views and the latest
+// explain record are also written to the `query-records` table (`SharedRecords.scala`), so the
+// separate evidence service can serve them. Everything above still holds for jobs, job results, and
+// idempotency.
 // The table key schemas (PK/SK, the `expiresAt` TTL attribute, and the conditional-write rules of
 // the `service-jobs`, `idempotency-keys`, and `query-records` tables) are specified in
 // `modules/storage/docs/storage-contract.md`, section 3 (work order 25).

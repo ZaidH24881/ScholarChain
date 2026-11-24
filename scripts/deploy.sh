@@ -111,6 +111,13 @@
 # Revision check (step verify, Phase 14): every container of every RUNNING task of the query
 # service must run the image tag <sha> AND report the image digest that step image-push pushed or
 # found in ECR for the packaged image (containers[].imageDigest), not only a matching tag suffix.
+# Phase 15: the same check runs for the query, graph, and evidence services, in that order, followed
+# for each by a rollout check (verify_service): exactly one deployment, rolloutState COMPLETED,
+# running >= desired >= 1, nothing pending, and the service's task definition is the latest ACTIVE
+# revision of its family, so a circuit-breaker rollback to the previous revision is not mistaken for
+# success. A FAILED rollout fails at once; otherwise the check polls every 10 s for at most 300 s
+# (after ecs wait services-stable, itself bounded by 1200 s). Any failure exits 1 and no deployment
+# record is written, as for query before. A plan without all three services is refused (exit 4).
 #
 # Deployment record: releases/deployments/<env>-<utc>-<sha12>.json (kind deploy or
 # bootstrap-ecr): plan file sha256, normalized plan digest, approval record, package manifest
@@ -118,7 +125,10 @@
 # its approved_by and approved_utc), ECR repository, tag, and pushed image digest, the digest
 # verified on the running tasks, task definition ARN and revision, ECS
 # service and running task count, state backup path and sha256, the credential mode
-# (credential_mode), start and end UTC. Schema scholarchain.deployment-record/3. The human
+# (credential_mode), start and end UTC. Schema scholarchain.deployment-record/3; Phase 15 adds only
+# ecs.services (one entry per verified service: key, service, task definition ARN and revision,
+# desired and running count, rollout state, image tag and digest); the older ecs.* fields still
+# describe the query service. The human
 # commits this record before the next plan and deploy: an untracked file outside docs/agent-runs/
 # makes the next plan source_git_clean=false and the release-tree rule refuses it.
 #
@@ -168,6 +178,9 @@ source "$SCRIPT_DIR/lib/common.sh"
 # /3 (Phase 14, human ruling C1): adds credential_mode ("profile:<name>" or "env").
 readonly RECORD_SCHEMA=scholarchain.deployment-record/3
 readonly PACKAGE_SCHEMA=scholarchain.package-manifest/2
+# Rollout check of each service after ecs wait services-stable (seconds).
+readonly ROLLOUT_WAIT=300
+readonly ROLLOUT_POLL=10
 
 usage() {
   cat <<'EOF'
@@ -277,6 +290,8 @@ NORMALIZED_DIGEST=""
 REPO_NAME=""
 CLUSTER=""
 SERVICE=""
+GRAPH_SERVICE=""
+EVIDENCE_SERVICE=""
 if [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_cmd terraform -chdir="$SC_TF_DIR" init -input=false -lockfile=readonly
   sc_dry_cmd terraform -chdir="$SC_TF_DIR" show -json "$PLAN_FILE"
@@ -327,9 +342,15 @@ else
     if [[ -z "$CLUSTER" || -z "$SERVICE" ]]; then
       sc_fail "the plan does not name the ECS cluster and query service" 4
     fi
+    # Only the planned value (after): a plan that deletes a reader has none and is refused.
+    GRAPH_SERVICE="$(jq -r '[.resource_changes[]? | select(.address == "module.runtime.aws_ecs_service.reader[\"graph\"]") | .change.after.name][0] // empty' "$PLAN_JSON")"
+    EVIDENCE_SERVICE="$(jq -r '[.resource_changes[]? | select(.address == "module.runtime.aws_ecs_service.reader[\"evidence\"]") | .change.after.name][0] // empty' "$PLAN_JSON")"
+    if [[ -z "$GRAPH_SERVICE" || -z "$EVIDENCE_SERVICE" ]]; then
+      sc_fail "the plan does not keep or create both reader services (graph='$GRAPH_SERVICE' evidence='$EVIDENCE_SERVICE'); this script deploys and verifies query, graph, and evidence" 4
+    fi
   fi
   NORMALIZED_DIGEST="$(sc_plan_normalized "$PLAN_JSON" "$(sc_tmpfile plan-normalized)")"
-  sc_log "ECR repository=$REPO_NAME cluster=${CLUSTER:-n/a} service=${SERVICE:-n/a} plan_normalized_digest=$NORMALIZED_DIGEST"
+  sc_log "ECR repository=$REPO_NAME cluster=${CLUSTER:-n/a} service=${SERVICE:-n/a} graph=${GRAPH_SERVICE:-n/a} evidence=${EVIDENCE_SERVICE:-n/a} plan_normalized_digest=$NORMALIZED_DIGEST"
 fi
 
 sc_step release-tree
@@ -497,16 +518,72 @@ save_outputs() {
   sc_save_outputs "$OUTPUTS_JSON" "$ENV_NAME"
 }
 
+# verify_service <key> <service> <git sha> <api endpoint> <image digest>: sc_verify_revision (wait
+# services-stable, image tag, digest, task definition of every running task), then the bounded
+# rollout check, then one entry in SERVICES_JSON. Read-only. Any failure ends the script (exit 1).
+# The same function is in rollback.sh.
+SERVICES_JSON='[]'
+verify_service() {
+  local key="$1" name="$2" sha="$3" api="$4" digest="$5"
+  local info td family latest rollout desired running pending count deadline now
+  SC_VERIFY_TASK_DEFINITION=""
+  SC_VERIFY_RUNNING=""
+  SC_VERIFY_DIGEST=""
+  sc_log "verifying service $key ($name)"
+  sc_verify_revision "$CLUSTER" "$name" "$sha" "$api" "$digest"
+  td="$SC_VERIFY_TASK_DEFINITION"
+  family="${td##*/}"
+  family="${family%:*}"
+  sc_capture latest aws ecs describe-task-definition --region "$SC_REGION" --task-definition "$family" \
+    --query 'taskDefinition.taskDefinitionArn' --output text
+  if [[ "$td" != "$latest" ]]; then
+    sc_fail "service $key ($name) runs $td, but the latest ACTIVE revision of $family is $latest (a circuit-breaker rollback, or a revision registered outside Terraform)"
+  fi
+  deadline=$(($(date +%s) + ROLLOUT_WAIT))
+  while :; do
+    sc_capture info aws ecs describe-services --region "$SC_REGION" --cluster "$CLUSTER" --services "$name" --output json
+    rollout="$(jq -r '[.services[0].deployments[]? | select(.status == "PRIMARY") | .rolloutState][0] // "UNKNOWN"' <<<"$info")"
+    count="$(jq -r '.services[0].deployments // [] | length' <<<"$info")"
+    desired="$(jq -r '.services[0].desiredCount // 0' <<<"$info")"
+    running="$(jq -r '.services[0].runningCount // 0' <<<"$info")"
+    pending="$(jq -r '.services[0].pendingCount // 0' <<<"$info")"
+    sc_log "service $key rollout=$rollout deployments=$count desired=$desired running=$running pending=$pending"
+    if [[ "$(jq -r '.services[0].taskDefinition // empty' <<<"$info")" != "$td" ]]; then
+      sc_fail "service $key ($name) changed its task definition during verification (was $td)"
+    fi
+    if [[ "$rollout" == COMPLETED && "$count" == 1 ]] && (( desired >= 1 && running >= desired && pending == 0 )); then
+      break
+    fi
+    now="$(date +%s)"
+    if [[ "$rollout" == FAILED ]] || (( now >= deadline )); then
+      printf 'EVIDENCE %s\n' "$(jq -c '.services[0] | {serviceName, desiredCount, runningCount, pendingCount, deployments: [.deployments[]? | {id, status, rolloutState, rolloutStateReason, taskDefinition, failedTasks}], events: [.events[:5][]? | {createdAt, message}]}' <<<"$info")" >&2
+      sc_fail "service $key ($name) rollout did not complete (rollout=$rollout deployments=$count desired=$desired running=$running pending=$pending; bound ${ROLLOUT_WAIT}s)"
+    fi
+    printf 'RETRY %s service %s rollout=%s desired=%s running=%s pending=%s\n' "$(sc_current_step)" "$key" "$rollout" "$desired" "$running" "$pending" >&2
+    sleep "$ROLLOUT_POLL"
+  done
+  SERVICES_JSON="$(jq -c --arg key "$key" --arg service "$name" --arg td "$td" --arg rev "${td##*:}" \
+    --argjson desired "$desired" --argjson running "$running" --arg rollout "$rollout" \
+    --arg tag "$sha" --arg digest "$SC_VERIFY_DIGEST" \
+    '. + [{key: $key, service: $service, task_definition_arn: $td, task_definition_revision: $rev,
+           desired_count: $desired, running_count: $running, rollout_state: $rollout,
+           image_tag: $tag, running_digest_verified: $digest}]' <<<"$SERVICES_JSON")"
+  sc_result "service=$key name=$name rollout=$rollout task_definition=$td desired=$desired running=$running image_tag=$sha image_digest=$SC_VERIFY_DIGEST"
+}
+
 API=""
 verify() {
   sc_step verify
   if [[ "$SC_DRY_RUN" == true ]]; then
-    sc_dry_cmd aws ecs wait services-stable --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan query service>"
-    sc_dry_cmd aws ecs describe-services --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan query service>" --output json
+    sc_dry_note "the checks below run for each service: query, graph, evidence (names from the plan)"
+    sc_dry_cmd aws ecs wait services-stable --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan service>"
+    sc_dry_cmd aws ecs describe-services --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan service>" --output json
     sc_dry_cmd aws ecs describe-task-definition --region "$SC_REGION" --task-definition "<service task definition>" --query 'taskDefinition.containerDefinitions[0].image' --output text
-    sc_dry_cmd aws ecs list-tasks --region "$SC_REGION" --cluster "<plan cluster>" --service-name "<plan query service>" --desired-status RUNNING --query taskArns --output json
+    sc_dry_cmd aws ecs list-tasks --region "$SC_REGION" --cluster "<plan cluster>" --service-name "<plan service>" --desired-status RUNNING --query taskArns --output json
     sc_dry_cmd aws ecs describe-tasks --region "$SC_REGION" --cluster "<plan cluster>" --tasks "<running task arns>" --output json
     sc_dry_note "check: every running container has image tag $GIT_SHA and imageDigest = the digest pushed or found in ECR at step image-push"
+    sc_dry_cmd aws ecs describe-task-definition --region "$SC_REGION" --task-definition "<service task definition family>" --query 'taskDefinition.taskDefinitionArn' --output text
+    sc_dry_note "check per service: task definition = latest ACTIVE revision; one deployment, rolloutState COMPLETED, running >= desired >= 1, pending 0 (poll every ${ROLLOUT_POLL}s, at most ${ROLLOUT_WAIT}s; FAILED fails at once)"
     sc_dry_cmd curl -sS --max-time 10 "<api_endpoint>/healthz"
     return 0
   fi
@@ -519,7 +596,18 @@ verify() {
   if [[ ! "$SC_PUSHED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     sc_fail "no pushed image digest was recorded at step image-push ('$SC_PUSHED_DIGEST')"
   fi
-  sc_verify_revision "$CLUSTER" "$SERVICE" "$GIT_SHA" "$API" "$SC_PUSHED_DIGEST"
+  # Query first (sc_verify_revision also checks /healthz, which query serves). The record's query
+  # fields read the SC_VERIFY_* globals, so they are restored after the readers.
+  local q_td q_running q_digest
+  verify_service query "$SERVICE" "$GIT_SHA" "$API" "$SC_PUSHED_DIGEST"
+  q_td="$SC_VERIFY_TASK_DEFINITION"
+  q_running="$SC_VERIFY_RUNNING"
+  q_digest="$SC_VERIFY_DIGEST"
+  verify_service graph "$GRAPH_SERVICE" "$GIT_SHA" "$API" "$SC_PUSHED_DIGEST"
+  verify_service evidence "$EVIDENCE_SERVICE" "$GIT_SHA" "$API" "$SC_PUSHED_DIGEST"
+  SC_VERIFY_TASK_DEFINITION="$q_td"
+  SC_VERIFY_RUNNING="$q_running"
+  SC_VERIFY_DIGEST="$q_digest"
 }
 
 record() {
@@ -527,7 +615,7 @@ record() {
   local path doc td_rev=""
   path="releases/deployments/${ENV_NAME}-$(sc_utc_compact)-${GIT_SHA:0:12}.json"
   if [[ "$SC_DRY_RUN" == true ]]; then
-    sc_dry_note "write $path ($RECORD_SCHEMA, kind $MODE): credential_mode $SC_CREDENTIAL_MODE, plan sha256, normalized digest, approval record $SC_APPROVAL_RECORD, package manifest sha256 $PKG_SHA256, data run_id $DATA_RUN load_manifest_sha256 $DATA_LMS data_index_sha256 $DATA_DIS (load approval record $SC_LOAD_APPROVAL_RECORD), ECR repository, tag $GIT_SHA, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, state backup path and sha256, start and end UTC"
+    sc_dry_note "write $path ($RECORD_SCHEMA, kind $MODE): credential_mode $SC_CREDENTIAL_MODE, plan sha256, normalized digest, approval record $SC_APPROVAL_RECORD, package manifest sha256 $PKG_SHA256, data run_id $DATA_RUN load_manifest_sha256 $DATA_LMS data_index_sha256 $DATA_DIS (load approval record $SC_LOAD_APPROVAL_RECORD), ECR repository, tag $GIT_SHA, pushed digest, verified running digest, task definition ARN and revision, ECS service and running count, ecs.services (query, graph, evidence:revision, counts, rollout state, digest), state backup path and sha256, start and end UTC"
     return 0
   fi
   if [[ -n "$SC_VERIFY_TASK_DEFINITION" ]]; then td_rev="${SC_VERIFY_TASK_DEFINITION##*:}"; fi
@@ -544,6 +632,7 @@ record() {
     --arg drun "$DATA_RUN" --arg dlms "$DATA_LMS" --arg ddis "$DATA_DIS" \
     --arg drec "$SC_LOAD_APPROVAL_RECORD" --arg dby "$SC_LOAD_APPROVAL_BY" --arg dutc "$SC_LOAD_APPROVAL_UTC" \
     --arg vdigest "$SC_VERIFY_DIGEST" --arg credential_mode "$SC_CREDENTIAL_MODE" \
+    --argjson services "$SERVICES_JSON" \
     --arg start "$START_UTC" --arg end "$(sc_utc)" \
     'def nz: if . == "" then null else . end;
      {schema_version: $schema, kind: $kind, script: "scripts/deploy.sh", env: $env, account: $account,
@@ -557,7 +646,8 @@ record() {
               digest_match_rule: ($match | nz), running_digest_verified: ($vdigest | nz)},
       terraform_outputs_file: ($outputs_file | nz),
       ecs: {cluster: ($cluster | nz), service: ($service | nz), task_definition_arn: ($td | nz),
-            task_definition_revision: ($tdrev | nz), running_count: (if $running == "" then null else ($running | tonumber) end)},
+            task_definition_revision: ($tdrev | nz), running_count: (if $running == "" then null else ($running | tonumber) end),
+            services: $services},
       api_endpoint: ($api | nz),
       state_backup: {path: ($backup | nz), sha256: ($backupsha | nz)},
       start_utc: $start, end_utc: $end}')"

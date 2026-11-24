@@ -6,8 +6,9 @@ package scholarchain.core.config
  *
  *   - `image-standin` (the dev default): the approved run baked into the image under
  *     `services.runtime.image-standin.data-root`, verified at startup against its data index.
- *   - `aws`: the AWS-backed read path (D1 Track 2, Phase 15). Until it exists the services report a
- *     typed "not implemented until Track 2" and stay unready; core only names the value.
+ *   - `aws`: the hybrid AWS-backed read path (D1 Track 2;
+ *     `docs/agent-runs/phase-15/prep-interfaces.md` section 4). Core only names the value; a build
+ *     without that path reports a typed "not implemented" and stays unready.
  */
 enum ServingBackend(val wire: String):
   case ImageStandin extends ServingBackend("image-standin")
@@ -18,6 +19,46 @@ object ServingBackend:
   val WireValues: Vector[String] = values.toVector.map(_.wire)
 
   def fromWire(s: String): Either[String, ServingBackend] =
+    values.find(_.wire == s).toRight(s"must be one of ${WireValues.mkString(", ")}, was '$s'")
+
+/**
+ * Where finished query records, evidence, and explain records live
+ * (`services.runtime.request-records`, Phase 15, `docs/agent-runs/phase-15/prep-interfaces.md`
+ * sections 1 and 3).
+ *
+ *   - `memory` (the default): only in the query process, as before Phase 15.
+ *   - `dynamodb`: the query service also writes them to the `query-records` table, so a stateless
+ *     evidence service can read them.
+ */
+enum RequestRecords(val wire: String):
+  case Memory   extends RequestRecords("memory")
+  case DynamoDb extends RequestRecords("dynamodb")
+
+object RequestRecords:
+  /** Accepted values of `services.runtime.request-records`, in documentation order. */
+  val WireValues: Vector[String] = values.toVector.map(_.wire)
+
+  def fromWire(s: String): Either[String, RequestRecords] =
+    values.find(_.wire == s).toRight(s"must be one of ${WireValues.mkString(", ")}, was '$s'")
+
+/**
+ * Which vector a runtime semantic query uses (`services.runtime.semantic-query-vectors`, Phase 15,
+ * `docs/agent-runs/phase-15/plan.md` finding F-g).
+ *
+ *   - `disabled` (the default): no query vector, so vector retrieval returns nothing, as before
+ *     Phase 15.
+ *   - `stored-document`: the subject's stored document vector is the query vector
+ *     ("documents-as-query"); no embedding call is made.
+ */
+enum SemanticQueryVectors(val wire: String):
+  case Disabled       extends SemanticQueryVectors("disabled")
+  case StoredDocument extends SemanticQueryVectors("stored-document")
+
+object SemanticQueryVectors:
+  /** Accepted values of `services.runtime.semantic-query-vectors`, in documentation order. */
+  val WireValues: Vector[String] = values.toVector.map(_.wire)
+
+  def fromWire(s: String): Either[String, SemanticQueryVectors] =
     values.find(_.wire == s).toRight(s"must be one of ${WireValues.mkString(", ")}, was '$s'")
 
 /**
@@ -53,11 +94,17 @@ final case class ImageStandinConfig(
  * @param promptsDir
  *   `services.runtime.prompts-dir`: the prompts directory. The packaged default is the relative
  *   local path `prompts`; the image sets `SCHOLARCHAIN_PROMPTS_DIR=/opt/scholarchain/prompts`.
+ * @param requestRecords
+ *   `services.runtime.request-records` (default `memory`)
+ * @param semanticQueryVectors
+ *   `services.runtime.semantic-query-vectors` (default `disabled`)
  */
 final case class ServingConfig(
     backend: ServingBackend,
     imageStandin: ImageStandinConfig,
-    promptsDir: String
+    promptsDir: String,
+    requestRecords: RequestRecords,
+    semanticQueryVectors: SemanticQueryVectors
 )
 
 /**
@@ -79,6 +126,9 @@ object ServingConfigValidation:
   // Phase 14 repair round 1, finding P14-1-7: bounds of the baked data tree.
   val MaxFilesPath: String      = "services.runtime.image-standin.max-files"
   val MaxTotalBytesPath: String = "services.runtime.image-standin.max-total-bytes"
+  // Phase 15 work order 06.
+  val RequestRecordsPath: String       = "services.runtime.request-records"
+  val SemanticQueryVectorsPath: String = "services.runtime.semantic-query-vectors"
 
   /**
    * @param fromEnv

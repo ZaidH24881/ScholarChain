@@ -137,14 +137,21 @@ object StorageRuntimeConfig:
   /** Phase 11 (ruling 10a): upper bound of `storage.retry.total-deadline-ms`: 1 hour. */
   val RetryTotalDeadlineMsLimit: Long = 60L * 60L * 1000L
 
-/** DynamoDB bounds beyond core `dynamodb.table-prefix` (`dynamodb.*`). */
+/**
+ * DynamoDB bounds beyond core `dynamodb.table-prefix` (`dynamodb.*`).
+ *
+ * @param indexPrefix
+ *   `dynamodb.index-prefix` (Phase 15, G6): physical secondary index name = `indexPrefix + logical
+ *   index name`. Default empty; the characters DynamoDB allows in names only (`A-Z a-z 0-9 _ - .`).
+ */
 final case class DynamoDbRuntimeConfig(
     batchWriteSize: Int,
     batchGetSize: Int,
     maxItemBytes: Long,
     maxRejectsPerTable: Int,
     querySessionTtlSeconds: Long,
-    entityLinkCacheTtlSeconds: Long
+    entityLinkCacheTtlSeconds: Long,
+    indexPrefix: String
 )
 
 object DynamoDbRuntimeConfig:

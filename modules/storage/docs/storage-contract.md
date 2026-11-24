@@ -213,6 +213,19 @@ Conditional-write rules:
    `evidenceId` lookup needs one more GSI or a table. That design is open for Phase 14 and is not
    part of this contract.
 
+### 3.4 Request records of finished queries in `query-records` (Phase 15)
+
+`RequestRecordStore` adds two item kinds to the table of 3.3, without a table or index change:
+
+- Keys: `jobId = evidence/<evidenceId>` and `jobId = explain/<queryId>` (the latest explain record).
+- Attributes: `recordJson`, `recordHash` (SHA-256), `schemaVersion` (S), `finishedAtMillis` (N),
+  `expiresAt` (N, epoch seconds), `itemFormat`. No `queryId` and no `finishedAt` attribute, so the
+  items are not in `by-query`.
+- Write: `attribute_not_exists(jobId) OR expiresAt <= now OR finishedAtMillis < :new`. These two kinds
+  are last-writer-wins by finish time, unlike the put-once records of 3.3.
+- Reads are strongly consistent; a passed TTL reads as absent; a hash or schema mismatch is an
+  error; items above 350 KB are refused (`ItemTooLarge`).
+
 ## 4. Existing tables (unchanged)
 
 `run-ledger`, `entity-link-cache` (GSI `entity-link-by-target`, the logical name

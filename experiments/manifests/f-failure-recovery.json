@@ -1,0 +1,70 @@
+{
+  "schema_version": "scholarchain.experiment-manifest/1",
+  "experiment_id": "f-failure-recovery",
+  "title": "Experiment F: graph task stop, replacement, and idempotent replay",
+  "description": "Low load (5 clients, 10 minutes) while the human stops one running graph task at about 120 s. Question: how long until ECS replaces the task and it serves again, and what error and latency blip do clients see? Afterwards one full query and one replay with the same Idempotency-Key show that the replay does not run the query again. The load generator never retries, so every failed request is visible.",
+  "spec_experiment": "F",
+  "kind": "http-load",
+  "env": "dev",
+  "region": "us-east-2",
+  "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "approval": {"status":"not-approved"},
+  "resource_limits": {
+    "max_duration_minutes": 30,
+    "max_emr_instances": 0,
+    "max_ecs_tasks": 8,
+    "max_concurrency": 5,
+    "max_requests": 40000,
+    "max_llm_calls": 2,
+    "max_cost_usd": 0.25
+  },
+  "cost_estimate_usd": 0.12,
+  "parameters": {
+    "graph_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+    "seed": "p15-f-001",
+    "think_time_ms": 100,
+    "request_timeout_seconds": 30,
+    "query_replay": true,
+    "phases": [
+      {
+        "name": "load", "concurrency": 5, "duration_seconds": 600,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {
+        "name": "query-replay", "concurrency": 1, "duration_seconds": 180,
+        "mix": [
+          {"route": "query", "weight": 1, "ids": ["Who are the direct coauthors of Mengying Zhao in 2015-2026?"]}
+        ]
+      },
+      {"name": "cooldown", "concurrency": 0, "duration_seconds": 300, "mix": []}
+    ],
+    "actions": [
+      {"name": "stop-graph-task", "type": "ecs-stop-task", "service": "graph", "offset_seconds": 120}
+    ],
+    "stop_conditions": [
+      "max_duration_minutes, max_requests, or max_llm_calls reached (runner and load generator)",
+      "preflight GET /healthz gets no HTTP answer: the run does not start",
+      "exactly one graph task is stopped, once; evidence and query tasks are never stopped",
+      "no second stop if the task is not replaced: the run is kept and reported, and the failure is investigated"
+    ]
+  },
+  "metrics": [
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p50", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p95", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Count", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "5xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "4xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60}
+  ],
+  "notes": "With one running graph task (min 1), stopping it means every graph request fails until the replacement passes /readyz (expected about 120 to 150 s of data loading, plan finding F-d); evidence requests should continue. If two or more graph tasks run at that moment (left over from Experiment D), the blip is smaller: the poll records the count. Start only after Experiment D's scale-in. The runner only prints the aws ecs stop-task command; the human runs it and the confirmation time is recorded. One action in the run, no second attempt. Placeholders, unmeasured metrics, and client limits are as in d-query-load; no SQS backlog or dead-letter queue exists (deviation C), so retry and dead-letter behaviour is not shown here. The replay record is route query-replay in requests.jsonl (error field replayed=<Idempotent-Replayed header>)."
+}

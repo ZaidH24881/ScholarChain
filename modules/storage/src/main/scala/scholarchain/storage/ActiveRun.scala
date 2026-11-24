@@ -237,7 +237,8 @@ final class ActiveRunPointers(
     store: KeyValueStore,
     names: TableNames,
     retrier: Retrier,
-    clock: Clock
+    clock: Clock,
+    expectedRun: Option[String] = None
 ):
   /** The load states of the same table (Phase 11). */
   val states: LoadStates = LoadStates(store, names, retrier, clock)
@@ -306,8 +307,22 @@ final class ActiveRunPointers(
    * The run `t` serves: its pointer's run, when the load state of `t` is COMPLETE for it. Fails
    * closed with `NoActiveRun` (no pointer) or `RunNotComplete` (any other load state). The vector
    * manifest target has no pointer: it serves the run its load state records as COMPLETE.
+   *
+   * With an `expectedRun` (Phase 15, the hybrid AWS reads: the baked run), a target that serves any
+   * other run fails closed with `RunMismatch`, on every read, not only when the reads were opened.
    */
   def served(t: RunTarget): Either[StorageError, ServedRun] =
+    servedNow(t).flatMap(s =>
+      Either.cond(
+        expectedRun.forall(_ == s.runId),
+        s,
+        StorageError.RunMismatch(
+          s"${t.id} serves run ${s.runId}, not the expected run ${expectedRun.getOrElse("")}"
+        )
+      )
+    )
+
+  private def servedNow(t: RunTarget): Either[StorageError, ServedRun] =
     def notComplete(active: Option[String], s: Option[LoadState]) =
       StorageError.RunNotComplete(t.id, active, s.map(_.runId), s.map(_.status.wire))
     if t == RunTarget.VectorManifest then

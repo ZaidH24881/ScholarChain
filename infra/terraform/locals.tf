@@ -46,6 +46,10 @@ locals {
   ecs_cluster_name    = local.name_prefix
   query_service_name  = "${local.name_prefix}-query"
   worker_service_name = "${local.name_prefix}-worker"
+  reader_service_names = {
+    graph    = "${local.name_prefix}-graph"
+    evidence = "${local.name_prefix}-evidence"
+  }
   worker_enabled      = var.worker_queue_name != null
   ecr_repository_name = "${local.name_prefix}-services"
   state_machine_name  = "${local.name_prefix}-emr-pipeline"

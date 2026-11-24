@@ -22,7 +22,7 @@
 #     cost ledger (sc_budget_check, the same code as run-bounded-pipeline.sh);
 #   - a clean Git tree.
 #
-# Kinds implemented by runner v1 (others exit 4 "kind not implemented by runner v1"; no result is
+# Kinds implemented by runner v2 (others exit 4 "kind not implemented by runner v2"; no result is
 # ever faked):
 #   pipeline    starts the Terraform EMR state machine (output pipeline_state_machine_arn) once
 #               with the input {"runLabel": <run-id>, "steps": [{"Name": parameters.step_name,
@@ -41,15 +41,36 @@
 #               bound), and the configured query_max_count in the tfvars must be <=
 #               max_ecs_tasks, else exit 4. Questions: parameters.questions (array of strings) or
 #               question_set "smoke" (a fixed built-in set). Every latency and status is recorded.
+#   http-load   (Phase 15; scripts/lib/experiment-http-load.sh) the committed load generator
+#               load-tests/loadgen.py runs parameters.phases. In parallel the runner polls ecs
+#               describe-services every 15 s; after the load it waits 300 s and collects the scaling
+#               activities, the service events, and the manifest's metrics (60 s periods; window =
+#               the run plus 300 s). Bounds: max_requests <= 300000, max_llm_calls <= 20,
+#               max_ecs_tasks <= 8 (>= query_max_count + 2 x reader_max_count of the tfvars or the
+#               variable defaults), max_concurrency <= 100, phases <=
+#               max_duration_minutes (the load is stopped there; the 300 s tail and the collection
+#               come after it). Runner and load generator both enforce max_requests and
+#               max_llm_calls. A run of more than 600 s needs SC_AWS_PROFILE (profile mode):
+#               exported credentials would expire before the last poll (exit 4).
+#               Optional parameters.actions (Experiment F; at most 5): {"name", "type":
+#               "ecs-stop-task", "service": graph|evidence, "offset_seconds"}. The runner only PRINTS
+#               the exact aws ecs stop-task command and records when the human presses Enter (a
+#               terminal on standard input is required; 300 s timeout); the human runs it. This kind
+#               never mutates AWS.
+#               The load generator gets the API key only in the environment variable
+#               SC_EXPERIMENT_API_KEY, and no AWS credentials.
 # Placeholder metric dimensions: a value of the form UNRESOLVED-<...> is resolved from the
-# Terraform outputs file (the ApiId of AWS/ApiGateway is the host label of api_endpoint); any
-# other unresolvable placeholder is refused (exit 4). The resolved values are in run-record.json.
+# Terraform outputs file (ApiId: the host label of api_endpoint; ClusterName: ecs_cluster_name;
+# ServiceName: the query, graph, or evidence service that the placeholder names;
+# DBClusterIdentifier: neptune_cluster_identifier); any other unresolvable placeholder is refused
+# (exit 4). The resolved values are in run-record.json.
 #
 # Evidence: experiments/<experiment_id>/raw/<run-id>/ (append-only: an existing run directory is
 # refused): run-record.json (commit SHA, manifest sha256, approval record, resource limits, start
 # and end UTC, Region, run IDs, metric locations: namespace, metric, dimensions, stat, period,
 # time window; log groups; S3 prefixes) and the raw results (query-load: requests.tsv; pipeline:
-# execution.json and start-execution.json).
+# execution.json and start-execution.json; http-load: the files listed in the header of
+# scripts/lib/experiment-http-load.sh, each with its sha256 in run-record.json http_load.raw_files).
 #
 # Steps (markers STEP <name> START | OK | FAIL <reason> | DRY-RUN <action>):
 #   guard, args, tools, manifest-structure, manifest-approval, kind, outputs, limits, region,
@@ -59,11 +80,14 @@
 #
 # Run status (P13-1-B08-14), in run-record.json "status" with an "expectations" object:
 #   completed  every step met its recorded expectation: query-load, every planned request was sent
-#              and answered HTTP 200; pipeline, the execution status is SUCCEEDED. Exit 0.
-#   partial    query-load only: some requests answered 200 and some did not, or the deadline
+#              and answered HTTP 200; pipeline, the execution status is SUCCEEDED; http-load, see
+#              exp_http_status in scripts/lib/experiment-http-load.sh. Exit 0.
+#   partial    http-load: some requests answered 200 and any expectation was missed (including a
+#              failed poll or collection read, or an unconfirmed action); query-load: some requests answered 200 and some did not, or the deadline
 #              stopped the run before every planned request was sent. Exit 0 with a WARN (a failure
 #              rate under load is a legitimate experimental result; the counts are recorded).
-#   failed     query-load: no request answered 200 (every request failed); pipeline: any final
+#   failed     query-load: no request answered 200 (every request failed); http-load: the
+#              same, or a runner bound was exceeded; pipeline: any final
 #              status other than SUCCEEDED, including a stop at max_duration_minutes. Exit 1.
 # A run that aborts after the raw directory was created (for example a failed AWS call) still
 # writes run-record.json, status failed, with "aborted": {step, exit_code} (an EXIT hook); a run
@@ -82,7 +106,7 @@
 # Exit codes: 0 OK; 1 failure; 2 usage; 3 missing prerequisite; 4 refused by policy
 # (CLAUDECODE, not approved, record mismatch, budget, dirty tree, bounds, kind not implemented,
 # unresolvable dimension, existing run directory, account or Region).
-# Environment variables (names only): SC_EXPERIMENT_API_KEY (query-load, --execute; never
+# Environment variables (names only): SC_EXPERIMENT_API_KEY (query-load, http-load; --execute; never
 # printed); SC_AWS_PROFILE (profile mode, human ruling C1: a credential_process profile name,
 # ^[A-Za-z0-9_.-]{1,64}$; AWS_PROFILE is exported and any exported AWS_ACCESS_KEY_ID,
 # AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, and AWS_CREDENTIAL_EXPIRATION are cleared for the
@@ -104,8 +128,10 @@ SC_SCRIPT="run-experiment"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/experiment-http-load.sh
+source "$SCRIPT_DIR/lib/experiment-http-load.sh"
 
-readonly RUNNER_VERSION=1
+readonly RUNNER_VERSION=2
 readonly RUN_ID_RE='^[a-z0-9][a-z0-9-]{2,79}$'
 readonly POLL_SECONDS=30
 readonly MAX_STEP_ARGS=60
@@ -210,6 +236,9 @@ sc_log "approved by $APPROVAL_RECORD; manifest sha256=$MANIFEST_SHA256; budget r
 
 sc_step kind
 case "$KIND" in
+  http-load)
+    sc_require_tools python3
+    sc_log "kind $KIND is implemented by runner v$RUNNER_VERSION" ;;
   pipeline|query-load) sc_log "kind $KIND is implemented by runner v$RUNNER_VERSION" ;;
   *) sc_fail "kind not implemented by runner v$RUNNER_VERSION: $KIND (Phase 15 extends the runner)" 4 ;;
 esac
@@ -231,11 +260,8 @@ API_ID="${API_ID%%.*}"
 if [[ ! "$API_ID" =~ ^[a-z0-9]{1,32}$ ]]; then
   API_ID=""
 fi
-# Resolve UNRESOLVED-<...> dimension values (orchestrator addendum to work order 04).
-METRICS="$(jq -c --arg api "$API_ID" '[.metrics[] | .dimensions |= with_entries(
-    if (.value | startswith("UNRESOLVED-")) then
-      (if .key == "ApiId" and $api != "" then .value = $api else .value = ("UNRESOLVABLE:" + .value) end)
-    else . end)]' "$MANIFEST")"
+# Resolve UNRESOLVED-<...> dimension values (Phase 13 work order 04 addendum; Phase 15 work order 05).
+METRICS="$(exp_resolve_metrics "$MANIFEST" "$OUTPUTS" "$API_ID")"
 UNRESOLVED="$(jq -r '[.[] | .dimensions | to_entries[] | select(.value | startswith("UNRESOLVABLE:")) | "\(.key)=\(.value | ltrimstr("UNRESOLVABLE:"))"] | unique | join(" ")' <<<"$METRICS")"
 if [[ -n "$UNRESOLVED" ]]; then
   sc_fail "metric dimension placeholder(s) cannot be resolved from the Terraform outputs: $UNRESOLVED" 4
@@ -306,6 +332,56 @@ case "$KIND" in
     fi
     sc_log "query-load: levels=${LEVELS[*]} per_level=$PER_LEVEL warmup=$WARMUP total=$TOTAL timeout=${REQ_TIMEOUT}s think=${THINK_MS}ms questions=${#QUESTIONS[@]} ecs_max=$ECS_MAX"
     ;;
+  http-load)
+    if ! HTTP_ERRORS="$(trap - ERR; exp_http_check "$MANIFEST")"; then
+      printf 'EVIDENCE %s\n' "$HTTP_ERRORS" >&2
+      sc_fail "http-load parameters: $(head -n 1 <<<"$HTTP_ERRORS")" 4
+    fi
+    EXP_LOADGEN="$EXP_LOADGEN_PATH"
+    exp_check_loadgen "$EXP_LOADGEN"
+    EXP_LOADGEN_SHA256="$(sc_sha256 "$EXP_LOADGEN")"
+    ECS_MAX=0
+    for svc in query reader reader; do # reader: graph and evidence, reader_max_count each
+      svc_max="$(exp_max_count "$TFVARS" "$SC_TF_DIR/variables.tf" "$svc")"
+      if [[ ! "$svc_max" =~ ^[0-9]+$ ]]; then
+        sc_fail "${svc}_max_count not found in $TFVARS or as a default in $SC_TF_DIR/variables.tf" 4
+      fi
+      ECS_MAX=$((ECS_MAX + svc_max))
+    done
+    if (( ECS_MAX > $(lim max_ecs_tasks) )); then
+      sc_fail "the query, graph, and evidence services can scale to $ECS_MAX tasks, more than max_ecs_tasks=$(lim max_ecs_tasks)" 4
+    fi
+    EXP_CLUSTER="$(sc_out "$OUTPUTS" ecs_cluster_name)"
+    EXP_PREFIXED_SERVICES=()
+    for svc in query graph evidence; do
+      svc_name="$(jq -r --arg n "${svc}_service_name" '.[$n].value // empty' "$OUTPUTS")"
+      if [[ ! "$svc_name" =~ ^[A-Za-z0-9_-]{1,255}$ ]]; then
+        sc_fail "the Terraform outputs have no usable ${svc}_service_name; deploy the Phase 15 services first" 4
+      fi
+      EXP_PREFIXED_SERVICES+=("$svc_name")
+    done
+    EXP_PHASES="$(jq '.phases | length' <<<"$PARAMS")"
+    EXP_PLANNED_SECONDS="$(jq '[.phases[].duration_seconds] | add' <<<"$PARAMS")"
+    EXP_MAX_SECONDS=$((EXP_PLANNED_SECONDS + 300))
+    if (( EXP_MAX_SECONDS > MAX_DURATION_SECONDS )); then EXP_MAX_SECONDS="$MAX_DURATION_SECONDS"; fi
+    EXP_MAX_REQUESTS="$(lim max_requests)"
+    EXP_MAX_LLM="$(lim max_llm_calls)"
+    EXP_ACTIONS="$(exp_http_actions "$MANIFEST")"
+    EXP_EVERY="$EXP_POLL_INTERVAL"
+    EXP_BASE_URL="$API"
+    EXP_MANIFEST="$MANIFEST"
+    if (( EXP_PLANNED_SECONDS > EXP_ENV_MODE_MAX_SECONDS )) && [[ -z "${SC_AWS_PROFILE:-}" ]]; then
+      if [[ "$MODE" == dry-run ]]; then
+        sc_warn "SC_AWS_PROFILE is not set; --execute would refuse a run of $EXP_PLANNED_SECONDS s (exported credentials expire too soon)"
+      else
+        sc_fail "a run of $EXP_PLANNED_SECONDS s needs SC_AWS_PROFILE (profile mode): exported credentials last about 15 minutes" 4
+      fi
+    fi
+    if [[ "$MODE" == execute && "$EXP_ACTIONS" != "[]" && ! -t 0 ]]; then
+      sc_fail "the manifest has actions: standard input must be a terminal for the Enter confirmation" 4
+    fi
+    sc_log "http-load: phases=$EXP_PHASES planned=${EXP_PLANNED_SECONDS}s max_seconds=$EXP_MAX_SECONDS actions=$(jq 'length' <<<"$EXP_ACTIONS") max_requests=$EXP_MAX_REQUESTS max_llm_calls=$EXP_MAX_LLM ecs_max=$ECS_MAX loadgen=$EXP_LOADGEN sha256=$EXP_LOADGEN_SHA256"
+    ;;
 esac
 
 sc_step region
@@ -314,13 +390,13 @@ sc_guard_region
 sc_step credentials
 if [[ "$MODE" == dry-run ]]; then
   sc_guard_credentials dry-run
-  if [[ "$KIND" == query-load && -z "${SC_EXPERIMENT_API_KEY:-}" ]]; then
+  if [[ ( "$KIND" == query-load || "$KIND" == http-load ) && -z "${SC_EXPERIMENT_API_KEY:-}" ]]; then
     sc_warn "SC_EXPERIMENT_API_KEY is not set; --execute would refuse"
   fi
 else
   sc_guard_credentials
-  if [[ "$KIND" == query-load && -z "${SC_EXPERIMENT_API_KEY:-}" ]]; then
-    sc_fail "SC_EXPERIMENT_API_KEY is required for a query-load run (never printed)" 4
+  if [[ ( "$KIND" == query-load || "$KIND" == http-load ) && -z "${SC_EXPERIMENT_API_KEY:-}" ]]; then
+    sc_fail "SC_EXPERIMENT_API_KEY is required for a $KIND run (never printed)" 4
   fi
 fi
 
@@ -361,6 +437,7 @@ REQ_PLANNED=0
 REQ_SENT=0
 REQ_OK=0
 STOPPED_AT_DEADLINE=false
+HTTP_RECORD=null
 if [[ -e "$RAW_DIR" ]]; then
   sc_fail "$RAW_DIR already exists: raw results are append-only; choose another --run-id" 4
 fi
@@ -389,12 +466,15 @@ build_record() {
     --argjson log_groups "$LOG_GROUPS" --argjson s3 "$S3_PREFIXES" --arg spend "$SC_BUDGET_SPEND" \
     --arg remaining "$SC_BUDGET_REMAINING" --arg api "$API" \
     --argjson planned "$REQ_PLANNED" --argjson sent "$REQ_SENT" --argjson ok "$REQ_OK" \
-    --argjson deadline "$STOPPED_AT_DEADLINE" --arg aborted_step "${2:-}" --arg exit_code "${3:-}" \
+    --argjson deadline "$STOPPED_AT_DEADLINE" --arg aborted_step "${2:-}" --arg exit_code "${3:-}" --argjson http "$HTTP_RECORD" \
     'def nz: if . == "" then null else . end;
      {schema_version: $schema, runner_version: ($runner | tonumber), experiment_id: $id, kind: $kind,
       spec_experiment: $spec, run_id: $run_id, status: $status, execution_status: ($exec_status | nz),
       expectations: (if $kind == "query-load"
                      then {rule: "every planned request sent and answered HTTP 200", planned: $planned,
+                           sent: $sent, ok: $ok, failed: ($sent - $ok), stopped_at_deadline: $deadline}
+                     elif $kind == "http-load"
+                     then {rule: "the load generator exited 0, every planned phase ran, every request answered 200, every poll and collection read worked, every action was confirmed",
                            sent: $sent, ok: $ok, failed: ($sent - $ok), stopped_at_deadline: $deadline}
                      else {rule: "the execution status is SUCCEEDED", stopped_at_deadline: $deadline} end),
       aborted: (if $aborted_step == "" and $exit_code == "" then null
@@ -404,15 +484,26 @@ build_record() {
       dataset_snapshot: $snapshot, env: $env, region: $region, account: $account,
       start_utc: $start, end_utc: $end, run_ids: $run_ids, api_endpoint: $api,
       budget: {cumulative_spend_usd_before: $spend, remaining_usd_before: $remaining},
-      metric_locations: {cloudwatch: $metrics, log_groups: $log_groups, s3_prefixes: $s3}}'
+      metric_locations: {cloudwatch: $metrics, log_groups: $log_groups, s3_prefixes: $s3}}
+     + (if $kind == "http-load" then {http_load: $http} else {} end)'
 }
 
 # A run that fails after the raw directory exists still writes run-record.json, status failed,
 # with the step and exit code (P13-1-B08-14: a failed run is never silently discarded).
 # shellcheck disable=SC2329 # invoked by sc_on_exit (scripts/lib/common.sh)
 sc_exit_hook() {
+  trap - ERR
+  # http-load: no load generator and no poller outlives the script (also after Ctrl-C). set -e is
+  # not in force here: sc_on_exit calls this function on the left of "||".
+  exp_http_stop_children
   if [[ "$RAW_CREATED" == true && "$RECORD_WRITTEN" != true && ! -e "$RAW_DIR/run-record.json" ]]; then
-    local doc
+    local doc summary files
+    if [[ "$KIND" == http-load ]] && summary="$(exp_http_summary "$RAW_DIR" "$EXP_PHASES")" \
+      && files="$(exp_raw_files "$RAW_DIR")"; then
+      REQ_SENT="$(jq -r '.sent' <<<"$summary")"
+      REQ_OK="$(jq -r '.ok' <<<"$summary")"
+      HTTP_RECORD="$(exp_http_record "$summary" "$files")" || HTTP_RECORD=null
+    fi
     # trap - ERR first (P13-2-2): a failure here has its own WARN below; the ERR trap inherited
     # through set -E must not print a false STEP ... FAIL from inside the substitution.
     if doc="$(trap - ERR; build_record failed "${RUN_STEP:-unknown}" "$SC_EXIT_CODE")"; then
@@ -546,8 +637,37 @@ case "$KIND" in
       sc_result "query-load: $REQ_SENT of $REQ_PLANNED request(s) sent and recorded in $TSV; $REQ_OK answered 200, $((REQ_SENT - REQ_OK)) failed; status $RUN_STATUS"
     fi
     ;;
+  http-load)
+    EXP_RAW="$RAW_DIR"
+    EXP_MANIFEST_COPY="$RAW_DIR/manifest.json"
+    EXP_DEADLINE="$DEADLINE"
+    if [[ "$MODE" == dry-run ]]; then
+      exp_http_dry_run
+      RUN_STATUS=dry-run
+    else
+      cp -- "$MANIFEST" "$EXP_MANIFEST_COPY"
+      if [[ "$(sc_sha256 "$EXP_MANIFEST_COPY")" != "$MANIFEST_SHA256" ]]; then
+        sc_fail "the manifest copy differs from the approved manifest"
+      fi
+      LOAD_START="$(date +%s)"
+      exp_http_run
+      LOAD_END="$(date +%s)"
+      END_UTC="$(sc_utc)"
+      STOPPED_AT_DEADLINE="$EXP_STOPPED_AT_DEADLINE"
+      sc_log "load ended (load generator exit $EXP_LOADGEN_RC, log $RAW_DIR/loadgen.log); waiting ${EXP_TAIL_SECONDS}s for the metric tail"
+      RUN_STEP=collect
+      exp_wait_tail "$((LOAD_END + EXP_TAIL_SECONDS))"
+      exp_collect "$RAW_DIR" "$METRICS" "$LOAD_START" "$LOAD_END" "$EXP_CLUSTER" "${EXP_PREFIXED_SERVICES[@]}"
+      HTTP_SUMMARY="$(exp_http_summary "$RAW_DIR" "$EXP_PHASES")"
+      REQ_SENT="$(jq -r '.sent' <<<"$HTTP_SUMMARY")"
+      REQ_OK="$(jq -r '.ok' <<<"$HTTP_SUMMARY")"
+      RUN_STATUS="$(exp_http_status "$HTTP_SUMMARY")"
+      HTTP_RECORD="$(exp_http_record "$HTTP_SUMMARY" "$(exp_raw_files "$RAW_DIR")")"
+      sc_result "http-load: $HTTP_SUMMARY polls=$EXP_POLLS failed_polls=$EXP_POLL_ERRORS failed_reads=$EXP_COLLECT_ERRORS metrics_without_data=$EXP_METRICS_EMPTY actions_unconfirmed=$EXP_ACTIONS_UNCONFIRMED bound_exceeded=${EXP_BOUND_EXCEEDED:-none} status=$RUN_STATUS"
+    fi
+    ;;
 esac
-END_UTC="$(sc_utc)"
+END_UTC="${END_UTC:-$(sc_utc)}"
 
 # --- run record -----------------------------------------------------------------------------------
 sc_step run-record

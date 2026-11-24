@@ -70,7 +70,64 @@ class RuntimeConfigSuite extends munit.FunSuite:
         StorageRetryConfig(5, 1000L, 20000L, 120000L)
       )
     )
-    assertEquals(c.dynamoDb, DynamoDbRuntimeConfig(25, 100, 409600L, 0, 3600L, 7200L))
+    assertEquals(c.dynamoDb, DynamoDbRuntimeConfig(25, 100, 409600L, 0, 3600L, 7200L, ""))
+  }
+
+  // ---- Phase 15 work order 06 ---------------------------------------------------------------------
+
+  test("P15: dynamodb.index-prefix loads from a file and the environment; empty is allowed") {
+    val d    = loaded(runtimeRequired).dynamoDb
+    val file = withFile("dynamodb.index-prefix = \"file-\"")
+    assertEquals(loaded(file).dynamoDb, d.copy(indexPrefix = "file-"))
+    assertEquals(
+      loaded(file + ("SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX" -> "Ix_1.a-")).dynamoDb,
+      d.copy(indexPrefix = "Ix_1.a-")
+    )
+    assertEquals(
+      loaded(runtimeRequired + ("SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX" -> " ")).dynamoDb,
+      d
+    )
+  }
+
+  test("P15: dynamodb.index-prefix refuses characters DynamoDB names cannot hold") {
+    Seq("a b", "a/", "idx:", "é").foreach { v =>
+      assertOnly(
+        runtimeRequired + ("SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX" -> v),
+        "dynamodb.index-prefix",
+        "A-Z a-z 0-9 _ - .",
+        s"'$v'"
+      )
+    }
+    assertOnly(
+      runtimeRequired + ("SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX" -> "CHANGE_ME"),
+      "dynamodb.index-prefix",
+      "CHANGE_ME"
+    )
+  }
+
+  test("P15: the Neptune loader poll keys load from the environment with their existing bounds") {
+    val base = loaded(runtimeRequired).neptuneLoader
+    val c    = loaded(
+      runtimeRequired ++ Map(
+        "SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS" -> "5000",
+        "SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS" -> "360"
+      )
+    )
+    assertEquals(
+      c.neptuneLoader,
+      base.copy(statusPollIntervalMs = 5000L, maxStatusPolls = 360)
+    )
+    assertOnly(
+      runtimeRequired + ("SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS" -> "-1"),
+      "neptune.loader.status-poll-interval-ms"
+    )
+    Seq("0", "10001").foreach { v =>
+      assertOnly(
+        runtimeRequired + ("SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS" -> v),
+        "neptune.loader.max-status-polls",
+        "[1, 10000]"
+      )
+    }
   }
 
   test("Phase 7 graph and vector keys (work order 05): packaged defaults load") {
@@ -122,7 +179,9 @@ class RuntimeConfigSuite extends munit.FunSuite:
   ) {
     val keys = ConfigLoader.RuntimeKeys
     assertEquals(keys.distinct.size, keys.size)
-    assertEquals(keys.size, 76)
+    // Plus dynamodb.index-prefix (Phase 15 work order 06).
+    assertEquals(keys.size, 77)
+    assert(keys.contains("dynamodb.index-prefix"))
     assertEquals(keys.count(_.startsWith("services.")), 28)
     // Phase 11 work order 23 (ruling 10b and 10c).
     assert(keys.contains("services.query.max-records"))

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# scripts/rollback.sh: roll the query service back to an earlier image by applying one
-# human-approved saved plan, then verify the deployed revision.
+# scripts/rollback.sh: roll the query, graph, and evidence services back to an earlier image by
+# applying one human-approved saved plan, then verify the deployed revision of each.
 #
 # Owner (author): infra-engineer. Executor: the human only, outside Claude Code, with --env
 # (script-authority table: none). It changes AWS state, so it refuses to run when CLAUDECODE is set,
@@ -15,7 +15,7 @@
 # record releases/approvals/<env>-<plan-sha12>.md (the same mechanism as deploy.sh, P13-R3).
 #
 # Steps (markers STEP <name> START | OK | FAIL <reason> | DRY-RUN <action>):
-#   guard, args, tools, region, credentials, git-tree, plan-checksum,
+#   guard, args, tools, region, credentials, git-tree, target-services, plan-checksum,
 #   plan-verify  the plan's image_tag equals --to-sha; source_git_clean = true; environment,
 #                Region, allowed_account_ids, and deployment_trusted_role_arns match; the plan
 #                changes only the ECS task definition and service: aws_ecs_service may only be
@@ -60,8 +60,21 @@
 # --to-sha AND report the ECR digest of that tag read at step image-check
 # (containers[].imageDigest), not only a matching tag suffix.
 #
+# Reader services (Phase 15). An image rollback keeps the current configuration, in which graph and
+# evidence are separate services. So the script refuses (exit 4):
+#   - step target-services (local, dry run included): a --to-sha whose commit is not in this
+#     repository, or whose tree has no infra/terraform/modules/runtime/readers.tf: an image from
+#     before the reader services does not serve their roles with this configuration. Going back
+#     that far needs a deploy of a commit that also restores the configuration (scripts/deploy.sh
+#     of that commit), not an image rollback;
+#   - step plan-verify: a plan that does not keep both reader services (a state or configuration
+#     without them, or a plan that creates or deletes one; use scripts/deploy.sh).
+# Step verify runs the revision check and the same rollout check as deploy.sh (verify_service) for
+# query, graph, and evidence; a failed or incomplete rollout of any of them exits 1.
+#
 # Record: releases/deployments/<env>-<utc>-<to-sha12>.json, kind "rollback", schema
-# scholarchain.deployment-record/3 (with credential_mode: "profile:<name>" or "env"). The human
+# scholarchain.deployment-record/3 (with credential_mode: "profile:<name>" or "env"; Phase 15 adds
+# only ecs.services, as in deploy.sh; the older ecs.* fields describe the query service). The human
 # commits it before the next plan.
 #
 # --dry-run: every local check (arguments, tools, Region variables, dirty tree, plan sha256,
@@ -100,6 +113,11 @@ source "$SCRIPT_DIR/lib/common.sh"
 # rollback.sh packages nothing) and image.running_digest_verified to /1.
 # /3 (Phase 14, human ruling C1): adds credential_mode ("profile:<name>" or "env").
 readonly RECORD_SCHEMA=scholarchain.deployment-record/3
+# Rollout check of each service after ecs wait services-stable (seconds).
+readonly ROLLOUT_WAIT=300
+readonly ROLLOUT_POLL=10
+# Present in every commit whose configuration and image have the graph and evidence services.
+readonly READERS_FILE=infra/terraform/modules/runtime/readers.tf
 
 usage() {
   cat <<'EOF'
@@ -184,6 +202,15 @@ fi
 sc_step git-tree
 sc_require_tree_clean_outside_evidence
 
+sc_step target-services
+if ! git cat-file -e "${TO_SHA}^{commit}" 2>/dev/null; then
+  sc_fail "--to-sha $TO_SHA is not a commit of this repository, so it cannot be checked for the graph and evidence services" 4
+fi
+if ! git cat-file -e "${TO_SHA}:${READERS_FILE}" 2>/dev/null; then
+  sc_fail "--to-sha $TO_SHA is from before the graph and evidence services (no $READERS_FILE in it): an image rollback keeps the current configuration, which that image does not serve; restore the configuration in a new commit and deploy that commit instead" 4
+fi
+sc_log "rollback target $TO_SHA has the graph and evidence services"
+
 sc_step plan-checksum
 if [[ ! -f "$PLAN_FILE" || -L "$PLAN_FILE" ]]; then
   sc_fail "plan file not found or a symbolic link: $PLAN_FILE" 2
@@ -199,6 +226,8 @@ NORMALIZED_DIGEST=""
 REPO_NAME=""
 CLUSTER=""
 SERVICE=""
+GRAPH_SERVICE=""
+EVIDENCE_SERVICE=""
 if [[ "$SC_DRY_RUN" == true ]]; then
   sc_dry_cmd terraform -chdir="$SC_TF_DIR" init -input=false -lockfile=readonly
   sc_dry_cmd terraform -chdir="$SC_TF_DIR" show -json "$PLAN_FILE"
@@ -236,6 +265,13 @@ else
   if [[ -z "$REPO_NAME" || -z "$CLUSTER" || -z "$SERVICE" ]]; then
     sc_fail "the plan does not name the ECR repository, ECS cluster, and query service" 4
   fi
+  # Both readers must exist before and after (an in-place update or no change).
+  GRAPH_SERVICE="$(jq -r '[.resource_changes[]? | select(.address == "module.runtime.aws_ecs_service.reader[\"graph\"]" and .change.before != null) | .change.after.name][0] // empty' "$PLAN_JSON")"
+  EVIDENCE_SERVICE="$(jq -r '[.resource_changes[]? | select(.address == "module.runtime.aws_ecs_service.reader[\"evidence\"]" and .change.before != null) | .change.after.name][0] // empty' "$PLAN_JSON")"
+  if [[ -z "$GRAPH_SERVICE" || -z "$EVIDENCE_SERVICE" ]]; then
+    sc_fail "the plan does not keep both existing reader services (graph='$GRAPH_SERVICE' evidence='$EVIDENCE_SERVICE'): the state or configuration has no such service, so this is not an image rollback; use scripts/deploy.sh" 4
+  fi
+  sc_log "reader services: graph=$GRAPH_SERVICE evidence=$EVIDENCE_SERVICE"
   NORMALIZED_DIGEST="$(sc_plan_normalized "$PLAN_JSON" "$(sc_tmpfile plan-normalized)")"
   sc_log "ECR repository=$REPO_NAME ECS cluster=$CLUSTER service=$SERVICE plan_normalized_digest=$NORMALIZED_DIGEST"
 fi
@@ -288,14 +324,77 @@ else
   sc_save_outputs "$OUTPUTS" "$ENV_NAME"
 fi
 
+# verify_service <key> <service> <git sha> <api endpoint> <image digest>: sc_verify_revision (wait
+# services-stable, image tag, digest, task definition of every running task), then the bounded
+# rollout check, then one entry in SERVICES_JSON. Read-only. Any failure ends the script (exit 1).
+# The same function is in deploy.sh.
+SERVICES_JSON='[]'
+verify_service() {
+  local key="$1" name="$2" sha="$3" api="$4" digest="$5"
+  local info td family latest rollout desired running pending count deadline now
+  SC_VERIFY_TASK_DEFINITION=""
+  SC_VERIFY_RUNNING=""
+  SC_VERIFY_DIGEST=""
+  sc_log "verifying service $key ($name)"
+  sc_verify_revision "$CLUSTER" "$name" "$sha" "$api" "$digest"
+  td="$SC_VERIFY_TASK_DEFINITION"
+  family="${td##*/}"
+  family="${family%:*}"
+  sc_capture latest aws ecs describe-task-definition --region "$SC_REGION" --task-definition "$family" \
+    --query 'taskDefinition.taskDefinitionArn' --output text
+  if [[ "$td" != "$latest" ]]; then
+    sc_fail "service $key ($name) runs $td, but the latest ACTIVE revision of $family is $latest (a circuit-breaker rollback, or a revision registered outside Terraform)"
+  fi
+  deadline=$(($(date +%s) + ROLLOUT_WAIT))
+  while :; do
+    sc_capture info aws ecs describe-services --region "$SC_REGION" --cluster "$CLUSTER" --services "$name" --output json
+    rollout="$(jq -r '[.services[0].deployments[]? | select(.status == "PRIMARY") | .rolloutState][0] // "UNKNOWN"' <<<"$info")"
+    count="$(jq -r '.services[0].deployments // [] | length' <<<"$info")"
+    desired="$(jq -r '.services[0].desiredCount // 0' <<<"$info")"
+    running="$(jq -r '.services[0].runningCount // 0' <<<"$info")"
+    pending="$(jq -r '.services[0].pendingCount // 0' <<<"$info")"
+    sc_log "service $key rollout=$rollout deployments=$count desired=$desired running=$running pending=$pending"
+    if [[ "$(jq -r '.services[0].taskDefinition // empty' <<<"$info")" != "$td" ]]; then
+      sc_fail "service $key ($name) changed its task definition during verification (was $td)"
+    fi
+    if [[ "$rollout" == COMPLETED && "$count" == 1 ]] && (( desired >= 1 && running >= desired && pending == 0 )); then
+      break
+    fi
+    now="$(date +%s)"
+    if [[ "$rollout" == FAILED ]] || (( now >= deadline )); then
+      printf 'EVIDENCE %s\n' "$(jq -c '.services[0] | {serviceName, desiredCount, runningCount, pendingCount, deployments: [.deployments[]? | {id, status, rolloutState, rolloutStateReason, taskDefinition, failedTasks}], events: [.events[:5][]? | {createdAt, message}]}' <<<"$info")" >&2
+      sc_fail "service $key ($name) rollout did not complete (rollout=$rollout deployments=$count desired=$desired running=$running pending=$pending; bound ${ROLLOUT_WAIT}s)"
+    fi
+    printf 'RETRY %s service %s rollout=%s desired=%s running=%s pending=%s\n' "$(sc_current_step)" "$key" "$rollout" "$desired" "$running" "$pending" >&2
+    sleep "$ROLLOUT_POLL"
+  done
+  SERVICES_JSON="$(jq -c --arg key "$key" --arg service "$name" --arg td "$td" --arg rev "${td##*:}" \
+    --argjson desired "$desired" --argjson running "$running" --arg rollout "$rollout" \
+    --arg tag "$sha" --arg digest "$SC_VERIFY_DIGEST" \
+    '. + [{key: $key, service: $service, task_definition_arn: $td, task_definition_revision: $rev,
+           desired_count: $desired, running_count: $running, rollout_state: $rollout,
+           image_tag: $tag, running_digest_verified: $digest}]' <<<"$SERVICES_JSON")"
+  sc_result "service=$key name=$name rollout=$rollout task_definition=$td desired=$desired running=$running image_tag=$sha image_digest=$SC_VERIFY_DIGEST"
+}
+
 sc_step verify
 API=""
 if [[ "$SC_DRY_RUN" == true ]]; then
-  sc_dry_cmd aws ecs wait services-stable --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan query service>"
-  sc_dry_note "describe-services, describe-task-definition, list-tasks, describe-tasks: every running task on image tag $TO_SHA with imageDigest = the ECR digest of $TO_SHA (step image-check); GET <api_endpoint>/healthz answers 200"
+  sc_dry_cmd aws ecs wait services-stable --region "$SC_REGION" --cluster "<plan cluster>" --services "<plan service>"
+  sc_dry_note "for each of query, graph, evidence:describe-services, describe-task-definition, list-tasks, describe-tasks: every running task on image tag $TO_SHA with imageDigest = the ECR digest of $TO_SHA (step image-check); task definition = latest ACTIVE revision; one deployment, rolloutState COMPLETED, running >= desired >= 1, pending 0 (poll every ${ROLLOUT_POLL}s, at most ${ROLLOUT_WAIT}s); GET <api_endpoint>/healthz answers 200"
 else
   API="$(sc_out "$OUTPUTS" api_endpoint)"
-  sc_verify_revision "$CLUSTER" "$SERVICE" "$TO_SHA" "$API" "$DIGEST"
+  # Query first (sc_verify_revision also checks /healthz, which query serves). The record's query
+  # fields read the SC_VERIFY_* globals, so they are restored after the readers.
+  verify_service query "$SERVICE" "$TO_SHA" "$API" "$DIGEST"
+  Q_TD="$SC_VERIFY_TASK_DEFINITION"
+  Q_RUNNING="$SC_VERIFY_RUNNING"
+  Q_DIGEST="$SC_VERIFY_DIGEST"
+  verify_service graph "$GRAPH_SERVICE" "$TO_SHA" "$API" "$DIGEST"
+  verify_service evidence "$EVIDENCE_SERVICE" "$TO_SHA" "$API" "$DIGEST"
+  SC_VERIFY_TASK_DEFINITION="$Q_TD"
+  SC_VERIFY_RUNNING="$Q_RUNNING"
+  SC_VERIFY_DIGEST="$Q_DIGEST"
 fi
 
 sc_step record
@@ -318,6 +417,7 @@ DOC="$(jq -n \
   --arg backup "$SC_STATE_BACKUP_PATH" --arg backupsha "$SC_STATE_BACKUP_SHA256" \
   --arg outputs_file "$SC_OUTPUTS_FILE" --arg vdigest "$SC_VERIFY_DIGEST" \
   --arg credential_mode "$SC_CREDENTIAL_MODE" \
+  --argjson services "$SERVICES_JSON" \
   --arg start "$START_UTC" --arg end "$(sc_utc)" \
   'def nz: if . == "" then null else . end;
    {schema_version: $schema, kind: "rollback", script: "scripts/rollback.sh", env: $env, account: $account,
@@ -330,7 +430,8 @@ DOC="$(jq -n \
             running_digest_verified: ($vdigest | nz)},
     terraform_outputs_file: ($outputs_file | nz),
     ecs: {cluster: $cluster, service: $service, task_definition_arn: ($td | nz),
-          task_definition_revision: ($tdrev | nz), running_count: (if $running == "" then null else ($running | tonumber) end)},
+          task_definition_revision: ($tdrev | nz), running_count: (if $running == "" then null else ($running | tonumber) end),
+          services: $services},
     api_endpoint: ($api | nz),
     state_backup: {path: ($backup | nz), sha256: ($backupsha | nz)},
     start_utc: $start, end_utc: $end}')"

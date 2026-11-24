@@ -145,7 +145,8 @@ final class QueryService(
     clock: Clock,
     ids: IdSource,
     log: ServiceLog,
-    metrics: Metrics
+    metrics: Metrics,
+    publisher: Option[RecordPublisher] = None
 ):
   val parser = QueryRequestParser(settings.maxQuestionChars, workflow.windows.map(_._1).toSet)
 
@@ -189,12 +190,18 @@ final class QueryService(
         val result  = QueryViews.result(r, job.jobId, req.constraints, workflow.windows)
         val explain = QueryViews.explain(r, workflow.workflowVersion)
         val rec     = QueryRecord(r.queryId, job.jobId, r.answer, result, explain, expires)
+        val views   = QueryViews.evidence(r)
         val saved   = for
           _ <- records.put(rec)
-          _ <- evidence.putAll(QueryViews.evidence(r), expires)
+          _ <- evidence.putAll(views, expires)
         yield ()
         saved match
           case Right(()) =>
+            // written through before the job is reported finished, so that a caller who reads the
+            // evidence service right after the answer finds it; never past the caller's deadline
+            publisher.foreach(
+              _.publish(r.queryId, views, explain, clock.nowMillis(), publishWait(job))
+            )
             metrics.inc("jobs.succeeded")
             val _ = jobs.update(job.jobId)(
               _.copy(
@@ -215,6 +222,18 @@ final class QueryService(
             )
           case Left(e) => fail(job, e, expires)
       case Left(e) => fail(job, e, expires)
+
+  // How long a finished job may wait for its shared-record writes: what is left of a synchronous
+  // caller's deadline, less a margin to answer in. An asynchronous job has no waiting caller, so the
+  // publisher's own bound applies.
+  private def publishWait(job: JobRecord): Long =
+    if job.mode != QueryMode.Sync.wire then Long.MaxValue
+    else
+      val age = clock.nowMillis() - Instant.parse(job.createdAt).toEpochMilli
+      math.max(
+        0L,
+        settings.synchronousDeadlineMillis - age - QueryService.AnswerMarginMillis
+      )
 
   private def fail(job: JobRecord, e: DownstreamError, expires: Long): Unit =
     metrics.inc("jobs.failed")
@@ -426,6 +445,10 @@ final class QueryService(
 
   // Headers kept in an idempotency record (request and trace IDs are the replaying request's).
   private val Replayed = Set("Location", "Retry-After", ApiResponse.JsonType._1)
+
+object QueryService:
+  // Kept back from a synchronous deadline when waiting for shared-record writes.
+  val AnswerMarginMillis: Long = 500L
 
 // A replayed error body (the stored 504 DEADLINE_EXCEEDED) names the replaying request: its
 // `error.requestId` and `error.traceId` are replaced, so they match the response headers. Success

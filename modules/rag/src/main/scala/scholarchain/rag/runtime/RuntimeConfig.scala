@@ -75,7 +75,9 @@ final case class RetrievalSettings(
     pathDepth: Int,
     neighbourLimit: Int,
     vectorTopK: Int,
-    worksLimit: Int
+    worksLimit: Int,
+    // The window of the researcher-profile units (documents-as-query keys), a `runtime.windows` name.
+    profileWindow: String
 )
 
 final case class ResolverSettings(
@@ -320,7 +322,8 @@ object RuntimeConfig:
           r.int("retrieval.path-depth"),
           r.int("retrieval.neighbour-limit"),
           r.int("retrieval.vector-top-k"),
-          r.int("retrieval.works-limit")
+          r.int("retrieval.works-limit"),
+          r.str("retrieval.profile-window")
         ),
         resolver = ResolverSettings(
           r.int("resolver.max-names"),
@@ -382,6 +385,9 @@ object RuntimeConfig:
       ),
       Option.when(c.window(c.defaultWindow).isEmpty)(
         s"runtime.default-window '${c.defaultWindow}' is not in runtime.windows"
+      ),
+      Option.when(c.window(rt.profileWindow).isEmpty)(
+        s"runtime.retrieval.profile-window '${rt.profileWindow}' is not in runtime.windows"
       ),
       Option.when(l.modelId.trim.isEmpty)("runtime.llm.model-id must be set"),
       Option.when(l.provider == LlmProviderKind.Bedrock && l.bedrock.region.isEmpty)(

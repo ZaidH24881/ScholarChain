@@ -66,8 +66,27 @@ object RouteTable:
 
   def segments(path: String): Vector[String] = segs(path)
 
+  // The route owners a role serves besides itself (Phase 15, prep-interfaces section 2): the
+  // deployed `query` service also serves the jobs routes, whose state lives in its memory, and the
+  // deployed `evidence` service also serves the explain route.
+  private def alsoServes(role: ServiceRole): Set[ServiceRole] = role match
+    case Query    => Set(Jobs)
+    case Evidence => Set(Explain)
+    case _        => Set.empty
+
   def serves(role: ServiceRole, r: Route): Boolean =
-    role == ServiceRole.All || r.role.forall(_ == role)
+    role == ServiceRole.All || r.role.forall(o => o == role || alsoServes(role)(o))
+
+  // Whether a role runs the workflow (and so needs the LLM client and its key). The graph, evidence,
+  // and explain roles only read.
+  def runsWorkflow(role: ServiceRole): Boolean = role match
+    case All | Query | Jobs         => true
+    case Graph | Evidence | Explain => false
+
+  // Whether a role writes or reads the shared request records.
+  def usesRecords(role: ServiceRole): Boolean = role match
+    case All | Query | Evidence | Explain => true
+    case Graph | Jobs                     => false
 
 // Identifiers taken from the path: printable ASCII without spaces, bounded length.
 object PathIds:
@@ -172,6 +191,8 @@ final case class Handlers(
     jobs: JobStore,
     records: QueryRecordStore,
     evidence: EvidenceStore,
+    shared: Option[SharedRecords],
+    recordsGuard: Guard,
     readiness: Readiness,
     breakers: Vector[CircuitBreaker],
     metrics: Metrics,
@@ -266,12 +287,40 @@ final class ServiceApp(h: Handlers) extends RequestHandler:
   private def evidence(id: String): Either[ApiError, ApiResponse] =
     val missing =
       ApiError(ErrorCode.EvidenceNotFound, "no such evidence", Some(ujson.Obj("evidenceId" -> id)))
-    store(h.evidence.get(id)).flatMap(_.toRight(missing)).flatMap(v => ok(v.json))
+    store(h.evidence.get(id)).flatMap {
+      case Some(v) => ok(v.json)
+      case None    => sharedView(missing)(_.evidence(id))
+    }
 
   private def explain(id: String): Either[ApiError, ApiResponse] =
     val missing =
       ApiError(ErrorCode.QueryNotFound, "no such query", Some(ujson.Obj("queryId" -> id)))
-    store(h.records.get(id)).flatMap(_.toRight(missing)).flatMap(q => ok(q.explain))
+    store(h.records.get(id)).flatMap {
+      case Some(q) => ok(q.explain)
+      case None    => sharedView(missing)(_.explain(id))
+    }
+
+  // The shared record behind a view that this task's memory does not hold: absent is the typed 404;
+  // a DynamoDB failure is the typed 503 (NOT_READY, or CIRCUIT_OPEN while the breaker is open).
+  private def sharedView(missing: ApiError)(
+      read: SharedRecords => Either[DownstreamError, Option[ujson.Obj]]
+  ): Either[ApiError, ApiResponse] =
+    h.shared match
+      case None    => Left(missing)
+      case Some(s) =>
+        h.recordsGuard
+          .call(() => read(s))
+          .left
+          .map {
+            case e @ (DownstreamError.CircuitOpen(_, _) | DownstreamError.Busy(_)) => e.apiError
+            case e                                                                 =>
+              h.metrics.inc("records.read_failed")
+              h.log.warn("records.read_failed", None, "reason" -> e.productPrefix)
+              val d = ujson.Obj("port" -> e.portName)
+              ApiError(ErrorCode.NotReady, "the request records are unavailable", Some(d), Some(1L))
+          }
+          .flatMap(_.toRight(missing))
+          .flatMap(ok)
 
   private def graphNode(id: String): Either[ApiError, ApiResponse] =
     h.graph.toRight(notReady).flatMap(_.node(id)).flatMap(ok)

@@ -173,7 +173,11 @@ locals {
   # Phase 14 (prep-interfaces.md section 4): the serving backend and the prompts directory are set
   # on the query container only; the gated worker keeps the shared environment. The data and audit
   # roots keep their image defaults (SCHOLARCHAIN_DATA_ROOT, SCHOLARCHAIN_AUDIT_ROOT are not set).
-  query_env = merge(var.environment_variables, {
+  # Phase 15: the role is `query` (query and jobs routes; graph, evidence, and explain routes are
+  # served by the reader services, readers.tf). No container health check here: the one-off loader
+  # tasks run on this family with a command override and serve no HTTP.
+  query_env = merge(var.environment_variables, var.services_extra_environment, {
+    SCHOLARCHAIN_SERVICE_ROLE    = "query"
     SCHOLARCHAIN_SERVING_BACKEND = var.query_serving_backend
     SCHOLARCHAIN_PROMPTS_DIR     = var.query_prompts_dir
   })
@@ -576,7 +580,7 @@ resource "aws_cloudwatch_metric_alarm" "worker_idle" {
 # Ingress: API Gateway HTTP API -> VPC link -> Cloud Map (query service). No ALB (no hourly
 # load-balancer charge); HTTPS only on the default execute-api endpoint; bounded throttling.
 # Routes: /v1/* (authenticated by the service, header X-Api-Key), /healthz, /readyz. /metrics
-# is not routed.
+# is not routed. The graph and evidence routes are in readers.tf.
 # ---------------------------------------------------------------------------------------------
 
 resource "aws_apigatewayv2_vpc_link" "this" {
@@ -620,6 +624,19 @@ resource "aws_apigatewayv2_stage" "default" {
     throttling_burst_limit   = var.api_throttling_burst_limit
     throttling_rate_limit    = var.api_throttling_rate_limit
     detailed_metrics_enabled = false
+  }
+
+  # Phase 15: the non-LLM reader routes get their own throttle and route-level metrics (billed as
+  # custom metrics; 6 per route, 3 routes). Every other route, the LLM query route and the readyz
+  # routes included, keeps the default throttle above.
+  dynamic "route_settings" {
+    for_each = aws_apigatewayv2_route.reader
+    content {
+      route_key                = route_settings.value.route_key
+      throttling_burst_limit   = var.reader_throttling_burst_limit
+      throttling_rate_limit    = var.reader_throttling_rate_limit
+      detailed_metrics_enabled = true
+    }
   }
 
   access_log_settings {

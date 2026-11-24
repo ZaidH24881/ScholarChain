@@ -359,6 +359,10 @@ final class LocalNeptuneGraph(
               )
             }
         coauthorRows ++ workRows
+      case CypherTemplate.CountNodes =>
+        Vector(ujson.Obj("elementCount" -> nodes.values.count(inRun)))
+      case CypherTemplate.CountEdges =>
+        Vector(ujson.Obj("elementCount" -> edges.values.count(inRun)))
       case CypherTemplate.BoundedPath =>
         val depth = LocalNeptuneGraph.depthOf(q.text)
         val limit = i("limit")

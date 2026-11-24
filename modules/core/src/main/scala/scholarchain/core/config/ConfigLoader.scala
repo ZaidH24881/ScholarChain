@@ -133,13 +133,21 @@ object ConfigLoader:
     "SCHOLARCHAIN_PROMPTS_DIR"     -> "services.runtime.prompts-dir",
     // Phase 14 repair round 1 (finding P14-1-7): bounds of the baked data tree.
     "SCHOLARCHAIN_DATA_MAX_FILES"       -> "services.runtime.image-standin.max-files",
-    "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES" -> "services.runtime.image-standin.max-total-bytes"
+    "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES" -> "services.runtime.image-standin.max-total-bytes",
+    // Phase 15 work order 06 (additive in config-version 1). The two loader poll keys existed as
+    // file-only keys; a loader task gets its settings from environment overrides.
+    "SCHOLARCHAIN_REQUEST_RECORDS"                 -> "services.runtime.request-records",
+    "SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS"          -> "services.runtime.semantic-query-vectors",
+    "SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX"           -> "dynamodb.index-prefix",
+    "SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS" -> "neptune.loader.status-poll-interval-ms",
+    "SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS" -> "neptune.loader.max-status-polls"
   )
 
   /**
-   * The Phase 14 serving keys (work order 05; `docs/agent-runs/phase-14/prep-interfaces.md` section
-   * 4). Each has a packaged default; all are additive in `config-version = 1`. They are not in
-   * [[RuntimeKeys]], whose count is frozen by the Phase 10 and 11 tests.
+   * The serving keys: Phase 14 (work order 05; `docs/agent-runs/phase-14/prep-interfaces.md`
+   * section 4) plus the two Phase 15 keys (work order 06). Each has a packaged default; all are
+   * additive in `config-version = 1`. They are not in [[RuntimeKeys]], whose count is frozen by the
+   * Phase 10 and 11 tests.
    */
   val ServingKeys: Vector[String] = Vector(
     ServingConfigValidation.BackendPath,
@@ -147,7 +155,9 @@ object ConfigLoader:
     ServingConfigValidation.AuditRootPath,
     ServingConfigValidation.PromptsDirPath,
     ServingConfigValidation.MaxFilesPath,
-    ServingConfigValidation.MaxTotalBytesPath
+    ServingConfigValidation.MaxTotalBytesPath,
+    ServingConfigValidation.RequestRecordsPath,
+    ServingConfigValidation.SemanticQueryVectorsPath
   )
 
   /**
@@ -250,7 +260,9 @@ object ConfigLoader:
     "services.metrics.enabled",
     // Phase 11 work order 23 (human ruling 10b and 10c, 2 keys).
     "services.query.max-records",
-    "services.http.read-timeout-ms"
+    "services.http.read-timeout-ms",
+    // Phase 15 work order 06 (G6, 1 key).
+    "dynamodb.index-prefix"
   )
 
   /** Keys with no packaged default; loading fails until they are supplied. */
@@ -419,25 +431,26 @@ object ConfigLoader:
 
   private def readServing(r: Reader): Option[ServingConfig] =
     import ServingConfigValidation.*
-    val backend = r.str(BackendPath).flatMap { s =>
-      ServingBackend.fromWire(s) match
-        case Right(v)  => Some(v)
-        case Left(msg) =>
-          r.fail(
-            BackendPath,
-            s"'$BackendPath' $msg: set environment variable SCHOLARCHAIN_SERVING_BACKEND"
-          )
-          None
-    }
+    def wire[A](path: String)(parse: String => Either[String, A]): Option[A] =
+      r.str(path).flatMap { s =>
+        parse(s) match
+          case Right(v)  => Some(v)
+          case Left(msg) =>
+            r.fail(path, s"'$path' $msg: set environment variable ${envFor(path)}")
+            None
+      }
+    val backend   = wire(BackendPath)(ServingBackend.fromWire)
+    val records   = wire(RequestRecordsPath)(RequestRecords.fromWire)
+    val vectors   = wire(SemanticQueryVectorsPath)(SemanticQueryVectors.fromWire)
     val dataRoot  = r.str(DataRootPath)
     val auditRoot = r.str(AuditRootPath)
     val prompts   = r.str(PromptsDirPath)
     val maxFiles  = r.wholeInt(MaxFilesPath)
     val maxBytes  = r.wholeLong(MaxTotalBytesPath)
     for
-      b  <- backend; d <- dataRoot; a <- auditRoot; p <- prompts; mf <- maxFiles
-      mb <- maxBytes
-    yield ServingConfig(b, ImageStandinConfig(d, a, mf, mb), p)
+      b  <- backend; d   <- dataRoot; a <- auditRoot; p <- prompts; mf <- maxFiles
+      mb <- maxBytes; rr <- records; qv <- vectors
+    yield ServingConfig(b, ImageStandinConfig(d, a, mf, mb), p, rr, qv)
 
   private def checkVersion(r: Reader, version: Option[Int]): Unit =
     version.foreach { v =>
@@ -994,8 +1007,9 @@ object ConfigLoader:
     val rejects = r.wholeInt("dynamodb.max-rejects-per-table")
     val session = r.wholeLong("dynamodb.query-session-ttl-seconds")
     val link    = r.wholeLong("dynamodb.entity-link-cache-ttl-seconds")
-    for w <- write; g <- get; i <- item; rj <- rejects; s <- session; l <- link
-    yield DynamoDbRuntimeConfig(w, g, i, rj, s, l)
+    val index   = r.prefixStr("dynamodb.index-prefix")
+    for w <- write; g <- get; i <- item; rj <- rejects; s <- session; l <- link; ix <- index
+    yield DynamoDbRuntimeConfig(w, g, i, rj, s, l, ix)
 
   private def readNeptuneLoader(r: Reader): Option[NeptuneLoaderConfig] =
     val role        = r.optStr("neptune.loader.iam-role-arn")

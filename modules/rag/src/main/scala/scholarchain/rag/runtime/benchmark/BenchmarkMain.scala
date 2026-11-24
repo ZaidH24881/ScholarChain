@@ -172,7 +172,7 @@ object BenchmarkMain:
       Json.decode[LoadManifest](text).map(_.provenance.snapshot).left.map(m => s"$p: $m")
     catch case NonFatal(e) => Left(s"cannot read $p: ${e.getClass.getSimpleName}")
 
-  private def openRuntime(cli: Cli, s: Setup, audit: Path, deps: IngestionMain.Deps) =
+  private[benchmark] def openRuntime(cli: Cli, s: Setup, audit: Path, deps: IngestionMain.Deps) =
     val clock = deps.clock
     for
       runRoot  <- cli.path("run-root")
@@ -201,7 +201,7 @@ object BenchmarkMain:
       val topics   = sums.filter(_.summaryKind == SummaryKind.Topic)
       (profiles.map(u => ProfileUnit(u.summaryId, u.subjectIds.head)), topics.flatMap(topicOf))
 
-  private def readQuestions(p: Path): Either[String, (QuestionSet, String)] =
+  private[benchmark] def readQuestions(p: Path): Either[String, (QuestionSet, String)] =
     try
       val bytes = Files.readAllBytes(p)
       val set   = QuestionSetCodec.parse(new String(bytes, StandardCharsets.UTF_8))

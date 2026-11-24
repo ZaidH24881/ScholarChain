@@ -43,6 +43,14 @@ Tool: `trivy config` 0.76.2 (default checks).
   omitted the flag and so parsed them (only the last 40 lines were shown: an AWS-0017 finding on
   the pipeline log group from a plan snapshot, beside the same finding from the source); disclosed
   in the work order 11 report.
+- Phase 15, work order 17 re-run (2026-11-23, after the graph and evidence services): **14
+  findings**, the same checks and resources as the table below, per the work order 17 report
+  (`docs/agent-runs/phase-15/work-order-17-report.md`). The run used `--skip-files
+  "**/*.tfstate*"`; whether that flag keeps trivy from opening state files is unverified (disclosed
+  there). Not a new finding, but a wider use of an accepted one: the graph and evidence tasks reuse
+  the query security group, so findings #8, 9 (AWS-0104) now also cover them; that acceptance needs
+  fresh human review at plan sign-off.
+- Phase 15, work order 20 (the readers' model-key secrets removed): **trivy was not re-run**.
 
 None is fixed by a code change: each is required by the work order's rulings or by the
 application's external dependencies. Each is accepted below with a written reason; the human
@@ -57,7 +65,7 @@ confirms the acceptance at plan sign-off.
 | 5 | AWS-0098 Secret uses the default key | LOW | `module.identity.aws_secretsmanager_secret.this` (3) | Accepted | P12-R4 a: the AWS-managed key `aws/secretsmanager`. Values are put in out of band in Phase 14. |
 | 6 | AWS-0017 Log group not encrypted with a CMK | LOW | `module.neptune.aws_cloudwatch_log_group.audit` | Accepted | CloudWatch Logs encrypts at rest by default; a CMK would be a customer-managed key (P12-R4 a). 7-day retention. |
 | 7 | AWS-0128 Neptune cluster without a customer-managed key | HIGH | `module.neptune.aws_neptune_cluster.this` | Accepted | `storage_encrypted = true` with the AWS-managed key (P12-R4 a). |
-| 8, 9 | AWS-0104 Security group egress to any IP address | CRITICAL | `module.network.aws_vpc_security_group_egress_rule.https_out["query"]`, `["worker"]` | Accepted | Port 443 only. The tasks call the Anthropic and Voyage APIs (no published fixed address ranges) and regional AWS APIs (ECR, Secrets Manager, CloudWatch Logs, S3 Vectors, Neptune control plane through the NAT; S3 and DynamoDB through gateway endpoints). Narrowing needs an egress proxy or interface endpoints (P12-R4 b: not justified at $0.01 per hour per endpoint per AZ for five services). No ingress rule uses a CIDR range. |
+| 8, 9 | AWS-0104 Security group egress to any IP address | CRITICAL | `module.network.aws_vpc_security_group_egress_rule.https_out["query"]`, `["worker"]` | Accepted | Port 443 only. The tasks call the Anthropic and Voyage APIs (no published fixed address ranges) and regional AWS APIs (ECR, Secrets Manager, CloudWatch Logs, S3 Vectors, Neptune control plane through the NAT; S3 and DynamoDB through gateway endpoints). Narrowing needs an egress proxy or interface endpoints (P12-R4 b: not justified at $0.01 per hour per endpoint per AZ for five services). No ingress rule uses a CIDR range. Phase 15 (fresh review pending): the `query` group is also attached to the graph and evidence tasks. They call no model API and hold no model key (work order 20), but they need HTTPS to the same regional AWS APIs, so they inherit egress to any address on 443. A separate reader group would need the same rule while AWS APIs are reached through the NAT. |
 | 10 | AWS-0017 Log group not encrypted with a CMK | LOW | `module.runtime.aws_cloudwatch_log_group.this` (query, API access; worker when enabled) | Accepted | As #6. |
 | 11 | AWS-0033 ECR repository not encrypted with KMS | LOW | `module.runtime.aws_ecr_repository.services` | Accepted | AES256 (AWS-managed), P12-R4 a. Tags are immutable and scanned on push. |
 | 12 | AWS-0034 ECS Container Insights disabled | LOW | `module.runtime.aws_ecs_cluster.this` | Accepted | Container Insights publishes billed custom metrics; P12-R4 h keeps observability within free-tier limits. The dashboard and alarms use the free `AWS/ECS` service metrics. |

@@ -82,7 +82,8 @@ final class LocalRuntime private[local] (
     val auditObjects: ObjectStore,
     val auditWriteOnce: WriteOnceObjects,
     val report: LocalRuntimeReport,
-    val identity: Option[IdentityReads]
+    val identity: Option[IdentityReads],
+    val storedVectors: StoredVectors
 )
 
 /** An object store that refuses every write (the Phase 8 store is read only here). */
@@ -423,5 +424,6 @@ object LocalRuntime:
         report,
         // no CanonicalResearcher source exists in the Spark export (Parquet only), so
         // `forResearcher` fails with `Unavailable`; the decision reads by identifier work
-        erReport.map(r => IdentityReads(cache, None, r.policyVersion, settings.identity))
+        erReport.map(r => IdentityReads(cache, None, r.policyVersion, settings.identity)),
+        StoredVectors(vectors, vsettings, pointers, retrier)
       )

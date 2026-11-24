@@ -564,6 +564,107 @@ gd_msg "" 'exec -c ls' "$CCE"
 gd_case 0 "" 'rg -F -n CLAUDECODE modules'
 gd_case 0 "" 'env LC_ALL=C sort file'
 
+# --- Terraform state reach (Phase 15 work order 01, incident I-12) ---------------------
+# Fake state only: an empty x.tfstate in the fixture project. Every refusal is checked for
+# its message, so a crash of the guard cannot pass as a deny.
+mkdir -p "$P/infra/terraform/environments" "$P/held/deep" "$P/modules/services/src" "$P/scripts"
+: > "$P/infra/terraform/main.tf"; : > "$P/infra/terraform/terraform.tfstate"; : > "$P/held/deep/x.tfstate"
+STM='would reach Terraform state'
+for STD in infra/terraform infra/terraform/environments held held/deep . infra; do
+  gd_msg "" "cd @P@ && rg -n word $STD" "$STM"
+  gd_msg "" "grep -rn word @P@/$STD" "$STM"
+  gd_msg "" "find @P@/$STD -type f" "$STM"
+  gd_msg "" "ls -laR @P@/$STD" "$STM"
+done
+for STC in 'grep -R w' 'grep --recursive w' 'grep -d recurse w' 'egrep -nr w' 'fgrep -r w' 'ugrep -r w' 'zgrep -r w' 'rg --files' 'rg -e w' 'rg -A 3 w' 'rg -tall w' 'rg -t tf w' 'rg --type-add x:* -t md w' 'tree' 'ls --recursive'; do
+  gd_msg "" "$STC @P@/infra/terraform" "$STM"
+done
+gd_msg "" 'cd @P@ && rg word' "$STM"
+gd_msg "" 'cd @P@ && rg -n "a|b"' "$STM"
+gd_msg "" 'cd @P@ && rg word < /dev/null' "$STM"
+gd_msg "" 'cd @P@ && true | rg --files' "$STM"
+gd_msg "" 'cd @P@ && grep -r word' "$STM"
+gd_msg "" 'cd @P@ && find -type f' "$STM"
+gd_msg "" 'cd @P@/modules && (cd ../held && ls); rg word ../infra' "$STM"
+gd_msg "" 'rg word "$DIR"' "$STM"
+gd_msg "" 'env LC_ALL=C rg word @P@/held' "$STM"
+gd_msg "" 'nice -n 5 rg word @P@/held' "$STM"
+gd_msg "" 'timeout -s KILL 5 grep -r word @P@/held' "$STM"
+gd_msg "" 'command rg word @P@/held' "$STM"
+gd_msg "" 'echo a | xargs rg word @P@/held' "$STM"
+gd_msg "" "bash -c 'rg word @P@/held'" "$STM"
+gd_msg "" 'echo $(grep -r word @P@/held)' "$STM"
+gd_msg "" "$(printf 'echo hi\nrg word @P@/held')" "$STM"
+gd_msg "" 'find @P@/modules -type d -exec grep -r w @P@/held {} +' "$STM"
+gd_msg "" 'find @P@/infra/terraform -type f -exec cat {} +' "$STM"
+gd_msg "" "find @P@/held -exec cat {} + -name '*.tf'" "$STM"
+gd_msg "" "find @P@/held -name '*.tf' -o -type f" "$STM"
+gd_msg "" "find @P@/held ! -name '*.tf'" "$STM"
+gd_msg "" "find @P@/held ! ( -name '*.tf' )" "$STM|glob|parenthes"
+gd_msg "" "find @P@/held ! \\( -name '*.tf' \\)" "$STM"
+gd_msg "" "find @P@/held -name '*state*'" "$STM"
+gd_msg "" "rg -g '!*.tf' word @P@/held" "$STM"
+gd_msg "" "rg -g '!*.tfstate*' -g '*' word @P@/held" "$STM"
+gd_msg "" "rg -g '*.tf*' word @P@/held" "$STM"
+gd_msg "" "grep -r --include='t*' word @P@/held" "$STM"
+for STC in cat 'head -n 1' tail "awk '{print}'" "sed -n 1p" 'grep w' "rg -g '*.tf' w"; do
+  gd_msg "" "$STC @P@/infra/terraform/*" "$STM"
+done
+gd_msg "" 'cat @P@/held/deep/x.tf*' "$STM"
+gd_msg "" 'cat @P@/held/deep/x.{tfstat?,tf}' "$STM"
+# Allowed: named files, safe filters, explicit exclusions, stateless trees, plain listing.
+gd_case 0 "" 'rg -F -n word @P@/modules/services/src'
+gd_case 0 "" 'rg -F -n word @P@/docs @P@/scripts'
+gd_case 0 "" 'rg -n "held|infra" @P@/modules'
+gd_case 0 "" "rg -n 'infra/terraform' @P@/docs"
+gd_case 0 "" "cd @P@ && rg -n -g '!*.tfstate*' word"
+gd_case 0 "" "rg -n word -g '*.tf' @P@/infra/terraform"
+gd_case 0 "" "rg -n word -g '*.{tf,md}' @P@/infra/terraform"
+gd_case 0 "" 'rg -n -t scala word @P@'
+gd_case 0 "" "grep -rn word --include='*.tf' @P@/infra/terraform"
+gd_case 0 "" "grep -rn word --exclude='*.tfstate*' @P@/infra/terraform"
+gd_case 0 "" 'grep -rn word @P@/modules'
+gd_case 0 "" 'rg -n word @P@/infra/terraform/main.tf'
+gd_case 0 "" 'grep -n word @P@/infra/terraform/main.tf'
+gd_case 0 "" 'cat @P@/infra/terraform/main.tf'
+gd_case 0 "" 'cat @P@/infra/terraform/*.tf'
+gd_case 0 "" 'cat @P@/docs/*'
+gd_case 0 "" "awk '/a*/ {print \$1}' @P@/docs/agents.md"
+gd_case 0 "" 'ls @P@/infra/terraform'
+gd_case 0 "" 'ls -la @P@'
+gd_case 0 "" "find @P@/infra/terraform -name '*.tf'"
+gd_case 0 "" "find @P@/infra/terraform -type f ! -name '*.tfstate*'"
+gd_case 0 "" "find @P@/infra/terraform -maxdepth 1"
+gd_case 0 "" 'find @P@/modules -type f'
+gd_case 0 "" 'cd @P@ && git diff | rg -n word'
+# Ordinary commands reach exit 0 by policy and write no message (a crash writes one).
+for STC in 'git status --porcelain' 'git status' 'terraform fmt -check' 'terraform fmt -recursive -check' 'date -u' 'command -v trivy' 'echo' '# only a comment'; do
+  gd_case 0 infra-engineer "$STC"
+  if [ -s "$ERR" ]; then FAILS=$((FAILS+1)); echo "FAIL  hooktest: guard wrote to stderr for: $STC"; sed 's/^/      /' "$ERR"; else PASSES=$((PASSES+1)); echo "PASS  hooktest: no internal error for: $STC"; fi
+done
+grep_tool() {
+  # grep_tool <path> <glob> <type> : guard-paths.sh on a Grep payload.
+  python3 -c 'import json,sys
+ti = {"pattern":"word"}
+for k, v in zip(("path","glob","type"), sys.argv[2:5]):
+    if v: ti[k] = v
+print(json.dumps({"agent_type":"code-reviewer","cwd":sys.argv[1],"tool_name":"Grep","tool_input":ti}))' "$P" "$1" "$2" "$3" \
+    | CLAUDE_PROJECT_DIR="$P" "$H/guard-paths.sh" >/dev/null 2>"$ERR"
+}
+for STC in '' "$P" "$P/infra/terraform" "$P/held" infra; do
+  grep_tool "$STC" '' ''; check "guard-paths: Grep over '$STC' without a filter is blocked" 2 $?
+  check_grep "guard-paths: Grep over '$STC' refusal message" "$STM" "$ERR"
+done
+grep_tool "$P" '*' ''; check "guard-paths: Grep with glob '*' is blocked" 2 $?
+check_grep "guard-paths: Grep with glob '*' refusal message" "$STM" "$ERR"
+grep_tool "$P" '*.tfstate*,*.md' ''; check "guard-paths: Grep with a glob list naming state is blocked" 2 $?
+check_grep "guard-paths: Grep with a glob list refusal message" "$STM" "$ERR"
+grep_tool "$P" '*.tf' ''; check "guard-paths: Grep with glob '*.tf' is allowed" 0 $?
+grep_tool "$P" '!*.tfstate*' ''; check "guard-paths: Grep with glob '!*.tfstate*' is allowed" 0 $?
+grep_tool "$P" '' scala; check "guard-paths: Grep with type scala is allowed" 0 $?
+grep_tool "$P/modules" '' ''; check "guard-paths: Grep over modules is allowed" 0 $?
+grep_tool "$P/infra/terraform/main.tf" '' ''; check "guard-paths: Grep over a named .tf file is allowed" 0 $?
+
 # --- validate-agent-files.sh --hook --------------------------------------------------
 payload '{"tool_name":"Write","tool_input":{"file_path":"@REPO@/modules/core/x.scala"}}' \
   | CLAUDE_PROJECT_DIR="$REPO" "$H/validate-agent-files.sh" --hook >/dev/null 2>"$ERR"

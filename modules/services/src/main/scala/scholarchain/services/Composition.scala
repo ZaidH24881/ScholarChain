@@ -35,22 +35,29 @@ import scholarchain.storage.{
 // the graph, DynamoDB, and the vector manifest all serve (storage `ActiveRunPointers.agreedRun`),
 // or the typed fail-closed error. When it is not given, readiness uses the rag port's
 // `RuntimeReads.servingRun` (graph and DynamoDB; a single-store fake serves its graph run).
+// `closing` releases the clients behind the ports when the composition closes (the `aws` hybrid).
+// `workflow` is `None` in a role that runs no workflow (`RouteTable.runsWorkflow`): such a task
+// builds no LLM client and needs no model key, and readiness does not require a workflow.
 final case class RuntimePorts(
     workflow: Option[WorkflowPort],
     reads: Option[RuntimeReads],
     neighbourhoods: Option[NeighbourhoodReads],
     windows: Vector[(String, YearWindow)],
     defaultWindow: String,
-    activeRun: Option[() => Either[StorageError, String]] = None
+    activeRun: Option[() => Either[StorageError, String]] = None,
+    closing: Vector[() => Unit] = Vector.empty
 )
 
 // The request-state stores. The in-memory ones are single-instance and non-durable until Phase 14
-// (human ruling 5): see the header of `Ports.scala`.
+// (human ruling 5): see the header of `Ports.scala`. `shared` (Phase 15) is the DynamoDB copy of the
+// evidence and explain views when `services.runtime.request-records = dynamodb`; whoever opened it
+// closes it (`Main`), because the unready and the ready composition share one set of stores.
 final case class Stores(
     jobs: JobStore,
     records: QueryRecordStore,
     evidence: EvidenceStore,
-    idempotency: IdempotencyStore
+    idempotency: IdempotencyStore,
+    shared: Option[SharedRecords] = None
 )
 
 object Stores:
@@ -147,6 +154,29 @@ object Composition:
       s.query.jobTtlSeconds * 1000L,
       ops.synchronousDeadlineMs.toLong
     )
+    // Shared request records (Phase 15). The reads have their own breaker, so a DynamoDB failure
+    // never trips the job and idempotency stores; it is not a readiness check either, because an
+    // unready task could not repair it and the route already answers a typed 503. Storage retries
+    // each call, so the guard does not.
+    val recordsB = breaker(SharedRecords.Port)
+    val recordsG = Guard(
+      SharedRecords.Port,
+      recordsB,
+      RetryPolicy.Once,
+      ops.downstreamTimeoutMs.toLong,
+      downstream,
+      sleeper,
+      metrics
+    )
+    val recordPool: Option[ExecutorService] =
+      Option.when(stores.shared.isDefined && ports.workflow.isDefined)(
+        pool("record-write", s.query.asyncWorkers)
+      )
+    val publisher =
+      for
+        shared <- stores.shared
+        p      <- recordPool
+      yield RecordPublisher(shared, p, ops.downstreamTimeoutMs.toLong, clock, log, metrics)
     val query = ports.workflow.map { w =>
       QueryService(
         settings,
@@ -160,7 +190,8 @@ object Composition:
         clock,
         ids,
         log,
-        metrics
+        metrics,
+        publisher
       )
     }
     // fanout uses storage's formula, `maxFanout = min(graphLimit, maxLookupsPerCall)`
@@ -183,8 +214,10 @@ object Composition:
     // detailed: the body shows no run ID, store name, or configuration.
     val activeRun = ports.activeRun.orElse(ports.reads.map(r => () => r.servingRun))
     val checks    = Vector[(String, () => Boolean)](
-      "auth"     -> (() => auth.ready),
-      "runtime"  -> (() => ports.workflow.isDefined && ports.reads.isDefined),
+      "auth"    -> (() => auth.ready),
+      "runtime" -> (() =>
+        ports.reads.isDefined && (ports.workflow.isDefined || !RouteTable.runsWorkflow(s.role))
+      ),
       "run"      -> (() => activeRun.exists(_().isRight)),
       "circuits" -> (() => all.forall(_.state != BreakerState.Open))
     )
@@ -202,8 +235,10 @@ object Composition:
       stores.jobs,
       stores.records,
       stores.evidence,
+      stores.shared,
+      recordsG,
       readiness,
-      all,
+      if stores.shared.isDefined then all :+ recordsB else all,
       metrics,
       log,
       ids,
@@ -213,8 +248,12 @@ object Composition:
       () => query.foreach(_.close()),
       () => { val _ = downstream.shutdownNow() },
       () => { val _ = workflowPool.shutdownNow() },
-      () => { val _ = readinessPool.shutdownNow() }
-    )
+      () => { val _ = readinessPool.shutdownNow() },
+      () =>
+        recordPool.foreach { p =>
+          val _ = p.shutdownNow()
+        }
+    ) ++ ports.closing
     new Composition(ServiceApp(handlers), closers)
 
 // The production [[WorkflowPort]]: rag `collab-workflow-v1` with a fresh run-level LLM client per

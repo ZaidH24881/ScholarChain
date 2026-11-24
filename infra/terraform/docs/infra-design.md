@@ -27,7 +27,7 @@ Owner: `infra-engineer`. Status: authored and validated; not planned by an agent
 | `identity` | 3 secret containers; roles `ecs-execution`, `query-task`, `loader-task` (always; attached to no service; B08-2), `deployment` (reserved, trusts `deployment_trusted_role_arns`; B08-1) |
 | `workflow` | pipeline state machine (failure paths in section 3.2), its role and log group; worker queue and DLQ (only with a queue name) |
 | `runtime` | ECR + lifecycle, ECS cluster + capacity providers, Cloud Map namespace + service, query task definition, service, autoscaling target + CPU policy, HTTP API, VPC link, integration, 3 routes, `$default` stage, 2 log groups; worker task definition, service, autoscaling, 2 scaling alarms (only with a queue name) |
-| `observability` | 2 log metric filters, 6 alarms in every configuration (the one Neptune CPU alarm is above 80% for 30 minutes, human-rulings-03), 1 dashboard. Account total: 6 + 2 target-tracking = 8 in `dev`, 10 with the worker's 2 step-scaling alarms |
+| `observability` | 2 log metric filters, 10 alarms in every configuration (Phase 15 adds graph p95 latency and running tasks of 3 services; the one Neptune CPU alarm is above 80% for 30 minutes, human-rulings-03), 1 dashboard. Account total: 10 + 6 target-tracking = 16 in `dev`, 18 with the worker's 2 step-scaling alarms |
 
 Not deployed: OpenSearch (no hot or hybrid tier is implemented; `opensearch.enabled = false`),
 Glue (no module reads a Glue catalog), EventBridge rules (nothing is scheduled; Step Functions
@@ -245,7 +245,45 @@ the destroy of the subnets, the security groups, and the VPC.
   cluster is active, every such endpoint and group as `WARN` and `LEFTOVER`, with the summary flag
   `RESULT emr_network_leftovers=<n>`.
 
-Task size and memory basis: the query task is 0.25 vCPU and 1 GB (Fargate's smallest memory that
+### 3.5 Phase 15: three runtime services (P15-R1 P0-b; work order 03)
+
+This replaces the single `services.role = all` service of section 3. Same image, three ECS services:
+
+| Service | `SCHOLARCHAIN_SERVICE_ROLE` | Routes | Tasks | State |
+|---|---|---|---|---|
+| `<p>-query` | `query` (was `all`) | `ANY /v1/{proxy+}`, `GET /healthz`, `GET /readyz` | 1 to 1 | jobs and idempotency in memory |
+| `<p>-graph` | `graph` | `GET /v1/graph/{proxy+}`, `GET /svc/graph/readyz` | 1 to 3 | none |
+| `<p>-evidence` | `evidence` | `GET /v1/evidence/{proxy+}`, `GET /v1/explain/{proxy+}`, `GET /svc/evidence/readyz` | 1 to 3 | none (reads `query-records`) |
+
+- **Image dependency.** The role groups of prep-interfaces section 2 (role `query` also serves the
+  jobs routes, `evidence` also explain) must be in the deployed image. An older image under this
+  configuration would answer 404 on jobs and explain.
+- **Health.** graph and evidence have a container health check (`GET /readyz` through bash
+  `/dev/tcp`; interval 15 s, timeout 10 s, 8 retries, start period 300 s) and a Cloud Map custom
+  health check, so a loading task should not be discovered (API Gateway uses the healthy resources
+  of `DiscoverInstances`,
+  https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-private.html).
+  To be confirmed live. The query task has no health check: the loader tasks run on its family.
+- **Scaling.** Target tracking on service CPU 50%, both cooldowns 60 s; the AWS-managed low alarm
+  still needs about 15 minutes below target before a scale-in. AZ rebalancing is off.
+- **Network and identity.** Both services reuse the `query` security group and the query task role.
+  Logs go to the query log group (stream prefixes `graph/`, `evidence/`), so the execution role and
+  the log-derived error metrics are unchanged.
+- **Throttling.** graph, evidence, and explain routes 300 rps / burst 300, with route-level metrics;
+  every other route 10 / 20.
+- **Configuration.** `SCHOLARCHAIN_REQUEST_RECORDS`, `SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS`, a serving
+  backend per service. `SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX` is set only when the prefix is not
+  empty (dev: empty, which is the core default).
+- **Task-count evidence.** Container Insights stays off. The dashboard shows CPUUtilization
+  `SampleCount` (1 minute) and the free `LiveTaskCount`. The ECS page
+  https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_utilization.html no longer
+  states that SampleCount equals the running tasks, so it is compared with the polled counts before
+  it is cited. The running-task alarms (threshold 1, missing data breaching) hold either way; they
+  detect fewer tasks than the minimum, not than a higher desired count.
+- **Neptune bulk load.** New rule: `neptune` egress 443 to the S3 prefix list only. The group had no
+  egress rule, and the cluster itself reads the CSVs.
+
+Task size and memory basis (Phase 12; the Phase 14 size follows): the query task is 0.25 vCPU and 1 GB (Fargate's smallest memory that
 holds a JVM comfortably), ARM64 (`docker/services/Dockerfile:8` builds `linux/arm64`, and CLAUDE.md
 requires the ARM64 runtime platform). The image sets `-XX:MaxRAMPercentage=75.0`
 (`Dockerfile:28`), so the heap ceiling is about 768 MB, leaving about 256 MB for metaspace, thread
@@ -314,7 +352,8 @@ DynamoDB stay reachable through the gateway endpoints. `nat_gateway_count = 2` r
 
 Security-group chain: `vpc-link` egress 8080 -> `query` ingress 8080; `query` and `worker`
 egress 8182 -> `neptune` ingress 8182; `query` and `worker` egress 443 to 0.0.0.0/0 (the
-external model APIs have no fixed ranges). No security group has ingress from a CIDR range.
+external model APIs have no fixed ranges); `neptune` egress 443 to the S3 prefix list (Phase 15).
+The graph and evidence tasks use the `query` group. No security group has ingress from a CIDR range.
 
 ## 5. Terraform state
 
@@ -418,7 +457,7 @@ uses `var.dynamodb_index_prefix` (default empty, so physical = logical) and outp
 | role `<p>-neptune-bulk-load` | `neptune.loader.iam-role-arn` (worker env) | reference.conf:98; ConfigLoader.scala:117 |
 | `SCHOLARCHAIN_DYNAMODB_TABLE_PREFIX = <p>-` | `dynamodb.table-prefix` | reference.conf:110 |
 | container port 8080 | `services.http.port`; Dockerfile `EXPOSE 8080` | reference.conf:288; docker/services/Dockerfile:35 |
-| `SCHOLARCHAIN_SERVICE_ROLE = all` | `services.role` | reference.conf:284 |
+| `SCHOLARCHAIN_SERVICE_ROLE = query`, `graph`, `evidence` (one per service, section 3.5; the gated worker keeps `all`) | `services.role` | reference.conf:288 |
 | routes `ANY /v1/{proxy+}`, `GET /healthz`, `GET /readyz` | service routes (`/metrics` not routed) | Routes.scala:57-64; Dockerfile:33-34 |
 | secret `<p>/api-auth-token` -> `SCHOLARCHAIN_API_KEY_SECRET_ARN` | `services.auth.api-key-secret-arn`, header `X-Api-Key` | reference.conf:299, 303 |
 | secret `<p>/anthropic-api-key` -> env `ANTHROPIC_API_KEY` | rag `runtime.llm.anthropic.api-key-env` | scholarchain-rag.conf:192 |

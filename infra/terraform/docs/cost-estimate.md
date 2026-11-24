@@ -163,7 +163,7 @@ https://aws.amazon.com/ec2/pricing/on-demand/, https://aws.amazon.com/step-funct
 
 ## 6. Bounded defaults (cost safety)
 
-ECS query 1..2 tasks (dev: 1..1 since Phase 14 ruling T3; a deploy briefly runs 2 tasks at
+ECS graph and evidence 1..3 tasks each (Phase 15, section 8); ECS query 1..2 tasks (dev: 1..1 since Phase 14 ruling T3; a deploy briefly runs 2 tasks at
 min 100 / max 200 percent); worker 0..2 (gated off); EMR on-demand only, at most 4 instances (default
 3), idle termination at most 900 s, execution timeout 5400 s with the state machine's own
 deadline 600 s earlier (cluster terminated on every caught failure path), at most 12 steps; DynamoDB
@@ -211,3 +211,21 @@ each rolling deploy (min 100 / max 200 percent; minutes per deploy, under $0.01 
 run as a one-off loader with a size override (allowance in section 4). If the ledger kept by the
 orchestrator under `docs/agent-runs/` carries a 60-hour projection, its Fargate line changes by
 the same +$0.91 (the orchestrator updates it; infra does not write there).
+
+## 8. Phase 15: graph and evidence services (P15-R1 P0-b; estimates)
+
+Window: 16 h (Phase 15 cost ledger). Unit prices as in section 1; CloudWatch list prices ($0.10 per
+alarm-month, $0.30 per custom-metric-month, prorated hourly) are to be verified by the human.
+
+| Item | Basis | USD |
+|---|---|---|
+| graph + evidence base tasks, 512/3072 ARM64 | 2 x 16 h x 0.0269 | 0.86 |
+| Scaled-out tasks | at most 4 more tasks; 4 task-h x 0.0269 | 0.11 |
+| Worst case, both services at 3 tasks for all 16 h (not planned) | 6 x 16 x 0.0269 | 2.58 |
+| Alarms: 16 in total, 6 above the free tier | 6 x 0.10 x 16/720 | 0.01 |
+| Route-level API metrics | 3 routes x 6 metrics x 0.30 x 16/720 | 0.12 |
+| Cloud Map instances and health checks, NAT image pulls of new tasks | small | under 0.10 |
+
+The graph and evidence lines are the ledger's 0.86 and 0.11; the alarms and metrics are inside its
+0.50 CloudWatch line. Without a window end the base tasks add $0.0537 per hour ($1.29 per day), so
+they are removed (or the window closed) after the experiments. Not a cost: the Neptune egress rule.

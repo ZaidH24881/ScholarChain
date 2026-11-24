@@ -1,0 +1,5 @@
+# Work order 12: documentation-engineer, reproduce.md for Phase 15
+
+Read common-rules.md, plan.md, prep-interfaces.md, the WO 02-10, 16-20 reports. Time-box 45 minutes. Owned: docs/reproduce.md and other docs/** you own. No execution of scripts; document from the script headers (Read) and say "first real run: Phase 15" for anything not yet run. No invented results.
+
+Update docs/reproduce.md: the step-2 gate list of check.sh (carry-forward 29 plus the new gates), load-stores.sh (modes, records, exit codes, Neptune start), run-bounded-pipeline.sh slice and Spark stages (pipeline-run-record/3, lines about 259, 999, 2171 are stale), the ER step between them, run-experiment http-load, smoke-test changes (--graph-node, --http-only, --alarm-wait), deploy/rollback coverage, three services and their routes, request-records and backend config, derive.py and loadgen self-tests. State the deviations (B conditional, C cut, Neptune live test in the VPC, documents-as-query, E on image-standin, er-v4 vs er-v3). Keep it ordered and short.

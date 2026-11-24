@@ -1,0 +1,125 @@
+{
+  "schema_version": "scholarchain.experiment-manifest/1",
+  "experiment_id": "d-query-load",
+  "title": "Experiment D: elasticity under query load (1, 10, 25, 50 clients, cooldown)",
+  "description": "Closed-loop load against the deployed dev HTTP API: at most 6 full queries for LLM latency, a 2-minute warmup at 1 client, then 1, 10, 25, and 50 clients for 6 minutes each, then a 40-minute cooldown. About 80% graph reads (graph service) and 20% evidence and explain reads (evidence service). Question: do the graph and evidence services scale out and back in under target tracking (CPU 50%, min 1, max 3), and how do latency, throughput, and errors change per level? Phases, durations, think time, and mix are fixed before the run and are not tuned during it.",
+  "spec_experiment": "D",
+  "kind": "http-load",
+  "env": "dev",
+  "region": "us-east-2",
+  "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "approval": {"status":"not-approved"},
+  "resource_limits": {
+    "max_duration_minutes": 90,
+    "max_emr_instances": 0,
+    "max_ecs_tasks": 8,
+    "max_concurrency": 50,
+    "max_requests": 300000,
+    "max_llm_calls": 6,
+    "max_cost_usd": 1.0
+  },
+  "cost_estimate_usd": 0.5,
+  "parameters": {
+    "graph_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+    "seed": "p15-d-001",
+    "think_time_ms": 125,
+    "request_timeout_seconds": 30,
+    "phases": [
+      {
+        "name": "llm-latency", "concurrency": 1, "duration_seconds": 240,
+        "mix": [
+          {"route": "query", "weight": 1, "ids": [
+            "Who are the direct coauthors of Mengying Zhao in 2015-2026?",
+            "How often did Mengying Zhao and Zhenge Jia publish together in 2015-2026?",
+            "What is the k-core coreness of Mengying Zhao in 2015-2026?"
+          ]}
+        ]
+      },
+      {
+        "name": "warmup", "concurrency": 1, "duration_seconds": 120,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {
+        "name": "c1", "concurrency": 1, "duration_seconds": 360,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {
+        "name": "c10", "concurrency": 10, "duration_seconds": 360,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {
+        "name": "c25", "concurrency": 25, "duration_seconds": 360,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {
+        "name": "c50", "concurrency": 50, "duration_seconds": 360,
+        "mix": [
+          {"route": "graph-node", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "graph-neighbors", "weight": 40, "ids": ["orcid:0000-0001-6406-4810", "orcid:0000-0003-2421-353X", "orcid:0000-0002-3934-7605", "orcid:0000-0001-6302-813X", "orcid:0000-0002-0874-814X", "sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c"]},
+          {"route": "evidence", "weight": 15, "ids": ["FILL-EVIDENCE-IDS"]},
+          {"route": "explain", "weight": 5, "ids": ["FILL-QUERY-ID"]}
+        ]
+      },
+      {"name": "cooldown", "concurrency": 0, "duration_seconds": 2400, "mix": []}
+    ],
+    "stop_conditions": [
+      "max_duration_minutes, max_requests, or max_llm_calls reached (runner and load generator)",
+      "preflight GET /healthz gets no HTTP answer: the run does not start",
+      "human stops (Ctrl-C) if the error rate stays above 50% for 3 minutes; the run is kept and recorded by the runner as failed with its aborted step and exit code (not partial), and the AWS collection after the load may be missing",
+      "human stops if any service shows more than 3 running tasks (query more than 1) or the cost ledger projection passes the P15-R7 allowance"
+    ]
+  },
+  "metrics": [
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-query"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-graph"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "CPUUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/ECS", "metric_name": "MemoryUtilization", "dimensions": {"ClusterName": "scholarchain-dev", "ServiceName": "scholarchain-dev-evidence"}, "stat": "SampleCount", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p50", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p95", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "p99", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Latency", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Method": "GET", "Resource": "/v1/graph/{proxy+}", "Stage": "$default"}, "stat": "p95", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "Count", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "5xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/ApiGateway", "metric_name": "4xx", "dimensions": {"ApiId": "UNRESOLVED-scholarchain-dev-api-id", "Stage": "$default"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/Neptune", "metric_name": "CPUUtilization", "dimensions": {"DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/Neptune", "metric_name": "CPUUtilization", "dimensions": {"DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/Neptune", "metric_name": "OpenCypherRequestsPerSec", "dimensions": {"DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"}, "stat": "Average", "period_seconds": 60},
+    {"namespace": "AWS/Neptune", "metric_name": "MainRequestQueuePendingRequests", "dimensions": {"DBClusterIdentifier": "UNRESOLVED-neptune-cluster-identifier"}, "stat": "Maximum", "period_seconds": 60},
+    {"namespace": "AWS/DynamoDB", "metric_name": "ReadThrottleEvents", "dimensions": {"TableName": "scholarchain-dev-query-records"}, "stat": "Sum", "period_seconds": 60},
+    {"namespace": "AWS/DynamoDB", "metric_name": "WriteThrottleEvents", "dimensions": {"TableName": "scholarchain-dev-query-records"}, "stat": "Sum", "period_seconds": 60}
+  ],
+  "notes": "Before approval the human replaces FILL-EVIDENCE-IDS and FILL-QUERY-ID with evidenceIds and queryId of the smoke answer made after the Phase 15 deploy (records expire by TTL), then sets approval to approved with the record path; the approval record pins the sha256 of that final file. Not measured because it does not exist: SQS backlog (no queue consumer, deviation C); Neptune query latency (AWS/Neptune publishes no such metric; request rate and queue depth are collected); S3 Vectors CloudWatch query latency (the client metrics are only in the in-process /metrics); server-side LLM latency as a metric (the client latency of at most 6 full queries stands in, including job polls at 2.5 s steps); AWS/ECS running task count (Container Insights is off; the runner's 15 s poll, scaling activities, service events, and CPUUtilization SampleCount stand in). Route-level API Gateway metrics are on for the graph, evidence, and explain routes (off for every other route); within the limit of 30 metrics this manifest collects the graph route's p95 latency, and the MemoryUtilization SampleCount of the query service was dropped for it (expected to equal the CPUUtilization SampleCount, which is kept). Neptune metrics are flat or empty while the serving backend is image-standin or Neptune is stopped. DynamoDB throttle metrics have no data points when nothing is throttled. Each DynamoDB table has an on-demand ceiling of 200 read request units per second; evidence and explain reads are strongly consistent (1 unit per 4 KB of item), so large records at high concurrency can be throttled by this ceiling before ECS scales: any throttle or 503 is reported as a property of the configured ceiling. The SampleCount equals the running tasks only if each task reports one sample per minute; it is checked against the poll. API Gateway throttles at 300 rps per graph and evidence route: at 50 clients with 125 ms think time the graph routes stay under 300 rps while mean latency is above about 8 ms; any 429 is reported. The planned maximum at zero latency is about 251,500 requests, below max_requests; if the cap is reached, the load stops and the cooldown still runs. CPU may stay below the 50% target, in which case no scale-out happens and that is the result. The client is one laptop: network and client CPU are in every latency; the first request of each worker includes the TCP and TLS setup. Cost: API requests at most 0.30, up to 4 extra Fargate tasks for about 1 h 0.11, logs, DynamoDB reads, and 6 LLM calls 0.02 (external), estimated 0.50 in total, within the ledger rows for API Gateway and extra tasks."
+}

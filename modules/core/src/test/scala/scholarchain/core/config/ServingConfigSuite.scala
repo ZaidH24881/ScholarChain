@@ -65,7 +65,9 @@ class ServingConfigSuite extends munit.FunSuite:
           200000,
           4294967296L
         ),
-        "prompts"
+        "prompts",
+        RequestRecords.Memory,
+        SemanticQueryVectors.Disabled
       )
     )
   }
@@ -81,12 +83,14 @@ class ServingConfigSuite extends munit.FunSuite:
       ConfigLoader.DefaultsResource
     )
     val expected = Vector(
-      "SCHOLARCHAIN_SERVING_BACKEND"      -> "services.runtime.serving-backend",
-      "SCHOLARCHAIN_DATA_ROOT"            -> "services.runtime.image-standin.data-root",
-      "SCHOLARCHAIN_AUDIT_ROOT"           -> "services.runtime.image-standin.audit-root",
-      "SCHOLARCHAIN_PROMPTS_DIR"          -> "services.runtime.prompts-dir",
-      "SCHOLARCHAIN_DATA_MAX_FILES"       -> "services.runtime.image-standin.max-files",
-      "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES" -> "services.runtime.image-standin.max-total-bytes"
+      "SCHOLARCHAIN_SERVING_BACKEND"        -> "services.runtime.serving-backend",
+      "SCHOLARCHAIN_DATA_ROOT"              -> "services.runtime.image-standin.data-root",
+      "SCHOLARCHAIN_AUDIT_ROOT"             -> "services.runtime.image-standin.audit-root",
+      "SCHOLARCHAIN_PROMPTS_DIR"            -> "services.runtime.prompts-dir",
+      "SCHOLARCHAIN_DATA_MAX_FILES"         -> "services.runtime.image-standin.max-files",
+      "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES"   -> "services.runtime.image-standin.max-total-bytes",
+      "SCHOLARCHAIN_REQUEST_RECORDS"        -> "services.runtime.request-records",
+      "SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS" -> "services.runtime.semantic-query-vectors"
     )
     assertEquals(ConfigLoader.ServingKeys, expected.map(_._2))
     expected.foreach { (e, p) =>
@@ -102,12 +106,14 @@ class ServingConfigSuite extends munit.FunSuite:
   test("environment overrides every serving key") {
     val c = serving(
       Map(
-        "SCHOLARCHAIN_SERVING_BACKEND"      -> "aws",
-        "SCHOLARCHAIN_DATA_ROOT"            -> "/srv/data",
-        "SCHOLARCHAIN_AUDIT_ROOT"           -> "/var/audit",
-        "SCHOLARCHAIN_PROMPTS_DIR"          -> "/opt/scholarchain/prompts",
-        "SCHOLARCHAIN_DATA_MAX_FILES"       -> "12",
-        "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES" -> "8589934592"
+        "SCHOLARCHAIN_SERVING_BACKEND"        -> "aws",
+        "SCHOLARCHAIN_DATA_ROOT"              -> "/srv/data",
+        "SCHOLARCHAIN_AUDIT_ROOT"             -> "/var/audit",
+        "SCHOLARCHAIN_PROMPTS_DIR"            -> "/opt/scholarchain/prompts",
+        "SCHOLARCHAIN_DATA_MAX_FILES"         -> "12",
+        "SCHOLARCHAIN_DATA_MAX_TOTAL_BYTES"   -> "8589934592",
+        "SCHOLARCHAIN_REQUEST_RECORDS"        -> "dynamodb",
+        "SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS" -> "stored-document"
       )
     )
     assertEquals(
@@ -115,8 +121,87 @@ class ServingConfigSuite extends munit.FunSuite:
       ServingConfig(
         ServingBackend.Aws,
         ImageStandinConfig("/srv/data", "/var/audit", 12, 8589934592L),
-        "/opt/scholarchain/prompts"
+        "/opt/scholarchain/prompts",
+        RequestRecords.DynamoDb,
+        SemanticQueryVectors.StoredDocument
       )
+    )
+  }
+
+  // ---- Phase 15 work order 06 ---------------------------------------------------------------------
+
+  test("P15: request-records accepts exactly memory and dynamodb, independently of the backend") {
+    assertEquals(RequestRecords.WireValues, Vector("memory", "dynamodb"))
+    RequestRecords.values.foreach { v =>
+      val c = serving(Map("SCHOLARCHAIN_REQUEST_RECORDS" -> v.wire))
+      assertEquals(c, serving(Map.empty).copy(requestRecords = v))
+    }
+    Seq("DynamoDB", "s3", "memory,dynamodb").foreach { v =>
+      assertOnly(
+        Map("SCHOLARCHAIN_REQUEST_RECORDS" -> v),
+        ServingConfigValidation.RequestRecordsPath,
+        "must be one of memory, dynamodb",
+        s"was '$v'",
+        "SCHOLARCHAIN_REQUEST_RECORDS"
+      )
+    }
+    assertOnly(
+      Map("SCHOLARCHAIN_REQUEST_RECORDS" -> "CHANGE_ME"),
+      ServingConfigValidation.RequestRecordsPath
+    )
+  }
+
+  test("P15: semantic-query-vectors accepts exactly disabled and stored-document") {
+    assertEquals(SemanticQueryVectors.WireValues, Vector("disabled", "stored-document"))
+    SemanticQueryVectors.values.foreach { v =>
+      val c = serving(Map("SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS" -> v.wire))
+      assertEquals(c, serving(Map.empty).copy(semanticQueryVectors = v))
+    }
+    Seq("Disabled", "voyage", "stored_document").foreach { v =>
+      assertOnly(
+        Map("SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS" -> v),
+        ServingConfigValidation.SemanticQueryVectorsPath,
+        "must be one of disabled, stored-document",
+        s"was '$v'",
+        "SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS"
+      )
+    }
+  }
+
+  test("P15: a file sets both keys, the environment wins, and blank counts as unset") {
+    val f = tempConf(
+      """services.runtime.request-records = "dynamodb"
+        |services.runtime.semantic-query-vectors = "stored-document"""".stripMargin
+    )
+    val file = Map("SCHOLARCHAIN_CONFIG_FILE" -> f.toString)
+    assertEquals(serving(file).requestRecords, RequestRecords.DynamoDb)
+    assertEquals(serving(file).semanticQueryVectors, SemanticQueryVectors.StoredDocument)
+    val both = serving(
+      file ++ Map(
+        "SCHOLARCHAIN_REQUEST_RECORDS"        -> "memory",
+        "SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS" -> "disabled"
+      )
+    )
+    assertEquals(both, serving(Map.empty))
+    assertEquals(
+      serving(Map("SCHOLARCHAIN_REQUEST_RECORDS" -> " ")).requestRecords,
+      RequestRecords.Memory
+    )
+  }
+
+  test("P15: both unknown values are reported at once, also by loadRuntime") {
+    val bad = Map(
+      "SCHOLARCHAIN_REQUEST_RECORDS"        -> "s3",
+      "SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS" -> "voyage"
+    )
+    val expected = Vector(
+      ServingConfigValidation.RequestRecordsPath,
+      ServingConfigValidation.SemanticQueryVectorsPath
+    )
+    assertEquals(servingErrors(bad).map(_.path), expected)
+    assertEquals(
+      ConfigLoader.loadRuntime(runtimeRequired ++ bad).left.map(_.map(_.path)),
+      Left(expected)
     )
   }
 

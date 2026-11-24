@@ -6,8 +6,10 @@ import scala.util.control.NonFatal
 import scholarchain.core.{Json, LoadManifest}
 import scholarchain.core.config.{
   ConfigLoader,
+  RequestRecords,
   RuntimeConfigValidation,
   ScholarChainRuntimeConfig,
+  ServiceRole,
   ServingConfig
 }
 import scholarchain.rag.config.RagConfig
@@ -21,7 +23,8 @@ import scholarchain.rag.embedding.{
 }
 import scholarchain.rag.ingest.LocalSettings
 import scholarchain.rag.runtime.*
-import scholarchain.storage.{Clock, Sleeper, VectorIndexSpecs}
+import scholarchain.storage.{Clock, Sleeper, StoreCommand, VectorIndexSpecs}
+import scholarchain.storage.aws.{AwsReadSettings, AwsReads, StoreCommandRunner}
 import scholarchain.storage.local.LocalRuntime
 
 // ---------------------------------------------------------------------------------------------
@@ -40,10 +43,14 @@ import scholarchain.storage.local.LocalRuntime
 // over an unready composition, and then, on one background thread, selects and opens the
 // Graph-RAG runtime over the local runtime stand-in (`ServingRuntime`: the CLI paths when given,
 // else `services.runtime.serving-backend`; for `image-standin` only after the baked data root
-// passes its data-index verification) and installs the ready composition (`LateRuntime`). While
-// the open runs, and for the life of the task when no runtime is selected or opening it fails
-// (including the `aws` backend, not implemented until Track 2), the process serves /healthz (200),
+// passes its data-index verification, and for `aws` also only when the AWS stores serve the baked
+// run) and installs the ready composition (`LateRuntime`). While the open runs, and for the life of
+// the task when no runtime is selected or opening it fails, the process serves /healthz (200),
 // /readyz (503), and /metrics, so the orchestrator sees a live but unready task.
+//
+//   java -jar scholarchain-services-assembly.jar load-stores|verify-stores ...
+//
+// runs one store command and exits with its status; no server is started (`storeCommand`).
 // ---------------------------------------------------------------------------------------------
 object Main:
   private val Options =
@@ -60,6 +67,11 @@ object Main:
 
   def main(args: Array[String]): Unit =
     val env = sys.env
+    storeCommand(args.toVector, env, Console.out.println(_), StoreCommandRunner.run).foreach {
+      code =>
+        Console.out.flush()
+        sys.exit(code)
+    }
     start(args.toVector, env, k => sys.props.get(k), Slf4jSink) match
       case Left(e) =>
         System.err.println(s"services refused to start: $e")
@@ -69,6 +81,19 @@ object Main:
           server.stop()
           composition.close()
         }))
+
+  /**
+   * `load-stores` and `verify-stores` (Phase 15, prep-interfaces section 5): the exit status of the
+   * store command that `args` name (0 ok, 1 failure, 2 usage, 4 refused), or `None` when `args`
+   * name none. Decided on the first argument alone, before any server, LLM client, or API-key
+   * source exists.
+   */
+  def storeCommand(
+      args: Vector[String],
+      env: Map[String, String],
+      out: String => Unit,
+      run: (Seq[String], Map[String, String], String => Unit) => Int
+  ): Option[Int] = Option.when(StoreCommand.isCommand(args))(run(args, env, out))
 
   private def joined(e: Vector[String]): String = e.mkString("; ")
 
@@ -112,6 +137,7 @@ object Main:
    */
   final class Prepared private[Main] (
       val rc: ScholarChainRuntimeConfig,
+      val serving: ServingConfig,
       val runtime: LateRuntime,
       val keyKind: String,
       startedNanos: Long,
@@ -166,21 +192,28 @@ object Main:
       t.start()
       t
 
-    // The startup line: role, port, key source, readiness, the runtime source, the startup time,
-    // and for image-standin the verified run ID and data-index SHA-256 (P14-1-2).
+    // The startup line: role, port, key source, readiness, the runtime source, the startup time, the
+    // request-record and query-vector modes, for a baked data root the verified run ID and data-index
+    // SHA-256 (P14-1-2), and for the hybrid which store serves what.
     private def logStarted(
         port: Option[Int],
         r: Either[RuntimeUnavailable, SelectedRuntime],
         millis: Long
     ): Unit =
-      val verified = r.toOption.map(_.source).collect { case RuntimeSource.ImageStandin(v) => v }
-      val fields   = Vector[(String, ujson.Value)](
-        "role"          -> rc.services.role.wire,
-        "keySource"     -> keyKind,
-        "ready"         -> r.isRight,
-        "runtimeSource" -> r.fold(_.backend, _.source.wire),
-        "startupMs"     -> millis.toDouble
-      ) ++ port.map(p => "port" -> ujson.Num(p.toDouble)) ++
+      val source   = r.toOption.map(_.source)
+      val verified = source.flatMap(_.verifiedRoot)
+      val hybrid   = source.collect { case RuntimeSource.AwsHybrid(_) =>
+        "serving" -> (RuntimeSource.HybridServing: ujson.Value)
+      }
+      val fields = Vector[(String, ujson.Value)](
+        "role"                 -> rc.services.role.wire,
+        "keySource"            -> keyKind,
+        "ready"                -> r.isRight,
+        "runtimeSource"        -> r.fold(_.backend, _.source.wire),
+        "startupMs"            -> millis.toDouble,
+        "requestRecords"       -> serving.requestRecords.wire,
+        "semanticQueryVectors" -> serving.semanticQueryVectors.wire
+      ) ++ port.map(p => "port" -> ujson.Num(p.toDouble)) ++ hybrid ++
         verified.toVector.flatMap(v =>
           Vector[(String, ujson.Value)](
             "runId"           -> v.runId,
@@ -247,19 +280,35 @@ object Main:
         .load(ragConfig, Some(rc.core.models.synthesisModelId))
         .left
         .map(joined)
-      _   <- fitCheck(rc, rag)
-      cap <- ProcessSpendCap.processWide(rag.llm, line => sink.emit(LogLevel.Warn, line))
-      key <- keySource(rc, env, props)
+      _      <- fitCheck(rc, rag)
+      cap    <- ProcessSpendCap.processWide(rag.llm, line => sink.emit(LogLevel.Warn, line))
+      key    <- keySource(rc, env, props)
+      shared <- sharedRecords(rc, serving, deps)
     yield
       // one set of request-state stores, shared by the unready and the ready composition
-      val stores                                  = Stores.inMemory(rc, clk)
+      val stores                                  = Stores.inMemory(rc, clk).copy(shared = shared)
       def build(ports: RuntimePorts): Composition =
         Composition.build(rc, ports, key, stores, clk, Sleeper.thread, ids, sink)
       val decide = () =>
         ServingRuntime
           .select(paths, serving, deps.verify, ragConfig, prompts)
-          .flatMap(s => ServingRuntime.open(s, rag, cap, deps).map(p => (s, p)))
-      Prepared(rc, LateRuntime(build(RagRuntime.unready)), key.kind, started, decide, build, log)
+          .flatMap(s =>
+            ServingRuntime.open(OpenRequest(s, rc, serving, rag, cap), deps).map(p => (s, p))
+          )
+      val late = LateRuntime(build(RagRuntime.unready), () => shared.foreach(_.close()))
+      Prepared(rc, serving, late, key.kind, started, decide, build, log)
+
+  // The shared request records of a role that uses them, when they are configured. Opening makes no
+  // call; unusable settings refuse the start.
+  private def sharedRecords(
+      rc: ScholarChainRuntimeConfig,
+      serving: ServingConfig,
+      deps: StartupDeps
+  ): Either[String, Option[SharedRecords]] =
+    serving.requestRecords match
+      case RequestRecords.DynamoDb if RouteTable.usesRecords(rc.services.role) =>
+        deps.records(rc).map(Some(_))
+      case _ => Right(None)
 
   /** A process whose runtime was decided on the calling thread (tests and tools). */
   final case class Composed(
@@ -341,10 +390,11 @@ object Main:
         c.close()
         Left(s"cannot bind the HTTP listener: ${e.getClass.getSimpleName}")
 
-// Opens rag `collab-workflow-v1` over the storage local runtime stand-in (the only runtime read
-// adapter rag provides; AWS-backed reads are D1 Track 2, Phase 15). Query embeddings are not wired
-// (rag's provider factory is package-private), so semantic retrieval is skipped
-// (`QueryVectorSource.Disabled`); graph-fact answers are unaffected.
+// Opens rag `collab-workflow-v1` over the storage local runtime stand-in, or (backend `aws`) over the
+// stand-in with the graph, vector, and document reads replaced by the AWS ones ([[AwsHybrid]]). Query
+// embeddings are not wired (rag's provider factory is package-private): the query vectors come from
+// `services.runtime.semantic-query-vectors`, where `disabled` (the default) skips semantic
+// retrieval and leaves graph-fact answers unaffected.
 object RagRuntime:
   private def joined(e: Vector[String]): String = e.mkString("; ")
 
@@ -384,35 +434,68 @@ object RagRuntime:
             BedrockMessages(l.effectiveModelId, l.bedrock.anthropicVersion, invoker)
           }
 
-  // `cfg` is the rag runtime configuration `Main` loaded (and fit-checked) from the same
-  // `--rag-config`; `cap` is the process-wide LLM spend cap created once at startup.
-  def ports(
-      paths: Option[Main.RuntimePaths],
+  // The LLM transport (and its key) exists only in a role that runs the workflow; the graph, evidence,
+  // and explain roles open the reads alone and read no model key.
+  def llmOf(
+      role: ServiceRole,
       cfg: RuntimeConfig,
-      cap: ProcessSpendCap,
+      env: Map[String, String],
+      props: String => Option[String]
+  ): Either[String, Option[MessagesTransport]] =
+    if RouteTable.runsWorkflow(role) then transportOf(cfg, env, props).map(Some(_))
+    else Right(None)
+
+  // `request.rag` is the rag runtime configuration `Main` loaded (and fit-checked) from the same
+  // `--rag-config`; `request.cap` is the process-wide LLM spend cap created once at startup.
+  def ports(
+      request: OpenRequest,
       env: Map[String, String],
       props: String => Option[String],
       clock: Clock,
       sleeper: Sleeper
-  ): Either[String, RuntimePorts] =
-    paths.toRight("no runtime paths were given").flatMap { p =>
-      for
-        rag       <- RagConfig.load(p.ragConfig).left.map(joined)
-        prompts   <- PromptSet.load(p.promptsDir, cfg.prompts)
-        model     <- EmbeddingModelSpec.of(rag)
-        vset      <- LocalSettings.vectors(rag.vectors, model).left.map(joined)
-        settings  <- LocalRuntimeSetup.settings(rag, cfg, model).left.map(joined)
-        snapshot  <- snapshotOf(p.runRoot)
-        transport <- transportOf(cfg, env, props)
-        rt        <- LocalRuntime
-          .open(p.runRoot, p.store, p.audit, settings, clock, sleeper, p.erDecisions)
-          .left
-          .map(_.message)
-      yield
-        val reads     = LocalRuntimeReads(rt, snapshot)
+  ): Either[OpenFailure, RuntimePorts] =
+    val p                              = request.selected.paths
+    val cfg                            = request.rag
+    def local[A](e: Either[String, A]) = e.left.map(OpenFailure(_))
+    def hybrid: Either[OpenFailure, Option[(AwsReadSettings, AwsReads)]] =
+      request.selected.source match
+        case RuntimeSource.AwsHybrid(v) =>
+          AwsHybrid.open(request.rc, v.runId, AwsHybrid.opener(clock, sleeper)).map(Some(_))
+        case _ => Right(None)
+    for
+      rag       <- local(RagConfig.load(p.ragConfig).left.map(joined))
+      prompts   <- local(PromptSet.load(p.promptsDir, cfg.prompts))
+      model     <- local(EmbeddingModelSpec.of(rag))
+      vset      <- local(LocalSettings.vectors(rag.vectors, model).left.map(joined))
+      settings  <- local(LocalRuntimeSetup.settings(rag, cfg, model).left.map(joined))
+      snapshot  <- local(snapshotOf(p.runRoot))
+      transport <- local(llmOf(request.rc.services.role, cfg, env, props))
+      rt        <- LocalRuntime
+        .open(p.runRoot, p.store, p.audit, settings, clock, sleeper, p.erDecisions)
+        .left
+        .map(e => OpenFailure(e.message))
+      aws    <- hybrid
+      source <- local(
+        QueryVectorSource.configured(
+          request.serving.semanticQueryVectors,
+          aws.fold(rt.storedVectors)(_._2.storedVectors).vectorOf(_, _),
+          cfg,
+          p.promptsDir
+        )
+      ).left.map { f =>
+        aws.foreach(_._2.close())
+        f
+      }
+    yield
+      val baked    = RuntimeReadPorts.of(rt)
+      val portSet  = aws.fold(baked)((_, a) => AwsHybrid.over(baked, a))
+      val reads    = LocalRuntimeReads(portSet, snapshot)
+      val workflow = transport.map { llmTransport =>
         val estimator = Utf8UpperBoundEstimator(rag.embedding.perTextOverheadTokens)
-        val sc        = rag.semanticContext
-        val limits    = SemanticContextLimits(
+        // the indexes that are searched: the AWS ones in the hybrid, else the stand-in's
+        val searched = aws.fold(vset)(_._1.vectors)
+        val sc       = rag.semanticContext
+        val limits   = SemanticContextLimits(
           sc.maxHits,
           sc.tokenBudget,
           sc.maxTextCodePointsPerHit,
@@ -420,18 +503,18 @@ object RagRuntime:
         )
         val blocks = SemanticContextBuilder(
           limits,
-          vset.distanceMetric,
+          searched.distanceMetric,
           estimator,
           prompts.semanticBlockSchema
         )
-        val wf = RagWorkflow(
+        RagWorkflow(
           cfg,
           prompts,
           reads,
-          transport,
-          QueryVectorSource.Disabled,
-          k => VectorIndexSpecs.forKind(vset, k).indexName,
-          vset.distanceMetric,
+          llmTransport,
+          source,
+          k => VectorIndexSpecs.forKind(searched, k).indexName,
+          searched.distanceMetric,
           estimator,
           LocalRuntimeAudit(rt),
           blocks,
@@ -439,20 +522,24 @@ object RagRuntime:
           sleeper,
           "execute",
           s"rag-config-${rag.configVersion}",
-          cap
+          request.cap
         )
-        // Readiness (ruling 3): the graph, DynamoDB, and the vector manifest must serve one
-        // COMPLETE run. The vector manifest's load state is COMPLETE only when every index of
-        // the run's manifest loaded, so no index is listed separately; a vector search re-checks
-        // its own index (`VectorSearch.searchInRun`).
-        val activeRun = () => rt.pointers.agreedRun(Vector.empty)
-        // the bounded neighbourhood read of the graph routes (storage `NeighbourhoodReads`)
-        RuntimePorts(
-          Some(wf),
-          Some(reads),
-          Some(rt.collaboration),
-          wf.windows,
-          cfg.defaultWindow,
-          Some(activeRun)
-        )
-    }
+      }
+      // Readiness (ruling 3): the graph, DynamoDB, and the vector manifest must serve one
+      // COMPLETE run. The vector manifest's load state is COMPLETE only when every index of
+      // the run's manifest loaded, so no index is listed separately; a vector search re-checks
+      // its own index (`VectorSearch.searchInRun`). In the hybrid the AWS stores and the baked
+      // analytics must serve the baked run.
+      val activeRun = aws match
+        case Some((_, a)) => () => AwsHybrid.activeRun(a, reads)
+        case None         => () => rt.pointers.agreedRun(Vector.empty)
+      // the bounded neighbourhood read of the graph routes (storage `NeighbourhoodReads`)
+      RuntimePorts(
+        workflow,
+        Some(reads),
+        Some(portSet.collaboration),
+        cfg.windows.map(w => (w.name, w.window)),
+        cfg.defaultWindow,
+        Some(activeRun),
+        aws.toVector.map((_, a) => () => a.close())
+      )

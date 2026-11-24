@@ -36,7 +36,19 @@
 #                          real aws runs), with AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE set
 #                          to nonexistent temporary paths (no read of ~/.aws); it also checks that
 #                          no fake credential value appears in any output
-#    8 terraform-fmt      terraform fmt -check -recursive infra/terraform
+#   7d evidence-screen     /bin/bash scripts/check.sh --evidence-selftest: the token screen of
+#                          collect-evidence.sh (scripts/lib/test-evidence-screen.sh), fake fixtures
+#                          in the temporary directory with HOME pointing there
+#   7e load-stores         /bin/bash scripts/check.sh --load-selftest: the local parts of
+#                          load-stores.sh (scripts/lib/test-load-stores.sh): staging, listing
+#                          comparison, run-task overrides, log parsing, guard position; the script
+#                          itself is never run
+#   7f experiment-http-load /bin/bash scripts/check.sh --experiment-selftest: the local parts of
+#                          run-experiment.sh http-load (scripts/lib/experiment-selftest.sh)
+#   7g pipeline-record     /bin/bash scripts/check.sh --pipeline-selftest: the run record of
+#                          run-bounded-pipeline.sh on every exit (scripts/lib/test-pipeline-record.sh);
+#                          the script itself is never run
+#    8 terraform-fmt    terraform fmt -check -recursive infra/terraform
 #    9 terraform-init      terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
 #   10 terraform-validate  terraform -chdir=infra/terraform validate
 #  10b dashboard-shape     terraform -chdir=infra/terraform test -filter=tests/dashboard.tftest.hcl
@@ -123,6 +135,10 @@ usage() {
 Usage: scripts/check.sh [--env <name>] [--skip-sbt]
        scripts/check.sh --records-selftest
        scripts/check.sh --credentials-selftest
+       scripts/check.sh --evidence-selftest
+       scripts/check.sh --load-selftest
+       scripts/check.sh --experiment-selftest
+       scripts/check.sh --pipeline-selftest
 
 Options:
   --env <name>   approved environment (dev); accepted for uniformity, nothing is environment-specific
@@ -132,6 +148,14 @@ Options:
   --credentials-selftest
                  run only the credential-mode self-test (step credential-modes: SC_AWS_PROFILE
                  profile mode and env mode against a stub aws; no AWS call) and exit
+  --evidence-selftest
+                 run only the collect-evidence token-screen test (step evidence-screen) and exit
+  --load-selftest
+                 run only the load-stores local-parts test (step load-stores) and exit
+  --experiment-selftest
+                 run only the http-load experiment test (step experiment-http-load) and exit
+  --pipeline-selftest
+                 run only the pipeline run-record test (step pipeline-record) and exit
   -h, --help     this help
 
 Full non-cloud validation in a fixed order, stopping at the first failed gate. No AWS call, no
@@ -146,12 +170,20 @@ ENV_NAME=""
 SKIP_SBT=false
 RECORDS_SELFTEST=false
 CREDENTIALS_SELFTEST=false
+EVIDENCE_SELFTEST=false
+LOAD_SELFTEST=false
+EXPERIMENT_SELFTEST=false
+PIPELINE_SELFTEST=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env)      [[ $# -ge 2 ]] || { usage >&2; exit 2; }; ENV_NAME="$2"; shift 2 ;;
     --skip-sbt) SKIP_SBT=true; shift ;;
     --records-selftest) RECORDS_SELFTEST=true; shift ;;
     --credentials-selftest) CREDENTIALS_SELFTEST=true; shift ;;
+    --evidence-selftest) EVIDENCE_SELFTEST=true; shift ;;
+    --load-selftest) LOAD_SELFTEST=true; shift ;;
+    --experiment-selftest) EXPERIMENT_SELFTEST=true; shift ;;
+    --pipeline-selftest) PIPELINE_SELFTEST=true; shift ;;
     -h|--help)  usage; exit 0 ;;
     *)          usage >&2; printf 'STEP args FAIL unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -180,6 +212,50 @@ if [[ "$CREDENTIALS_SELFTEST" == true ]]; then
   source "$SCRIPT_DIR/lib/test-credentials.sh"
   if ! sc_selftest_credentials; then
     sc_fail "credential-mode self-test failed (EVIDENCE lines above)"
+  fi
+  sc_step_done
+  exit 0
+fi
+
+# --evidence-selftest and --load-selftest (Phase 15 work order 02).
+if [[ "$EVIDENCE_SELFTEST" == true ]]; then
+  sc_step evidence-selftest
+  # shellcheck source-path=SCRIPTDIR source=lib/test-evidence-screen.sh
+  source "$SCRIPT_DIR/lib/test-evidence-screen.sh"
+  if ! sc_selftest_evidence_screen; then
+    sc_fail "evidence token-screen test failed (EVIDENCE lines above)"
+  fi
+  sc_step_done
+  exit 0
+fi
+if [[ "$LOAD_SELFTEST" == true ]]; then
+  sc_step load-selftest
+  # shellcheck source-path=SCRIPTDIR source=lib/test-load-stores.sh
+  source "$SCRIPT_DIR/lib/test-load-stores.sh"
+  if ! sc_selftest_load_stores; then
+    sc_fail "load-stores local-parts test failed (EVIDENCE lines above)"
+  fi
+  sc_step_done
+  exit 0
+fi
+if [[ "$EXPERIMENT_SELFTEST" == true ]]; then
+  sc_step experiment-selftest
+  # shellcheck source-path=SCRIPTDIR source=lib/experiment-http-load.sh
+  source "$SCRIPT_DIR/lib/experiment-http-load.sh"
+  # shellcheck source-path=SCRIPTDIR source=lib/experiment-selftest.sh
+  source "$SCRIPT_DIR/lib/experiment-selftest.sh"
+  if ! sc_selftest_experiment; then
+    sc_fail "experiment self-test failed (EVIDENCE lines above)"
+  fi
+  sc_step_done
+  exit 0
+fi
+if [[ "$PIPELINE_SELFTEST" == true ]]; then
+  sc_step pipeline-selftest
+  # shellcheck source-path=SCRIPTDIR source=lib/test-pipeline-record.sh
+  source "$SCRIPT_DIR/lib/test-pipeline-record.sh"
+  if ! sc_selftest_pipeline_record; then
+    sc_fail "pipeline run-record test failed (EVIDENCE lines above)"
   fi
   sc_step_done
   exit 0
@@ -312,6 +388,19 @@ gate /bin/bash "$SCRIPT_DIR/check.sh" --records-selftest
 # --- 7c -----------------------------------------------------------------------------------------
 sc_step credential-modes
 gate /bin/bash "$SCRIPT_DIR/check.sh" --credentials-selftest
+
+# --- 7d, 7e -------------------------------------------------------------------------------------
+sc_step evidence-screen
+gate /bin/bash "$SCRIPT_DIR/check.sh" --evidence-selftest
+
+sc_step load-stores
+gate /bin/bash "$SCRIPT_DIR/check.sh" --load-selftest
+
+sc_step experiment-http-load
+gate /bin/bash "$SCRIPT_DIR/check.sh" --experiment-selftest
+
+sc_step pipeline-record
+gate /bin/bash "$SCRIPT_DIR/check.sh" --pipeline-selftest
 
 # --- 8 to 10 ------------------------------------------------------------------------------------
 sc_step terraform-fmt

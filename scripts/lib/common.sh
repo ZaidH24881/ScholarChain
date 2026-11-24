@@ -99,8 +99,7 @@
 # its records. The account check (sts get-caller-identity = --expect-account) and the Region rule
 # (us-east-2 only) are the same in both modes. No credential or secret value is ever printed or
 # logged, and no script reads ~/.aws itself (the aws CLI and Terraform read the profile).
-# scripts/load-stores.sh (not authored yet) must call sc_guard_credentials and sc_expect_account
-# too, and write credential_mode into its load record, when it is written.
+# scripts/load-stores.sh uses the same helpers and writes credential_mode into its load record.
 
 if [[ -n "${SC_COMMON_LOADED:-}" ]]; then
   return 0
@@ -195,9 +194,16 @@ sc_step_done() {
   fi
 }
 
+# The step and reason of the last sc_fail (or unexpected error) of this shell, for an sc_exit_hook
+# that records a failed attempt (load-stores.sh).
+SC_FAIL_REASON=""
+SC_FAIL_STEP=""
+
 # sc_fail <reason> [exit code]: print the FAIL marker of the open step and exit.
 sc_fail() {
   local reason="$1" code="${2:-1}"
+  SC_FAIL_REASON="$reason"
+  SC_FAIL_STEP="$(sc_current_step)"
   printf 'STEP %s FAIL %s\n' "$(sc_current_step)" "$reason" >&2
   SC_STEP=""
   exit "$code"
@@ -231,6 +237,8 @@ sc_dry_run_guard() {
 # ends the script with 1 too.
 sc_on_err() {
   local rc="$1" line="$2" cmd="$3"
+  SC_FAIL_REASON="unexpected error at line $line (exit $rc)"
+  SC_FAIL_STEP="$(sc_current_step)"
   printf 'EVIDENCE unexpected failure at %s line %s (exit %s): %s\n' "$SC_SCRIPT" "$line" "$rc" "$cmd" >&2
   printf 'STEP %s FAIL unexpected error (exit %s; the script exits 1)\n' "$(sc_current_step)" "$rc" >&2
   SC_STEP=""
@@ -1222,6 +1230,391 @@ sc_check_load_approval() {
 }
 
 # ---------------------------------------------------------------------------------------------
+# Store loading (scripts/load-stores.sh; Phase 15 prep-interfaces.md section 5). Local only: none
+# of these helpers calls AWS. They live here so scripts/lib/test-load-stores.sh can test them.
+# ---------------------------------------------------------------------------------------------
+
+# The stores of the loader, in the order of the container command.
+readonly SC_LOAD_STORES='neptune dynamodb s3-vectors'
+
+# Python program of sc_stage_load_inputs (python3 -I -c, standard library only). Arguments: data
+# index file, run id, run root, store root, semantic-context prefix, staging directory.
+# No single quote may appear in it.
+# shellcheck disable=SC2016 # a Python program, not a shell expansion
+readonly SC_PY_STAGE_LOAD='
+import base64, hashlib, json, os, re, stat, sys
+
+index_file, run_id, run_root, store_root, semantic, out = sys.argv[1:7]
+MAX_FILE = 8 * 1024 * 1024
+MAX_TOTAL = 512 * 1024 * 1024
+MAX_FILES = 20000
+PATH_RE = re.compile(r"^[A-Za-z0-9._=+@%,-]+(/[A-Za-z0-9._=+@%,-]+)*$")
+
+
+def refuse(msg):
+    sys.stderr.write("EVIDENCE load inputs: " + msg + "\n")
+    sys.exit(4)
+
+
+def read_regular(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        refuse("missing file " + path)
+    if not stat.S_ISREG(st.st_mode):
+        refuse("not a regular file: " + path)
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def walk(root):
+    found = []
+    for d, dirs, files in os.walk(root):
+        for n in dirs + files:
+            p = os.path.join(d, n)
+            if os.path.islink(p):
+                refuse("symbolic link: " + p)
+        found.extend(os.path.join(d, n) for n in files)
+    return found
+
+
+index = json.loads(read_regular(index_file).decode("utf-8"))
+if index.get("schemaVersion") != "scholarchain-data-index-v1" or index.get("runId") != run_id:
+    refuse("the data index is not scholarchain-data-index-v1 for run " + run_id)
+entries = {}
+for e in index["files"]:
+    p = e["path"]
+    if not PATH_RE.match(p) or any(s in (".", "..") for s in p.split("/")):
+        refuse("unexpected path in the data index: " + repr(p))
+    entries[p] = e
+manifest_re = re.compile(r"^run/export/manifests/[^/.][^/]*\.json$")
+lms_text = "".join(
+    entries[p]["sha256"] + "  " + p + "\n" for p in sorted(entries) if manifest_re.match(p)
+)
+if hashlib.sha256(lms_text.encode("utf-8")).hexdigest() != index.get("loadManifestSha256"):
+    refuse("loadManifestSha256 of the data index does not match its manifest entries")
+
+
+def wanted(p):
+    return bool(manifest_re.match(p)) or p.startswith(("run/export/neptune/", "run/export/load/"))
+
+
+def hidden(p):
+    return p.rsplit("/", 1)[1][0] in "._"
+
+
+staged = []
+total = 0
+counts = {}
+
+
+def stage(area, rel, data):
+    global total
+    if len(data) >= MAX_FILE:
+        refuse(rel + " is 8 MiB or larger (a multipart upload has no MD5 ETag to verify)")
+    total += len(data)
+    if total > MAX_TOTAL or len(staged) >= MAX_FILES:
+        refuse("the load inputs exceed 512 MiB or 20000 files")
+    dest = os.path.join(out, area, rel)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with open(dest, "xb") as f:
+        f.write(data)
+    staged.append((area, rel, len(data), hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()))
+
+
+selected = [p for p in sorted(entries) if wanted(p)]
+for p in selected:
+    data = read_regular(os.path.join(run_root, p[len("run/"):]))
+    if len(data) != entries[p]["size"] or hashlib.sha256(data).hexdigest() != entries[p]["sha256"]:
+        refuse(p + " differs from the approved data index")
+    if hidden(p):
+        continue
+    stage("export", p[len("run/export/"):], data)
+    if manifest_re.match(p):
+        m = json.loads(data.decode("utf-8"))
+        if m.get("provenance", {}).get("runId") != run_id:
+            refuse(p + " names another run")
+        c = m.get("expectedCounts") or {}
+        target = m.get("target")
+        key = {"NEPTUNE": ("neptune", "neptune"), "DYNAMODB": ("dynamodb", "dynamoDb"),
+               "S3_VECTORS": ("s3-vectors", "s3Vectors")}.get(target)
+        if key and isinstance(c.get(key[1]), int):
+            counts[key[0]] = c[key[1]]
+for sub in ("manifests", "neptune", "load"):
+    base = os.path.join(run_root, "export", sub)
+    if os.path.islink(base) or not os.path.isdir(base):
+        refuse("not a directory: " + base)
+    for f in walk(base):
+        p = "run/" + os.path.relpath(f, run_root)
+        if not hidden(p) and p not in entries:
+            refuse(p + " is not in the approved data index")
+
+roots = []
+objects = os.path.join(store_root, "objects")
+for b in sorted(os.listdir(objects)) if os.path.isdir(objects) else []:
+    c = os.path.join(objects, b, semantic.rstrip("/"), "embedding-cache", "v1")
+    if os.path.isdir(c):
+        roots.append(c)
+if len(roots) != 1:
+    refuse("expected exactly one embedding cache below " + objects + ", found " + str(len(roots)))
+for f in sorted(walk(roots[0])):
+    name = os.path.relpath(f, roots[0])
+    m = re.match(r"^([0-9a-f]{64})\.json\.obj$", name)
+    if not m:
+        refuse("unexpected file in the embedding cache: " + name)
+    try:
+        o = json.loads(read_regular(f).decode("utf-8"))
+        body = base64.b64decode(o["body"], validate=True)
+        ok = (o["format"] == "local-object-v1" and o["metadata"] == {"sc-format": "embedding-cache-entry-v1"}
+              and json.loads(body.decode("utf-8"))["cacheKey"] == "sha256:" + m.group(1))
+    except (ValueError, KeyError, TypeError):
+        ok = False
+    if not ok:
+        refuse("not an embedding-cache-entry-v1 object: " + name)
+    stage("cache", "embedding-cache/v1/" + m.group(1) + ".json", body)
+
+with open(os.path.join(out, "plan.tsv"), "x", encoding="utf-8") as f:
+    for s in sorted(staged):
+        f.write("\t".join(str(x) for x in s) + "\n")
+with open(os.path.join(out, "counts.json"), "x", encoding="utf-8") as f:
+    json.dump(counts, f, sort_keys=True)
+'
+
+# sc_stage_load_inputs <data index> <run id> <run root> <store> <semantic prefix> <staging dir>:
+# verify the export files of the run against the (approved) data index and the embedding cache
+# against its own keys, and stage them below <staging dir>/export and <staging dir>/cache, the
+# cache entries decoded from the local stand-in envelope to the object bytes of their S3 layout.
+# Writes plan.tsv (area, key below its prefix, bytes, sha256, md5) and counts.json (expected counts
+# of the load manifests). Hidden files (names starting with "." or "_") are verified, never staged.
+# Returns 0; 4 when an input is refused (EVIDENCE line on stderr); other codes are failures.
+sc_stage_load_inputs() {
+  python3 -I -c "$SC_PY_STAGE_LOAD" "$@"
+}
+
+# sc_compare_listing <plan.tsv> <area> <key prefix> <listing json> <missing file> <conflict file>:
+# compare the planned objects of one area with an S3 listing ([[key, etag], ...] or null). Planned
+# keys that are absent go to <missing file>; keys with another ETag (S3 MD5) go to <conflict file>.
+sc_compare_listing() {
+  local plan="$1" area="$2" prefix="$3" listing="$4" missing="$5" conflict="$6" have
+  have="$(sc_tmpfile listing)"
+  jq -r '(. // [])[] | [.[0], (.[1] | gsub("\""; ""))] | @tsv' "$listing" >"$have"
+  : >"$missing"
+  : >"$conflict"
+  awk -F'\t' -v area="$area" -v prefix="$prefix" -v missing="$missing" -v conflict="$conflict" '
+    FILENAME == ARGV[1] { etag[$1] = $2; next }
+    $1 == area {
+      k = prefix $2
+      if (!(k in etag)) print $2 >>missing
+      else if (etag[k] != $5) print k >>conflict
+    }' "$have" "$plan"
+}
+
+# _sc_put_one <src file> <bucket> <key> <owner account> <metadata or ""> <stderr file>: one
+# conditional PutObject (If-None-Match: *), bounded by SC_AWS_TIMEOUT. Run in the background.
+_sc_put_one() {
+  local -a put_opts=()
+  # The caller reports the failure; the inherited ERR trap would print a false STEP ... FAIL.
+  trap - ERR
+  if [[ -n "$5" ]]; then put_opts=(--metadata "$5"); fi
+  sc_timeout "$SC_AWS_TIMEOUT" aws s3api put-object --region "$SC_REGION" --bucket "$2" --key "$3" --body "$1" \
+    --if-none-match '*' --expected-bucket-owner "$4" ${put_opts[@]+"${put_opts[@]}"} --output json >/dev/null 2>"$6"
+}
+
+# sc_put_missing <src dir> <bucket> <key prefix> <file with one relative key per line> <owner
+# account> [metadata]: upload the listed files with one conditional PutObject each, at most
+# SC_PUT_CONCURRENCY at a time. S3 answers 412 for an existing key, so nothing is overwritten. No
+# retry here; the CLI's own retry after a lost response can end in 412, and a rerun then finds the
+# equal object. Returns 0; 1 after the batch holding the first failure (EVIDENCE on stderr), with no
+# further upload started.
+readonly SC_PUT_CONCURRENCY=8
+sc_put_missing() {
+  local src="$1" bucket="$2" prefix="$3" list="$4" owner="$5" meta="${6:-}" rel dir i done_n=0 bad=0 more=true
+  local -a pids keys
+  sc_dry_run_guard "aws s3api put-object"
+  dir="$(mktemp -d "$SC_TMP/put.XXXXXX")"
+  exec 9<"$list"
+  while [[ "$more" == true && "$bad" == 0 ]]; do
+    pids=()
+    keys=()
+    while (( ${#keys[@]} < SC_PUT_CONCURRENCY )); do
+      if ! IFS= read -r rel <&9; then more=false; break; fi
+      _sc_put_one "$src/$rel" "$bucket" "$prefix$rel" "$owner" "$meta" "$dir/${#keys[@]}" 9<&- &
+      pids+=("$!")
+      keys+=("$prefix$rel")
+    done
+    for ((i = 0; i < ${#keys[@]}; i++)); do
+      if wait "${pids[$i]}"; then
+        done_n=$((done_n + 1))
+      else
+        bad=$((bad + 1))
+        printf 'EVIDENCE put-object s3://%s/%s failed: %s\n' "$bucket" "${keys[$i]}" "$(_sc_first_line "$dir/$i")" >&2
+      fi
+    done
+    if (( done_n % 400 == 0 && done_n > 0 )); then sc_log "uploaded $done_n object(s) to s3://$bucket/$prefix"; fi
+  done
+  exec 9<&-
+  sc_log "conditional puts to s3://$bucket/$prefix: ok=$done_n failed=$bad"
+  [[ "$bad" == 0 ]]
+}
+
+# sc_loader_overrides <container> <task role arn> <neptune bulk-load role arn> <poll interval ms>
+# <max status polls> <command word...>: the ecs run-task --overrides JSON (compact).
+sc_loader_overrides() {
+  local container="$1" role="$2" bulk="$3" interval="$4" polls="$5"
+  shift 5
+  # The words are read as lines (not jq --args, which would parse a word such as --run-id itself).
+  printf '%s\n' "$@" | jq -R -s -c --arg c "$container" --arg role "$role" --arg bulk "$bulk" \
+    --arg interval "$interval" --arg polls "$polls" '
+    {taskRoleArn: $role,
+     containerOverrides: [{name: $c, command: split("\n")[:-1],
+       environment: [{name: "SCHOLARCHAIN_NEPTUNE_LOADER_ROLE_ARN", value: $bulk},
+                     {name: "SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS", value: $interval},
+                     {name: "SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS", value: $polls}]}]}'
+}
+
+# sc_parse_load_log <log file> <counts.json> <run id>: one JSON object from the LOAD and LOAD_RESULT lines of
+# a load-stores task: {stores: [{store, expected, loaded, rejected, status, duration_ms,
+# manifest_expected}], result_status, complete, problems: [...]}. complete is true only when
+# LOAD_RESULT says COMPLETE exactly once and every store has exactly one line, COMPLETE, with
+# loaded = expected and no rejected record. Lines of another run ID are a problem.
+sc_parse_load_log() {
+  local log="$1" counts_file="$2" run="$3"
+  jq -R -s --slurpfile counts "$counts_file" --arg run "$run" --arg want "$SC_LOAD_STORES" '
+    (split("\n")) as $l
+    | [$l[] | capture("(?:^|[^A-Z_])LOAD store=(?<store>[a-z0-9-]+) run=(?<run>[^ ]+) expected=(?<expected>[0-9]+) loaded=(?<loaded>[0-9]+) rejected=(?<rejected>[0-9]+) status=(?<status>[A-Z]+) durationMs=(?<duration_ms>[0-9]+)")] as $raw
+    | [$raw[] | {store, run, status, expected: (.expected | tonumber), loaded: (.loaded | tonumber),
+        rejected: (.rejected | tonumber), duration_ms: (.duration_ms | tonumber)}
+        | .manifest_expected = $counts[0][.store]] as $stores
+    | [$l[] | capture("LOAD_RESULT status=(?<s>[A-Z_]+)") | .s] as $results
+    | ($want | split(" ")) as $names
+    | ([$names[] as $n | ([$stores[] | select(.store == $n)]) as $m
+        | if ($m | length) != 1 then "store \($n): \($m | length) LOAD lines, expected 1"
+          elif $m[0].run != $run then "store \($n): the LOAD line names run \($m[0].run)"
+          elif $m[0].status != "COMPLETE" then "store \($n): status \($m[0].status)"
+          elif $m[0].loaded != $m[0].expected then "store \($n): loaded \($m[0].loaded) of \($m[0].expected)"
+          elif $m[0].rejected != 0 then "store \($n): \($m[0].rejected) rejected"
+          else empty end]
+       + (if ($results | length) != 1 then ["\($results | length) LOAD_RESULT lines, expected 1"]
+          elif $results[0] != "COMPLETE" then ["LOAD_RESULT status \($results[0])"] else [] end)) as $problems
+    | {stores: $stores, result_status: ($results[0] // null), complete: ($problems | length == 0), problems: $problems}' "$log"
+}
+
+# sc_task_may_be_running <run-task sent: true|false> <task arn or ""> <exit code or "">: JSON false,
+# true, or "unknown" (run-task was sent and no task ARN came back, for example after a timeout).
+sc_task_may_be_running() {
+  if [[ "$1" != true || -n "$3" ]]; then printf 'false'
+  elif [[ -n "$2" ]]; then printf 'true'
+  else printf '"unknown"'
+  fi
+}
+
+# sc_parse_verify_log <log file> <run id>: {checks: [{store, check, ok, line}], result_status, passed,
+# problems: [...]} from the VERIFY lines and the final VERIFY_RESULT line. passed is true only when
+# every store has a line, every line says ok=true, and there is exactly one VERIFY_RESULT line with
+# status OK, exit 0, and this run ID (without it the list of checks may be incomplete).
+sc_parse_verify_log() {
+  jq -R -s --arg want "$SC_LOAD_STORES" --arg run "$2" '
+    (split("\n")) as $l
+    | [$l[] | capture("(?<line>VERIFY store=(?<store>[a-z0-9-]+) check=(?<check>[^ ]+) expected=.* actual=.* ok=(?<ok>true|false))")
+        | .ok = (.ok == "true")] as $checks
+    | [$l[] | capture("(?<line>VERIFY_RESULT status=(?<status>[A-Z_]+) run=(?<run>[^ ]+) exit=(?<exit>[0-9]+))")] as $results
+    | ((if ($results | length) != 1 then ["\($results | length) VERIFY_RESULT lines, expected 1"]
+        elif $results[0].status != "OK" or $results[0].exit != "0" or $results[0].run != $run then ["not OK for this run: \($results[0].line)"]
+        else [] end)
+       + [$want | split(" ")[] as $n | select([$checks[] | select(.store == $n)] | length == 0) | "store \($n): no VERIFY line"]
+       + [$checks[] | select(.ok | not) | "failed: \(.line)"]) as $problems
+    | {checks: $checks, result_status: ($results[0].status // null), passed: ($problems | length == 0), problems: $problems}' "$1"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Evidence screen (scripts/collect-evidence.sh; Phase 14 carry-forward 34, P15-R1 P0-a)
+# ---------------------------------------------------------------------------------------------
+
+# Repository paths (exact, relative to the repository root) whose name holds key, token, secret, or
+# credential and that are evidence, each with its justification as a comment. Empty: the fixed
+# candidate names of collect-evidence.sh need no exception, and a JUnit report of such a suite is
+# left out (listed as EXCLUDED) until it is added here by name.
+SC_EVIDENCE_NAME_ALLOWLIST=()
+
+# sc_secrets_dirs: the secrets directory of the human (never read), as written and physically.
+sc_secrets_dirs() {
+  local d
+  if [[ -z "${HOME:-}" ]]; then return 0; fi
+  printf '%s\n' "$HOME/scholarchain-secrets"
+  if d="$(cd "$HOME" 2>/dev/null && pwd -P)"; then printf '%s\n' "$d/scholarchain-secrets"; fi
+  if d="$(cd "$HOME/scholarchain-secrets" 2>/dev/null && pwd -P)"; then printf '%s\n' "$d"; fi
+}
+
+# sc_in_secrets_dir <path>: true when the path, as written or with the symbolic links of its
+# directory resolved, or the target of a symbolic link, lies in a secrets directory. The comparison
+# ignores case (the default macOS file system does). Reads no file content.
+sc_in_secrets_dir() {
+  local p="$1" abs phys="" s cand target="" dir
+  case "$p" in /*) abs="$p" ;; *) abs="$PWD/$p" ;; esac
+  if [[ -d "$abs" ]]; then
+    phys="$(cd "$abs" 2>/dev/null && pwd -P)" || phys=""
+  else
+    phys="$(cd "$(dirname "$abs")" 2>/dev/null && pwd -P)" || phys=""
+    if [[ -n "$phys" ]]; then phys="$phys/$(basename "$abs")"; fi
+    if [[ -L "$abs" ]]; then
+      target="$(readlink "$abs")" || target=""
+      case "$target" in /*|"") ;; *) target="$(dirname "$abs")/$target" ;; esac
+      if [[ -n "$target" ]] && dir="$(cd "$(dirname "$target")" 2>/dev/null && pwd -P)"; then
+        target="$dir/$(basename "$target")"
+      fi
+    fi
+  fi
+  while IFS= read -r s; do
+    s="$(LC_ALL=C tr '[:upper:]' '[:lower:]' <<<"$s")"
+    for cand in "$abs" "$phys" "$target"; do
+      cand="$(LC_ALL=C tr '[:upper:]' '[:lower:]' <<<"$cand")"
+      if [[ -n "$cand" && ( "$cand" == "$s" || "$cand" == "$s"/* ) ]]; then return 0; fi
+    done
+  done < <(sc_secrets_dirs)
+  return 1
+}
+
+# sc_secret_name <path>: true when a segment of the path holds key, token, secret, or credential
+# (any case) and the path is not in SC_EVIDENCE_NAME_ALLOWLIST. Pass a path relative to the
+# repository or to the parent of the runs directory, so the home directory name does not count.
+sc_secret_name() {
+  local p="$1" low
+  if sc_member "$p" ${SC_EVIDENCE_NAME_ALLOWLIST[@]+"${SC_EVIDENCE_NAME_ALLOWLIST[@]}"}; then return 1; fi
+  low="$(LC_ALL=C tr '[:upper:]' '[:lower:]' <<<"$p")"
+  case "$low" in
+    *key*|*token*|*secret*|*credential*) return 0 ;;
+  esac
+  return 1
+}
+
+# sc_is_hex64_file <file>: true when the whole content is one line of exactly 64 hex characters
+# (any case; surrounding white space, a CR, a byte-order mark, and blank lines do not count). A
+# checksum line with a file name is not such a file. Prints nothing.
+sc_is_hex64_file() {
+  local n
+  n="$(wc -c <"$1" | tr -d ' ')"
+  if (( n < 64 || n > 4096 )); then return 1; fi
+  LC_ALL=C awk '
+    { sub(/^\357\273\277/, ""); gsub(/^[ \t\r]+|[ \t\r]+$/, "")
+      if ($0 == "") next
+      n++
+      if (length($0) != 64 || $0 ~ /[^0-9A-Fa-f]/) bad = 1 }
+    END { exit !(n == 1 && !bad) }' "$1"
+}
+
+# sc_evidence_secret_reason <path> <name path>: the exclusion reason on stdout (empty when the file
+# passes). The name and location checks come first, so an excluded file's content is never read.
+sc_evidence_secret_reason() {
+  if sc_in_secrets_dir "$1"; then
+    printf 'in the secrets directory'
+  elif sc_secret_name "$2"; then
+    printf 'name contains key, token, secret, or credential'
+  elif [[ -f "$1" && ! -L "$1" ]] && sc_is_hex64_file "$1"; then
+    printf 'a single line of 64 hex characters (token-like)'
+  fi
+}
+
+# ---------------------------------------------------------------------------------------------
 # Budget (shared by run-bounded-pipeline.sh and run-experiment.sh)
 # ---------------------------------------------------------------------------------------------
 
@@ -1292,6 +1685,7 @@ def need(cond; msg): if cond then empty else msg end;
 ["schema_version","experiment_id","title","description","spec_experiment","kind","env","region","dataset_snapshot","approval","resource_limits","cost_estimate_usd","parameters","metrics"] as $required
 | ($required + ["notes"]) as $allowed
 | ["max_duration_minutes","max_emr_instances","max_ecs_tasks","max_concurrency","max_requests","max_llm_calls","max_cost_usd"] as $limits
+| (if type == "object" then .kind == "http-load" else false end) as $hl
 | if type != "object" then "the manifest is not a JSON object" else
   ( (keys - $allowed)[] | "unknown top-level field: \(.)" ),
   ( ($required - keys)[] | "missing required field: \(.)" ),
@@ -1303,7 +1697,7 @@ def need(cond; msg): if cond then empty else msg end;
   ( if has("title") then need(.title | isstr(1; 120); "title must be a string of 1 to 120 characters") else empty end ),
   ( if has("description") then need(.description | isstr(1; 2000); "description must be a string of 1 to 2000 characters") else empty end ),
   ( if has("spec_experiment") then need(.spec_experiment | oneof(["A","B","C","D","E","F"]); "spec_experiment must be one of A B C D E F") else empty end ),
-  ( if has("kind") then need(.kind | oneof(["pipeline","query-load","retrieval-modes","embedding-backlog","failure-recovery"]); "kind must be one of pipeline query-load retrieval-modes embedding-backlog failure-recovery") else empty end ),
+  ( if has("kind") then need(.kind | oneof(["pipeline","query-load","http-load","retrieval-modes","embedding-backlog","failure-recovery"]); "kind must be one of pipeline query-load http-load retrieval-modes embedding-backlog failure-recovery") else empty end ),
   ( if has("env") then need(.env == "dev"; "env must be dev") else empty end ),
   ( if has("region") then need(.region == "us-east-2"; "region must be us-east-2") else empty end ),
   ( if has("dataset_snapshot") then need(.dataset_snapshot | isstr(1; 200); "dataset_snapshot must be a string of 1 to 200 characters") else empty end ),
@@ -1324,7 +1718,7 @@ def need(cond; msg): if cond then empty else msg end;
         | if ($r | type) != "object" then "resource_limits must be an object" else
             ( (($r | keys) - $limits)[] | "resource_limits: unknown field \(.)" ),
             ( ($limits - ($r | keys))[] | "resource_limits: missing field \(.)" ),
-            ( [["max_duration_minutes",1,240],["max_emr_instances",0,4],["max_ecs_tasks",0,2],["max_concurrency",1,100],["max_requests",0,20000],["max_llm_calls",0,5000]][] as [$k, $lo, $hi]
+            ( [["max_duration_minutes",1,240],["max_emr_instances",0,4],["max_ecs_tasks",0,(if $hl then 8 else 2 end)],["max_concurrency",1,100],["max_requests",0,(if $hl then 300000 else 20000 end)],["max_llm_calls",0,(if $hl then 20 else 5000 end)]][] as [$k, $lo, $hi]
               | if ($r | has($k)) then ($r[$k] | need(isint and . >= $lo and . <= $hi; "resource_limits.\($k) must be an integer from \($lo) to \($hi)")) else empty end ),
             ( if ($r | has("max_cost_usd")) then ($r.max_cost_usd | need(type == "number" and . > 0 and . <= 8; "resource_limits.max_cost_usd must be a number greater than 0 and at most 8")) else empty end )
           end )
@@ -1338,7 +1732,9 @@ def need(cond; msg): if cond then empty else msg end;
       ( .parameters
         | if type != "object" then "parameters must be an object" else
             need(length <= 50; "parameters may have at most 50 properties"),
-            ( to_entries[] | select((.value | scalar) or (.value | type == "array" and all(.[]; scalar)) | not) | "parameters.\(.key) must be a string, number, boolean, or an array of those" )
+            need($hl or ((has("phases") or has("actions")) | not); "parameters.phases and parameters.actions are only for kind http-load"),
+            need(($hl | not) or has("phases"); "parameters.phases is required for kind http-load"),
+            ( to_entries[] | select(((.value | scalar) or (.value | type == "array" and all(.[]; scalar)) or ($hl and (.key == "phases" or .key == "actions") and (.value | type == "array"))) | not) | "parameters.\(.key) must be a string, number, boolean, or an array of those" )
           end )
     else empty end ),
   ( if has("metrics") then

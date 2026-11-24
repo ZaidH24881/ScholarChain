@@ -7,7 +7,7 @@ import java.nio.file.{Files, Path}
 import java.time.Duration
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import scala.jdk.CollectionConverters.*
-import scholarchain.rag.runtime.{ProcessSpendCap, RuntimeConfig}
+import scholarchain.rag.runtime.RuntimeConfig
 import scholarchain.storage.local.{DataIndex, DataIndexEntry}
 import TestSupport.*
 
@@ -99,9 +99,9 @@ class ServingStartupSuite extends munit.FunSuite:
     val opened = AtomicReference[Option[(Main.RuntimePaths, RuntimeConfig)]](None)
     val reads  = Fx.Reads()
 
-    def apply(p: Main.RuntimePaths, cfg: RuntimeConfig, cap: ProcessSpendCap) =
+    def apply(r: OpenRequest): Either[OpenFailure, RuntimePorts] =
       calls.incrementAndGet()
-      opened.set(Some((p, cfg)))
+      opened.set(Some((r.selected.paths, r.rag)))
       Right(
         RuntimePorts(
           Some(workflow(reads, Llm.adaProfile)),
@@ -283,13 +283,11 @@ class ServingStartupSuite extends munit.FunSuite:
       val opener  = Opener()
       val entered = java.util.concurrent.CountDownLatch(1)
       val release = java.util.concurrent.CountDownLatch(1)
-      val blocking: (Main.RuntimePaths, RuntimeConfig, ProcessSpendCap) => Either[
-        String,
-        RuntimePorts
-      ] = (p, cfg, cap) =>
+      val blocking: OpenRequest => Either[OpenFailure, RuntimePorts] = r =>
         entered.countDown()
-        if !release.await(20, java.util.concurrent.TimeUnit.SECONDS) then Left("never released")
-        else opener(p, cfg, cap)
+        if !release.await(20, java.util.concurrent.TimeUnit.SECONDS) then
+          Left(OpenFailure("never released"))
+        else opener(r)
       val sink               = CapturingSink()
       val e                  = env(root)
       val prod               = StartupDeps.production(e, _ => None)
@@ -370,7 +368,7 @@ class ServingStartupSuite extends munit.FunSuite:
       val calls = AtomicInteger(0)
       val deps  = StartupDeps(
         prod.verify,
-        (_, _, _) =>
+        _ =>
           calls.incrementAndGet()
           throw LinkageError("secret-detail-7c1e in /opt/scholarchain/data/run")
       )
@@ -417,6 +415,8 @@ class ServingStartupSuite extends munit.FunSuite:
       CapturingSink()
     )
 
+  private val awsRefused = RuntimeUnavailable.AwsRefused("RUN_MISMATCH", "/r", "another run")
+
   private val cliSelection = SelectedRuntime(
     RuntimeSource.Cli,
     Main.RuntimePaths(
@@ -439,7 +439,7 @@ class ServingStartupSuite extends munit.FunSuite:
     assertEquals(readyz(c), 503, "the late composition was not closed")
     assert(!rt.ready)
     assertEquals(rt.decision, None)
-    assertEquals(rt.fail(RuntimeUnavailable.AwsNotImplemented, 2L), false)
+    assertEquals(rt.fail(awsRefused, 2L), false)
     assertEquals(rt.decision, None)
   }
 
@@ -474,14 +474,14 @@ class ServingStartupSuite extends munit.FunSuite:
     val rt = LateRuntime(unreadyComposition())
     val c  = fixtureComposition()
     try
-      assert(rt.fail(RuntimeUnavailable.AwsNotImplemented, 3L))
+      assert(rt.fail(awsRefused, 3L))
       assert(rt.awaitDecided(0L))
       assertEquals(rt.install(c, cliSelection, 4L), false)
-      assertEquals(rt.decision, Some((Left(RuntimeUnavailable.AwsNotImplemented), 3L)))
+      assertEquals(rt.decision, Some((Left(awsRefused), 3L)))
       assert(!rt.ready)
       assertEquals(readyz(rt), 503)
       assertEquals(readyz(c), 503, "the late composition was not closed")
-      assertEquals(rt.fail(RuntimeUnavailable.AwsNotImplemented, 5L), false)
+      assertEquals(rt.fail(awsRefused, 5L), false)
     finally rt.close()
   }
 
@@ -537,21 +537,112 @@ class ServingStartupSuite extends munit.FunSuite:
     refused(root, env(root), DataIndex.FileName, data.toString)
   }
 
-  dir.test("aws: typed 'not implemented until Track 2'; nothing is verified or opened") { root =>
+  // ---- Phase 15 (work order 09, item 3): the aws hybrid ----------------------------------------
+
+  dir.test("aws: the verified baked root is opened as the hybrid; the startup line says so") {
+    root =>
+      val data   = baked(root)
+      val opener = Opener()
+      val sink   = CapturingSink()
+      val c      = compose(env(root, "aws"), opener, sink)
+      try
+        assertEquals(opener.calls.get(), 1)
+        assertEquals(opener.opened.get().get._1.runRoot, data.toRealPath().resolve("run"))
+        c.runtime match
+          case Right(SelectedRuntime(RuntimeSource.AwsHybrid(v), _)) => assertEquals(v.runId, RunId)
+          case other => fail(s"expected the hybrid, got $other")
+        assertEquals(c.app.handle(request("GET", "/readyz", key = None)).status, 200)
+        val s = startedLines(sink)
+        assertEquals(s.size, 1, sink.lines)
+        assertEquals(s.head("runtimeSource").str, "aws-hybrid")
+        assertEquals(s.head("runId").str, RunId)
+        assertEquals(
+          s.head("serving").str,
+          "backend=aws-hybrid graph=neptune vectors=s3-vectors analytics=image"
+        )
+      finally c.close()
+  }
+
+  dir.test("image-standin: the startup line claims no AWS store") { root =>
     baked(root)
-    val opener      = Opener()
-    val sink        = CapturingSink()
-    val verifyCalls = AtomicInteger(0)
-    val c           = compose(env(root, "aws"), opener, sink, verifyCalls = verifyCalls)
+    val sink = CapturingSink()
+    val c    = compose(env(root), Opener(), sink)
     try
-      assertEquals((opener.calls.get(), verifyCalls.get()), (0, 0))
-      assertEquals(c.runtime, Left(RuntimeUnavailable.AwsNotImplemented))
-      assertUnready(c)
-      val lines = unavailableLines(sink)
-      assertEquals(lines.size, 1)
-      assert(lines.head.contains("not implemented until Track 2"), lines.head)
-      assert(lines.head.contains("\"aws\""), lines.head)
+      assert(!startedLines(sink).head.obj.contains("serving"), sink.lines)
+      assertEquals(startedLines(sink).head("requestRecords").str, "memory")
+      assertEquals(startedLines(sink).head("semanticQueryVectors").str, "disabled")
     finally c.close()
+  }
+
+  dir.test("aws: a run mismatch of the AWS stores leaves the task unready with the typed reason") {
+    root =>
+      baked(root)
+      val sink = CapturingSink()
+      val e    = env(root, "aws")
+      val deps = StartupDeps(
+        StartupDeps.production(e, _ => None).verify,
+        _ => Left(OpenFailure("neptune serves run x", Some("RUN_MISMATCH")))
+      )
+      val c = Main.compose(Vector.empty, e, _ => None, sink, deps).fold(m => fail(m), identity)
+      try
+        c.runtime match
+          case Left(u: RuntimeUnavailable.AwsRefused) => assertEquals(u.code, "RUN_MISMATCH")
+          case other                                  => fail(s"expected AwsRefused, got $other")
+        assertUnready(c)
+        val lines = unavailableLines(sink)
+        assertEquals(lines.size, 1, sink.lines)
+        assert(lines.head.contains("RUN_MISMATCH") && lines.head.contains("\"aws\""), lines.head)
+        assert(!startedLines(sink).head.obj.contains("serving"), sink.lines)
+      finally c.close()
+  }
+
+  dir.test("aws: a tampered baked root is refused before any open") { root =>
+    val data = baked(root)
+    write(data, "store/STANDIN.txt", "standiX\n")
+    refused(root, env(root, "aws"), "SHA256_MISMATCH", "\"aws\"")
+  }
+
+  // ---- Phase 15 (work order 09, item 2): the shared request records are opened by configuration --
+
+  // The records opener double: counts the opens and the closes.
+  private def recordsDeps(opens: AtomicInteger, closes: AtomicInteger): StartupDeps =
+    StartupDeps(
+      _ => Left(scholarchain.storage.StorageError.Invalid("not verified in this test")),
+      _ => Left(OpenFailure("not opened in this test")),
+      _ =>
+        opens.incrementAndGet()
+        Right(
+          SharedRecords(RecordsFx.store(RecordsFx.kv()), () => { closes.incrementAndGet(); () })
+        )
+    )
+
+  private def recordOpens(root: Path, vars: (String, String)*): (Int, Int) =
+    val (opens, closes) = (AtomicInteger(0), AtomicInteger(0))
+    val e               = env(root) ++ vars
+    Main
+      .compose(Vector.empty, e, _ => None, CapturingSink(), recordsDeps(opens, closes))
+      .fold(m => fail(m), identity)
+      .close()
+    (opens.get(), closes.get())
+
+  dir.test("request-records: memory opens nothing; dynamodb opens once per role that uses it") {
+    root =>
+      val dynamo          = "SCHOLARCHAIN_REQUEST_RECORDS" -> "dynamodb"
+      def role(r: String) = "SCHOLARCHAIN_SERVICE_ROLE"    -> r
+      assertEquals(recordOpens(root), (0, 0))
+      assertEquals(recordOpens(root, dynamo, role("query")), (1, 1))
+      assertEquals(recordOpens(root, dynamo, role("evidence")), (1, 1))
+      assertEquals(recordOpens(root, dynamo, role("graph")), (0, 0))
+  }
+
+  dir.test("request-records: dynamodb settings that cannot be used refuse the start") { root =>
+    val deps = recordsDeps(AtomicInteger(0), AtomicInteger(0))
+      .copy(records = _ => Left("the request records: bad settings"))
+    val e = env(root) + ("SCHOLARCHAIN_REQUEST_RECORDS" -> "dynamodb")
+    assertEquals(
+      Main.compose(Vector.empty, e, _ => None, CapturingSink(), deps).left.toOption,
+      Some("the request records: bad settings")
+    )
   }
 
   // ---- CLI precedence and configuration -------------------------------------------------------

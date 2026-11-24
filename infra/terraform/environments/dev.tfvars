@@ -50,6 +50,21 @@ query_health_check_grace_period_seconds = 0                           # 0: not s
 query_serving_backend                   = "image-standin"             # SCHOLARCHAIN_SERVING_BACKEND (Track 1)
 query_prompts_dir                       = "/opt/scholarchain/prompts" # SCHOLARCHAIN_PROMPTS_DIR (the image copy)
 
+# Phase 15 (P15-R1 P0-b): graph and evidence services, same size as query, 1 to 3 tasks each on CPU
+# target tracking. Request records in DynamoDB so that the evidence service is stateless. The
+# Track 2 switch (P1-a) is query_serving_backend, or a *_serving_backend below, = "aws".
+graph_serving_backend         = "image-standin"
+evidence_serving_backend      = "image-standin"
+request_records               = "dynamodb" # SCHOLARCHAIN_REQUEST_RECORDS
+semantic_query_vectors        = "disabled" # SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS
+reader_min_count              = 1
+reader_max_count              = 3
+reader_cpu_target_percent     = 50
+reader_scale_cooldown_seconds = 60
+reader_throttling_burst_limit = 300
+reader_throttling_rate_limit  = 300
+graph_latency_threshold_ms    = 2000
+
 # Embedding model identity of the baked run's vector data (ruling F3). Provider voyage and model
 # voyage-4-lite are the variable defaults; the version token is the one every vector in the baked
 # stand-in store carries (target/rag-store-p14, 6039 of 6039) and the rebuild reported

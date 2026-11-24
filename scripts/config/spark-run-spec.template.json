@@ -1,0 +1,61 @@
+{
+  "specVersion": "spark-run-spec-v2",
+  "jobName": "scholarchain-spark-graph",
+  "nonce": "@NONCE@",
+  "hadoopRunRoot": "@HADOOP_RUN_ROOT@",
+  "decisionRoot": "@DECISION_ROOT@",
+  "outputRoot": "@OUTPUT_ROOT@",
+  "checkpointDir": "@CHECKPOINT_DIR@",
+  "graphPolicyVersion": "graph-v1",
+  "windows": [
+    { "name": "all-years", "startYear": 1900, "endYear": 2100 },
+    { "name": "2000-2009", "startYear": 2000, "endYear": 2009 },
+    { "name": "2010-2014", "startYear": 2010, "endYear": 2014 },
+    { "name": "2015-2026", "startYear": 2015, "endYear": 2026 }
+  ],
+  "shufflePartitions": 8,
+  "outputPartitions": 4,
+  "adaptiveExecution": true,
+  "clusterMaxIterations": 50,
+  "componentMaxIterations": 50,
+  "checkpointInterval": 1,
+  "representativeWorkIdCap": 10,
+  "maximumTeamWorkIdCap": 20,
+  "validationSampleSize": 500,
+  "violationPolicy": "ISOLATE",
+  "overwrite": false,
+  "paths": {
+    "maxDepth": 12,
+    "frontierCap": 5000,
+    "selectionWindow": "all-years",
+    "configuredPairs": [],
+    "sampledPairs": 8,
+    "crossComponentPairs": 3,
+    "sameResearcherPairs": 2,
+    "seed": 20261117,
+    "estimatorSourcesPerComponent": 32,
+    "estimatorMinComponentSize": 50,
+    "estimatorMaxComponents": 5,
+    "estimatorMaxDepth": 30
+  },
+  "communities": { "maxIterations": 100, "minChangeFraction": 0.001, "seed": 20261117 },
+  "corenessMaxIterations": 200,
+  "listenerDrainTimeoutMs": 10000,
+  "temporal": {
+    "baselineWindow": "all-years",
+    "yearlySnapshotStartYear": 2022,
+    "yearlySnapshotEndYear": 2024
+  },
+  "summaries": {
+    "windows": ["all-years"],
+    "researcherProfileLimit": 500,
+    "communityLimit": 100,
+    "pathLimit": 20,
+    "workLimit": 10000,
+    "topicLimit": 20,
+    "listLimit": 5,
+    "titleMaxCodePoints": 200,
+    "nameMaxCodePoints": 100,
+    "maxTextCodePoints": 4096
+  }
+}

@@ -115,10 +115,14 @@ trait RuntimeReads:
 // COMPLETE run (pointer plus load state, storage `ActiveRunPointers.served`), and it must be the
 // same run. Fails closed with the storage error otherwise.
 object ServingRun:
-  def agreed(p: ActiveRunPointers): Read[String] =
+  def agreed(p: ActiveRunPointers): Read[String] = agreed(p, p)
+
+  // The hybrid (Phase 15, prep-interfaces section 4): the graph's serving state comes from `graph`
+  // (the AWS registry, `AwsReads.pointers`), DynamoDB's from `analytics` (the baked pointers).
+  def agreed(graph: ActiveRunPointers, analytics: ActiveRunPointers): Read[String] =
     for
-      g <- p.served(RunTarget.Neptune)
-      d <- p.served(RunTarget.DynamoDb)
+      g <- graph.served(RunTarget.Neptune)
+      d <- analytics.served(RunTarget.DynamoDb)
       _ <- Either.cond(
         g.runId == d.runId,
         (),
@@ -126,12 +130,50 @@ object ServingRun:
       )
     yield g.runId
 
-// [[RuntimeReads]] over the storage local runtime stand-in (the only production adapter here).
-final class LocalRuntimeReads(rt: LocalRuntime, val snapshot: String) extends RuntimeReads:
+// The storage ports behind [[LocalRuntimeReads]] (Phase 15): the image stand-in and the `aws` hybrid
+// differ only in which ports these are. `graphPointers` say which run the graph serves,
+// `analyticsPointers` which run the analytics tables serve; in the stand-in they are the same.
+final case class RuntimeReadPorts(
+    graph: GraphReader,
+    analytics: AnalyticsReads,
+    collaboration: CollaborationReads,
+    identity: Option[IdentityReads],
+    vectorSearch: VectorSearch,
+    semanticContext: SemanticContextStore,
+    graphPointers: ActiveRunPointers,
+    analyticsPointers: ActiveRunPointers
+)
 
-  def graphRunId: Read[String] = rt.pointers.scope(RunTarget.Neptune).map(_.runId)
+object RuntimeReadPorts:
+  // Every port of the baked stand-in. The hybrid is this value with `graph`, `collaboration`,
+  // `vectorSearch`, `semanticContext`, and `graphPointers` replaced by those of `AwsReads`.
+  def of(rt: LocalRuntime): RuntimeReadPorts =
+    RuntimeReadPorts(
+      rt.graph,
+      rt.analytics,
+      rt.collaboration,
+      rt.identity,
+      rt.vectorSearch,
+      rt.semanticContext,
+      rt.pointers,
+      rt.pointers
+    )
 
-  override def servingRun: Read[String] = ServingRun.agreed(rt.pointers)
+object LocalRuntimeReads:
+  def apply(rt: LocalRuntime, snapshot: String): LocalRuntimeReads =
+    new LocalRuntimeReads(RuntimeReadPorts.of(rt), snapshot)
+
+  def apply(ports: RuntimeReadPorts, snapshot: String): LocalRuntimeReads =
+    new LocalRuntimeReads(ports, snapshot)
+
+// [[RuntimeReads]] over the storage ports (the only production adapter here): the image stand-in and
+// the `aws` hybrid share it.
+final class LocalRuntimeReads private (rt: RuntimeReadPorts, val snapshot: String)
+    extends RuntimeReads:
+
+  def graphRunId: Read[String] = rt.graphPointers.scope(RunTarget.Neptune).map(_.runId)
+
+  override def servingRun: Read[String] = ServingRun.agreed(rt.graphPointers, rt.analyticsPointers)
 
   def researcher(id: String): Read[Option[ResearcherNode]] = rt.graph.researcher(id)
 

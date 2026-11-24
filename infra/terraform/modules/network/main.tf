@@ -197,7 +197,8 @@ resource "aws_route_table_association" "app" {
   route_table_id = aws_route_table.app[count.index].id
 }
 
-# Data subnets: no default route (Neptune accepts connections; it does not initiate them).
+# Data subnets: no default route. Neptune initiates connections only to S3, for bulk loads, through
+# the S3 gateway endpoint.
 resource "aws_route_table" "data" {
   vpc_id = aws_vpc.this.id
 
@@ -345,6 +346,18 @@ resource "aws_vpc_security_group_ingress_rule" "neptune_from" {
   from_port                    = var.neptune_port
   to_port                      = var.neptune_port
   referenced_security_group_id = each.value
+}
+
+# Neptune bulk load (Phase 15): the cluster reads the CSVs from S3 through the gateway endpoint. The
+# Neptune group had no egress rule at all (Terraform removes the default one), so the read would be
+# dropped. Egress 443 to the S3 prefix list only; no other destination.
+resource "aws_vpc_security_group_egress_rule" "neptune_to_s3" {
+  security_group_id = aws_security_group.neptune.id
+  description       = "Bulk load reads from S3 (gateway endpoint)"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  prefix_list_id    = aws_vpc_endpoint.gateway["s3"].prefix_list_id
 }
 
 # EMR-managed security groups: created empty and tagged for AmazonEMRServicePolicy_v2; EMR adds

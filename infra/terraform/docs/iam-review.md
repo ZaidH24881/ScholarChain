@@ -27,6 +27,31 @@ section 7's statement `SetAutoTerminationPolicy` drops its tag condition (see th
 section 7). No other role, action, or resource changes in this work order; the new root output
 `loader_security_group_id` (T2) and the query task's size and environment are not IAM changes.
 
+Phase 15, work order 03: **no IAM role, policy, action, or resource changes.** The graph and evidence
+tasks use the query-task role (section 2) and the execution role (section 1; their logs go to the
+query log group). Policy-level check against the needs of the phase:
+
+- Request records: `PutItem` and `GetItem` on `query-records` are granted (section 2).
+- aws-hybrid backend: `neptune-db` read, S3 Vectors query, `artifact-registry` reads, and
+  `s3:GetObject` on `semantic-context/*` are granted (section 2).
+- Loader task (query family, role override; section 3): Neptune loader start and status, the load
+  tables, S3 read of `graph/*` (covers `graph/load/<run-id>/`), vector put and query, and read of the
+  embedding cache below `semantic-context/*` are granted. The Neptune bulk-load role reads
+  `graph/*` (section 4). The human's session passes the loader role to the task.
+- Wider than needed, accepted for dev: the graph service does not write request state and the
+  evidence service does not read Neptune or S3 Vectors; both share the query-task role. A split
+  role is a later change.
+- Model keys (work order 20, P15-1-12): the graph and evidence task definitions inject **no
+  secret**; only query (and the gated worker) gets `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY`. The
+  API auth token is still read by ARN through the query-task role (section 2), which has no access
+  to the model secrets. The shared execution role (section 1) keeps `GetSecretValue` on the two
+  model secrets, because query needs it; it is used by the ECS agent, not by the container.
+  `tests/query-task-env.tftest.hcl` (assertion 8) checks the injected names offline.
+- Not changed: the reserved deployment role does not name the graph and evidence services.
+
+Network (security review): one new rule, `neptune` egress TCP 443 to the S3 prefix list, so the
+cluster can read bulk-load files. It opens no ingress.
+
 ## 1. `<p>-ecs-execution` (module identity)
 
 - Assumed by: `ecs-tasks.amazonaws.com` (the ECS agent), conditions `aws:SourceAccount`, `aws:SourceArn` = this account's ECS ARNs.

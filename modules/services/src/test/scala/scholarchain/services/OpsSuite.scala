@@ -86,7 +86,11 @@ class OpsSuite extends munit.FunSuite:
     try
       assertEquals(query.app.handle(request("POST", "/v1/query", Some(queryBody()))).status, 200)
       assertEquals(query.app.handle(request("GET", s"/v1/graph/nodes/${Fx.Ada.id}")).status, 404)
-      assertEquals(query.app.handle(request("GET", "/v1/jobs/job-1")).status, 404)
+      // Phase 15: the query role also serves the jobs routes (this job does not exist)
+      assertEquals(
+        errorCode(query.app.handle(request("GET", "/v1/jobs/job-1"))),
+        "JOB_NOT_FOUND"
+      )
     finally query.close()
     // the role-wide method check: a known path with the wrong method is 405 with Allow
     val all = harness()

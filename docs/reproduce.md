@@ -11,7 +11,10 @@ script changes of work order 12), 2026-11-21: sections 11 to 14 are new, and ste
 11a, and 12 and sections 5, 6, and 8 are updated. Updated for human ruling C1 (Phase 14, work
 order 21; the script changes of work order 20), 2026-11-23: section 3.1 (AWS credential modes) is
 new; sections 3, 5 (shared variables, steps 4, 7, 9, 12, 13), 6, 12.2, 12.3, 12.6, and 13 are
-updated, and the deployment record is now schema `/3` and the pipeline run record `/2`.
+updated, and the deployment record is now schema `/3` and the pipeline run record `/2`. Updated for
+Phase 15 (work order 12; three services, store loading, Spark stage, load experiments), 2026-11-24
+(UTC): section 15 is new and **governs where it differs** from the earlier sections; steps 2 and 8
+to 11, sections 3.1, 6, 8, 9, and 12.6, and the pipeline run record (`/3`) are updated.
 
 **Commands verified by: the human dry runs (Phase 13, observed; section 10) and the clean-checkout check.sh run; cloud steps first run in Phase 14/15. The Phase 14 commands of sections 11 and 13 have not been run yet (section 11.6).**
 
@@ -41,6 +44,7 @@ Contents:
 12. [Phase 14 script changes: flags, steps, RESULT lines, exit codes](#12-phase-14-script-changes-flags-steps-result-lines-exit-codes)
 13. [Phase 14 lifecycle order](#13-phase-14-lifecycle-order)
 14. [Phase 14 limitations](#14-phase-14-limitations)
+15. [Phase 15: services, store loading, pipeline, and experiments](#15-phase-15-services-store-loading-pipeline-and-experiments)
 
 ## 1. Purpose
 
@@ -61,7 +65,7 @@ Who may run what is set by the script-authority table in [`docs/agents.md`](agen
   Under an agent, `smoke-test.sh` must be given `--terraform-outputs` (or `--api-endpoint`);
   otherwise it exits 4, because it would read the local Terraform state (section 5, step 8).
 - **Human-only** (executor `none`): `deploy.sh`, `rollback.sh`, `run-bounded-pipeline.sh`,
-  `run-experiment.sh`, `archive-evidence.sh`, `cleanup.sh`. Each refuses to run when the
+  `load-stores.sh`, `run-experiment.sh`, `archive-evidence.sh`, `cleanup.sh`. Each refuses to run when the
   `CLAUDECODE` variable is set, in every mode including `--dry-run` and `--help` (exit 4,
   `STEP guard FAIL CLAUDECODE is set: ...`), so it runs only in the human's own terminal outside
   Claude Code. Each has a `--dry-run` mode that makes no AWS call and no network call
@@ -256,11 +260,11 @@ In env mode the last line is `credentials: temporary, from the environment (valu
 - the deployment and rollback records (`deploy.sh`, `rollback.sh`; schema
   `scholarchain.deployment-record/3`) carry it as `credential_mode`;
 - so does the pipeline run record (`run-bounded-pipeline.sh`; schema
-  `scholarchain.pipeline-run-record/2`).
+  `scholarchain.pipeline-run-record/3` since Phase 15, `/2` before);
+- so do the load records (`load-stores.sh`; schema `scholarchain.load-run/1`, section 15.4).
 
 The experiment run record has no `credential_mode` field; its log prints the mode (work order 20
-report, risk 3). `scripts/load-stores.sh` is not authored yet; when it is, it must call the same
-guard and record the field (`scripts/lib/common.sh`, "Credentials").
+report, risk 3).
 
 **Self-test.** `scripts/check.sh` has gate `credential-modes`, and the option
 `--credentials-selftest` runs that gate alone. It uses a stub `aws` and AWS config paths that
@@ -536,9 +540,30 @@ run reads the local state. Under `CLAUDECODE`, `smoke-test.sh` without `--terraf
 - **Command:** `scripts/check.sh [--env dev] [--skip-sbt]`
 - **What it runs** (fixed order, stops at the first failed gate): `args`, `tools`, `json-config`,
   `hook-syntax`, `agent-files` (runs `.claude/hooks/validate-agent-files.sh`, which runs the hook
-  tests), `shell-syntax`, `shell-lint`, `terraform-fmt`, `terraform-init` (`-backend=false`),
-  `terraform-validate`, `schema-validation`, `sbt-check` (`sbt -batch check`), `test-report`,
-  `result`. `--skip-sbt` skips `sbt-check` and `test-report` and marks the result as partial.
+  tests), `shell-syntax` (`bash -n`, and the executable bit of every top-level script),
+  `shell-lint`, `record-parsing`, `credential-modes`, `evidence-screen`, `load-stores`,
+  `experiment-http-load`, `pipeline-record`, `terraform-fmt`, `terraform-init`
+  (`-backend=false`), `terraform-validate`, `dashboard-shape`, `query-task-env`,
+  `schema-validation`, `sbt-check` (`sbt -batch check`), `test-report`, `result`. `--skip-sbt`
+  skips `sbt-check` and `test-report` and marks the result as partial.
+- **Self-tests** (one gate alone, then exit; stubs and fixtures in the temporary directory, no AWS
+  call; `check.sh` header). The option runs the gate on its own:
+
+  | Gate | Option | Checks |
+  |---|---|---|
+  | `record-parsing` | `--records-selftest` | approval-record parsing, under `/bin/bash` (Phase 14) |
+  | `credential-modes` | `--credentials-selftest` | both credential modes against a stub `aws` (Phase 14) |
+  | `evidence-screen` | `--evidence-selftest` | the token screen of `collect-evidence.sh` (Phase 15) |
+  | `load-stores` | `--load-selftest` | the local parts of `load-stores.sh` (Phase 15) |
+  | `experiment-http-load` | `--experiment-selftest` | the local parts of the `http-load` kind (Phase 15) |
+  | `pipeline-record` | `--pipeline-selftest` | the pipeline run record on every exit (Phase 15) |
+
+  Recorded by work order 18, all six: 299 passed, 0 failed (11, 37, 52, 47, 120, 32, in table
+  order; [report](agent-runs/phase-15/work-order-18-report.md)). Not replayed here.
+- **Offline Terraform tests** (mock AWS provider, plan only, in-memory state; no AWS call, no read
+  of the working state): `dashboard-shape` (human ruling F1, `tests/dashboard.tftest.hcl`) and
+  `query-task-env` (human ruling F3, `tests/query-task-env.tftest.hcl` with
+  `environments/dev.tfvars`).
 - **`schema-validation`** (P13-1-B08-12): every JSON Schema file under `prompts/schemas/`,
   `experiments/schema/`, and the module resource trees declares `$schema` and passes a structural
   meta-check (standard library only): a known draft URI, valid `type` names, `required` entries
@@ -883,9 +908,11 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   paid steps and `--require-query`:
 
   ```text
-  scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --researcher "Mengying Zhao" --expect-sha <40-hex sha> --expect-digest sha256:<64-hex pushed_digest> --require-query 2>&1 | tee ~/scholarchain-runs/phase-<NN>/<utc>-smoke-test.txt
+  scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --researcher "Mengying Zhao" --graph-node sc:r:v1:1a733c6e97358d250d990eb2bbf6d71c --expect-sha <40-hex sha> --expect-digest sha256:<64-hex pushed_digest> --require-query 2>&1 | tee ~/scholarchain-runs/phase-<NN>/<utc>-smoke-test.txt
   ```
 
+  Since Phase 15 `--require-query` with a researcher name also needs `--graph-node <id>` (exit 2
+  without it; section 15.3). Run it
   with `SC_SMOKE_API_KEY` set in the human's shell (for example
   `read -r SC_SMOKE_API_KEY < ~/scholarchain-runs/phase-14/smoke-api-key; export SC_SMOKE_API_KEY`,
   section 13, "Secret puts", which never displays the value). `--expect-digest` takes `image.pushed_digest` from
@@ -963,15 +990,15 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   otherwise), and `--approval-ref` must be exactly `releases/approvals/dev-pipeline-<label>.md`,
   a committed record (section 12.6). The dry run prints the values to pin.
 
-  For the Phase 15 run on the DBLP slice, pass its own `--inputs <file>`; that configuration does
-  not exist yet (gate ruling 8; carry-forward owners `dataset-engineer` and `infra-engineer`).
+  For the Phase 15 run on the DBLP slice, pass
+  `--inputs scripts/config/bounded-pipeline.slice.conf` (section 15.5).
 
   `--terraform-outputs` takes an optional file. With a file, the values come from it. Without a
   file, an execute run reads `terraform output -json` from the local state (timed), and a dry run
   leaves the values as placeholders. Use the outputs file of section 5 so that no run reads the
   state.
 
-  Other options: `--stage hadoop` (the default and the only implemented stage), `--config <file>`
+  Other options: `--stage hadoop` (the default) or `--stage spark` (Phase 15, section 15.5), `--config <file>`
   (default `${XDG_CONFIG_HOME:-$HOME/.config}/scholarchain/bounded-pipeline.dev.conf`, outside the
   repository; `--execute` refuses a file inside the repository), `--inputs <file>` (default
   [`scripts/config/bounded-pipeline.inputs.conf`](../scripts/config/bounded-pipeline.inputs.conf)),
@@ -996,10 +1023,10 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   `docs/agent-runs/phase-<NN>/` after the run. The dry run has no clean-tree check, so its output
   may go to `docs/agent-runs/` directly.
 - **Evidence written** (execute mode): `releases/pipeline-runs/dev-<run label>.json` (schema
-  `scholarchain.pipeline-run-record/2` since ruling C1, work order 20: `credential_mode`
+  `scholarchain.pipeline-run-record/3` since Phase 15; section 15.5: `credential_mode`
   (`"profile:<name>"` or `"env"`; section 3.1), dataset snapshot, run label and run ID, cluster and step IDs, non-secret configuration, inputs with
-  sha256, jar sha256, Git SHA, output locations, start and end UTC), written once at the end whether
-  or not the run proved out; the human commits it before the next run. In S3: the label-based
+  sha256, jar sha256, Git SHA, output locations, start and end UTC), written once on every exit after
+  create-cluster was sent; the human commits it before the next run. In S3: the label-based
   staging prefix and the job's `run_id=<id>/` outputs.
 - **Rollback behaviour:** it never deletes or overwrites S3 data (every upload is a conditional put
   that fails if the key exists; an existing label or run ID is refused). It creates one transient
@@ -1028,8 +1055,8 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   and have `"approval": {"status": "approved", "record": "releases/approvals/dev-experiment-<id>.md"}`.
   A not-approved manifest is refused with exit 4, dry run included. The only Phase 13 manifest,
   [`experiments/manifests/example-query-load.json`](../experiments/manifests/example-query-load.json),
-  is marked not-approved and is refused by design. Runner v1 implements the kinds `pipeline` and
-  `query-load`; other kinds exit 4.
+  is marked not-approved and is refused by design. Runner v2 (Phase 15) implements the kinds
+  `pipeline`, `query-load`, and `http-load` (section 15.6); other kinds exit 4.
 - **Experiment approval record** `releases/approvals/dev-experiment-<id>.md`, written and committed
   by the human, with exactly one line for each key (`sc_validate_experiment_manifest`,
   `scripts/lib/common.sh`; [`experiments/README.md`](../experiments/README.md)):
@@ -1274,7 +1301,8 @@ table per script in section 12, which governs where the two differ:
 | `smoke-test.sh` | every check that ran passed (`RESULT smoke=full` or `smoke=partial`), or a clean dry run (`smoke=dry-run`) | a check failed, including the `CLAUDECODE` refusal of the paid query; with `--require-query`, a partial result | usage, bad input (dry run too), `--dry-run` without `--terraform-outputs` or `--api-endpoint`, `--require-query` without `SC_SMOKE_API_KEY`, a missing or malformed outputs file | missing prerequisite | environment, Region, static key, outputs of another environment, the `terraform output` path under `CLAUDECODE` (no `--terraform-outputs` and no `--api-endpoint`) |
 | `deploy.sh` | success or clean dry run | failure (including a failed, timed-out, or INT- or TERM-interrupted apply, also when an interrupted apply ended with Terraform exit 0; a failed `terraform output` after the apply, with the previous outputs file renamed to `.stale-<utc>`; a failing git command in the release-tree check) | usage, plan file or package manifest missing or a symbolic link | missing prerequisite | refused by policy (section 5, step 7), including a manifest at any other path than `target/package/<sha12>/package-manifest.json`, an image without the clean labels or not behind the clean local tag, and an existing ECR tag that holds a different image |
 | `rollback.sh` | success or clean dry run | failure (including a failed, timed-out, or INT- or TERM-interrupted apply, also when an interrupted apply ended with Terraform exit 0; a failed `terraform output` after the apply, with the previous outputs file renamed to `.stale-<utc>`; a failing git command in the release-tree check) | usage, plan file missing or a symbolic link | missing prerequisite | refused by policy, including a plan with changes outside the ECS service and task definition, or a missing target image |
-| `run-bounded-pipeline.sh` | dry run printed, or execution proved | runtime failure | usage (also an unknown stage, a missing or malformed outputs file) | missing tool | refused precondition, invalid configuration, budget, dirty tree with `--execute`, a stage that is not implemented (`spark`, `graph`, `load`, `rag`, `all`) |
+| `run-bounded-pipeline.sh` | dry run printed, or execution proved | runtime failure | usage (also an unknown stage, a missing or malformed outputs file) | missing tool | refused precondition, invalid configuration, budget, dirty tree with `--execute`, a stage that is not implemented (since Phase 15, any stage but `hadoop` and `spark`; section 15.5) |
+| `load-stores.sh` | OK or clean dry run | failure: upload, task, log parse, a failed store or verification, an expired wait | usage | missing tool or data index | refused (section 15.4) |
 | `run-experiment.sh` | OK: run status `completed` or `partial` (with a `WARN`), or a clean dry run | failure, including run status `failed` (its `run-record.json` is still written) | usage | missing prerequisite | `CLAUDECODE`, not approved, record mismatch, budget, dirty tree, bounds, kind not implemented, unresolvable metric dimension, existing run directory, account or Region |
 | `archive-evidence.sh` | OK | failure | usage (also a missing evidence directory) | missing prerequisite | `CLAUDECODE`, checksum mismatch, existing export directory, overwrite with different bytes, account or Region |
 | `cleanup.sh` | success or clean dry run | failure (including a failed, timed-out, or INT- or TERM-interrupted destroy apply, also when an interrupted destroy ended with Terraform exit 0) | usage | missing prerequisite | `CLAUDECODE`, account or Region mismatch, static key |
@@ -1339,7 +1367,8 @@ The human commits it (Phase 13 ruling Q2 (4)).
 - `docs/agent-runs/phase-*/plan-summary-*.txt` and `plan-normalized-*.txt`;
 - `docs/agent-runs/phase-*/check-*evidence*.txt`;
 - `target/package/*/package-manifest.json`;
-- `experiments/manifests/*.json` and `experiments/*/raw/**/run-record.json`;
+- `experiments/manifests/*.json` and, since Phase 15, every file of `experiments/*/raw/<run>/`
+  (before: only `run-record.json`; section 15.8);
 - `releases/pipeline-runs/*.json`;
 - `releases/approvals/*.md` and `releases/deployments/*.json`;
 - since Phase 14: `releases/deployments/*.md` (the deployment reports of `deploy-engineer`, D9),
@@ -1355,7 +1384,9 @@ It excludes, by name and content, before anything is written:
 - `.env*`, `*.pem`, `*.key`, `*.tfstate*`, `*.tfplan`, anything under `.terraform/`, `*.jar`, image
   tarballs (`*.tar`, `*.tar.gz`, `*.tgz`, `*.oci`), every extension other than `.txt`, `.md`,
   `.json`, `.xml`, `.csv`, symbolic links, and any file with a NUL byte;
-- any file over 5 MB (a total over 50 MB is refused, exit 4);
+- any file over 5 MB (a total over 50 MB is refused, exit 4; since Phase 15 a raw experiment file
+  over 5 MB is gzipped instead, section 15.8);
+- since Phase 15, token-like files (section 15.8);
 - secret patterns (AWS access key IDs `AKIA` or `ASIA` plus 16 characters, the text
   `aws_secret_access_key`, a PEM header, an Anthropic key prefix): the script prints the path and
   pattern name only, never the match, writes nothing, and exits 4. No Voyage key prefix is checked,
@@ -1527,13 +1558,15 @@ updated with the Phase 13 runs recorded since):
 | `deploy.sh` | Phase 14 | Phase 13 dry run by the human: exit 4, refused at `git-tree` (dirty tree), as expected (section 10) |
 | `rollback.sh` | Phase 14 | Phase 13 dry run by the human: exit 4, refused at `git-tree` (dirty tree), as expected (section 10) |
 | `smoke-test.sh` | Phase 14 | Phase 13 dry run by the human: exit 0, `RESULT smoke=dry-run` (section 10); the release-gate run uses `--require-query` and a researcher from the gold pairs (gate ruling 8) |
-| `run-bounded-pipeline.sh` | Phase 14/15 | Phase 13 dry run by the human: exit 0 (section 10); the Phase 15 DBLP-slice run needs its own inputs configuration (gate ruling 8) |
+| `run-bounded-pipeline.sh` | Phase 14/15 | Phase 13 dry run by the human: exit 0 (section 10); slice inputs and Spark stage: first real run Phase 15 (section 15.5) |
+| `load-stores.sh` | Phase 15 | not run yet (section 15.4) |
 | `run-experiment.sh` | Phase 15 | Phase 13 dry run by the human: exit 4, the not-approved example refused at `manifest-approval`, as expected (section 10) |
 | `archive-evidence.sh` (upload) | Phase 15 | Phase 13 dry run by the human: exit 0 on the run 3 directory (section 10) |
 | `cleanup.sh` | Phase 15 | Phase 13 dry run by the human: exit 0 (section 10) |
 
 The dry-run results are now observed: section 10 gives each recorded exit code and final line.
-No real (non-dry) run of a human-only script has taken place; none of them has exercised AWS.
+At the Phase 13 gate no real (non-dry) run of a human-only script had taken place. The Phase 14
+deployments are recorded under [`releases/deployments/`](../releases/deployments/).
 
 ## 10. Observed Phase 13 results: dry runs and plan reproducibility
 
@@ -2168,8 +2201,8 @@ A non-matching load approval record is **not** an error for `package.sh`: it exi
 - The `WARN` line wrap is fixed (`join_words`), and the script's `on_err` exits 1.
 - **Credentials (ruling C1, work order 20):** the script's own credential code is replaced by the
   shared guard (section 3.1), so both modes work. An `SC_AWS_PROFILE` line in the config file is
-  ignored with a `WARN`. The run record is schema `scholarchain.pipeline-run-record/2`, with
-  `credential_mode`.
+  ignored with a `WARN`. The run record has `credential_mode`; its schema was
+  `scholarchain.pipeline-run-record/2` then and is `/3` since Phase 15 (section 15.5).
 
 | Exit | `run-bounded-pipeline.sh` (Phase 14) |
 |---|---|
@@ -2236,8 +2269,8 @@ Ordering constraints, from the scripts:
   30 to 120 s, unmeasured; [work order 09
   report](agent-runs/phase-14/work-order-09-report.md)). Step 13 waits for 200 with
   `--readyz-wait` (default 300 s). Run no smoke test during a deployment (section 14).
-- **`scripts/load-stores.sh` (Track 2) is not on the Phase 14 path.** It does not exist yet
-  (wave 2 or Phase 15, I4). In Phase 14 the cloud stores (Neptune, DynamoDB, S3 Vectors) are
+- **`scripts/load-stores.sh` (Track 2) is not on the Phase 14 path.** It was authored in Phase 15
+  (section 15.4). In Phase 14 the cloud stores (Neptune, DynamoDB, S3 Vectors) are
   created by Terraform but not loaded by any script on this page, and the service reads only the
   baked data.
 
@@ -2449,7 +2482,9 @@ After a start, poll the status until it is `available`. Caveats:
 
 ## 14. Phase 14 limitations
 
-Disclosed as ruled; none of them is fixed in Phase 14.
+Disclosed as ruled; none of them is fixed in Phase 14. Phase 15 changes some of them (section 15.2):
+evidence and explain records go to DynamoDB, graph and evidence have container health checks, and
+backend `aws` exists behind configuration.
 
 - **In-memory request state, one task, brief deploy overlap (D5/D7).** The job, idempotency,
   query-record, and evidence stores live in one JVM. The query service runs one task
@@ -2495,3 +2530,301 @@ Disclosed as ruled; none of them is fixed in Phase 14.
   disclosure of the D1 ruling applies.
 - **Unmeasured:** real startup time and memory at 0.5 vCPU and 3 GB on the real data ([work order 09
   report](agent-runs/phase-14/work-order-09-report.md), risks).
+
+## 15. Phase 15: services, store loading, pipeline, and experiments
+
+Written by work order 12 on 2026-11-24 (UTC) from the script headers, usage texts, Terraform, and
+the [Phase 15 work-order reports](agent-runs/phase-15/). **First real run: Phase 15. Nothing in
+this section has been run against AWS when it was written, and the documentation agent executed
+none of it.** No experiment result exists yet. Results will be in `experiments/results/`. Estimates
+below are labelled as such.
+
+### 15.1 Order
+
+Each AWS step is human-run outside Claude Code, in profile mode (section 3.1), with the log in
+`~/scholarchain-runs/phase-15/`. The human writes and commits every approval record first.
+
+| # | Step | Where |
+|---|---|---|
+| 1 | Full `scripts/check.sh` and the two Python self-tests (15.7), then the prep commit | step 2, 15.7 |
+| 2 | Start Neptune and wait until it is `available` (needed by step 4's full smoke test, see 15.3, and by steps 5 and 6) | section 13, "Neptune stop and start" |
+| 3 | Package, plan, approval record, `verify-release-tree.sh`, dry run, deploy | steps 3 to 7; predicted plan, before any plan was run: add 25, change 3, destroy 1 (the destroy is the old query task definition revision) ([work order 03 report](agent-runs/phase-15/work-order-03-report.md)) |
+| 4 | Full smoke test over the three services | 15.3 |
+| 5 | `load-stores.sh`: upload, load, verify | 15.4 |
+| 6 | Read-only live test of DynamoDB and S3 Vectors from the Mac; Neptune is checked by `verify-stores` inside the VPC | 15.4 |
+| 7 | Experiment A: EMR Hadoop, local entity resolution, EMR Spark | 15.5 |
+| 8 | Experiments D, then F (after D's scale-in), and E | 15.6 |
+| 9 | Switch to backend `aws`, only if the live checks pass: a second plan and deploy, then smoke | 15.2 |
+| 10 | Derive, collect evidence, stop Neptune if it is not needed | 15.7, 15.8 |
+
+The clean-tree rule applies to `run-bounded-pipeline.sh --execute` and to every
+`run-experiment.sh` run: commit the load records, the pipeline run record, and the raw run directory
+before the next run. `load-stores.sh` needs no clean tree; it records the Git SHA and the dirty flag.
+
+### 15.2 Three services, routes, and configuration
+
+One image, three ECS services, 512 CPU / 3072 MiB each
+([`readers.tf`](../infra/terraform/modules/runtime/readers.tf),
+[`dev.tfvars`](../infra/terraform/environments/dev.tfvars), `Routes.scala`):
+
+| Service (`SCHOLARCHAIN_SERVICE_ROLE`) | Serves | Tasks | API Gateway routes | Throttle (rate/burst) |
+|---|---|---|---|---|
+| `query` | `POST /v1/query`, `GET /v1/jobs/{jobId}`, `.../result` | 1 | `ANY /v1/{proxy+}`, `/healthz`, `/readyz` | 10/20 |
+| `graph` | `GET /v1/graph/nodes/{nodeId}`, `.../neighbors` | 1 to 3 | `GET /v1/graph/{proxy+}`; `GET /svc/graph/readyz` | 300/300; readyz 10/20 |
+| `evidence` | `GET /v1/evidence/{evidenceId}`, `GET /v1/explain/{queryId}` | 1 to 3 | `GET /v1/evidence/{proxy+}`, `GET /v1/explain/{proxy+}`; `GET /svc/evidence/readyz` | 300/300; readyz 10/20 |
+
+Every role also has `/healthz`, `/readyz`, and `/metrics`; a route of another role answers the typed
+404. `graph` and `evidence` scale on average CPU (target 50%, cooldowns 60 s) and have a container
+health check on `/readyz` (start period 300 s). They get no model keys.
+
+| Setting (dev value) | Meaning |
+|---|---|
+| `SCHOLARCHAIN_REQUEST_RECORDS` (`dynamodb`; code default `memory`) | Finished evidence and explain records are also written to the table `query-records`, so any evidence task can serve them. They expire by TTL. An unknown ID is 404; a DynamoDB failure is 503 `NOT_READY`, or 503 `CIRCUIT_OPEN`. A failed write does not fail the answer and is not retried: that query's evidence then answers 404 from the evidence service. Jobs and idempotency stay in the query task's memory |
+| `SCHOLARCHAIN_SERVING_BACKEND` (`image-standin`, per service) | `aws` is a **hybrid**: graph from Neptune, vectors from S3 Vectors, semantic context from S3; analytics, identity, and audit stay baked. It needs a COMPLETE load of the same run ID. A refused open keeps `/readyz` 503 for the task's life, so load first, then switch. Terraform: `query_serving_backend`, `graph_serving_backend`, `evidence_serving_backend` |
+| `SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS` (`disabled`) | `stored-document` uses the subject's stored vector as the query vector (15.9) |
+| `SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX` (not set) | Optional DynamoDB index-name prefix |
+
+Sources: [WO 06](agent-runs/phase-15/work-order-06-report.md),
+[WO 08](agent-runs/phase-15/work-order-08-report.md), and
+[WO 09](agent-runs/phase-15/work-order-09-report.md) reports.
+
+### 15.3 `deploy.sh`, `rollback.sh`, `smoke-test.sh`
+
+**`deploy.sh` and `rollback.sh`** verify query, graph, and evidence: newest task definition
+revision, one deployment, rollout COMPLETED, running at least desired and at least 1, pending 0,
+within 300 s after `services-stable`; otherwise exit 1. The record stays schema
+`scholarchain.deployment-record/3` and gains `ecs.services[]`. Exit 4 when a deploy or rollback plan
+does not keep both readers. `rollback.sh` also exits 4 (step `target-services`) for a `--to-sha`
+from before the reader services. Going back that far needs a deploy of a commit that also restores
+the configuration ([WO 16 report](agent-runs/phase-15/work-order-16-report.md)).
+
+**`smoke-test.sh`** (the release-gate command is in step 8):
+
+- New steps: `http-graph-readyz`, `http-evidence-readyz` (polled like `/readyz`), `ecs` over the
+  three services, and `graph-route` (one authenticated graph read; human only; no LLM call).
+  `RESULT smoke=full` needs all of them.
+- `--graph-node <id>`: the node of `graph-route`. With `--require-query`, an ID is required (here or
+  as `--researcher`), else exit 2.
+- `--http-only`: health, the three readiness checks, and the error path; no AWS credentials and no
+  aws or terraform command, so agents may run it. Needs `--terraform-outputs` or `--api-endpoint`;
+  not with `--require-query`, `--expect-sha`, or `--expect-digest` (exit 2). Ends
+  `RESULT smoke=http-only (...)`.
+
+  ```text
+  scripts/smoke-test.sh --env dev --terraform-outputs target/deploy/dev-terraform-outputs.json --http-only
+  ```
+
+- `--alarm-wait <seconds>` (0 to 900, default 300): repeats the `alarms` check every 30 s only while
+  the sole problem is a `-running-tasks` alarm. Still in ALARM at the bound fails. Any other active or
+  missing alarm fails at once.
+- The `neptune` step fails while Neptune is stopped (the script requires `available`), so a stopped
+  cluster cannot give `smoke=full`, also with `image-standin`. `plan.md` (H3) says Neptune is not
+  needed for the stand-in smoke; the script governs.
+
+### 15.4 `load-stores.sh`
+
+Loads the approved run into Neptune, DynamoDB, and S3 Vectors. It sends S3 conditional puts (one per
+object, at most 8 at a time) and starts one ECS task per part, as the loader task role, on the
+revision the query service runs. No delete, overwrite, automatic stop, or task rerun. A vector that
+is not in the embedding cache is refused, never embedded again.
+
+```text
+SC_AWS_PROFILE=scholarchain-process scripts/load-stores.sh --env dev --run-id run-038f46c4fec96549c8eff2ff2e90d2d7 --run-root target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --data-store target/rag-store-p14 --terraform-outputs target/deploy/dev-terraform-outputs.json --expect-account <12-digit account id> --cost-ledger docs/agent-runs/phase-15/cost-ledger.md --dry-run 2>&1 | tee ~/scholarchain-runs/phase-15/<utc>-load-stores-dry-run.txt
+```
+
+| Mode | Does |
+|---|---|
+| default | upload, load, verify |
+| `--upload-only` | upload only |
+| `--load-only` | load only; first checks, read-only, that the upload is complete |
+| `--verify-only` | verify only; `--run-root` and `--data-store` not needed |
+| `--dry-run` | every local check; combines with each mode; no AWS call |
+
+- **Neptune:** load and verify need status `available`. The script never starts it: it prints the
+  start command and exits 4. Starting takes about 10 minutes. `--upload-only` does not need Neptune.
+- **Approval:** the existing `releases/approvals/dev-load-<run-id>.md` (section 11.4), committed and
+  unmodified, against `target/package-data/<run-id>/data-index.json`. Budget check with
+  `--cost-estimate-usd` (default 1.00).
+- **Bounds:** load wait 12000 s (the loader's own store bounds add up to 10500 s), verify wait 900 s.
+  Estimated DynamoDB load time 45 to 60 minutes ([WO 07
+  report](agent-runs/phase-15/work-order-07-report.md)); estimated upload time 13 to 25 minutes
+  ([WO 17 report](agent-runs/phase-15/work-order-17-report.md)); neither is measured. The comment in
+  `scholarchain-store-load.conf` that names 7200 s is stale.
+- **Success:** a load is COMPLETE only with one `LOAD_RESULT status=COMPLETE` line. A verification
+  passes only with one `VERIFY_RESULT status=OK` line for the run, every check `ok=true`, and a
+  check of every store.
+
+| Record in `releases/load-runs/` (`scholarchain.load-run/1`, write-once) | Written for |
+|---|---|
+| `dev-<run-id>.json` | the COMPLETE load, expected and loaded counts per store; while it exists, another load is refused |
+| `dev-<run-id>.upload-<utc>.json` | a verified upload |
+| `dev-<run-id>.verify-<utc>.json` | a verification, passed or failed |
+| `dev-<run-id>.attempt-<utc>.json` | a failure after AWS state could have changed: step, reason, exit code, task ARN, `task_may_still_be_running` (`true`, `false`, or `"unknown"`) |
+
+| Exit | `load-stores.sh` |
+|---|---|
+| 0 | OK, or a dry run that passed every check |
+| 1 | upload, task, or log-parse failure; a failed store or verification; the wait expired |
+| 2 | usage |
+| 3 | a tool or the data index is missing |
+| 4 | refused: `CLAUDECODE`, environment, approval, inputs that differ from the index, budget, account, Region, credentials, Neptune not available, an object with other bytes, incomplete upload with `--load-only`, an existing COMPLETE record, a running loader task |
+
+**Live test (human, read-only)**, DynamoDB and S3 Vectors only. Run only this suite: older live
+suites write and delete probe items. Set the nine `SCHOLARCHAIN_*` variables listed in the [WO 07
+report](agent-runs/phase-15/work-order-07-report.md) first.
+
+```text
+sbt "storage/AwsLiveTests/testOnly scholarchain.storage.LoadedRunAwsLiveSuite"
+```
+
+### 15.5 Experiment A: EMR Hadoop, local entity resolution, EMR Spark
+
+Two transient clusters, 1 primary and 1 core node each. Rebuild the job jars first, at the clean
+prep commit (`sbt packageJobs`): the jars that existed at [WO 04](agent-runs/phase-15/work-order-04-report.md)
+predate it. The EMR runs are approved by `releases/approvals/dev-pipeline-<label>.md` (section 12.6;
+the dry run prints the values to pin). `experiments/manifests/a-emr-baseline.json` is a record only;
+`run-experiment.sh` does not run it. Use these four steps in order. Use the `--dry-run` form (the
+default) before each `--execute`.
+
+1. **Hadoop on EMR.** Inputs: the committed samples plus one pinned external file, the DBLP slice
+   (44,564,216 bytes, sha256 `dd7bdeba...`, under `${SC_DATA_ROOT:-$HOME/scholarchain-data}`),
+   from [`bounded-pipeline.slice.conf`](../scripts/config/bounded-pipeline.slice.conf).
+
+   ```text
+   scripts/run-bounded-pipeline.sh --env dev --cost-ledger docs/agent-runs/phase-15/cost-ledger.md --terraform-outputs target/deploy/dev-terraform-outputs.json --stage hadoop --inputs scripts/config/bounded-pipeline.slice.conf --label exp-a-hadoop-001 --execute --approval-ref releases/approvals/dev-pipeline-exp-a-hadoop-001.md 2>&1 | tee ~/scholarchain-runs/phase-15/<utc>-exp-a-hadoop.txt
+   ```
+
+2. **Download** (read-only on S3) `_run-manifest.json`, `j07-export/match-candidates/*`, and
+   `j07-export/works/*` from `run_id=<RUN>/dataset_snapshot=<tag>/` under the pipeline work prefix to
+   `~/scholarchain-runs/phase-15/exp-a/dataset_snapshot=<tag>/`, where `<tag>` is
+   `crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13`.
+
+3. **Entity resolution, local.** It runs on no cluster and makes no LLM call: it reuses the recorded
+   adjudications (`REUSE_COUNTS` in the output). Spark refuses decisions made for another Hadoop run.
+   `<root>` is the absolute repository path.
+
+   ```text
+   sbt -batch "entityResolution/runMain scholarchain.entityresolution.review.decisions.DecisionExportMain --run-root $HOME/scholarchain-runs/phase-15/exp-a/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13 --out-dir <root>/target/er-decisions/exp-a-er-v4-adjv2 --decided-at 2026-11-17T00:00:00Z --adjudication <root>/target/er-adjudication-v4-run2/adjudication-decisions.jsonl --adjudication-summary <root>/target/er-adjudication-v4-run2/adjudication-summary.json --adjudication-model claude-haiku-5-5 --adjudication-scope queue:review-queue-v4.tsv --adjudication-prompt-version er-adj-prompt-v2 --adjudication-reuse-policy er-v2"
+   ```
+
+4. **Spark on EMR** (`emr-spark-8.x` only), with the Hadoop run and these decisions:
+
+   ```text
+   scripts/run-bounded-pipeline.sh --env dev --cost-ledger docs/agent-runs/phase-15/cost-ledger.md --terraform-outputs target/deploy/dev-terraform-outputs.json --stage spark --hadoop-run-id <RUN> --hadoop-snapshot crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13 --decisions-dir target/er-decisions/exp-a-er-v4-adjv2 --label exp-a-spark-001 --execute --approval-ref releases/approvals/dev-pipeline-exp-a-spark-001.md 2>&1 | tee ~/scholarchain-runs/phase-15/<utc>-exp-a-spark.txt
+   ```
+
+**Run record `scholarchain.pipeline-run-record/3`**
+(`releases/pipeline-runs/dev-<label>.json`; `scripts/lib/pipeline-record.sh`): written once on every
+exit of an execute run after create-cluster was sent, also after a signal, and never overwritten.
+`/3` adds `stage`, `status` (`proven` or `failed`), `failure` (null or
+`{step, reason, exit_code}`), `inputs_sha256`, and `evidence` (counters and durations; null when not
+available, never estimated). `run.cluster_may_be_running` is `true`, `false`, or `"unknown"`;
+`record_incomplete: true` marks a minimal record. `ERROR RUN RECORD NOT WRITTEN` means that the
+printed record must be saved by hand. `LEFTOVER emr-cluster` names a cluster to check. Exit codes are
+those of section 12.6; `--stage` accepts `hadoop` and `spark`, others exit 4.
+
+MapReduce on `emr-spark-8.0.0` is unproven. The one documented fallback, for the Hadoop stage only,
+is `emr-7.x` with Hadoop, as a third run with its own approval record; both attempts are reported.
+Cost: estimate 0.90 USD for both runs, script bound about 1.92 USD per run (3.84 for two). The bound
+does not fit the remaining allowance with the other ledger rows, so check the actual cost before
+step 4 ([cost ledger](agent-runs/phase-15/cost-ledger.md)).
+
+### 15.6 Experiments D, E, F
+
+**`run-experiment.sh` kind `http-load`** (D, D-100, F; runner v2). It runs
+[`loadgen.py`](../load-tests/loadgen.py), polls ECS task counts every 15 s, waits 300 s, then
+collects scaling activities, service events, and the manifest's metrics at 60 s. Commands are those
+of step 10, for example:
+
+```text
+SC_AWS_PROFILE=scholarchain-process scripts/run-experiment.sh --env dev --manifest experiments/manifests/d-query-load.json --cost-ledger docs/agent-runs/phase-15/cost-ledger.md --terraform-outputs target/deploy/dev-terraform-outputs.json --execute 2>&1 | tee ~/scholarchain-runs/phase-15/<utc>-run-experiment-d-query-load.txt
+```
+
+- **Before approval** the human replaces `FILL-EVIDENCE-IDS` and `FILL-QUERY-ID` in the manifest with
+  IDs from the post-deploy smoke answer, sets the approval, commits the manifest, then commits the
+  record with that file's sha256 (step 10).
+- **Key:** `SC_EXPERIMENT_API_KEY` in the shell; it is passed to the load generator in the
+  environment only. The load generator gets no AWS credentials.
+- **Credentials:** a run over 600 s needs profile mode (exit 4 otherwise).
+- **Bounds:** at most 300,000 requests, 20 LLM calls, 8 ECS tasks, and 100 clients, and the
+  manifest's lower limits; no request is retried. Planned LLM calls: D 6, D-100 0, E 0, F 2.
+- **D-100** is run only if 50 clients finish without errors under the 3-task maximum.
+- **F:** the runner only prints the exact `aws ecs stop-task` command; the human runs it in another
+  terminal and presses Enter within 300 s (a terminal on standard input is required).
+- **Status:** `completed` needs every expectation met; any non-200 answer or failed poll gives
+  `partial` (exit 0 with a `WARN`); `failed` exits 1. An aborted run still writes
+  `run-record.json` but has no AWS collection.
+- **Raw files** in `experiments/<id>/raw/<run-id>/`: `manifest.json`, `requests.jsonl`, `phases.json`,
+  `loadgen.log`, `ecs-services.jsonl`, `actions.jsonl` (with actions), `scaling-activities.json`,
+  `ecs-service-events.json`, `metrics/*.json`, and `run-record.json` (with the sha256 of each).
+
+**E** is refused by `run-experiment.sh` (kind `retrieval-modes`). The human runs the retrieval tool
+on `image-standin`, from the repository root (no LLM or Voyage call):
+
+```text
+sbt -J-Xmx3g -batch "rag/runMain scholarchain.rag.runtime.benchmark.RetrievalModesMain --run-root target/spark-graph-p14/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 --store target/rag-store-p14 --er-decisions target/er-decisions/slice-er-v3-adjv2 --audit target/e-retrieval-audit --manifest experiments/manifests/e-retrieval-modes.json --prompts-dir prompts --out experiments/e-retrieval-modes/raw/<run-id>/image-standin.txt"
+```
+
+### 15.7 Python self-tests and derivation (human only)
+
+No agent may execute these files (script authority). Python 3.9 or newer, standard library only.
+
+```text
+python3 load-tests/loadgen.py --self-test
+python3 experiments/scripts/derive.py --self-test
+python3 experiments/scripts/derive.py --emr-hadoop <dir> --emr-spark <dir>
+```
+
+The self-tests use synthetic data and no network, and **had not been executed** when this was
+written ([WO 19 report](agent-runs/phase-15/work-order-19-report.md)). `derive.py` reads raw run
+directories and every record in `releases/pipeline-runs/`, failed ones included, and writes only to
+`experiments/results/`. It prints `MISSING` and lists `missing.csv` for absent data, and fills
+nothing in. Results are in UTC.
+
+### 15.8 Evidence collection changes
+
+`scripts/collect-evidence.sh --phase 15` now:
+
+- collects every file of an experiment run directory through the screen (`.jsonl`, `.log`, and
+  `.tsv` are allowed there). A raw file over 5 MB (at most 256 MB) is stored as `<file>.gz`, with
+  both sha256 values in `index.json`. An excluded raw file is listed in `excluded`. Whether `.gz`
+  fits the "never binaries" rule of section 8 is an **open human decision**
+  ([WO 18 report](agent-runs/phase-15/work-order-18-report.md));
+- excludes token-like files: anything in `~/scholarchain-secrets/` (a runs directory there exits 4),
+  any path with a segment holding `key`, `token`, `secret`, or `credential`, and any file of one
+  line of 64 hex characters.
+
+### 15.9 Deviations and limitations
+
+- **B (EMR burst): conditional (P2).** Run only if everything else is done by Tuesday 2026-11-24
+  08:00; otherwise not run, because the bounded corpus is too small to trigger managed scaling
+  meaningfully within the budget. Elasticity evidence is then D only.
+- **C (embedding backlog): cut** (P15-R1). No SQS consumer exists, embeddings are produced offline
+  with a cache, and there is no runtime backlog. Queue depth, drain time, and dead-letter counts are
+  not measured.
+- **Neptune live test: in the VPC.** The Mac cannot reach Neptune, so `verify-stores` replaces the
+  Neptune half of the live tests (N1).
+- **Documents as query (N3).** Query vectors are stored document vectors, at no Voyage cost. The
+  profile search is filtered to the subject, so it mostly returns that self-hit (score 1.0): it is
+  not evidence of retrieval quality. `unitsBeyondSelf` is the meaningful number. Vectors-only matches
+  0 graph values by construction, two of the ten questions (q01, q16) have no query vector, and a
+  topic question abstains.
+- **E on `image-standin`,** whichever backend is deployed. It does not measure Neptune or S3 Vectors.
+- **er-v4 against er-v3 (N7).** Experiment A uses `er-v4`. The loaded and served run
+  `run-038f46c4fec96549c8eff2ff2e90d2d7` used `er-v3`, which current code cannot reproduce. Hadoop is
+  compared on record counts and counters; Spark differences are reported as a policy difference, not
+  as evidence for or against determinism.
+- **Scale:** a bounded slice (44,564,216 bytes of DBLP XML plus samples), not full DBLP; one
+  environment; one client host.
+- **Task counts:** Container Insights is off (N4). Counts come from the 15 s poll, scaling
+  activities, and service events. The CPU SampleCount is not cited as a task count unless it matches
+  the poll. Scale-in uses an AWS-managed alarm of about 15 minutes ([`plan.md`](agent-runs/phase-15/plan.md),
+  F-e; not checked against AWS documentation by this page).
+- **Ceilings:** 200 read request units per second per DynamoDB table, and 300 rps per reader route; a
+  throttle is reported as a property of the configuration. With `aws`, each graph read costs at least
+  4 registry reads (about 40 to 50 graph reads/s at that ceiling, an estimate), so D runs on
+  `image-standin`.
+- **Known gaps:** the loader role lacks one log permission (P15-1-8, carried; the first load is said
+  to be unaffected); loader memory is unmeasured; a synchronous `/v1/query` answered 504 at 15 s in
+  Phase 14, so D and F may end `partial`
+  ([WO 10 report](agent-runs/phase-15/work-order-10-report.md)).

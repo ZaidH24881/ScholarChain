@@ -1,0 +1,11 @@
+# Work order 05: infra-engineer, run-experiment.sh http-load kind and evidence poller (P0-e, P1-c)
+
+Read common-rules.md and prep-interfaces.md (section 7, 8) first. Time-box 90 minutes. You own here: `scripts/run-experiment.sh` and new files under `scripts/lib/` whose names start with `experiment-` (tests included). Do not edit common.sh or check.sh (WO 02 owns them this phase); if a shared helper is needed put it in a new sourced `scripts/lib/experiment-*.sh`. No sbt, no docker.
+
+1. Add kind `http-load` exactly as in prep-interfaces section 7: call the load generator, run the 15 s poller, collect scaling activities, service events and metrics, and write the run record. Schema additions are experiment-engineer's (WO 10): coordinate through the contract in section 7 only; the manifest validator in common.sh must accept the new kind; because you cannot edit common.sh, say exactly which lines WO 02 must add (put a small, complete patch in your report) and keep the script correct without it.
+2. The load generator path is fixed at `load-tests/loadgen.py`; the runner refuses a path outside load-tests/, requires `python3`, checks that the file is committed and unmodified, and passes the API key only through the environment variable named in the contract, never on the command line. Every AWS read is timed; the poller ends with the run; a failed poll is recorded as a line with the error, never dropped.
+3. The same approval, budget, clean-tree, run-directory, EXIT-hook and partial-status rules as the existing kinds. `max_requests` (at most 300000) and `max_llm_calls` (at most 20) bounds; `max_ecs_tasks` at most 8; `max_concurrency` at most 100.
+4. Optional `actions` (Experiment F) as in section 7: print and wait for the human's Enter with a bounded timeout, record times; never mutate AWS.
+5. Placeholders: `UNRESOLVED-<...>` in metric dimensions also resolve for the graph and evidence services and Neptune cluster identifier, from the Terraform outputs.
+6. Tests: argument checking, dry-run output, the poller's line format with stubbed aws and python3 in the temporary directory, without AWS. `bash -n` and shellcheck.
+Report: the human commands for D, F, the dry-run commands, the WO 02 patch, and the fixed list of raw files per run.

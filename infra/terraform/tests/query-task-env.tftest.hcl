@@ -128,4 +128,59 @@ run "query_container_has_every_required_startup_key" {
     )
     error_message = "A query container value breaks a runtime format rule of the code (reports or logs bucket name, embedding provider, embedding model version, or API key secret ARN), or a pattern could not be read from ConfigLoader.scala or RuntimeConfigValidation.scala."
   }
+
+  # 5. Phase 15: each service has its own role and the same required environment as query (the
+  #    reader environments differ from query only in the role and the backend), no blank value.
+  assert {
+    condition = (
+      module.runtime.query_container_environment["SCHOLARCHAIN_SERVICE_ROLE"] == "query" &&
+      toset(keys(module.runtime.reader_containers)) == toset(["graph", "evidence"]) &&
+      alltrue([
+        for s, c in module.runtime.reader_containers : (
+          c.name == s &&
+          c.environment["SCHOLARCHAIN_SERVICE_ROLE"] == s &&
+          toset(keys(c.environment)) == toset(keys(module.runtime.query_container_environment)) &&
+          alltrue([for k, v in c.environment : trimspace(v) != "" && trimspace(v) != "CHANGE_ME"]) &&
+          alltrue([for k, v in c.environment : v == module.runtime.query_container_environment[k] || contains(["SCHOLARCHAIN_SERVICE_ROLE", "SCHOLARCHAIN_SERVING_BACKEND"], k)])
+        )
+      ])
+    )
+    error_message = "The query, graph, and evidence containers must each set their own SCHOLARCHAIN_SERVICE_ROLE and otherwise share one complete environment."
+  }
+
+  # 6. Phase 15: the evidence service needs DynamoDB request records.
+  assert {
+    condition     = alltrue([for c in module.runtime.reader_containers : c.environment["SCHOLARCHAIN_REQUEST_RECORDS"] == "dynamodb" && contains(["disabled", "stored-document"], c.environment["SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS"])])
+    error_message = "The services must keep request records in DynamoDB and set a valid semantic-query-vectors value."
+  }
+
+  # 7. Phase 15: container health check on /readyz within the ECS limits; 1 to 3 tasks.
+  assert {
+    condition = alltrue([
+      for c in module.runtime.reader_containers : (
+        c.health_check.command[0] == "CMD" && c.health_check.command[1] == "bash" &&
+        strcontains(c.health_check.command[3], "GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\n") &&
+        strcontains(c.health_check.command[3], "/dev/tcp/127.0.0.1/8080") &&
+        c.health_check.startPeriod == 300 && c.health_check.timeout < c.health_check.interval && c.health_check.retries <= 10
+      )
+    ]) && alltrue([for s in module.runtime.reader_scaling : s.min == 1 && s.max == 3])
+    error_message = "The graph and evidence tasks need the /readyz container health check (start period 300) and autoscaling 1 to 3."
+  }
+
+  # 8. Phase 15 (P15-1-12): the readers get no injected secret and no model key in the environment,
+  #    and keep the API auth token ARN; query still gets both model keys.
+  assert {
+    condition = (
+      toset(module.runtime.container_secret_names["query"]) == toset(["ANTHROPIC_API_KEY", "VOYAGE_API_KEY"]) &&
+      alltrue([
+        for s in ["graph", "evidence"] : (
+          length(module.runtime.container_secret_names[s]) == 0 &&
+          !contains(keys(module.runtime.reader_containers[s].environment), "ANTHROPIC_API_KEY") &&
+          !contains(keys(module.runtime.reader_containers[s].environment), "VOYAGE_API_KEY") &&
+          contains(keys(module.runtime.reader_containers[s].environment), "SCHOLARCHAIN_API_KEY_SECRET_ARN")
+        )
+      ])
+    )
+    error_message = "The graph and evidence containers must have no injected secret and keep SCHOLARCHAIN_API_KEY_SECRET_ARN; the query container must have exactly ANTHROPIC_API_KEY and VOYAGE_API_KEY."
+  }
 }

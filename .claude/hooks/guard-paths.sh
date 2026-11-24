@@ -46,6 +46,25 @@ case "$TOOL" in
       if [ "$TOOL" = "Grep" ] && [ "$F" = ".tool_input.pattern" ]; then continue; fi
       if sc_is_secret_path "$V"; then secret_block "$V"; fi
     done
+    # Terraform state reach (Phase 15 work order 01): a Grep over a directory that reaches
+    # state needs a type or glob that excludes it. Glob lists names only (limitation 19).
+    if [ "$TOOL" = "Grep" ]; then
+      P="$(sc_json_get "$INPUT" .tool_input.path)"
+      case "$P" in '') P="$CWD" ;; '~') P="$HOME" ;; '~/'*) P="$HOME/${P#??}" ;; /*) ;; *) P="${CWD%/}/$P" ;; esac
+      G="$(sc_json_get "$INPUT" .tool_input.glob)"
+      TY="$(sc_json_get "$INPUT" .tool_input.type)"
+      if [ -d "$P" ]; then
+        SAFE=0
+        case "$G" in
+          '') if [ -n "$TY" ] && sc_state_type_safe "$TY"; then SAFE=1; fi ;;
+          '!*.tfstate*'|'!*tfstate*'|'!**/*.tfstate*'|'!**/*tfstate*') SAFE=1 ;;
+          *) if sc_state_glob_safe "$G"; then SAFE=1; fi ;;
+        esac
+        if [ "$SAFE" = 0 ] && sc_state_reaches "$P"; then
+          sc_deny "Grep over '$P' would reach Terraform state." "Add glob '!*.tfstate*', a glob such as '*.tf', or a type such as scala, or name the file." "$SC_STATE_ROUTE"
+        fi
+      fi
+    fi
     exit 0 ;;
   Write|Edit|MultiEdit|NotebookEdit)
     ;;

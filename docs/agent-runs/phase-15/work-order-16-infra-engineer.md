@@ -1,0 +1,7 @@
+# Work order 16: infra-engineer, deploy, rollback and smoke coverage of three services
+
+Read common-rules.md, prep-interfaces.md (2, 6), work-order-03-report.md first. Time-box 60 minutes. Owned: `scripts/deploy.sh`, `scripts/rollback.sh`, `scripts/smoke-test.sh`. Not common.sh (WO 02), not Terraform. No sbt, no docker. Read with `Read`; single plain searches only; a refusal ends that line of work.
+
+1. deploy.sh and rollback.sh: read them fully and state what they verify today. Wait for and verify graph and evidence as they do query: rollout state, running count, task-definition revision, image digest against the package; record each in the deployment record additively, bounded timeouts. A failed reader rollout must fail the script. Rollback must handle a target image or state without the readers and refuse or warn clearly (WO 03 risk 2).
+2. smoke-test.sh: readiness of both readers through `/svc/graph/readyz` and `/svc/evidence/readyz` (same bounded wait), evidence read through the evidence service, one graph route, and an HTTP-only mode (carry-forward 6) that needs no AWS credentials and runs no AWS step, with a distinct RESULT value so that it cannot be mistaken for smoke=full. The alarm step keeps failing on ALARM; print which alarms, and allow only a bounded wait for running-task alarms to settle. No suppression.
+3. `bash -n` and shellcheck. Do not run the human-only scripts in any form. Report exact changes, and any AWS permission the human's session needs that it did not need before.

@@ -175,7 +175,7 @@ object BenchmarkScorer:
     case None    => r.draft.isEmpty && r.abstention.exists(_.code == "OUTSIDE_ALLOWLIST")
     case Some(p) => r.draft.exists(samePlan(p, _))
 
-  private def resolutionMatches(e: ExpectedResolution, r: Resolution): Boolean = r match
+  private[benchmark] def resolutionMatches(e: ExpectedResolution, r: Resolution): Boolean = r match
     case Resolution.Resolved(_, c, _) =>
       e.outcome == "RESOLVED" && e.researcherIds == Vector(c.researcherId)
     case Resolution.Ambiguous(_, cs, _) =>
@@ -187,7 +187,11 @@ object BenchmarkScorer:
     val all = q.resolution.forall(e => r.resolutions.exists(resolutionMatches(e, _)))
     Option.when(q.resolution.nonEmpty)(all)
 
-  private def valueFound(v: ExpectedValue, qs: Vector[FactQuantity], cfg: RuntimeConfig) =
+  private[benchmark] def valueFound(
+      v: ExpectedValue,
+      qs: Vector[FactQuantity],
+      cfg: RuntimeConfig
+  ) =
     val w = v.windowName.flatMap(cfg.window).map(_.window)
     qs.exists { fq =>
       val sameWho    = v.researcherId.forall(id => fq.researcherId.contains(id))

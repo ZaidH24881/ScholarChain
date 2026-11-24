@@ -38,6 +38,10 @@ enum CypherTemplate(val name: String):
   /** One hop of a bounded neighbourhood (Phase 10, work order 05). */
   case BoundedNeighbourhood extends CypherTemplate("bounded-neighbourhood")
 
+  /** Fixed counts of the run's vertices and edges (Phase 15; `verify-stores` only). */
+  case CountNodes extends CypherTemplate("count-nodes")
+  case CountEdges extends CypherTemplate("count-edges")
+
 /**
  * The edge types a bounded neighbourhood may follow, in wire order. Every other [[EdgeType]] is
  * refused before a query exists.
@@ -358,6 +362,30 @@ final class CypherQueries(val graphLimit: Int, val maxPathDepth: Int):
       "limit"           -> l
     )
 
+  /** The number of vertices of the run (one row; a full scan bounded by the query timeout). */
+  def countNodes(scope: RunScope): Either[String, CypherQuery] =
+    run(scope).map(r =>
+      build(
+        CypherTemplate.CountNodes,
+        """MATCH (n)
+          |WHERE n.runId = $runId
+          |RETURN count(n) AS elementCount""".stripMargin,
+        "runId" -> r
+      )
+    )
+
+  /** The number of edges of the run (one row; a full scan bounded by the query timeout). */
+  def countEdges(scope: RunScope): Either[String, CypherQuery] =
+    run(scope).map(r =>
+      build(
+        CypherTemplate.CountEdges,
+        """MATCH ()-[e]->()
+          |WHERE e.runId = $runId
+          |RETURN count(e) AS elementCount""".stripMargin,
+        "runId" -> r
+      )
+    )
+
 /**
  * The runtime read port: runs one allowlisted [[CypherQuery]] (`executeOpenCypherQuery` with
  * `parameters`, N5) and returns the result rows. The runtime role holds only
@@ -521,6 +549,18 @@ final class GraphReader private[storage] (
   ): Either[StorageError, Vector[GraphPath]] =
     run(queries.boundedPath(_, a, b, w, depth, limit), GraphRows.path)
 
+  /** Vertices of the served run (`count-nodes`; `verify-stores`). */
+  def countNodes(): Either[StorageError, Long] = count(queries.countNodes(_))
+
+  /** Edges of the served run (`count-edges`; `verify-stores`). */
+  def countEdges(): Either[StorageError, Long] = count(queries.countEdges(_))
+
+  private def count(q: RunScope => Either[String, CypherQuery]): Either[StorageError, Long] =
+    run(q, GraphRows.elementCount).flatMap {
+      case Vector(n) => Right(n)
+      case rows      => Left(StorageError.Invalid(s"a count returned ${rows.size} rows"))
+    }
+
   /** `retrieval.max-path-depth`: the deepest path or neighbourhood a read may ask for. */
   def maxPathDepth: Int = queries.maxPathDepth
 
@@ -597,6 +637,8 @@ object GraphRows:
     r.value.get(k) match
       case Some(ujson.Arr(xs)) if xs.forall(_.strOpt.nonEmpty) => Right(xs.map(_.str).toVector)
       case other => Left(s"'$k' must be a list of strings, was ${other.getOrElse("missing")}")
+
+  def elementCount(r: ujson.Obj): Either[String, Long] = long(r, "elementCount")
 
   def researcher(r: ujson.Obj): Either[String, ResearcherNode] =
     for

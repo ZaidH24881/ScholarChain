@@ -207,6 +207,29 @@ module "runtime" {
   query_serving_backend                   = var.query_serving_backend
   query_prompts_dir                       = var.query_prompts_dir
 
+  # Phase 15 (P15-R1 P0-b): the graph and evidence services.
+  reader_service_names = local.reader_service_names
+  reader_serving_backends = {
+    graph    = var.graph_serving_backend
+    evidence = var.evidence_serving_backend
+  }
+  reader_min_count              = var.reader_min_count
+  reader_max_count              = var.reader_max_count
+  reader_cpu_target_percent     = var.reader_cpu_target_percent
+  reader_scale_cooldown_seconds = var.reader_scale_cooldown_seconds
+  reader_throttling_burst_limit = var.reader_throttling_burst_limit
+  reader_throttling_rate_limit  = var.reader_throttling_rate_limit
+
+  # An empty index prefix is the core default, so the variable is set only when it is not empty
+  # (no blank value in a container environment, tests/query-task-env.tftest.hcl).
+  services_extra_environment = merge(
+    {
+      SCHOLARCHAIN_REQUEST_RECORDS        = var.request_records
+      SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS = var.semantic_query_vectors
+    },
+    var.dynamodb_index_prefix == "" ? {} : { SCHOLARCHAIN_DYNAMODB_INDEX_PREFIX = var.dynamodb_index_prefix }
+  )
+
   # Configuration keys of modules/core ConfigLoader.EnvBindings (names only; no secret values).
   environment_variables = {
     SCHOLARCHAIN_ENVIRONMENT                     = var.environment
@@ -279,6 +302,17 @@ module "observability" {
   state_machine_arn          = module.workflow.state_machine_arn
   worker_queue_name          = var.worker_queue_name
   worker_dlq_name            = var.worker_dlq_name
+
+  # Phase 15 (P15-R1 P0-b).
+  graph_service_name         = module.runtime.graph_service_name
+  evidence_service_name      = module.runtime.evidence_service_name
+  query_min_count            = var.query_desired_count
+  reader_min_count           = var.reader_min_count
+  graph_route_resource       = module.runtime.graph_route_resource
+  evidence_route_resource    = module.runtime.evidence_route_resource
+  explain_route_resource     = module.runtime.explain_route_resource
+  graph_latency_threshold_ms = var.graph_latency_threshold_ms
+  scaling_alarm_arns         = module.runtime.scaling_alarm_arns
 
   depends_on = [module.workflow]
 }

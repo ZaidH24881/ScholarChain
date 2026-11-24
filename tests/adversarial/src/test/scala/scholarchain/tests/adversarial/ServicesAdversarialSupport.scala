@@ -20,7 +20,7 @@ import scholarchain.rag.runtime.{
   WorkflowResult
 }
 import scholarchain.services.*
-import scholarchain.storage.{Clock, DistanceMetric, Sleeper, StorageError}
+import scholarchain.storage.{Clock, DistanceMetric, NeighbourhoodReads, Sleeper, StorageError}
 
 /**
  * Fixtures for the services adversarial suites (work order 08, categories 18 to 21). Module test
@@ -239,7 +239,8 @@ object SvcAdv:
       clock: Clock = Clock.system,
       stores: Option[Stores] = None,
       reads: RuntimeReads = RagAdv.Reads(),
-      activeRun: Option[() => Either[StorageError, String]] = None
+      activeRun: Option[() => Either[StorageError, String]] = None,
+      hoods: Option[NeighbourhoodReads] = None
   ): Harness =
     val log   = CapturingLog()
     val ids   = AdvIds()
@@ -247,7 +248,7 @@ object SvcAdv:
     val ports = RuntimePorts(
       workflow,
       Some(reads),
-      None,
+      hoods,
       RagAdv.cfg.windows.map(w => (w.name, w.window)),
       RagAdv.cfg.defaultWindow,
       activeRun

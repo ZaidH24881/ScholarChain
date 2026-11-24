@@ -463,6 +463,127 @@ variable "query_max_count" {
   }
 }
 
+variable "graph_serving_backend" {
+  description = "services.runtime.serving-backend of the graph service: image-standin or aws (hybrid)."
+  type        = string
+  default     = "image-standin"
+
+  validation {
+    condition     = contains(["image-standin", "aws"], var.graph_serving_backend)
+    error_message = "graph_serving_backend must be image-standin or aws."
+  }
+}
+
+variable "evidence_serving_backend" {
+  description = "services.runtime.serving-backend of the evidence service: image-standin or aws (hybrid)."
+  type        = string
+  default     = "image-standin"
+
+  validation {
+    condition     = contains(["image-standin", "aws"], var.evidence_serving_backend)
+    error_message = "evidence_serving_backend must be image-standin or aws."
+  }
+}
+
+variable "request_records" {
+  description = "services.runtime.request-records of the three services (SCHOLARCHAIN_REQUEST_RECORDS). dynamodb is needed by the separate evidence service."
+  type        = string
+  default     = "dynamodb"
+
+  validation {
+    condition     = contains(["memory", "dynamodb"], var.request_records)
+    error_message = "request_records must be memory or dynamodb."
+  }
+}
+
+variable "semantic_query_vectors" {
+  description = "services.runtime.semantic-query-vectors of the three services (SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS)."
+  type        = string
+  default     = "disabled"
+
+  validation {
+    condition     = contains(["disabled", "stored-document"], var.semantic_query_vectors)
+    error_message = "semantic_query_vectors must be disabled or stored-document."
+  }
+}
+
+variable "reader_min_count" {
+  description = "Autoscaling minimum and initial desired count of the graph and evidence services."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.reader_min_count >= 1 && var.reader_min_count <= 2
+    error_message = "reader_min_count must be in [1, 2]."
+  }
+}
+
+variable "reader_max_count" {
+  description = "Autoscaling maximum of the graph and evidence services (P15-R1: 3)."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.reader_max_count >= var.reader_min_count && var.reader_max_count <= 3
+    error_message = "reader_max_count must be in [reader_min_count, 3]."
+  }
+}
+
+variable "reader_cpu_target_percent" {
+  description = "Target-tracking CPU target of the graph and evidence services."
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.reader_cpu_target_percent >= 20 && var.reader_cpu_target_percent <= 80
+    error_message = "reader_cpu_target_percent must be in [20, 80]."
+  }
+}
+
+variable "reader_scale_cooldown_seconds" {
+  description = "Scale-out and scale-in cooldown of the graph and evidence services."
+  type        = number
+  default     = 60
+
+  validation {
+    condition     = var.reader_scale_cooldown_seconds >= 60 && var.reader_scale_cooldown_seconds <= 600
+    error_message = "reader_scale_cooldown_seconds must be in [60, 600]."
+  }
+}
+
+variable "reader_throttling_burst_limit" {
+  description = "Per-route burst limit of the graph, evidence, and explain routes."
+  type        = number
+  default     = 300
+
+  validation {
+    condition     = var.reader_throttling_burst_limit >= 1 && var.reader_throttling_burst_limit <= 300
+    error_message = "reader_throttling_burst_limit must be in [1, 300]."
+  }
+}
+
+variable "reader_throttling_rate_limit" {
+  description = "Per-route steady rate limit (requests per second) of the graph, evidence, and explain routes."
+  type        = number
+  default     = 300
+
+  validation {
+    condition     = var.reader_throttling_rate_limit >= 1 && var.reader_throttling_rate_limit <= 300
+    error_message = "reader_throttling_rate_limit must be in [1, 300]."
+  }
+}
+
+variable "graph_latency_threshold_ms" {
+  description = "Threshold of the graph p95 latency alarm, in milliseconds."
+  type        = number
+  default     = 2000
+
+  validation {
+    condition     = var.graph_latency_threshold_ms >= 100 && var.graph_latency_threshold_ms <= 29000
+    error_message = "graph_latency_threshold_ms must be in [100, 29000]."
+  }
+}
+
 variable "worker_queue_name" {
   description = "SQS queue name of the worker service. null (default) creates no queue and no worker (the loader-task role exists either way; the worker runs as it): the implemented application has no SQS consumer and no queue name exists in the storage or service contracts (Phase 12 ruling Q1; Phase 14 decides)."
   type        = string

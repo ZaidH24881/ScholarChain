@@ -12,7 +12,8 @@
 # "target/", which matches at any depth, so evidence/<dir>/modules/x/target/... would be hidden
 # from git and missing from a clean clone. The source path is unchanged. Plus:
 #   index.json   {schema_version, git_sha, dirty, created_utc, phase, path_mapping, files:
-#                [{source, destination, remapped, bytes, sha256}]}
+#                [{source, destination, remapped, bytes, sha256, gzip?}], excluded: [{source,
+#                reason, bytes, sha256}]}
 #
 # .gitignore audit (every pattern against a destination path evidence/<dir>/<mapped source>):
 #   target/, project/target/, project/project/target/   -> the target -> _target mapping
@@ -34,7 +35,12 @@
 #   - docs/agent-runs/phase-*/plan-summary-*.txt and plan-normalized-*.txt
 #   - docs/agent-runs/phase-*/check-*evidence*.txt
 #   - target/package/*/package-manifest.json
-#   - experiments/manifests/*.json and experiments/*/raw/**/run-record.json
+#   - experiments/manifests/*.json and every file of an experiment run directory
+#     (experiments/*/raw/<run>/**; P15-1-3), through the same screen; .jsonl, .log, and .tsv are
+#     allowed there too. A raw file over 5 MB (at most 256 MB) is stored as <file>.gz (gzip of a
+#     screened text file; index.json "gzip" has the original's bytes and sha256; "sha256" is the
+#     stored gzip's). An excluded raw file is never dropped silently: it is in index.json "excluded"
+#     with bytes and sha256 (null for a file excluded by name, location, or as token-like)
 #   - releases/pipeline-runs/*.json (run-bounded-pipeline.sh run records)
 #   - releases/approvals/*.md, releases/deployments/*.json and *.md (the deployment reports of
 #     deploy-engineer, D9), and releases/load-runs/*.json (D10)
@@ -54,13 +60,19 @@
 #   - names: .env*, *.pem, *.key, *.tfstate*, *.tfplan, anything under .terraform/, *.jar, image
 #     tarballs (*.tar, *.tar.gz, *.tgz, *.oci); and every extension outside the allowlist .txt,
 #     .md, .json, .xml, .csv; a file with a NUL byte (non-text) is excluded;
-#   - size: a file over 5 MB is excluded; a total over 50 MB is refused (exit 4);
+#   - size: a file over 5 MB is excluded (a raw experiment file: gzipped, see above); a total over 50 MB is refused (exit 4);
 #   - secrets: a file that matches a secret pattern (aws-access-key-id: AKIA or ASIA followed by
 #     16 upper-case letters or digits; aws-secret-access-key-name: aws_secret_access_key;
 #     pem-header: -----BEGIN; anthropic-key: sk-ant-) is refused: the script prints the file
 #     path and the pattern name only (never the match) and exits 4 with nothing written. No
 #     Voyage key prefix is checked: no documented prefix is known to this project.
-# Excluded files are listed as "EXCLUDED <path> <reason>".
+#   - token-like files (Phase 14 carry-forward 34): any path in ~/scholarchain-secrets/ (as written,
+#     through a symbolic link, or physically; a runs directory there is refused, exit 4), any path
+#     with a segment that holds key, token, secret, or credential in any case (exceptions only in
+#     SC_EVIDENCE_NAME_ALLOWLIST of scripts/lib/common.sh, exact repository paths, empty today),
+#     and a file whose content is one line of exactly 64 hex characters. A checksum listing with
+#     file names stays allowed. Tests: scripts/lib/test-evidence-screen.sh.
+# Excluded files are listed as "EXCLUDED <path> <reason>" (names only, never content).
 #
 # Decision (P13-R8): evidence/ is COMMITTED (small text evidence only; never binaries, which the
 # allowlist and the NUL check keep out). It is not gitignored. Ownership: generated, by exactly
@@ -80,8 +92,9 @@ SC_SCRIPT=collect-evidence
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/evidence-files.sh
+source "$SCRIPT_DIR/lib/evidence-files.sh"
 
-readonly MAX_FILE_BYTES=5242880
 readonly MAX_TOTAL_BYTES=52428800
 readonly INDEX_SCHEMA=scholarchain.evidence-index/1
 readonly PATH_MAPPING='every path segment "target" of the source is "_target" in the destination'
@@ -213,12 +226,15 @@ if [[ -n "$RUNS_ABS" ]]; then
   if [[ "$RUNS_ABS" == *$'\t'* || "$RUNS_ABS" == *$'\n'* ]]; then
     sc_fail "the runs directory path contains a tab or newline" 4
   fi
+  if sc_in_secrets_dir "$RUNS_ABS"; then
+    sc_fail "the runs directory is in ~/scholarchain-secrets; nothing there is ever collected" 4
+  fi
   RUNS_NAME="${RUNS_ABS##*/}"
   sc_log "run logs from $(runs_display "$RUNS_ABS") (copied to runs/$RUNS_NAME/)"
 fi
 
 sc_step tools
-sc_require_tools git jq find grep awk wc tr cut sort uniq sed
+sc_require_tools git jq find grep awk wc tr cut sort uniq sed gzip
 
 sc_step discover
 RUNS_GLOB="docs/agent-runs/phase-*"
@@ -238,7 +254,7 @@ CANDIDATES="$(sc_tmpfile candidates)"
   done
   if [[ -d target/package ]]; then find target/package -mindepth 2 -maxdepth 2 -type f -name package-manifest.json -print; fi
   if [[ -d experiments/manifests ]]; then find experiments/manifests -maxdepth 1 -type f -name '*.json' -print; fi
-  if [[ -d experiments ]]; then find experiments -mindepth 3 -type f -path 'experiments/*/raw/*' -name run-record.json -print; fi
+  ev_list_raw
   if [[ -d releases/pipeline-runs ]]; then find releases/pipeline-runs -maxdepth 1 -type f -name '*.json' -print; fi
   if [[ -d releases/approvals ]]; then find releases/approvals -maxdepth 1 -type f -name '*.md' -print; fi
   if [[ -d releases/deployments ]]; then find releases/deployments -maxdepth 1 -type f \( -name '*.json' -o -name '*.md' \) -print; fi
@@ -254,41 +270,39 @@ if [[ -n "$RUNS_ABS" ]]; then
   sc_log "run-log candidates: $(wc -l <"$RUNS_LIST" | tr -d ' ')"
   cat -- "$RUNS_LIST" >>"$CANDIDATES"
 fi
+if LC_ALL=C grep -q "$(printf '\t')" "$CANDIDATES"; then
+  sc_fail "a candidate path contains a tab" 4
+fi
 sc_log "candidates: $(wc -l <"$CANDIDATES" | tr -d ' ')"
 
 sc_step screen
+# INCLUDE holds <source><TAB><gzip file or nothing>; EXCLUDED_JSON the excluded raw experiment files.
 INCLUDE="$(sc_tmpfile include)"
 : >"$INCLUDE"
+EXCLUDED_JSON="$(sc_tmpfile excluded-json)"
+: >"$EXCLUDED_JSON"
+GZ_DIR="$(mktemp -d "$SC_TMP/gz.XXXXXX")"
+GZ_N=0
 TOTAL=0
 SECRET_HITS=0
 while IFS= read -r f; do
   if [[ -z "$f" ]]; then continue; fi
-  base="${f##*/}"
-  reason=""
-  case "$base" in
-    .env*|*.pem|*.key|*.tfplan|*.jar|*.tar|*.tar.gz|*.tgz|*.oci) reason="excluded name" ;;
-    *.tfstate*) reason="terraform state" ;;
-  esac
-  case "/$f/" in
-    */.terraform/*) reason="terraform cache" ;;
-  esac
-  if [[ -z "$reason" ]]; then
-    case "$base" in
-      *.txt|*.md|*.json|*.xml|*.csv) ;;
-      *) reason="extension not in the allowlist" ;;
-    esac
-  fi
-  if [[ -z "$reason" && ( -L "$f" || ! -f "$f" ) ]]; then reason="not a regular file"; fi
-  if [[ -z "$reason" ]]; then
-    bytes="$(wc -c <"$f" | tr -d ' ')"
-    if (( bytes > MAX_FILE_BYTES )); then reason="over 5 MB ($bytes bytes)"; fi
-  fi
-  if [[ -z "$reason" ]] && [[ "$(LC_ALL=C tr -cd '\000' <"$f" | wc -c | tr -d ' ')" != 0 ]]; then
-    reason="non-text (NUL byte)"
-  fi
-  if [[ -n "$reason" ]]; then
-    printf 'EXCLUDED %s %s\n' "$(source_of "$f")" "$reason"
+  # Carry-forward 34: location and name first (the content of such a file is never read), then the
+  # one-line 64-hex content check (files of at most 4096 bytes). All in ev_screen.
+  name_path="$f"
+  if [[ -n "$RUNS_ABS" && "$f" == "$RUNS_ABS"/* ]]; then name_path="$RUNS_NAME/${f#"$RUNS_ABS"/}"; fi
+  GZ_N=$((GZ_N + 1))
+  gz="$GZ_DIR/$GZ_N.gz"
+  ev_screen "$f" "$name_path" "$gz"
+  if [[ "$EV_MODE" == exclude ]]; then
+    printf 'EXCLUDED %s %s%s\n' "$(source_of "$f")" "$EV_REASON" "${EV_ORIG_SHA:+ bytes=$EV_ORIG_BYTES sha256=$EV_ORIG_SHA}"
+    if ev_is_raw "$f"; then ev_excluded_json "$f" "$EV_REASON" "$EV_ORIG_BYTES" "$EV_ORIG_SHA" >>"$EXCLUDED_JSON"; fi
     continue
+  fi
+  if [[ "$EV_MODE" == gzip ]]; then
+    printf 'GZIP %s bytes=%s sha256=%s stored=%s\n' "$f" "$EV_ORIG_BYTES" "$EV_ORIG_SHA" "$EV_BYTES"
+  else
+    gz=""
   fi
   for entry in "${SECRET_PATTERNS[@]}"; do
     pname="${entry%%|*}"
@@ -298,8 +312,8 @@ while IFS= read -r f; do
       SECRET_HITS=$((SECRET_HITS + 1))
     fi
   done
-  TOTAL=$((TOTAL + bytes))
-  printf '%s\n' "$f" >>"$INCLUDE"
+  TOTAL=$((TOTAL + EV_BYTES))
+  printf '%s\t%s\n' "$f" "$gz" >>"$INCLUDE"
 done <"$CANDIDATES"
 if (( SECRET_HITS > 0 )); then
   sc_fail "$SECRET_HITS secret-pattern match(es) in files that would be included (paths and pattern names above; no match is printed); nothing was written" 4
@@ -332,10 +346,11 @@ DESTS="$(sc_tmpfile dests)"
 : >"$PAIRS"
 : >"$DESTS"
 REMAPPED=0
-while IFS= read -r f; do
+while IFS=$'\t' read -r f gz; do
   d="$(dest_of "$f")"
   if [[ "$d" != "$f" ]]; then REMAPPED=$((REMAPPED + 1)); fi
-  printf '%s\t%s\n' "$f" "$d" >>"$PAIRS"
+  if [[ -n "$gz" ]]; then d="$d.gz"; fi
+  printf '%s\t%s\t%s\n' "$f" "$d" "$gz" >>"$PAIRS"
   printf '%s\0' "$OUT/$d" >>"$DESTS"
 done <"$INCLUDE"
 printf '%s\0' "$OUT/index.json" "$OUT/SHA256SUMS" >>"$DESTS"
@@ -357,17 +372,16 @@ mkdir -p evidence
 mkdir "$OUT"
 FILES_JSON="$(sc_tmpfile files-json)"
 : >"$FILES_JSON"
-while IFS=$'\t' read -r f d; do
+while IFS=$'\t' read -r f d gz; do
   mkdir -p -- "$OUT/$(dirname "$d")"
-  cp -p -- "$f" "$OUT/$d"
-  jq -cn --arg s "$(source_of "$f")" --arg d "$OUT/$d" --argjson r "$(if [[ "$d" != "$f" ]]; then printf true; else printf false; fi)" \
-    --argjson b "$(wc -c <"$f" | tr -d ' ')" --arg h "$(sc_sha256 "$OUT/$d")" \
-    '{source: $s, destination: $d, remapped: $r, bytes: $b, sha256: $h}' >>"$FILES_JSON"
+  ev_store "$f" "$gz" "$OUT/$d"
+  ev_file_json "$(source_of "$f")" "$OUT/$d" "$(if [[ "${d%"${gz:+.gz}"}" != "$f" ]]; then printf true; else printf false; fi)" \
+    "$f" "$gz" >>"$FILES_JSON"
 done <"$PAIRS"
-jq -s -S --arg schema "$INDEX_SCHEMA" --arg sha "$GIT_SHA" --argjson dirty "$GIT_DIRTY" \
+jq -s -S --slurpfile excluded "$EXCLUDED_JSON" --arg schema "$INDEX_SCHEMA" --arg sha "$GIT_SHA" --argjson dirty "$GIT_DIRTY" \
   --arg utc "$CREATED_UTC" --arg phase "${PHASE:-all}" --arg mapping "$PATH_MAPPING" \
   '{schema_version: $schema, git_sha: $sha, dirty: $dirty, created_utc: $utc, phase: $phase,
-    path_mapping: $mapping, files: .}' \
+    path_mapping: $mapping, excluded: $excluded, files: .}' \
   "$FILES_JSON" >"$OUT/index.json"
 
 sc_step checksums

@@ -1,11 +1,12 @@
 # Observability within free-tier bounds (P12-R4 h): one dashboard, at most 10 alarms in total,
 # and two log metric filters on the query service log group.
 #
-# Alarm budget (10): this module creates 6 alarms in every configuration. The query autoscaling
-# target-tracking policy creates 2 managed alarms, and the optional worker adds 2 step-scaling
-# alarms (runtime module), so the total is 6 + 2 = 8 without the worker (the dev configuration)
-# and 6 + 2 + 2 = 10 with it. The Neptune CPU alarm (4) is the single 30-minute alarm of
-# human-rulings-03 (it replaced the 15-minute alarm and the count-gated 30-minute alarm 4b).
+# Alarm budget (10 authored): this module creates 10 alarms in every configuration: the 6 below and
+# 4 in services.tf (Phase 15: graph p95 latency, running tasks of the 3 services). The AWS-managed
+# target-tracking alarms (2 per policy, 3 policies) come on top, so dev has 16 alarms in total, 6
+# above the free tier of 10 (docs/cost-estimate.md, section 8); the optional worker adds 2. The
+# Neptune CPU alarm (4) is the single 30-minute alarm of human-rulings-03 (it replaced the
+# 15-minute alarm and the count-gated 30-minute alarm 4b).
 #
 # Alarm actions: no alarm in this module has an action (no SNS topic; P12-R4 h). The state is
 # read on the dashboard, in the console, and by scripts/smoke-test.sh.
@@ -112,7 +113,7 @@ resource "aws_cloudwatch_log_metric_filter" "llm_budget" {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Alarms (6 in every configuration)
+# Alarms 1 to 6 (7 to 10 are in services.tf)
 # ---------------------------------------------------------------------------------------------
 
 # 1. Errors: API 5xx + service error log lines + DynamoDB system errors of the serving tables.
@@ -288,9 +289,10 @@ resource "aws_cloudwatch_metric_alarm" "llm_budget" {
 # ---------------------------------------------------------------------------------------------
 
 locals {
-  ecs_services = compact([var.query_service_name, local.worker_enabled ? var.worker_service_name : ""])
+  ecs_services = compact(concat(local.ecs_service_names, [local.worker_enabled ? var.worker_service_name : ""]))
 
   widgets = concat(
+    local.service_widgets,
     [
       {
         type = "metric", width = 12, height = 6
@@ -317,15 +319,11 @@ locals {
       {
         type = "metric", width = 12, height = 6
         properties = {
-          title = "ECS CPU, memory, and live task count", region = var.region, stat = "Average", period = 300
+          title = "Live tasks per service (draining tasks included)", region = var.region, stat = "Maximum", period = 60
           # One array per metric (ruling F1): flatten() here merged them into one list of strings,
           # which PutDashboard rejected. LiveTaskCount is a free AWS/ECS service metric (Container
           # Insights stays off).
-          metrics = concat(
-            [for s in local.ecs_services : ["AWS/ECS", "CPUUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", s]],
-            [for s in local.ecs_services : ["AWS/ECS", "MemoryUtilization", "ClusterName", var.ecs_cluster_name, "ServiceName", s]],
-            [for s in local.ecs_services : ["AWS/ECS", "LiveTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", s, { stat = "Maximum", yAxis = "right" }]],
-          )
+          metrics = [for s in local.ecs_services : ["AWS/ECS", "LiveTaskCount", "ClusterName", var.ecs_cluster_name, "ServiceName", s]]
         }
       },
       {
@@ -425,7 +423,9 @@ output "alarm_names" {
       aws_cloudwatch_metric_alarm.neptune_cpu.alarm_name,
       aws_cloudwatch_metric_alarm.async_failures.alarm_name,
       aws_cloudwatch_metric_alarm.llm_budget.alarm_name,
+      aws_cloudwatch_metric_alarm.graph_latency.alarm_name,
     ],
+    [for k in sort(keys(local.runtime_services)) : aws_cloudwatch_metric_alarm.running_tasks[k].alarm_name],
   )
 }
 

@@ -34,6 +34,27 @@ output "query_task_definition_family" {
   value = module.runtime.query_task_definition_family
 }
 
+output "graph_service_name" {
+  value = module.runtime.graph_service_name
+}
+
+output "evidence_service_name" {
+  value = module.runtime.evidence_service_name
+}
+
+output "graph_task_definition_family" {
+  value = module.runtime.graph_task_definition_family
+}
+
+output "evidence_task_definition_family" {
+  value = module.runtime.evidence_task_definition_family
+}
+
+output "api_id" {
+  description = "HTTP API ID (ApiId dimension of the API metrics)."
+  value       = module.runtime.api_id
+}
+
 output "worker_service_name" {
   value = module.runtime.worker_service_name
 }

@@ -2,7 +2,7 @@
 
 CUMULATIVE_AWS_SPEND_USD=2.48
 
-The value above is carried from Phase 14 (conservative through 2026-11-23T09:30Z) and does not yet include the burn since then (below). The human replaces it with the Billing figure (H1). Limits: spend limit $24; project target at most $20; Phase 15 allowance at most $6 AWS and $1 external (P15-R7).
+The value above is carried from Phase 14 (conservative through 2026-11-23T09:30Z) and does not yet include the burn since then (below). The human replaces it with the Billing figure (H1). Limits: spend limit $24; project target at most $20; Phase 15 allowance at most $6 AWS and $1 external (P15-R7), raised to $8 AWS by P15-R20.
 
 ## Burn since the Phase 14 figure (estimate)
 Neptune stopped about 09:12Z. About $0.082/hour without Neptune (Phase 14 ledger): 2026-11-23T09:30Z to 2026-11-24T00:30Z is 15 h, about $1.23. Projected cumulative at 00:30Z: about $2.48 (Billing to confirm).
@@ -53,6 +53,11 @@ Allowance is 8.00 since P15-R20 (was 6.00). Projection after P15-R20: worst case
 | 2026-11-24T08:01Z | Smoke 02, ABSTAINED (LLM call 10 of 20) | 0 | about 0.003 ESTIMATE | docs/agent-runs/phase-15/smoke-answer-02.json |
 | 2026-11-24T08:25:47Z to 08:44:50Z | exp-a-hadoop-002, PROVEN (2 x m7g.xlarge, 19 min wall: 2 x 0.318 h x 0.23 = 0.146, plus S3 and logs) | 0.20 ESTIMATE (0.50 is used in the cost rule) | 0 | releases/pipeline-runs/dev-exp-a-hadoop-002.json |
 | 2026-11-24T08:47:30Z | Cost rule before 7d: S = 3.49 without EMR 002; 3.99 with RUNS=0.50 (3.69 with the 0.20 estimate); S + 1.46 = 5.45, within 8.00. Computed by the orchestrator: the human's message held a placeholder for the S line | | | morning-sheet.md section 6 formula |
+| 2026-11-24T08:53:47Z to 09:10:54Z | exp-a-spark-001, PROVEN (2 x m7g.xlarge, 17 min wall: 2 x 0.285 h x 0.23 = 0.13, plus S3 and logs) | 0.20 ESTIMATE (0.50 in the cost rule) | 0 | releases/pipeline-runs/dev-exp-a-spark-001.json |
+| 2026-11-24T09:56:53Z | Smoke 03, ANSWERED PARTIALLY_SUPPORTED | 0 | about 0.003 ESTIMATE | docs/agent-runs/phase-15/smoke-answer-03.json |
+| 2026-11-24T10:02:52Z to 10:18:17Z | Experiment F, 21,440 requests | 0.12 ESTIMATE (the manifest's figure) | about 0.003 ESTIMATE (one query run, one replay) | experiments/f-failure-recovery/raw/.../run-record.json |
+| 2026-11-24T10:24Z | Cost rule S at 10:24Z by the same formula: 4.87 with RUNS=1.00, 4.99 with F's 0.12 (hand evaluation, experiment-engineer) | | | work-order-46-report.md |
+| 2026-11-24 | Full queries executed: 12 (3 smokes, 6 D, 2 smokes, 1 F); 13 by the load generator's rule that counts a replay | 0 | | work-order-46-report.md |
 
 The Billing figure (0c) had not been committed when this was written; the cumulative-spend line above is the carried 2.48.
 

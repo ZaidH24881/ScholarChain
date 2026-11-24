@@ -285,12 +285,12 @@ cd /Users/zaidhaidry/ScholarChain && set -o pipefail; D="experiments/e-retrieval
 ```
 Derive (machine idle; omit the emr flags if A failed). It can also run early on D alone, without the emr flags:
 ```
-cd /Users/zaidhaidry/ScholarChain && shasum -a 256 ~/scholarchain-runs/phase-15/d-raw/requests.jsonl && set -o pipefail; F=~/scholarchain-runs/phase-15/$(date -u +%Y%m%dT%H%M%SZ)-derive.txt; { python3 -B experiments/scripts/derive.py --self-test && python3 -B experiments/scripts/derive.py --emr-hadoop ~/scholarchain-exp-a --emr-spark target/pipeline-runs/dev-exp-a-spark-001; } 2>&1 | tee "$F"; echo "exit=$?" | tee -a "$F"
+cd /Users/zaidhaidry/ScholarChain && shasum -a 256 ~/scholarchain-runs/phase-15/d-raw/requests.jsonl && set -o pipefail; F=~/scholarchain-runs/phase-15/$(date -u +%Y%m%dT%H%M%SZ)-derive.txt; { python3 -B experiments/scripts/derive.py --self-test && python3 -B experiments/scripts/derive.py --emr-hadoop "$HOME/scholarchain-exp-a/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691" --emr-spark target/pipeline-runs/dev-exp-a-spark-001; } 2>&1 | tee "$F"; echo "exit=$?" | tee -a "$F"
 ```
 Expect sha256 019198abb0f683461afb9fd4aff02c7f31d0a278d6ea2da85ecec741f9867015; D: status partial, 186525 requests, 6 scaling rows.
 Summary draft:
 ```
-cd /Users/zaidhaidry/ScholarChain && mkdir -p experiments/results && sed '1,/^<!-- DRAFT START -->$/d' docs/agent-runs/phase-15/work-order-37-report.md > experiments/results/summary-draft.md && head -3 experiments/results/summary-draft.md
+cd /Users/zaidhaidry/ScholarChain && mkdir -p experiments/results && sed '1,/^<!-- DRAFT START -->$/d' docs/agent-runs/phase-15/work-order-46-report.md > experiments/results/summary-draft.md && grep -c run-0a8c9d7d experiments/results/summary-draft.md && head -3 experiments/results/summary-draft.md
 ```
 Commit the results first (after your review; no binaries), then collect, then commit the evidence directory:
 ```

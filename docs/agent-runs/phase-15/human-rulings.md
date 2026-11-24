@@ -82,6 +82,11 @@ Orchestrator note on 1: AWS documents the all-TCP minimum for the core group onl
 
 Orchestrator note: the S line was a placeholder; the orchestrator's computed value is in the ledger. The actual cost of 002 is an estimate (Billing lags), so "with actual numbers" (decision 4) is met only with that estimate.
 
+### Track 2, F and the second overnight instruction (human, 2026-11-24, verbatim)
+"Track 2 PASSED. Deploy 03 exit=0 (digest 57c44467…). Query startup: ready=true runtimeSource=aws-hybrid serving "backend=aws-hybrid graph=neptune vectors=s3-vectors analytics=image" semanticQueryVectors=stored-document startupMs=232512 run-038f…. Smoke 03: RESULT smoke=full, query ANSWERED, PARTIALLY_SUPPORTED, 8 evidence IDs; explain counters graphFacts=7 semanticItems=1 claims=8 kept=1 removed=7 llmCalls=2. All 8 evidence + explain = 200. Committed 9f7a7a4. Starting F now (smoke answer at ~09:58Z)."
+
+Pasted text: "F done: run f-failure-recovery-20261124t100254z-29f2de7b2c5e, status=partial, exit=0. sent=21440 ok=16663 (500:871, 503:3903, 504:2, 409:1), llm=2, phases 3/3, polls 62 (0 failed), actions_unconfirmed=0. Stop-task: verified group service:scholarchain-dev-graph before stopping; task c6ed1103… stopped (reason experiment-stop-graph-task), action confirmed 10:06:13Z; ECS started replacement 26b3aefa… at 10:06:18Z. Raw results committed. I'm stopping for sleep now; back around 9:00 CST. E is NOT run yet — I'll run it first thing (or we cut it). While I'm away, work only on what doesn't need me: analyse F (500 vs 503, recovery time) and D from the raw data, draft experiments/results/summary-draft.md (A, D, F, Track 2, deviations B and C, E pending), the results tables, and the phase-close report draft. No sbt, no docker, no commits, nothing AWS. Leave me one short READY list for the morning: E, derive, summary copy, evidence, close. Neptune and services stay up for the demo."
+
 ### P15-R9 disclosures and hardening (orchestrator; to be copied to the README and the report)
 | Accepted item | Why it exists | Hardening that would fix it |
 |---|---|---|

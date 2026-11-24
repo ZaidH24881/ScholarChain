@@ -1,0 +1,5 @@
+# Work order 24: deploy-engineer, dry run 01 verification (sheet step 6d)
+
+Read (Read tool) common-rules.md, work-order-23-report.md, docs/agent-runs/phase-15/dryrun-deploy-01.txt, plan-summary-01.txt, target/package/1bcef4f79814/package-manifest.json, and scripts/deploy.sh in full (you did not recheck it in WO 23). No search with alternation; one simple command per Bash call.
+
+Check every step and RESULT line of the log against the expected values: X 1bcef4f798140df4b015bc344a7740c4dc831030, plan sha256 c47ecbfe7f5bc084775b4bfcafd8162c11d1b085525441f93a6d3a12c92f1db7, package, image, account, region, approval record, verification of query, graph and evidence, and the order of push, apply, verify. Judge line 79 yourself (the human reads it as description text). Say what the dry run could not check (it makes no AWS call). Confirm sheet 6e verbatim or correct it, and say what the human must do if 6e fails (no rollback path to Phase 14; no second apply without a ruling). Then run `scripts/verify-release-tree.sh` once more with the WO 23 arguments (the tree now has new files under docs/agent-runs/). Return AGREE or DISAGREE with reasons.

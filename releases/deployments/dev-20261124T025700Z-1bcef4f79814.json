@@ -1,0 +1,91 @@
+{
+  "account": "653749717498",
+  "api_endpoint": "https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com",
+  "approval": {
+    "approved_by": "Zaid Haidry",
+    "approved_utc": "2026-11-24T02:38:56Z",
+    "record": "releases/approvals/dev-c47ecbfe7f5b.md"
+  },
+  "credential_mode": "profile:scholarchain-process",
+  "data": {
+    "approval_record": "releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md",
+    "approved_by": "Zaid Haidry",
+    "approved_utc": "2026-11-23T00:25:11Z",
+    "data_index_sha256": "6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0",
+    "load_manifest_sha256": "c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae",
+    "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7"
+  },
+  "ecs": {
+    "cluster": "scholarchain-dev",
+    "running_count": 1,
+    "service": "scholarchain-dev-query",
+    "services": [
+      {
+        "desired_count": 1,
+        "image_tag": "1bcef4f798140df4b015bc344a7740c4dc831030",
+        "key": "query",
+        "rollout_state": "COMPLETED",
+        "running_count": 1,
+        "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+        "service": "scholarchain-dev-query",
+        "task_definition_arn": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6",
+        "task_definition_revision": "6"
+      },
+      {
+        "desired_count": 1,
+        "image_tag": "1bcef4f798140df4b015bc344a7740c4dc831030",
+        "key": "graph",
+        "rollout_state": "COMPLETED",
+        "running_count": 1,
+        "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+        "service": "scholarchain-dev-graph",
+        "task_definition_arn": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-graph:1",
+        "task_definition_revision": "1"
+      },
+      {
+        "desired_count": 1,
+        "image_tag": "1bcef4f798140df4b015bc344a7740c4dc831030",
+        "key": "evidence",
+        "rollout_state": "COMPLETED",
+        "running_count": 1,
+        "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+        "service": "scholarchain-dev-evidence",
+        "task_definition_arn": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-evidence:1",
+        "task_definition_revision": "1"
+      }
+    ],
+    "task_definition_arn": "arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6",
+    "task_definition_revision": "6"
+  },
+  "end_utc": "2026-11-24T02:57:00Z",
+  "env": "dev",
+  "image": {
+    "digest_match_rule": "a",
+    "ecr_repository": "scholarchain-dev-services",
+    "pushed_digest": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+    "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+    "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+    "tag": "1bcef4f798140df4b015bc344a7740c4dc831030"
+  },
+  "kind": "deploy",
+  "package_manifest": {
+    "image_id": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+    "path": "target/package/1bcef4f79814/package-manifest.json",
+    "sha256": "0605c5a5e5420e6cf8dd2f582f5a113cc52b4bd03fa5e15356dd142b43b485b6"
+  },
+  "plan": {
+    "file": "/Users/zaidhaidry/ScholarChain/infra/terraform/plans/dev-01-1bcef4f79814.tfplan",
+    "file_sha256": "c47ecbfe7f5bc084775b4bfcafd8162c11d1b085525441f93a6d3a12c92f1db7",
+    "normalized_digest": "3642fbc7acb3b3ee378c6109a91a3d130fcd36c98ba72b7352a6c5e7c89770bd"
+  },
+  "region": "us-east-2",
+  "schema_version": "scholarchain.deployment-record/3",
+  "script": "scripts/deploy.sh",
+  "source_git_sha": "1bcef4f798140df4b015bc344a7740c4dc831030",
+  "start_utc": "2026-11-24T02:51:45Z",
+  "state_backup": {
+    "path": "/Users/zaidhaidry/scholarchain-tfstate-backups/dev-20261124T025215Z-1bcef4f79814-deploy.tfstate",
+    "sha256": "08d02f0f19db55adf225327d9b451cd8787bac049240ad9f05501e8675a4599f"
+  },
+  "terraform_outputs_file": "target/deploy/dev-terraform-outputs.json"
+}

@@ -1,0 +1,5 @@
+# Work order 23: deploy-engineer, release-tree check for plan 01 (sheet step 6c)
+
+Human values: X = 1bcef4f798140df4b015bc344a7740c4dc831030; plan sha256 = c47ecbfe7f5bc084775b4bfcafd8162c11d1b085525441f93a6d3a12c92f1db7; counts add=25 change=3 destroy=1, stateful 0; approval record releases/approvals/dev-c47ecbfe7f5b.md, committed.
+
+Run exactly once: `scripts/verify-release-tree.sh --env dev --source-sha 1bcef4f798140df4b015bc344a7740c4dc831030 --plan-sha256 c47ecbfe7f5bc084775b4bfcafd8162c11d1b085525441f93a6d3a12c92f1db7`. Report exit code and output verbatim. Supporting only: `git rev-parse HEAD`, `git status --porcelain`. Read (Read tool) the approval record and docs/agent-runs/phase-15/plan-summary-01.txt and confirm their values equal the human's: plan sha256, source SHA, clean flag, counts, stateful 0, account 653749717498, us-east-2, the only replacement. Never open the plan file. If the exit is not 0, prepare no command. On exit 0, confirm that sheet section 6d (dry run) stays valid with these values, or give the corrected block. No other script, no retry.

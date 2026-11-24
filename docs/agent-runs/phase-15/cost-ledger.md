@@ -24,6 +24,22 @@ Neptune stopped about 09:12Z. About $0.082/hour without Neptune (Phase 14 ledger
 
 The always-on baseline and Neptune are 2.56 of the total; without them the experiments' own cost is about 3.4. The margin under $6 is thin, so Neptune runs only while needed, and B is run only if actual figures leave room.
 
+## Experiment A worst case recomputed (P15-R10, 2026-11-24 about 02:45Z)
+Script formula (run-bounded-pipeline.sh:1267-1291): instances x ceil((maximum runtime + idle) / 3600) x (rate 0.21 + 0.02 EBS) + 1.00 S3 and log allowance (enforced minimum). Values that keep runtime plus idle within 60 min and satisfy "maximum runtime > step timeout + 600": idle 600 s, maximum runtime 3000 s, step timeout 2340 s (39 min).
+
+| | Per run | Two runs (Hadoop, Spark) |
+|---|---|---|
+| Bound (2 instances x 1 h x 0.23 + 1.00) | 1.46 | 2.92 |
+| of which the fixed allowance (not expected spend) | 1.00 | 2.00 |
+| of which instance time | 0.46 | 0.92 |
+| Bound if the emr-7.x fallback is also used (3 runs) | | 4.38 |
+
+Note: 60 min of maximum runtime plus 10 min idle would round up to 2 h (1.92 per run), so the lifetime is read as runtime plus idle.
+
+Remaining allowance: 6.00 minus the other rows (5.93 - 0.90 = 5.03) = 0.97.
+**RESULT: 2.92 > 0.97. The recomputed worst case exceeds the remaining allowance. STOP before section 8 (P15-R10); human ruling needed.** The instance-time part alone (0.92) is within 0.97. Section 8 is not released; sections 6 and 7 are unaffected.
+UPDATE: the human then released section 8 at 2.00 per run (human-rulings.md, "Section 8 confirmation"), emr-7 fallback only if the remaining allowance covers its 1.46 bound (today it does not). Phase worst case with A at 2.92: 7.95, above the 6.00 allowance; at the estimate of 0.90: 5.93.
+
 ## Ledger entries
 | When (UTC) | Item | AWS USD | External USD | Source |
 |---|---|---|---|---|

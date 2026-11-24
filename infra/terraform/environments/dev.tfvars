@@ -47,7 +47,7 @@ query_memory                            = 3072
 query_desired_count                     = 1
 query_max_count                         = 1
 query_health_check_grace_period_seconds = 0                           # 0: not sent (ruling G1)
-query_serving_backend                   = "image-standin"             # SCHOLARCHAIN_SERVING_BACKEND (Track 1)
+query_serving_backend                   = "aws"                       # SCHOLARCHAIN_SERVING_BACKEND (Track 2)
 query_prompts_dir                       = "/opt/scholarchain/prompts" # SCHOLARCHAIN_PROMPTS_DIR (the image copy)
 
 # Phase 15 (P15-R1 P0-b): graph and evidence services, same size as query, 1 to 3 tasks each on CPU
@@ -56,7 +56,7 @@ query_prompts_dir                       = "/opt/scholarchain/prompts" # SCHOLARC
 graph_serving_backend         = "image-standin"
 evidence_serving_backend      = "image-standin"
 request_records               = "dynamodb" # SCHOLARCHAIN_REQUEST_RECORDS
-semantic_query_vectors        = "disabled" # SCHOLARCHAIN_SEMANTIC_QUERY_VECTORS
+semantic_query_vectors        = "stored-document"
 reader_min_count              = 1
 reader_max_count              = 3
 reader_cpu_target_percent     = 50

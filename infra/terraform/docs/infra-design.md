@@ -352,7 +352,8 @@ definition has no container `healthCheck`, so ECS waits only for the task to rea
 startup verification of the baked data is reported by `/readyz`, not by an ECS health check. A
 non-zero value belongs only with a load balancer or a container health check (a separate
 ruling). Serving configuration on the
-query container (prep-interfaces.md section 4): `SCHOLARCHAIN_SERVING_BACKEND = image-standin`
+query container (prep-interfaces.md section 4): `SCHOLARCHAIN_SERVING_BACKEND = aws`
+(Phase 15 Track 2; `image-standin` in Phase 14, and still on the graph and evidence containers)
 and `SCHOLARCHAIN_PROMPTS_DIR = /opt/scholarchain/prompts`; the data and audit roots keep their
 image defaults and are not set.
 

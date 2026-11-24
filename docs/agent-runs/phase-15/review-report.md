@@ -66,6 +66,9 @@ P15-9-1 major (8a omitted infra-design.md; repaired in the sheet). Minors, carri
 ## Round 9 (WO 48, results draft against evidence): REQUEST_CHANGES, text only (2 major, 10 minor); no wrong measured number found in the sample
 P15-10-1 (required D measurements not stated as missing), P15-10-2 (raw data gate row overclaims) major; minors 10-3 to 10-12. Owner text returned by experiment-engineer (WO 46 follow-up) and edited in by the orchestrator; own parts fixed (close report, E-7). Not checked: medians, counter equality with run-725dd1e5, deployment JSON, git commit hashes, sha256, derive.py beyond arguments. No run needs repeating. Re-read: the draft text is acceptable to copy; P15-11-1 (the sheet copied the old WO 37 draft) and P15-11-2, 11-3 (wording) repaired afterwards by the orchestrator.
 
+## Round 10 (WO 50, E section, derived numbers and gate template): REQUEST_CHANGES, text only (2 major, 5 minor)
+No table number was wrong: all 30 E rows, the D and F phase tables, scaling effects, counters, hashes and cost arithmetic agreed. P15-12-1 (why client percentiles are higher: contradicted at c50) and P15-12-2 (detection_s described as alarm evaluation) major; P15-12-3 to 12-7 minor. The orchestrator applied the reviewer's NEW text, except the status line, worded "final once the human has reviewed it"; not re-read by the reviewer, who judged the edits checkable by comparison. Not checked: D raw polls and scaling JSON (derived tables used), the one-running claim for F's other services, the empty source diff (orchestrator's).
+
 Round 1 notes:
 Dependency: WO 09 role groups must be in the same prep commit (Routes.scala still exact-match).
 No finding: guard (parts read), Terraform (own count also add 25, change 3, destroy 1), loader IAM for the first load, external slice, LLM bounds (8 of 20), percentiles. Neptune egress: narrow, plausible, undocumented; reviewer recommends accepting; human decides.

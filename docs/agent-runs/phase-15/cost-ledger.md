@@ -2,7 +2,7 @@
 
 CUMULATIVE_AWS_SPEND_USD=2.48
 
-The value above is carried from Phase 14 (conservative through 2026-11-23T09:30Z) and does not yet include the burn since then (below). The human replaces it with the Billing figure (H1). Limits: spend limit $24; project target at most $20; Phase 15 allowance at most $6 AWS and $1 external (P15-R7), raised to $8 AWS by P15-R20.
+The value above is carried from Phase 14 (conservative through 2026-11-23T09:30Z) and does not yet include the burn since then (below). The human replaces it with the Billing figure (H1). Limits: spend limit $24; project target at most $20; Phase 15 allowance at most $6 AWS and $1 external (P15-R7), raised to $8 AWS by P15-R20 and to $9 AWS by P15-R22 (from the Phase 15 close, always-on cost is ledgered under Phase 16/17).
 
 ## Burn since the Phase 14 figure (estimate)
 Neptune stopped about 09:12Z. About $0.082/hour without Neptune (Phase 14 ledger): 2026-11-23T09:30Z to 2026-11-24T00:30Z is 15 h, about $1.23. Projected cumulative at 00:30Z: about $2.48 (Billing to confirm).
@@ -59,6 +59,9 @@ Allowance is 8.00 since P15-R20 (was 6.00). Projection after P15-R20: worst case
 | 2026-11-24T10:24Z | Cost rule S at 10:24Z by the same formula: 4.87 with RUNS=1.00, 4.99 with F's 0.12 (hand evaluation, experiment-engineer) | | | work-order-46-report.md |
 | 2026-11-24 | Full queries executed: 12 (3 smokes, 6 D, 2 smokes, 1 F); 13 by the load generator's rule that counts a replay | 0 | | work-order-46-report.md |
 
-The Billing figure (0c) had not been committed when this was written; the cumulative-spend line above is the carried 2.48.
+| 2026-11-24T20:30Z | Cost rule S, by hand, same formula: 7.29 with RUNS=1.00, 7.41 with F's 0.12 (6.81 if the two EMR runs are 0.20 each). Rate 0.239 per hour, so 8.00 is reached about 23:00Z (about 01:30Z at 0.20 each). A possible second graph task since 10:12Z is not included | | | orchestrator |
+| 2026-11-24T20:08Z | Human: Billing still credits, about 0; keep 2.48 and the estimates. Experiment E: local, no AWS or LLM cost expected | 0 | 0 | human message |
+
+The cumulative-spend line above is the carried 2.48, kept by the human's decision of 2026-11-24.
 
 Leftover: VPC endpoint vpce-0546ed2ed603baaf0 (emr-service-cell01), created by EMR. An interface endpoint is billed per hour while it exists. Leave it for cleanup.sh; verify that cleanup.sh inventories it.

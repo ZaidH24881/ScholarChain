@@ -87,6 +87,26 @@ Orchestrator note: the S line was a placeholder; the orchestrator's computed val
 
 Pasted text: "F done: run f-failure-recovery-20261124t100254z-29f2de7b2c5e, status=partial, exit=0. sent=21440 ok=16663 (500:871, 503:3903, 504:2, 409:1), llm=2, phases 3/3, polls 62 (0 failed), actions_unconfirmed=0. Stop-task: verified group service:scholarchain-dev-graph before stopping; task c6ed1103… stopped (reason experiment-stop-graph-task), action confirmed 10:06:13Z; ECS started replacement 26b3aefa… at 10:06:18Z. Raw results committed. I'm stopping for sleep now; back around 9:00 CST. E is NOT run yet — I'll run it first thing (or we cut it). While I'm away, work only on what doesn't need me: analyse F (500 vs 503, recovery time) and D from the raw data, draft experiments/results/summary-draft.md (A, D, F, Track 2, deviations B and C, E pending), the results tables, and the phase-close report draft. No sbt, no docker, no commits, nothing AWS. Leave me one short READY list for the morning: E, derive, summary copy, evidence, close. Neptune and services stay up for the demo."
 
+### E, B, Billing and close (human, 2026-11-24 14:08 CST, verbatim)
+"Back (14:08 CST). Decisions: E RUN now (local, sbt — no agent sbt until I report). B stays NOT RUN, justified deviation (bounded corpus too small for managed scaling within budget). Billing: still credits/≈0, keep 2.48 + your estimates. Priority now is closing Phase 15 within ~1 hour: after E, I run derive, summary, evidence, close. Prepare the human-gate.md template text for me so I can sign it fast. Phase 16 and 17 must start this afternoon."
+
+### P15-R22 and WO 01 (human, 2026-11-24 about 20:34Z, pasted text, verbatim)
+"Derive: <exit code, MISSING count and lines>.
+
+P15-R22 (allowance): Phase 15 allowance raised to $9.00 to cover the always-on runtime through phase close. From the Phase 15 close onward, always-on cost (Neptune, services, NAT, leftover endpoint) is ledgered under Phase 16/17 (demo + evaluation), not Phase 15. Project target ≤ $20 total and the $24 limit stand; after the demo is recorded I stop Neptune.
+
+WO 01 diff (guard fix + secret screen, .claude/hooks): reviewed at summary level; its hook tests pass in check-05/06. I ratify it at the gate in human-gate.md."
+
+Orchestrator notes: (1) the derive line was a placeholder; the orchestrator read the result from the human's log 20261124T203410Z-derive.txt. (2) The committed WO 01 diff (1bcef4f) covers five files under .claude/hooks and docs/agents.md (limitation 19, changelog), 482 insertions. The secret screen is not in it: that is WO 02, scripts/collect-evidence.sh, which is not constitutional. (3) Ratification is stated as intended at the gate; it takes effect in human-gate.md, followed by a fresh session.
+
+### Derive result and R22 restated (human, 2026-11-24 about 20:40Z, pasted text, verbatim)
+"Derive: self-test passed, exit=0, "derived 3 run(s) into experiments/results; 6 missing entries"; D raw sha 019198ab…7015 matches. MISSING (all explainable): (1) D 21-Latency-p95 per-route /v1/graph — no per-route data (API GW detailed route metrics not enabled; stage-level p50/p95/p99 present); (2,3) D DynamoDB Read/WriteThrottleEvents — no data points = zero throttles (CloudWatch emits nothing without events); state it that way, not as 'unmeasured'; (4,5) D and F scaling-activities: earlier activities outside the window filtered, not missing; (6) hadoop-001 no evidence object — failed run, as recorded. Log: latest ~/scholarchain-runs/phase-15/*-derive.txt.
+
+P15-R22 (allowance): Phase 15 allowance raised to $9.00 to cover always-on runtime through phase close; afterwards always-on cost is ledgered under Phase 16/17. Project target ≤ $20 and the $24 limit stand; Neptune stops after the demo recording.
+WO 01 diff: I ratify it at the gate (hook tests pass in check-05/06).
+
+Fill the PENDING cells, review the E section with them, and tell me when the summary draft is ready to copy. Then give me the human-gate.md template so I can sign quickly."
+
 ### P15-R9 disclosures and hardening (orchestrator; to be copied to the README and the report)
 | Accepted item | Why it exists | Hardening that would fix it |
 |---|---|---|

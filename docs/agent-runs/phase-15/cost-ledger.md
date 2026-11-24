@@ -49,5 +49,11 @@ Allowance is 8.00 since P15-R20 (was 6.00). Projection after P15-R20: worst case
 | 2026-11-24T05:38:40Z to 06:45:44Z | Experiment D, 186,525 requests | 0.50 ESTIMATE (the plan's figure; D's derivation replaces it) | about 0.02 ESTIMATE (6 LLM calls) | experiments/d-query-load/raw/.../phases.json |
 | 2026-11-24T02:16Z onward | Neptune running (idle overnight) | 0.093 per hour, about 0.43 from 02:16Z to 06:56Z ESTIMATE | 0 | human: Neptune running since 02:16:51Z |
 | 2026-11-24 | LLM calls: 6g, 9a, 9a-retry (3 smokes) + 6 in D = 9 of 20 | 0 | about 0.03 ESTIMATE | human message; D run record |
+| 2026-11-24T08:05:11Z to 08:17:09Z | Load rerun (all three stores COMPLETE) and two verifications (08:18Z, 08:21Z) | 0.10 ESTIMATE | 0 | releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7*.json |
+| 2026-11-24T08:01Z | Smoke 02, ABSTAINED (LLM call 10 of 20) | 0 | about 0.003 ESTIMATE | docs/agent-runs/phase-15/smoke-answer-02.json |
+| 2026-11-24T08:25:47Z to 08:44:50Z | exp-a-hadoop-002, PROVEN (2 x m7g.xlarge, 19 min wall: 2 x 0.318 h x 0.23 = 0.146, plus S3 and logs) | 0.20 ESTIMATE (0.50 is used in the cost rule) | 0 | releases/pipeline-runs/dev-exp-a-hadoop-002.json |
+| 2026-11-24T08:47:30Z | Cost rule before 7d: S = 3.49 without EMR 002; 3.99 with RUNS=0.50 (3.69 with the 0.20 estimate); S + 1.46 = 5.45, within 8.00. Computed by the orchestrator: the human's message held a placeholder for the S line | | | morning-sheet.md section 6 formula |
+
+The Billing figure (0c) had not been committed when this was written; CUMULATIVE_AWS_SPEND_USD is the carried 2.48.
 
 Leftover: VPC endpoint vpce-0546ed2ed603baaf0 (emr-service-cell01), created by EMR. An interface endpoint is billed per hour while it exists. Leave it for cleanup.sh; verify that cleanup.sh inventories it.

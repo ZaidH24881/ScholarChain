@@ -77,6 +77,11 @@ For human-gate.md: noted the D-manifest reason correction, the scale-out timing 
 
 Orchestrator note on 1: AWS documents the all-TCP minimum for the core group only; the primary group matches it by choice (work-order-35b-report.md). The disclosure says so.
 
+### Spark decision (human, 2026-11-24 about 08:47Z, verbatim)
+"exp-a-hadoop-002 PROVEN, exit=0: run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691, cluster j-00669301O8IPXHD4P6OM, step s-01547751A8CBFMFF39WV COMPLETED; J01-J07 counters in the log; manifest_commit_matches=false (expected, C4); carry-over-2 OBSERVED. Run record committed. Before 7d: <S line>; Spark decision: GO (exp-a-spark-001, cap 2.00). Please write the ledger rows now and tell me when; I'll do 7a/7b meanwhile (sbt for 7b — no agent sbt)."
+
+Orchestrator note: the S line was a placeholder; the orchestrator's computed value is in the ledger. The actual cost of 002 is an estimate (Billing lags), so "with actual numbers" (decision 4) is met only with that estimate.
+
 ### P15-R9 disclosures and hardening (orchestrator; to be copied to the README and the report)
 | Accepted item | Why it exists | Hardening that would fix it |
 |---|---|---|

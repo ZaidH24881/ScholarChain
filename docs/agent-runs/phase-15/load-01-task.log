@@ -1,0 +1,6 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError
+LOAD store=neptune run=run-038f46c4fec96549c8eff2ff2e90d2d7 expected=129068 loaded=129068 rejected=0 status=COMPLETE durationMs=257590
+LOAD store=dynamodb run=run-038f46c4fec96549c8eff2ff2e90d2d7 expected=184161 loaded=184161 rejected=0 status=COMPLETE durationMs=2345680
+LOAD_DETAIL store=s3-vectors detail= researcher-profile-v1 Failed(101 rejects exceed s3-vectors.max-rejects 100) pointer NotMoved(index not loaded cleanly: Failed(101 rejects exceed s3-vectors.max-rejects 100)); collaboration-community-v1 Partial(100) pointer NotMoved(index not loaded cleanly: Partial(100)); collaboration-path-v1 Partial(8) pointer NotMoved(index not loaded cleanly: Partial(8)); paper-abstract-v1 Failed(101 rejects exceed s3-vectors.max-rejects 100) pointer NotMoved(index not loaded cleanly: Failed(101 rejects exc
+LOAD store=s3-vectors run=run-038f46c4fec96549c8eff2ff2e90d2d7 expected=6039 loaded=0 rejected=322 status=FAILED durationMs=227529
+LOAD_RESULT status=FAILED

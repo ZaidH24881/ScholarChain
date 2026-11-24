@@ -1,0 +1,218 @@
+STEP args START
+[load-stores] part=load dry_run=false env=dev run_id=run-038f46c4fec96549c8eff2ff2e90d2d7 neptune_poll=5000ms x 360
+STEP args OK
+STEP tools START
+STEP tools OK
+STEP outputs START
+[load-stores] export=s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ cache=s3://scholarchain-dev-653749717498-rag/semantic-context/embedding-cache/v1/
+STEP outputs OK
+STEP approval START
+[load-stores] approved by releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md; load_manifest_sha256=c27777841380ee05c58322c636b067430e5bc8011c8eb9249bc8696132ae35ae data_index_sha256=6af8c59dcb2e0537f9724b2093d01fe0fc166a8e23c91b3bfdb80e30196bcec0 git_sha=8af7b3a5cab2cb80715081d3f2c3ee53ec4e9ad6 dirty=false
+STEP approval OK
+STEP budget START
+[load-stores] estimate=1.00 USD remaining=21.52 USD
+STEP budget OK
+STEP stage START
+RESULT staged export: objects=259 bytes=174908428
+RESULT staged cache: objects=6038 bytes=35660428
+RESULT expected counts of the load manifests: {"dynamodb": 184161, "neptune": 129068, "s3-vectors": 6039}; plan.tsv sha256=48f851f4ce93584d58b469a8fe6a3d445f03d6e54451161cd28c302e957d8055
+STEP stage OK
+STEP region START
+[load-stores] region=us-east-2
+STEP region OK
+STEP credentials START
+[load-stores] credential mode: profile (scholarchain-process)
+CMD aws configure export-credentials --profile scholarchain-process --format env
+[load-stores] the current temporary credentials of profile scholarchain-process expire at 2026-11-24T03:40:23+00:00 (the profile's credential_process renews them)
+[load-stores] credentials: temporary, from profile scholarchain-process (re-read by the aws CLI and Terraform on expiry; values not printed)
+STEP credentials OK
+STEP account START
+CMD aws sts get-caller-identity --region us-east-2 --query Account --output text
+[load-stores] account=653749717498 (matches the expected account)
+STEP account OK
+STEP neptune START
+CMD aws neptune describe-db-clusters --region us-east-2 --db-cluster-identifier scholarchain-dev-graph --query DBClusters\[0\].Status --output text
+[load-stores] Neptune scholarchain-dev-graph is available
+STEP neptune OK
+STEP upload-inventory START
+CMD aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-graph --prefix graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/ --expected-bucket-owner 653749717498 --query Contents\[\].\[Key\,ETag\] --output json
+[load-stores] s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/: 0 planned object(s) missing, the rest equal
+CMD aws s3api list-objects-v2 --region us-east-2 --bucket scholarchain-dev-653749717498-rag --prefix semantic-context/embedding-cache/v1/ --expected-bucket-owner 653749717498 --query Contents\[\].\[Key\,ETag\] --output json
+[load-stores] s3://scholarchain-dev-653749717498-rag/semantic-context/: 0 planned object(s) missing, the rest equal
+STEP upload-inventory OK
+STEP load-preflight START
+CMD aws ecs describe-services --region us-east-2 --cluster scholarchain-dev --services scholarchain-dev-query --query services\[0\].taskDefinition --output text
+CMD aws ecs describe-task-definition --region us-east-2 --task-definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6 --query taskDefinition.containerDefinitions\[\].\{name:\ name\,\ image:\ image\} --output json
+[load-stores] task definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6: [{"name":"query","image":"653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services:1bcef4f798140df4b015bc344a7740c4dc831030"}]
+CMD aws ecs list-tasks --region us-east-2 --cluster scholarchain-dev --started-by load-stores-038f46c4fec9 --output json
+STEP load-preflight OK
+STEP load-run-task START
+RESULT overrides {"taskRoleArn":"arn:aws:iam::653749717498:role/scholarchain-dev-loader-task","containerOverrides":[{"name":"query","command":["load-stores","--run-id","run-038f46c4fec96549c8eff2ff2e90d2d7","--export-prefix","s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/","--stores","neptune,dynamodb,s3-vectors"],"environment":[{"name":"SCHOLARCHAIN_NEPTUNE_LOADER_ROLE_ARN","value":"arn:aws:iam::653749717498:role/scholarchain-dev-neptune-bulk-load"},{"name":"SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS","value":"5000"},{"name":"SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS","value":"360"}]}]}
+CMD aws ecs run-task --region us-east-2 --cluster scholarchain-dev --task-definition arn:aws:ecs:us-east-2:653749717498:task-definition/scholarchain-dev-query:6 --launch-type FARGATE --platform-version LATEST --count 1 --network-configuration \{\"awsvpcConfiguration\":\{\"subnets\":\[\"subnet-01e9cdde8b5288dcc\"\,\"subnet-07fd172163a8a01f4\"\]\,\"securityGroups\":\[\"sg-0173de97b0fbfaad0\"\]\,\"assignPublicIp\":\"DISABLED\"\}\} --overrides \{\"taskRoleArn\":\"arn:aws:iam::653749717498:role/scholarchain-dev-loader-task\"\,\"containerOverrides\":\[\{\"name\":\"query\"\,\"command\":\[\"load-stores\"\,\"--run-id\"\,\"run-038f46c4fec96549c8eff2ff2e90d2d7\"\,\"--export-prefix\"\,\"s3://scholarchain-dev-653749717498-graph/graph/load/run-038f46c4fec96549c8eff2ff2e90d2d7/export/\"\,\"--stores\"\,\"neptune\,dynamodb\,s3-vectors\"\]\,\"environment\":\[\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_ROLE_ARN\"\,\"value\":\"arn:aws:iam::653749717498:role/scholarchain-dev-neptune-bulk-load\"\}\,\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_POLL_INTERVAL_MS\"\,\"value\":\"5000\"\}\,\{\"name\":\"SCHOLARCHAIN_NEPTUNE_LOADER_MAX_STATUS_POLLS\"\,\"value\":\"360\"\}\]\}\]\} --started-by load-stores-038f46c4fec9 --client-token 20261124T033502Z-load --propagate-tags TASK_DEFINITION --enable-ecs-managed-tags --output json
+RESULT load task arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac
+STEP load-run-task OK
+STEP load-wait START
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+[load-stores] 2026-11-24T03:35:19Z task d1b86a55298d4680a1acbd46811babac PROVISIONING
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+[load-stores] 2026-11-24T03:35:40Z task d1b86a55298d4680a1acbd46811babac PENDING
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+[load-stores] 2026-11-24T03:36:01Z task d1b86a55298d4680a1acbd46811babac RUNNING
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+[load-stores] 2026-11-24T04:23:43Z task d1b86a55298d4680a1acbd46811babac DEPROVISIONING
+CMD aws ecs describe-tasks --region us-east-2 --cluster scholarchain-dev --tasks arn:aws:ecs:us-east-2:653749717498:task/scholarchain-dev/d1b86a55298d4680a1acbd46811babac --output json
+[load-stores] 2026-11-24T04:24:04Z task d1b86a55298d4680a1acbd46811babac STOPPED
+RESULT load task stopped: exit=1 reason=EssentialContainerExited: Essential container in task exited
+STEP load-wait OK
+STEP load-logs START
+CMD aws logs get-log-events --region us-east-2 --log-group-name /scholarchain/dev/ecs/query --log-stream-name query/query/d1b86a55298d4680a1acbd46811babac --start-from-head --limit 10000 --output json
+CMD aws logs get-log-events --region us-east-2 --log-group-name /scholarchain/dev/ecs/query --log-stream-name query/query/d1b86a55298d4680a1acbd46811babac --start-from-head --limit 10000 --output json --next-token f/40040858758677191801858277928429918166132270101577072642/s
+CMD aws logs get-log-events --region us-east-2 --log-group-name /scholarchain/dev/ecs/query --log-stream-name query/query/d1b86a55298d4680a1acbd46811babac --start-from-head --limit 10000 --output json --next-token f/40040858758688342172286923934504439968548992555811831807/s
+RESULT task log target/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7-20261124T033502Z/load-task.log lines=6 sha256=4d8e47ba632a2952fd862db8b16b8dd3ffbb5795a8ece43d5e4ea790103b0bd2
+LOAD store=neptune run=run-038f46c4fec96549c8eff2ff2e90d2d7 expected=129068 loaded=129068 rejected=0 status=COMPLETE durationMs=257590
+LOAD store=dynamodb run=run-038f46c4fec96549c8eff2ff2e90d2d7 expected=184161 loaded=184161 rejected=0 status=COMPLETE durationMs=2345680
+LOAD_DETAIL store=s3-vectors detail= researcher-profile-v1 Failed(101 rejects exceed s3-vectors.max-rejects 100) pointer NotMoved(index not loaded cleanly: Failed(101 rejects exceed s3-vectors.max-rejects 100)); collaboration-community-v1 Partial(100) pointer NotMoved(index not loaded cleanly: Partial(100)); collaboration-path-v1 Partial(8) pointer NotMoved(index not loaded cleanly: Partial(8)); paper-abstract-v1 Failed(101 rejects exceed s3-vectors.max-rejects 100) pointer NotMoved(index not loaded cleanly: Failed(101 rejects exc
+LOAD store=s3-vectors run=run-038f46c4fec96549c8eff2ff2e90d2d7 expected=6039 loaded=0 rejected=322 status=FAILED durationMs=227529
+LOAD_RESULT status=FAILED
+STEP load-logs OK
+STEP load-record START
+RESULT store=neptune expected=129068 loaded=129068 rejected=0 status=COMPLETE manifest_expected=129068
+RESULT store=dynamodb expected=184161 loaded=184161 rejected=0 status=COMPLETE manifest_expected=184161
+RESULT store=s3-vectors expected=6039 loaded=0 rejected=322 status=FAILED manifest_expected=6039
+STEP load-record FAIL the load is not COMPLETE: task exit 1; store s3-vectors: status FAILED; LOAD_RESULT status FAILED
+RESULT failed attempt recorded: releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.attempt-20261124T033502Z.json
+exit=1

@@ -11,4 +11,8 @@
 | O-2 | Orchestrator plan treated CPU SampleCount as a task count | Orchestrator assumption, found by WO 03 | Task counts come only from the 15 s poller | work-order-03-report.md |
 | V-1 to V-3 | Control rule 12 violations (splitting a refused read): WO 10, WO 14, WO 13. Self-reported, read-only. Borderline: WO 18 (row 28) | | For the human's judgement at the gate | refusals 16, 28, 29, 30 |
 
+## Observations from deploy 01 (no repair made)
+- OBS-1, smoke answer 1 of 5 claims verified. The explain record (smoke-explain-deploy.json) gives the verifier's reasons: c1 (IDENTITY) R7, names a researcher not among its researcherIds; c3, c4, c5 (COMPARISON) R4, cite no graph fact of a kind that fits the claim kind, while citing COAUTHOR_EDGE evidence. Graph facts 7, dropped 0, semantic items 0. Between the Phase 14 and Phase 15 commits (f159038, 1bcef4f) `git diff --stat` shows no change under prompts/ and none to Planner, Synthesis or Verification; the RAG changes are in Reads, SemanticStage, Pipeline, RuntimeConfig, the conf and the benchmark package. Inference, not proof: the model labelled the coauthor claims COMPARISON, and the verifier removed them as designed. A Phase 15 effect through the changed files is not excluded.
+- OBS-2, evidence scale-out and scale-in: evidence-scaling-activities-01.json. Desired 2 at 2026-11-24T02:58:32Z (AlarmHigh of scholarchain-dev-evidence-cpu), desired 1 at 03:19:07Z (AlarmLow); both Successful. The human records it as startup-driven. The file proves the CPU policy triggered both; that startup caused the CPU is an inference. Separate from Experiment D.
+
 Carried: P15-1-8, P15-1-11, P15-2-3, 2-4 (ruling), 2-5, 2-6, 2-7 (before any aws switch), P15-3-1 to 3-8 (before the final derivation).

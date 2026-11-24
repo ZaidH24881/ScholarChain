@@ -1,0 +1,5 @@
+# Work order 30: code-reviewer, Track 2 diff (round 5). PREPARED, NOT STARTED
+
+Start after work orders 27, 28 and 29 report. Read common-rules.md, human-rulings.md (P15-R15 to R17), review-report.md, and the three reports. Review only: infra/terraform/environments/dev.tfvars, tests/query-task-env.tftest.hcl, docs/infra-design.md, modules/services/src/test changes, experiments/scripts/derive.py, experiments/README.md. Grep over infra/terraform needs a glob or a named file.
+
+Check: the switch is exactly two values; environment and IAM sufficiency of the query task for AwsReadSettings (independent of work order 27); fail-closed start if the load is not COMPLETE and what the smoke would show; request-time bounds (15 s sync, Neptune query timeout, at least 4 registry GetItems per graph read); the P15-2-7 tests would fail if `over` stopped replacing a port; no test weakened; P15-4-1 to 4-4; documentation claims no unproven result. APPROVE or REQUEST_CHANGES, findings P15-5-N, what blocks the Track 2 commit, what was not read.

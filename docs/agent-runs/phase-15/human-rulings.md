@@ -23,6 +23,25 @@ Orchestrator note: recorded as given. P15-R10 also says "stop if it exceeds the 
 
 Orchestrator reading: given after the orchestrator reported 2.92 (two runs) against 0.97 remaining, this releases section 8 for the Hadoop and Spark runs at no more than 2.00 each (4.00 in total), so the stop in P15-R10 no longer holds A. The $6 figure itself was not changed; the summary and ledger report any overrun as it is. The fallback (bound 1.46) is SKIPPED unless the ledger at that moment shows at least that much remaining; a skipped fallback is recorded with its reason. This also means that a failed Hadoop run on emr-spark-8.0.0 may end Experiment A without a Spark run. "Max lifetime 60 min" is applied as runtime 3000 s + idle 600 s, step timeout 2340 s.
 
+### 7b and the evidence scaling pair (human, 2026-11-24 about 03:34Z, verbatim)
+"7b done: upload verified, uploaded=6297, 03:05:16Z-03:32:05Z, exit=0. Committed WO 26 + upload record + docs/agent-runs/phase-15/smoke-explain-deploy.json (explain record, 4854 bytes) + evidence-scaling-activities-01.json. Evidence autoscaling: scale-out 1->2 at 2026-11-24T02:58:32Z, scale-in 2->1 at 03:19:07Z (startup-driven; record as an observed scale-out/scale-in pair, separate from Experiment D). 7c load is running now."
+
+### Rulings P15-R15 to P15-R17 (human, 2026-11-24 about 03:45Z, verbatim)
+"Evidence responses saved to docs/agent-runs/phase-15/smoke-evidence-deploy/ (7 files)."
+
+P15-R15 (priorities, replaces the P15-R1 order from here). Core grading criteria come first: "graph + vector RAG at runtime" and "embeddings queried in S3 Vectors" are unmet. New order: 7 (load, running) > A (section 8) > D > Track 2-min > F > E. If time runs short, cut E first, then F; protect A, D and Track 2.
+
+P15-R16 (parallel Track 2). Start Track 2-min NOW in a separate git worktree on a branch (e.g. git worktree add ../ScholarChain-track2 -b track2 from HEAD 8af7b3a), so the main tree stays clean for A and D. Agents edit only the worktree; I commit there; it merges to main after D's raw results are committed, then the second deploy cycle. One-sbt/one-docker still applies across both trees: no agent sbt or docker while I run 7e (live suite) or 8h (local ER sbt); tell me before any agent build. First, report the smallest change that makes the runtime answer use vector retrieval from S3 Vectors (and whether simply enabling semantic query vectors is a partial step), with an estimate.
+
+P15-R17. Track 2 cutoff moves from Tue 10:00 to Tue 13:00 CST. If its live tests or the second smoke do not pass by then, keep image-standin and document the deviation with the 7e live-suite evidence.
+
+"Noted: the 1-of-5 verification result is reported as is; no tuning before experiments."
+
+Orchestrator notes on P15-R16: no worktree was created by the orchestrator or an agent. (a) The path rules in docs/agents.md allow agent writes outside the repository only under the system temporary directory, so agents of this session cannot edit ../ScholarChain-track2. A worktree under the temporary directory would be writable but unowned, so ownership checks would not apply there; not used. (b) The worktree would hold no Terraform state (local, main tree only) and no target/ data, so plan.sh, package.sh and deploy.sh must run from the main tree.
+
+### Track 2 order confirmed (human, 2026-11-24, verbatim)
+"Agreed: no worktree. Plan stands: 7 → A → D (raw results committed) → Track 2 edits (two dev.tfvars lines + P15-2-7 test fix) → one consolidated cycle (check, package, plan, deploy, smoke) → F → E. Track 2 cutoff Tue 13:00 CST (P15-R17). Prepare the Track 2 work orders now as text only (no file edits outside docs/agent-runs), so they start the moment D's raw results are committed. Infra-engineer confirms the predicted plan counts (add=3 change=3 destroy=3) before the plan."
+
 ### P15-R9 disclosures and hardening (orchestrator; to be copied to the README and the report)
 | Accepted item | Why it exists | Hardening that would fix it |
 |---|---|---|

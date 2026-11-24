@@ -1,8 +1,10 @@
 # Network: one VPC in two AZs. Public subnets hold only the NAT gateway(s). Private app subnets
-# hold the Fargate tasks, the API Gateway VPC link, and the transient EMR clusters (they need
-# egress for the Anthropic and Voyage APIs and the AWS APIs). Private data subnets hold Neptune and
-# have no default route. Free gateway endpoints for S3 and DynamoDB; no interface endpoints
-# (P12-R4 b). Security groups are chained by role; no ingress from a CIDR range.
+# hold the Fargate tasks, the API Gateway VPC link, and the transient EMR clusters. They have a
+# default route to NAT, which the query and worker tasks use (Anthropic, Voyage, and AWS APIs); the
+# EMR security groups allow no CIDR egress, so EMR nodes cannot use it (P15-R19). Private data subnets
+# hold Neptune and have no default route. Free gateway endpoints for S3 and DynamoDB; Terraform
+# creates no interface endpoints (P12-R4 b), but EMR creates its own service interface endpoint here.
+# Security groups are chained by role; Terraform defines no ingress from a CIDR range.
 terraform {
   required_providers {
     aws = {
@@ -245,7 +247,8 @@ resource "aws_flow_log" "this" {
 # Security groups, chained by role:
 #   API Gateway VPC link -> query service (container port) -> Neptune (8182)
 #   worker service -> Neptune (8182)
-#   EMR primary, core, and service-access groups: EMR-managed rules.
+#   EMR primary and core -> each other, the EMR endpoint (service-access, 443), and S3 (TCP);
+#   EMR adds the inbound rules of primary and core.
 # ---------------------------------------------------------------------------------------------
 
 resource "aws_security_group" "vpc_link" {
@@ -360,8 +363,10 @@ resource "aws_vpc_security_group_egress_rule" "neptune_to_s3" {
   prefix_list_id    = aws_vpc_endpoint.gateway["s3"].prefix_list_id
 }
 
-# EMR-managed security groups: created empty and tagged for AmazonEMRServicePolicy_v2; EMR adds
-# and maintains the rules it needs, so Terraform ignores rule drift on them.
+# EMR-managed security groups: created without inline rules and tagged for AmazonEMRServicePolicy_v2.
+# EMR adds the missing inbound rules at cluster creation, so Terraform ignores rule drift here; EMR
+# does not add outbound rules to custom groups, so the rules after this resource do (P15-R19). The
+# description stays as created: changing it would replace the groups.
 resource "aws_security_group" "emr" {
   for_each = toset(["primary", "core", "service-access"])
 
@@ -377,6 +382,54 @@ resource "aws_security_group" "emr" {
   lifecycle {
     ignore_changes = [ingress, egress]
   }
+}
+
+# Minimum rules for emr-spark-8 in a private subnet. Every destination is a security group of this
+# cluster or the S3 prefix list; there is no CIDR rule, so the nodes cannot reach the internet
+# through NAT. The service-access group sits on the EMR interface endpoint, which never opens
+# connections, so it has no egress (the 8443 and 9443 rules are for EMR 7.x and earlier only).
+# All TCP to the S3 prefix list is AWS's documented minimum for the core group ("Editing outbound
+# rules"); the primary group gets the same width by choice. The human may narrow either to 443.
+# https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-man-sec-groups.html
+# https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-spark800-release.html
+locals {
+  emr_egress = merge(
+    {
+      primary-to-core    = { from = "primary", to = "core", ports = null, why = "Cluster daemons (HDFS, YARN, shuffle; dynamic ports) to the core nodes" }
+      core-to-primary    = { from = "core", to = "primary", ports = null, why = "Cluster daemons (HDFS, YARN, shuffle; dynamic ports) to the primary node" }
+      core-to-core       = { from = "core", to = "core", ports = null, why = "HDFS replication and shuffle between core nodes" }
+      primary-to-service = { from = "primary", to = "service-access", ports = [443, 443], why = "EMR cluster manager through the EMR interface endpoint" }
+      core-to-service    = { from = "core", to = "service-access", ports = [443, 443], why = "EMR cluster manager through the EMR interface endpoint" }
+    },
+    {
+      for g in ["primary", "core"] : "${g}-to-s3" => { from = g, to = null, ports = [0, 65535], why = "S3 data, logs, repositories (gateway endpoint); all TCP: AWS documented minimum for EMR core nodes, primary kept the same" }
+    }
+  )
+}
+
+resource "aws_vpc_security_group_egress_rule" "emr" {
+  for_each = local.emr_egress
+
+  security_group_id            = aws_security_group.emr[each.value.from].id
+  description                  = each.value.why
+  ip_protocol                  = each.value.ports == null ? "-1" : "tcp"
+  from_port                    = try(each.value.ports[0], null)
+  to_port                      = try(each.value.ports[1], null)
+  referenced_security_group_id = each.value.to == null ? null : aws_security_group.emr[each.value.to].id
+  prefix_list_id               = each.value.to == null ? aws_vpc_endpoint.gateway["s3"].prefix_list_id : null
+}
+
+# Inbound on the EMR interface endpoint. EMR documents the VPC CIDR as the source and may add that
+# rule itself; a security-group source is narrower and never duplicates EMR's CIDR rule.
+resource "aws_vpc_security_group_ingress_rule" "emr_service_from" {
+  for_each = toset(["primary", "core"])
+
+  security_group_id            = aws_security_group.emr["service-access"].id
+  description                  = "EMR ${each.key} nodes to the cluster manager through the EMR interface endpoint"
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+  referenced_security_group_id = aws_security_group.emr[each.key].id
 }
 
 output "vpc_id" {

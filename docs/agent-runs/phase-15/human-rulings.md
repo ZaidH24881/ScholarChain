@@ -53,6 +53,30 @@ Orchestrator notes on P15-R16: no worktree was created by the orchestrator or an
 
 Orchestrator note: the list-tasks value was left as a placeholder in the message, so whether a loader task was still running is not recorded.
 
+### Rulings P15-R19 to P15-R21 (human, 2026-11-24)
+Source: R19 and R20 as carried in the orchestrator's session summary (quoted there, recorded after Experiment D's raw commit dcccef4); R21 copied from the session record.
+
+P15-R19 (after 8e failed): "**P15-R19.** Add the EMR security-group egress fix to the second cycle (infra-engineer, WO 35): the minimum egress EMR requires for the primary, core and service-access SGs in our private subnet (VPC-internal plus 443 to the S3 prefix list/endpoints; justify anything wider), with a tftest that fails without it. Predict the new plan counts (storage fix image + SG rules). Record why it was missed (EMR never ran on AWS before) in repair-log.md. Update the ledger with this run's actual cost (2 x m7g.xlarge ~0.5 h + EMR). After the second deploy: load rerun (vectors), 7d, 7e, then Hadoop retry as label exp-a-hadoop-002 with a new approval record; 001 stays in the results as a failed attempt. Tell me the earliest time the second cycle's package step can start." And: "D runs NOW, before the EMR fix. Agents write nothing in the repo while D runs; prepare WO 35 (EMR SG egress) as text only and start it after D's raw results are committed. The second cycle then bundles the S3 Vectors fix + EMR SG egress. No emr-7 fallback: the cause is the network, not the release."
+
+P15-R20: "Probe passed: GraphVectorAwsLiveSuite 2 total, 0 failed, 0 ignored, exit=0. **P15-R20**: Phase 15 AWS allowance raised from $6 to $8 (project total still far under $20); exp-a-hadoop-002 and the Spark run are approved within it at $2.00 cap each. Use your $0.25 estimate for 001, marked as an estimate. Starting D now."
+
+P15-R21: "Smoke retry (second 9a) also ABSTAINED: STEP query FAIL, status 200, answer status ABSTAINED. No more smoke retries tonight (LLM calls used so far: 6g, 9a, 9a-retry = 3 of 20). P15-R21. D runs now WITHOUT evidence/explain IDs: change the d-query-load manifest mix to graph-only endpoints (graph node + neighbors + any other non-LLM graph/health routes; keep the full /v1/query calls only if cheap and bounded) so CPU scaling is driven on the graph service; evidence scaling is evidenced by the startup pair already recorded (02:58:32Z out, 03:19:07Z in). State this deviation and the reason (ABSTAINED answers yielded no evidence IDs; IDs expire after 3600 s) in the manifest notes and the results."
+
+### D done and overnight instruction (human, 2026-11-24 about 06:50Z, pasted text)
+"D done: run d-query-load-20261124t053839z-efed1b81a3dd, status=partial, exit=0. sent=186525 ok=186520 (504:1, 409:4), llm=6, phases 7/7, polls 269 (0 failed), metrics_without_data=3. Graph scaling activities (Application Auto Scaling): 1->2 at 2026-11-24T05:59:47Z, 2->3 at 06:03:47Z, 3->2 at 06:23:24Z, 2->1 at 06:25:24Z. Raw results committed (requests.jsonl.gz 2181996 bytes, SHA256SUMS; plain copy 42603256 bytes kept in ~/scholarchain-runs/phase-15/d-raw/requests.jsonl, sha256 019198ab...7015). Start WO 35 (EMR SG egress), record P15-R19..R21, the abstain investigation and the ledger, then review + full check, so the second cycle is ready to package when I'm back at ~7:00 CST. Work overnight on anything that doesn't need me (including drafting experiments/results/summary-draft.md from D's raw data); leave me one READY summary with the exact commands for the morning, in order."
+
+Orchestrator reading: "review + full check" grants the full check slot while the human is away. summary-draft.md: the earlier Write was refused by the harness (refusals row 34), so the text is returned and saved under docs/agent-runs, and the human copies it.
+
+### Morning-sheet decisions, step 1b (human, 2026-11-24, pasted text, verbatim)
+"Decisions (step 1b), Zaid Haidry:
+1. EMR S3 egress: keep all TCP to the S3 prefix list for primary and core, matching the AWS-documented minimum; disclose it in the deviations.
+2. Accepted: the 10-minute idle termination may not work without a public EMR endpoint; no internet egress added. Remaining limits: auto-terminate after the last step, 2340 s step timeout, 3000 s script cutoff (I keep the Mac awake during EMR runs). Disclose it.
+3. emr-7 fallback stays OFF for 002.
+4. Yes: 002 may start if its own bound fits the $8.00 allowance; Spark is decided separately with actual numbers.
+For human-gate.md: noted the D-manifest reason correction, the scale-out timing caveat, and refusal rows 43-47; I'll judge them at the gate. Stopping for the night; resuming ~7:00 CST with the morning sheet."
+
+Orchestrator note on 1: AWS documents the all-TCP minimum for the core group only; the primary group matches it by choice (work-order-35b-report.md). The disclosure says so.
+
 ### P15-R9 disclosures and hardening (orchestrator; to be copied to the README and the report)
 | Accepted item | Why it exists | Hardening that would fix it |
 |---|---|---|
@@ -60,6 +84,8 @@ Orchestrator note: the list-tasks value was left as a placeholder in the message
 | graph and evidence share the query task role and security group | Deadline; the readers keep the query role's write actions | One role per service: graph read-only (Neptune, S3 Vectors, semantic context); evidence GetItem on query-records only; query keeps the writes. One SG per service; no Neptune egress for evidence |
 | trivy AWS-0104 (unrestricted egress) on the shared SG | HTTPS to AWS APIs and the model APIs through NAT | Readers need no model APIs: restrict their egress to interface and gateway endpoints or prefix lists |
 | Evidence and explain records expire after 3600 s (P15-R13) | job-ttl-seconds kept | A separate, longer evidence TTL |
+| EMR primary and core egress, all TCP to the S3 prefix list (step 1b, decision 1) | AWS documents it as the minimum for the core group; the primary matches it by choice. The prefix list covers every S3 bucket in the Region | Narrow to 443 after a cluster run shows it is enough; a bucket-scoped gateway-endpoint policy |
+| EMR 10-minute idle termination may not work (step 1b, decision 2; P15-R10) | AWS: the metrics collector must reach a public API endpoint; the nodes have no internet egress. Remaining limits: auto-terminate after the last step, 2340 s step timeout, 3000 s script cutoff (needs the human's machine awake) | A private path to that API, or scoped egress, and a server-side runtime limit |
 
 ## Orchestrator interpretation notes (corrections welcome at any stop)
 - N1. F-b: the Neptune half of the P1-a live evidence is an in-VPC `verify-stores` task, because the Mac cannot reach Neptune. DynamoDB and S3 Vectors use `sbt storageAwsLive` from the Mac.

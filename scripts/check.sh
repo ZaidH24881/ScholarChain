@@ -68,6 +68,10 @@
 #                          ConfigLoader.RuntimeRequiredKeys (extracted from ConfigLoader.scala at
 #                          check time through ConfigLoader.EnvBindings) and has no blank or
 #                          CHANGE_ME value
+#  10d emr-security-groups terraform -chdir=infra/terraform test -filter=tests/emr-security-groups.tftest.hcl
+#                          (P15-R19, Phase 15 work order 41): plans modules/network offline (mock AWS
+#                          provider, in-memory test state) and compares the EMR egress rules and the
+#                          service-access ingress rules with the exact expected lists
 #   11 schema-validation  (a) every JSON Schema file (a *.json under prompts/schemas/,
 #                          experiments/schema/, or a src/main/resources tree whose name contains
 #                          "schema") parses and declares "$schema"; (b) a structural meta-check
@@ -417,6 +421,9 @@ gate terraform -chdir="$SC_TF_DIR" test -no-color -filter=tests/dashboard.tftest
 
 sc_step query-task-env
 gate terraform -chdir="$SC_TF_DIR" test -no-color -filter=tests/query-task-env.tftest.hcl -var-file=environments/dev.tfvars
+
+sc_step emr-security-groups
+gate terraform -chdir="$SC_TF_DIR" test -no-color -filter=tests/emr-security-groups.tftest.hcl
 
 # --- 11 -----------------------------------------------------------------------------------------
 sc_step schema-validation

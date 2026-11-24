@@ -43,6 +43,23 @@ Repaired: P15-3-3, 3-5, 3-6, 3-7, 3-8. PARTLY: 3-1 (scheduled_end not exported: 
 ## Round 5 (WO 33, 28, 29 by reading): APPROVE; no code finding blocks the commit
 Gates: G1 sbt runs and full check; G2 derive.py self-test (human); G3 live probe before the package; G4 mutation runs for P15-2-7. Minors: P15-5-1 fromMap accepts a profile or path vector without researcherIds and a topic vector without topicIds (fix before G1, WO 34); P15-5-2 scan rejects over the bound print no reason; P15-5-3 '=' replacement covers only rejectText; P15-5-4 the probe cannot prove the cause (wording). P15-4-1 to 4-4 REPAIRED by reading. LOAD_DETAIL parser compatible; filter selects only the two S3 Vectors tests by reading (unexecuted). No git diff; several files unread (listed in the session). Refusal 40 by the reviewer (root Grep with a docs glob; not read another way; docs/storage-contract.md agreement unverified).
 
+## Round 6 (WO 38, reports 35, 35b, 37, 40, by reading): APPROVE; no finding blocks the commit
+Gates: G1 full check at the final tree; G2 human `derive.py --self-test`; G3 read-only EMR security-group rule check before the cycle 2 plan. The reviewer's own plan count is 12/3/3. It traced D's polls by hand: desired_before 1, 2, 3, 2 and effect_s 38.7, 38.7, 0.9, 0.9 (a hand trace, not a derivation).
+
+| ID | Severity | Finding | Owner | Disposition |
+|---|---|---|---|---|
+| P15-6-1 | minor | tftest: endpoint swap, an extra rule resource on the groups, and a duplicate map key would pass; the header overclaims | infra-engineer | WO 41 |
+| P15-6-2 | minor | the new test is not a gate in check.sh | infra-engineer | WO 41 |
+| P15-6-3 | minor, operational | rollback.sh accepts only ECS changes; a partly applied SG change needs another cycle | infra-engineer, deploy-engineer | WO 41 text; WO 39 sheet |
+| P15-6-4 | minor | leftover endpoint's group is inferred; check it before 002 | deploy-engineer | WO 39 sheet (describe-vpc-endpoints) |
+| P15-6-5 | minor | module header contradicts the no-NAT text | infra-engineer | WO 41 |
+| P15-6-6 | minor | self-test cases fail on old code partly by KeyError; two cases test only the note | experiment-engineer | no change required |
+
+Not read: the git diff, parts of scripts, AWS docs, live AWS, requests file, modules source. The reviewer asked whether EMR idle termination works without NAT; the orchestrator read the AWS page (emr-auto-termination-policy.html): the metrics collector must reach a public API Gateway endpoint. Human decision (P15-R10).
+
+## Round 7 (narrow: WO 41 and morning-sheet.md): REQUEST_CHANGES for the sheet text only; WO 41 code APPROVED by reading
+P15-6-1, -2, -3, -5 REPAIRED. P15-7-1 (major, sheet cost rule could not stop a paid run), P15-7-2 (gate: check must be complete and contain emr-security-groups), P15-7-3 to 7-7 (minor, sheet text): repaired by the orchestrator in morning-sheet.md; re-read: APPROVE, no blocker; P15-8-1 to 8-6 (minor, text) then repaired without another read. Not read: git diff; parts of scripts; storage loader skip code; AWS pages; live AWS.
+
 Round 1 notes:
 Dependency: WO 09 role groups must be in the same prep commit (Routes.scala still exact-match).
 No finding: guard (parts read), Terraform (own count also add 25, change 3, destroy 1), loader IAM for the first load, external slice, LLM bounds (8 of 20), percentiles. Neptune egress: narrow, plausible, undocumented; reviewer recommends accepting; human decides.

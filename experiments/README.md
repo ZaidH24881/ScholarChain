@@ -13,7 +13,7 @@ Owner: `experiment-engineer`.
 
 The runner writes `requests.jsonl` (the per-request log) uncompressed into the raw run directory and records its sha256 in `run-record.json` (`http_load.raw_files`). The human handles it once, before committing the run:
 
-- Keep the uncompressed file, unchanged, in `~/scholarchain-runs/phase-15/<run-id>/requests.jsonl`.
+- Keep the uncompressed file, unchanged, below `~/scholarchain-runs/phase-15/`. Experiment D's is in `~/scholarchain-runs/phase-15/d-raw/`, not in a `<run-id>/` directory.
 - If the gzipped file is 25 MB or less, commit `requests.jsonl.gz` in the run directory instead of the plain file, and list it in `SHA256SUMS`. `derive.py` reads either form. The sha256 of the decompressed file must equal the one in `run-record.json`.
 - If it is larger, exclude it from Git and record the path, size, and sha256 of the kept copy. The derivation then needs a `--raw-root` copy of the tree that holds the file.
 

@@ -41,5 +41,13 @@ Remaining allowance: 6.00 minus the other rows (5.93 - 0.90 = 5.03) = 0.97.
 UPDATE: the human then released section 8 at 2.00 per run (human-rulings.md, "Section 8 confirmation"), emr-7 fallback only if the remaining allowance covers its 1.46 bound (today it does not). Phase worst case with A at 2.92: 7.95, above the 6.00 allowance; at the estimate of 0.90: 5.93.
 
 ## Ledger entries
+Allowance is 8.00 since P15-R20 (was 6.00). Projection after P15-R20: worst case 5.03 (other rows) + 0.25 (001) + 2.92 (002 and Spark at 1.46 each) = 8.20, above 8.00 by 0.20; likely about 6.18. Compare actuals with Billing before 8k; stop if above 8.00. Every figure below is an estimate.
+
 | When (UTC) | Item | AWS USD | External USD | Source |
 |---|---|---|---|---|
+| 2026-11-24T04:32:09Z to 05:04:21Z | exp-a-hadoop-001, FAILED (VALIDATION_ERROR, no step ran) | 0.25 ESTIMATE (P15-R20) | 0 | releases/pipeline-runs/dev-exp-a-hadoop-001.json |
+| 2026-11-24T05:38:40Z to 06:45:44Z | Experiment D, 186,525 requests | 0.50 ESTIMATE (the plan's figure; D's derivation replaces it) | about 0.02 ESTIMATE (6 LLM calls) | experiments/d-query-load/raw/.../phases.json |
+| 2026-11-24T02:16Z onward | Neptune running (idle overnight) | 0.093 per hour, about 0.43 from 02:16Z to 06:56Z ESTIMATE | 0 | human: Neptune running since 02:16:51Z |
+| 2026-11-24 | LLM calls: 6g, 9a, 9a-retry (3 smokes) + 6 in D = 9 of 20 | 0 | about 0.03 ESTIMATE | human message; D run record |
+
+Leftover: VPC endpoint vpce-0546ed2ed603baaf0 (emr-service-cell01), created by EMR. An interface endpoint is billed per hour while it exists. Leave it for cleanup.sh; verify that cleanup.sh inventories it.

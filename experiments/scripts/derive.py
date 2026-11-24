@@ -498,10 +498,14 @@ TIME_KEYS = ("ts_utc", "ts", "utc", "timestamp", "time_utc", "poll_utc", "polled
 
 
 def load_polls(run, d):
-    """Rows (t, service, desired, running, pending) and the failed polls of ecs-services.jsonl."""
+    """Rows (t, t_end, service, desired, running, pending) and the failed polls of ecs-services.jsonl.
+    t_end is None when the line states no usable poll end (absent, unreadable, or before t)."""
     rows, failed = [], 0
     for line in read_jsonl(run, os.path.join(d, "ecs-services.jsonl")):
         t = parse_time(first(line, *TIME_KEYS))
+        t_end = parse_time(line.get("ts_end"))
+        if t is None or (t_end is not None and t_end < t):
+            t_end = None
         if line.get("error"):
             failed += 1
             missing(run, "ecs-services.jsonl", "failed or incomplete poll at %s" % (iso(t) or "unknown time"))
@@ -516,7 +520,7 @@ def load_polls(run, d):
             if name is None:
                 missing(run, "ecs-services.jsonl", "a task count without a service name was not used")
                 continue
-            rows.append({"t": t, "service": short(name),
+            rows.append({"t": t, "t_end": t_end, "service": short(name),
                          "desired": first(x, "desired", "desiredCount", "desired_count"),
                          "running": first(x, "running", "runningCount", "running_count"),
                          "pending": first(x, "pending", "pendingCount", "pending_count")})
@@ -591,10 +595,15 @@ def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
     before the window, which get no row.
 
     scale-out: detection_s = activity start minus the first 1-minute CPU Average above the target
-    since the service's previous activity. The target-tracking alarm needs several such minutes.
+    since the service's previous scaling activity; with no previous one, a minute that begins up to
+    60 s before the run window also counts. The target-tracking alarm needs several such minutes.
     scale-in: detection_s = activity start minus the start of the first phase with concurrency 0.
-    effect_s = the first poll at or after the activity with running equal to the set count, minus
-    the activity start (at most one poll interval late)."""
+    desired_before comes from the last poll that ended in a second before the activity's own second:
+    poll times are whole seconds, so a poll that ended in the activity's second, or later, may have
+    read the new count. effect_s = the end of the first other poll with running equal to the set
+    count, minus the activity start (late by up to one poll interval; the truncated poll end can make
+    it up to 1 s early). A poll without an end uses its start for both rules. effect_note says when
+    that happened, and when a negative lag is shown as 0.0."""
     doc = read_json(run, os.path.join(d, "scaling-activities.json"))
     acts = []
     late = []
@@ -633,7 +642,8 @@ def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
         svc = short(x["ResourceId"])
         m = re.search(r"desired count to (\d+)", str(x.get("Description")))
         new = int(m.group(1)) if m else None
-        before = [r for r in polls if r["service"] == svc and r["t"] <= t and r["desired"] is not None]
+        second = t.replace(microsecond=0)
+        before = [r for r in polls if r["service"] == svc and (r["t_end"] or r["t"]) < second and r["desired"] is not None]
         old = before[-1]["desired"] if before else None
         cause = str(x.get("Cause") or "")
         kind, basis = "unknown", ""
@@ -647,24 +657,32 @@ def scaling_rows(run, exp, d, phases, polls, cpu, start, end):
             kind, basis = "scale-in", "alarm name"
         ref, det = None, None
         if kind == "scale-out":
-            since = last.get(svc) or start
-            hits = [q for q, v in sorted(cpu.get(svc, [])) if v > TARGET_CPU and q <= t and (since is None or q >= since - dt.timedelta(seconds=60))]
+            since = last.get(svc)
+            if since is None and start is not None:
+                since = start - dt.timedelta(seconds=60)  # slack only before the first activity
+            hits = [q for q, v in sorted(cpu.get(svc, [])) if v > TARGET_CPU and q <= t and (since is None or q >= since)]
             ref = hits[0] if hits else None
         elif kind == "scale-in":
             ref = cool if cool is not None and cool <= t else None
         if ref is not None:
             det = (t - ref).total_seconds()
-        eff = None
+        eff, notes = None, []
         if new is not None and kind != "not-scaled" and x.get("StatusCode") in (None, "Successful", "InProgress"):
-            after = [r["t"] for r in polls if r["service"] == svc and r["t"] >= t and r["running"] == new]
-            eff = (after[0] - t).total_seconds() if after else None
+            after = [r for r in polls if r["service"] == svc and (r["t_end"] or r["t"]) >= second and r["running"] == new]
+            if after:
+                raw = ((after[0]["t_end"] or after[0]["t"]) - t).total_seconds()
+                eff = max(0.0, raw)
+                if after[0]["t_end"] is None:
+                    notes.append("no usable poll end; poll start used")
+                if raw < 0:
+                    notes.append("raw lag %s s shown as 0.0 (same-second poll or clock offset)" % num(raw, 3))
         ph = [p["name"] for p in phases if p["start"] and p["end"] and p["start"] <= t < p["end"]]
         rows.append({"experiment_id": exp, "run_id": run, "service": svc, "event": kind, "direction_basis": basis,
                      "activity_start_utc": iso(t), "activity_end_utc": iso(parse_time(x.get("EndTime"))),
                      "status": x.get("StatusCode"), "desired_before": old, "desired_after": new,
                      "in_window": None if end is None else t <= end,
                      "phase": ph[0] if ph else "", "reference_utc": iso(ref), "detection_s": num(det, 1),
-                     "effect_s": num(eff, 1), "description": x.get("Description"), "cause": cause[:400]})
+                     "effect_s": num(eff, 1), "effect_note": "; ".join(notes), "description": x.get("Description"), "cause": cause[:400]})
         if kind in ("scale-out", "scale-in"):
             last[svc] = t
     return rows
@@ -1471,7 +1489,8 @@ def main(argv):
     query_f = ["experiment_id", "run_id", "question", "start_utc", "post_status", "post_latency_ms", "polls", "answered",
                "answer_seconds", "replay_status", "replay_latency_ms", "replay_note"]
     scale_f = ["experiment_id", "run_id", "service", "event", "direction_basis", "activity_start_utc", "activity_end_utc", "status",
-               "desired_before", "desired_after", "phase", "in_window", "reference_utc", "detection_s", "effect_s", "description", "cause"]
+               "desired_before", "desired_after", "phase", "in_window", "reference_utc", "detection_s", "effect_s", "description", "cause",
+               "effect_note"]
     change_f = ["experiment_id", "run_id", "poll_utc", "service", "desired_before", "desired", "running_before", "running",
                 "pending_before", "pending"]
     rec_f = ["experiment_id", "run_id", "service", "requests", "failed", "first_failure_utc", "last_failure_utc",
@@ -1539,9 +1558,12 @@ def main(argv):
     md += md_table("Runs (all, including failed and partial)", run_f, t["runs"])
     md += md_table("Phases (all routes)", phase_f[:4] + phase_f[7:17] + phase_f[21:], [r for r in t["phases"] if r["route"] == "ALL"])
     md += md_table("Phases by route", phase_f[:5] + phase_f[8:17], [r for r in t["phases"] if r["route"] != "ALL"])
+    md += ["The ALL row of the `llm-latency` phase mixes query POSTs with job polls, and counts a JOB_NOT_COMPLETE 409 poll "
+           "answer as failed; use the per-route rows and `queries.csv`. `git_sha` in the runs table and `runs.csv` is the commit "
+           "of the experiment runner, not the commit of the deployed image.", ""]
     md += md_table("Requests by status", err_f, t["errors"])
     md += md_table("Full queries", query_f, t["queries"])
-    md += md_table("Scaling activities", scale_f[:15], t["scaling"])
+    md += md_table("Scaling activities", scale_f[:15] + scale_f[17:], t["scaling"])
     md += md_table("Task count changes in the poll", change_f, t["changes"])
     md += md_table("CPU SampleCount against the poll (minutes)", ["run_id", "service", "agrees", "minutes"], agree_rows)
     total = len(t["check"])
@@ -1758,6 +1780,49 @@ def self_test():
         ledger = os.path.join(tmp, "ledger.md")
         put(ledger, "# L\n\nCUMULATIVE_AWS_SPEND_USD=1.25\n\n## T\n| a | b |\n|---|---|\n| x | 1 |\n")
 
+        def scaled(name, polled, activities, cpu_minutes=()):
+            """scaling_rows over polls (start, end or None, desired, running) and activities (start, count, alarm)."""
+            sd = os.path.join(tmp, "scaling", name)
+            lines = []
+            for a, b, desired, running in polled:
+                doc = {"ts": ts(a), "ok": True, "error": None,
+                       "services": [{"service": "sc-dev-graph", "desired": desired, "running": running, "pending": 0}]}
+                if b is not None:
+                    doc["ts_end"] = ts(b)
+                lines.append(json.dumps(doc) + "\n")
+            put(os.path.join(sd, "ecs-services.jsonl"), "".join(lines))
+            put_json(os.path.join(sd, "scaling-activities.json"), {"ScalingActivities": [
+                {"ActivityId": "s%d" % i, "ResourceId": "service/sc-dev/sc-dev-graph", "StartTime": ts(a), "StatusCode": "Successful",
+                 "Description": "Setting desired count to %d." % n, "Cause": alarm} for i, (a, n, alarm) in enumerate(activities)]})
+            rows, _ = load_polls(name, sd)
+            cpu = {"graph": [(t0 + dt.timedelta(seconds=q), v) for q, v in cpu_minutes]}
+            return scaling_rows(name, "x", sd, [], rows, cpu, t0, t0 + dt.timedelta(seconds=3600))
+
+        def brief(r):
+            return (r["event"], r["direction_basis"], r["desired_before"], r["effect_s"], r["effect_note"])
+
+        own = scaled("own-in", [(109, 110, 3, 3), (124, 125, 2, 2), (139, 140, 2, 2)], [(124.142, 2, "AlarmLow")])
+        check(brief(own[0]) == ("scale-in", "poll", 3, "0.9", ""), "scale-in: a poll in the activity's own second is not before it")
+        own = scaled("own-out", [(109, 110, 1, 1), (124, 125, 2, 1), (139, 141, 2, 2)], [(124.142, 2, "AlarmHigh")])
+        check(brief(own[0]) == ("scale-out", "poll", 1, "16.9", ""), "scale-out: a poll in the activity's own second is not before it")
+        span = scaled("span", [(108, 109, 3, 3), (123, 124, 2, 2)], [(124.142, 2, "AlarmLow")])
+        check(brief(span[0]) == ("scale-in", "poll", 3, "0.0", "raw lag -0.142 s shown as 0.0 (same-second poll or clock offset)"),
+              "a poll that ends in the activity's second is not before it, and a negative lag is stated")
+        ended = scaled("end", [(100, 101, 1, 1), (130, 133, 2, 2)], [(120, 2, "AlarmHigh")])
+        check(brief(ended[0]) == ("scale-out", "poll", 1, "13.0", ""), "the effect is measured to the poll end")
+        absent = scaled("no-end", [(100, None, 1, 1), (130, None, 2, 2)], [(120, 2, "AlarmHigh")])
+        check(brief(absent[0]) == ("scale-out", "poll", 1, "10.0", "no usable poll end; poll start used"), "a poll without an end")
+        absent = scaled("no-end-own", [(109, None, 3, 3), (124, None, 2, 2)], [(124.142, 2, "AlarmLow")])
+        check(brief(absent[0]) == ("scale-in", "poll", 3, "0.0", "no usable poll end; poll start used; "
+                                   "raw lag -0.142 s shown as 0.0 (same-second poll or clock offset)"),
+              "a poll without an end in the activity's own second")
+        backward = scaled("end-before-start", [(100, 101, 1, 1), (130, 125, 2, 2)], [(120, 2, "AlarmHigh")])
+        check(brief(backward[0])[3:] == ("10.0", "no usable poll end; poll start used"), "a poll end before its start is not used")
+        two = scaled("two", [(90, 91, 1, 1), (110, 111, 2, 2), (260, 261, 3, 3)], [(100, 2, "AlarmHigh"), (250, 3, "AlarmHigh")],
+                     [(-30, 80.0), (60, 80.0), (180, 80.0)])
+        check([(r["event"], r["detection_s"]) for r in two] == [("scale-out", "130.0"), ("scale-out", "70.0")],
+              "a later activity's reference is not a minute before the previous activity; the slack is kept for the first")
+
         outs = [os.path.join(tmp, "out1"), os.path.join(tmp, "out2")]
         for out in outs:
             del MISSING[:]
@@ -1868,6 +1933,8 @@ def self_test():
         check("dev-c-left.json: CLUSTER MAY BE RUNNING" in top and "dev-c-minimal.json: CLUSTER MAY BE RUNNING: unknown" in top
               and "RECORD INCOMPLETE" in top and "dev-c-clean.json" not in top, "attention at the top of tables.md")
         check("| aborted | cap_reached | scheduled_end_utc | answered_no_latency |" in tables, "tables.md phase columns")
+        check("| detection_s | effect_s | effect_note |" in tables, "tables.md scaling columns")
+        check("The ALL row of the `llm-latency` phase mixes" in tables, "tables.md labels")
         check("| units_found_raw | units_beyond_self |" in tables and "| cluster_may_be_running | cluster_state |" in tables,
               "tables.md columns")
         check(pipe["dev-a-failed.json"]["status"] == "failed" and "create-cluster" in pipe["dev-a-failed.json"]["failure"]

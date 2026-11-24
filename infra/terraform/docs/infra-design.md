@@ -245,6 +245,49 @@ the destroy of the subnets, the security groups, and the VPC.
   cluster is active, every such endpoint and group as `WARN` and `LEFTOVER`, with the summary flag
   `RESULT emr_network_leftovers=<n>`.
 
+**Security-group rules (P15-R19; Phase 15 work order 35).** EMR adds missing inbound rules to the
+three groups at cluster creation and no outbound rules to custom groups
+(https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-man-sec-groups.html). Terraform adds, as
+separate rule resources (the groups keep no inline rules and ignore rule drift, so EMR's rules are
+neither removed nor managed):
+
+| Group | Rule | Why |
+|---|---|---|
+| primary | egress all to core | cluster daemons, dynamic ports |
+| primary, core | egress 443 to service-access | cluster manager through the EMR endpoint |
+| primary, core | egress all TCP (0-65535) to the S3 prefix list | data, logs, EMR and AL2023 repositories (gateway endpoint) |
+| core | egress all to primary and to core | cluster daemons, HDFS replication, shuffle |
+| service-access | ingress 443 from primary and from core | the group on the EMR endpoint |
+
+Service-access has no egress (8443 and 9443 are for EMR 7.x and earlier, so the `emr-7.x` fallback
+needs more rules). Why all TCP to S3 and not 443 (work order 35b): the section "Editing outbound
+rules" of that page, for the core and task group in private subnets, lists all TCP to the S3 prefix
+list under "At minimum, this security group requires". The primary group's section lists no S3
+prefix-list rule; the same width there is our choice, so that both groups match. The destination is
+the S3 prefix list only. The human may narrow either rule to 443. One deviation from that page: it
+lists the VPC CIDR as the service-access source (the two groups here). There is no CIDR
+egress, so the nodes have no NAT path; a step that needs another AWS API or the internet needs a new
+rule. Offline test (a gate in `scripts/check.sh`, step 10d): `tests/emr-security-groups.tftest.hcl`.
+Not yet confirmed by a cluster run.
+
+Port 9443: it does not apply to `emr-spark-8.0.0`. The auto-termination guide
+(https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-auto-termination-policy.html) says
+"EMR 5.30.0 and later" need egress 9443 from primary to service-access, with no upper bound. The
+security-group page above is release-specific: 9443 is the minimum for "releases 5.30.0 to 7.x", and
+"Amazon EMR Spark 8.0.0 and later" use 443 to the VPC endpoint. We follow the release-specific page;
+the two pages differ, and no run has confirmed the choice.
+
+Idle termination is unproven: the same guide requires the cluster's metrics collector to connect to a
+public API Gateway endpoint, and these nodes have no internet egress, so the `IdleTimeout=600` of
+P15-R10 may not work. The other bounds of `scripts/run-bounded-pipeline.sh` do not depend on it:
+`--auto-terminate` after the last step, the step timeout, and the script's own termination of its
+cluster at the maximum runtime (which needs the script to stay alive). Adding egress is a human
+decision; none is added.
+
+Rollback: `scripts/rollback.sh` accepts a plan that changes only ECS task definitions and services,
+so it cannot undo or finish a security-group change. A partly applied change needs another plan,
+approval, and deploy cycle; after a full apply, an image rollback leaves these rules in place.
+
 ### 3.5 Phase 15: three runtime services (P15-R1 P0-b; work order 03)
 
 This replaces the single `services.role = all` service of section 3. Same image, three ECS services:
@@ -353,7 +396,8 @@ DynamoDB stay reachable through the gateway endpoints. `nat_gateway_count = 2` r
 Security-group chain: `vpc-link` egress 8080 -> `query` ingress 8080; `query` and `worker`
 egress 8182 -> `neptune` ingress 8182; `query` and `worker` egress 443 to 0.0.0.0/0 (the
 external model APIs have no fixed ranges); `neptune` egress 443 to the S3 prefix list (Phase 15).
-The graph and evidence tasks use the `query` group. No security group has ingress from a CIDR range.
+The graph and evidence tasks use the `query` group. EMR groups: section 3.4. Terraform defines no
+ingress from a CIDR range; EMR may add 443 from the VPC CIDR to service-access.
 
 ## 5. Terraform state
 

@@ -54,6 +54,6 @@ Allowance is 8.00 since P15-R20 (was 6.00). Projection after P15-R20: worst case
 | 2026-11-24T08:25:47Z to 08:44:50Z | exp-a-hadoop-002, PROVEN (2 x m7g.xlarge, 19 min wall: 2 x 0.318 h x 0.23 = 0.146, plus S3 and logs) | 0.20 ESTIMATE (0.50 is used in the cost rule) | 0 | releases/pipeline-runs/dev-exp-a-hadoop-002.json |
 | 2026-11-24T08:47:30Z | Cost rule before 7d: S = 3.49 without EMR 002; 3.99 with RUNS=0.50 (3.69 with the 0.20 estimate); S + 1.46 = 5.45, within 8.00. Computed by the orchestrator: the human's message held a placeholder for the S line | | | morning-sheet.md section 6 formula |
 
-The Billing figure (0c) had not been committed when this was written; CUMULATIVE_AWS_SPEND_USD is the carried 2.48.
+The Billing figure (0c) had not been committed when this was written; the cumulative-spend line above is the carried 2.48.
 
 Leftover: VPC endpoint vpce-0546ed2ed603baaf0 (emr-service-cell01), created by EMR. An interface endpoint is billed per hour while it exists. Leave it for cleanup.sh; verify that cleanup.sh inventories it.

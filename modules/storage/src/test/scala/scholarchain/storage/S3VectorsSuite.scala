@@ -230,7 +230,14 @@ class S3VectorsSuite extends munit.FunSuite:
     assertEquals(VectorMetadata.fromMap(VectorMetadata.toMap(md)), Right(md))
     assertEquals(
       VectorMetadata.toMap(md).keySet,
-      (VectorMetadata.FilterableKeys.toSet - "communityId" - "workId" - "topicId") ++ VectorMetadata.NonFilterableKeys
+      // P15-R18: a profile without topic evidence writes no topicIds and no institutionIds
+      (VectorMetadata.FilterableKeys.toSet -- Set(
+        "communityId",
+        "workId",
+        "topicId",
+        "topicIds",
+        "institutionIds"
+      )) ++ VectorMetadata.NonFilterableKeys
     )
     assertEquals(VectorMetadata.toMap(md).get("vectorKey"), Some(MetaValue.Str(s.summaryId)))
     // the SDK Document form round-trips too (no network involved)
@@ -250,7 +257,9 @@ class S3VectorsSuite extends munit.FunSuite:
     )
     assert(VectorMetadata.fromMap(md - "embeddingDimension").isLeft)
     assert(VectorMetadata.fromMap(md + ("embeddingInputType" -> MetaValue.Str("x"))).isLeft)
-    assert(VectorMetadata.fromMap(md - "institutionIds").isLeft)
+    // P15-R18: an empty optional list is not written, so its key may be absent; subjectIds may not
+    assert(VectorMetadata.fromMap(md - "subjectIds").isLeft)
+    assert(VectorMetadata.fromMap(md + ("topicIds" -> MetaValue.Str("x"))).isLeft)
     assert(VectorMetadata.fromMap(md - "contentHash").isLeft)
     // the run stamp is required and must be a core run ID
     assert(VectorMetadata.fromMap(md - "runId").isLeft)

@@ -168,19 +168,18 @@ object MetaValue:
  *   - `windowKey` (S), `windowStartYear`, `windowEndYear` (N): from the summary window; absent for
  *     `WORK` and `TOPIC` summaries, which carry no window;
  *   - `templateVersion` (S);
- *   - `researcherIds` (list of S, always present, may be empty): the profile's researcher or the
- *     path's two endpoints; for `WORK` and `COMMUNITY` summaries the evidence IDs that are
- *     researcher IDs (the work's listed authors, the community's listed members); empty for
- *     `TOPIC`;
+ *   - `researcherIds` (list of S, absent when empty): the profile's researcher or the path's two
+ *     endpoints; for `WORK` and `COMMUNITY` summaries the evidence IDs that are researcher IDs (the
+ *     work's listed authors, the community's listed members); empty for `TOPIC`;
  *   - `communityId` (S): the community of a `COMMUNITY` summary, or the community evidence ID of a
  *     researcher profile; absent otherwise;
  *   - `workId` (S, `WORK` summaries), `topicId` (S, `TOPIC` summaries): absent for other kinds;
- *   - `topicIds` (list of S, always present, may be empty): the `TOPIC` summary's subject, or the
- *     evidence IDs that are topic IDs ([[VectorMetadata.TopicIdPattern]]);
- *   - `institutionIds` (list of S, always present, '''always empty''' in Phase 8):
- *     `SemanticSummary` carries no institution field (Phase 7 carry-over; domain-engineer, then
- *     spark-engineer), so no institution ID is invented. The key exists so a later run can fill it
- *     without a schema change;
+ *   - `topicIds` (list of S, absent when empty): the `TOPIC` summary's subject, or the evidence IDs
+ *     that are topic IDs ([[VectorMetadata.TopicIdPattern]]);
+ *   - `institutionIds` (list of S, '''always empty, so always absent'''): `SemanticSummary` carries
+ *     no institution field (Phase 7 carry-over; domain-engineer, then spark-engineer), so no
+ *     institution ID is invented. The key is reserved so a later run can fill it without a schema
+ *     change;
  *   - `sourceDataset` (S): the summary's `provenance.sourceDataset` (`SCHOLARCHAIN` for every
  *     derived summary; the underlying datasets are reached through the evidence IDs);
  *   - `embeddingProvider`, `embeddingModelId`, `embeddingModelVersion` (S), `embeddingDimension`
@@ -194,6 +193,11 @@ object MetaValue:
  * spare): `metadataVersion`, `vectorKey` (the vector's key, the summary ID), `contentHash` (of the
  * embedded text), `textRef` (`s3://` URI of the semantic-context document holding the text),
  * `evidenceRef` (the same document's `#evidenceIds`), `sidecarHash` (SHA-256 of that document).
+ *
+ * '''Empty lists are never written''' (P15-R18; that `PutVectors` refuses them is inferred from
+ * load attempt 01, not documented). An absent list key and a stored `[]` (written before that
+ * ruling, in the baked data) both decode to an empty list, so the two forms compare as equal and
+ * need no rewrite and no new version.
  *
  * Total keys per vector: at most 25 (S1: 50). Long text and evidence lists never enter vector
  * metadata; they stay in ordinary S3.
@@ -290,10 +294,14 @@ object VectorMetadata:
     "sidecarHash"
   )
 
+  /** List keys that are written only when the list holds a value. */
+  val OptionalListKeys: Vector[String] = Vector("researcherIds", "topicIds", "institutionIds")
+
   /** Keys every vector carries, of every kind (the optional ones are listed in the class doc). */
   val AlwaysPresentKeys: Vector[String] =
     (FilterableKeys ++ NonFilterableKeys).filterNot(
-      Set("windowKey", "windowStartYear", "windowEndYear", "communityId", "workId", "topicId")
+      Set("windowKey", "windowStartYear", "windowEndYear", "communityId", "workId", "topicId") ++
+        OptionalListKeys
     )
 
   /** The researcher IDs among `ids`, distinct, in order. */
@@ -367,13 +375,14 @@ object VectorMetadata:
           )
         )
     )
+    // an empty list is never written (P15-R18)
+    val lists = OptionalListKeys
+      .zip(Vector(m.researcherIds, m.topicIds, m.institutionIds))
+      .collect { case (k, ids) if ids.nonEmpty => k -> StrList(ids) }
     (Vector(
       "summaryKind"           -> Str(m.summaryKind.wire),
       "subjectIds"            -> StrList(m.subjectIds),
       "templateVersion"       -> Str(m.templateVersion),
-      "researcherIds"         -> StrList(m.researcherIds),
-      "topicIds"              -> StrList(m.topicIds),
-      "institutionIds"        -> StrList(m.institutionIds),
       "sourceDataset"         -> Str(m.sourceDataset),
       "embeddingProvider"     -> Str(m.embeddingProvider),
       "embeddingModelId"      -> Str(m.embeddingModelId),
@@ -381,7 +390,7 @@ object VectorMetadata:
       "embeddingDimension"    -> Integer(m.embeddingDimension.toLong),
       "embeddingInputType"    -> Str(m.embeddingInputType.wire),
       RunIdKey                -> Str(m.runId)
-    ) ++ win ++
+    ) ++ win ++ lists ++
       m.communityId.map("communityId" -> Str(_)) ++
       m.workId.map("workId" -> Str(_)) ++
       m.topicId.map("topicId" -> Str(_))).toMap
@@ -407,7 +416,11 @@ object VectorMetadata:
   def filterableBytes(m: VectorMetadata): Int =
     MetaValue.json(filterable(m)).getBytes(StandardCharsets.UTF_8).length
 
-  /** Strict decoding: every required key, no unknown key, the right types, consistent window. */
+  /**
+   * Strict decoding: every required key, no unknown key, the right types, consistent window. An
+   * absent [[OptionalListKeys]] key is an empty list, as is a stored `[]`. An empty `researcherIds`
+   * of a profile or path, or an empty `topicIds` of a topic, is refused: [[of]] never builds one.
+   */
   def fromMap(map: Map[String, MetaValue]): Either[String, VectorMetadata] =
     import MetaValue.*
     val known                                  = (FilterableKeys ++ NonFilterableKeys).toSet
@@ -454,12 +467,12 @@ object VectorMetadata:
         case _ => Left("windowKey, windowStartYear, and windowEndYear are present together")
       template <- str("templateVersion")
       vkey     <- str("vectorKey")
-      rids     <- list("researcherIds", required = true)
+      rids     <- list("researcherIds", required = false)
       cid      <- optStr("communityId")
       wid      <- optStr("workId")
       tid      <- optStr("topicId")
-      tids     <- list("topicIds", required = true)
-      iids     <- list("institutionIds", required = true)
+      tids     <- list("topicIds", required = false)
+      iids     <- list("institutionIds", required = false)
       ds       <- str("sourceDataset")
       hash     <- str("contentHash")
       _        <- Either.cond(StableHash.isContentHash(hash), (), s"malformed contentHash '$hash'")
@@ -477,6 +490,13 @@ object VectorMetadata:
       )
       it  <- str("embeddingInputType").flatMap(EmbeddingInputType.fromWire)
       run <- str(RunIdKey).flatMap(RunId.validate)
+      // what `of` guarantees: these lists are the subjects of the kind, never empty (P15-5-1)
+      _ <- kind match
+        case SummaryKind.ResearcherProfile | SummaryKind.CollaborationPath if rids.isEmpty =>
+          Left(s"metadata 'researcherIds' of a ${kind.wire} vector must not be empty")
+        case SummaryKind.Topic if tids.isEmpty =>
+          Left(s"metadata 'topicIds' of a ${kind.wire} vector must not be empty")
+        case _ => Right(())
     yield VectorMetadata(
       vkey,
       kind,

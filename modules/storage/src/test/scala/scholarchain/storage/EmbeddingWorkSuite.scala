@@ -387,7 +387,7 @@ class EmbeddingWorkSuite extends munit.FunSuite:
     summary(SummaryKind.Topic, Vector(Topic1), None, "topic-summary-v1", Vector(Topic1, Work1))
   )
 
-  test("metadata: every field is present for each of the five kinds, with derived values") {
+  test("metadata: every required key is present for each of the five kinds, with derived values") {
     val model = vset.embeddingModel
     val mds   = fiveKinds.map { s =>
       assertEquals(summon[Validator[SemanticSummary]].errors(s, ""), Vector.empty, s.summaryKind)
@@ -428,6 +428,121 @@ class EmbeddingWorkSuite extends munit.FunSuite:
     // windows exist for the windowed kinds only
     assertEquals(mds.map(_.window.isDefined), Vector(true, true, true, false, false))
     assert(VectorMetadata.NonFilterableKeys.size <= ServiceLimits.VectorMaxNonFilterableKeys)
+  }
+
+  test("metadata: no kind writes an empty list; absent and [] decode to the same value (P15-R18)") {
+    val ListKeys = Vector("researcherIds", "topicIds", "institutionIds")
+    val absent   = fiveKinds.map { s =>
+      val md = VectorMetadata.of(
+        s,
+        SidecarRef("s3://rag-b/semantic-context/x.json", s.contentHash),
+        vset.embeddingModel,
+        EmbeddingInputType.Document,
+        RunA
+      )
+      val map   = VectorMetadata.toMap(md)
+      val empty = map.collect { case (k, MetaValue.StrList(xs)) if xs.isEmpty => k }
+      assertEquals(empty.toVector, Vector.empty, s.summaryKind)
+      val missing = ListKeys.filterNot(map.contains)
+      // the form stored before P15-R18 (the baked data) holds [] for each missing key
+      val old = map ++ missing.map(_ -> MetaValue.StrList(Vector.empty))
+      assertEquals(VectorMetadata.fromMap(old), Right(md))
+      assertEquals(VectorMetadata.fromMap(map), Right(md))
+      assert(VectorMetadata.fromMap(map - "subjectIds").isLeft)
+      // P15-5-1: the list that `of` fills from the subjects may be neither absent nor []
+      def refused(k: String): Unit =
+        Vector(map - k, old + (k -> MetaValue.StrList(Vector.empty))).foreach { m =>
+          val got = VectorMetadata.fromMap(m)
+          assert(got.left.exists(_.contains(s"'$k' of a ${s.summaryKind.wire}")), got.toString)
+        }
+      s.summaryKind match
+        case SummaryKind.ResearcherProfile | SummaryKind.CollaborationPath =>
+          refused("researcherIds")
+        case SummaryKind.Topic                        => refused("topicIds")
+        case SummaryKind.Work | SummaryKind.Community =>
+          // evidence-derived lists may be empty
+          Vector("researcherIds", "topicIds").foreach(k =>
+            assert(VectorMetadata.fromMap(map - k).isRight, s"${s.summaryKind} $k")
+          )
+      s.summaryKind -> missing
+    }
+    assertEquals(
+      absent,
+      Vector(
+        SummaryKind.ResearcherProfile -> Vector("topicIds", "institutionIds"),
+        SummaryKind.Community         -> Vector("topicIds", "institutionIds"),
+        SummaryKind.CollaborationPath -> Vector("topicIds", "institutionIds"),
+        SummaryKind.Work              -> Vector("institutionIds"),
+        SummaryKind.Topic             -> Vector("researcherIds", "institutionIds")
+      )
+    )
+    assertEquals(VectorMetadata.Version, "vector-metadata-v2") // unchanged: both forms are readable
+  }
+
+  test("a load of all five kinds is accepted by a store that refuses empty lists (P15-R18)") {
+    val parts = fiveKinds.map { s =>
+      val windowed = s.window.isDefined
+      val dir      = s"load/s3-vectors/${s.summaryKind.wire.toLowerCase.replace('_', '-')}"
+      val part     = if windowed then s"$dir/windowName=$WindowNm" else dir
+      val e        = LoadManifestEntry(
+        tableName = s"summaries/${s.summaryKind.wire.toLowerCase.replace('_', '-')}",
+        recordKind = RecordKind.SemanticSummary.family,
+        recordSchemaVersion = RecordKind.SemanticSummary.current,
+        format = FileFormat.JsonLines,
+        path = dir,
+        partitionColumns = if windowed then Vector("windowName") else Vector.empty,
+        rowCount = 1L,
+        fileCount = 1,
+        fileContentHash = StableHash.contentHash(Json.encode(s)),
+        logicalContentHash = LogicalTableHash.compute(Vector(s)),
+        logicalHashVersion = LogicalTableHash.Version,
+        neptune = None,
+        dynamoDb = None,
+        s3Vectors = Some(
+          S3VectorsLoadSpec(
+            s.summaryKind,
+            "summaryId",
+            "text",
+            "contentHash",
+            VectorMetadata.ManifestFields
+          )
+        )
+      )
+      (e, s"$part/part-00000-c000.json" -> (Json.encode(s) + "\n"))
+    }
+    val m =
+      manifest(parts.map(_._1), runManifest, LoadTarget.S3Vectors, Some(StoreCounts(5, 5, 5)))
+    val env      = Env()
+    val ex       = InMemoryExportFiles(parts.map(_._2).toMap)
+    val (_, out) = ok(env.ingestion.run(m, ex, request))
+    val load     = out.getOrElse(fail("nothing loaded"))
+    assertEquals(
+      load.indexes.map(i => (i.outcome, i.rejects)),
+      Vector.fill(5)((IndexOutcome.Loaded, Vector.empty[VectorReject]))
+    )
+    assertEquals(
+      load.loadState.map(s => (s.status, s.loadedCount)),
+      Some((LoadRunStatus.Complete, 5L))
+    )
+    // the store does refuse the old form, so this test cannot pass on it
+    val (key, ix)  = (fiveKinds.head.summaryId, vset.indexes.researchers)
+    val (data, md) =
+      env.memory.stored(vset.vectorBucket, ix, key).getOrElse(fail("the profile is not stored"))
+    val old = PutVector(key, data, md + ("institutionIds" -> MetaValue.StrList(Vector.empty)))
+    assert(
+      env.memory
+        .putVectors(vset.vectorBucket, ix, Vector(old))
+        .left
+        .exists(_.isInstanceOf[StorageError.ValidationFailed])
+    )
+    // restored vectors (the baked data) keep their [] and a rerun compares them as unchanged
+    ok(env.memory.restore(vset.vectorBucket, ix, key, data, old.metadata))
+    ok(env.pointers.states.begin(RunTarget.vectorIndex(ix), RunB, "lm:x", 1L))
+    val again = ok(env.loader.load(m, ex)).indexes.head
+    assertEquals(
+      (again.outcome, again.vectorsUnchanged, again.vectorsWritten),
+      (IndexOutcome.Loaded, 1L, 0L)
+    )
   }
 
   test("metadata: the worst-case filterable size stays under the 2 KB bound (S1)") {

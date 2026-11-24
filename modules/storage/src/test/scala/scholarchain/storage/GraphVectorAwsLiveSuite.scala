@@ -86,7 +86,7 @@ class GraphVectorAwsLiveSuite extends munit.FunSuite:
             None,
             None,
             Vector.empty,
-            Vector.empty, // institutionIds: always empty in Phase 8 (S3 Vectors must accept [])
+            Vector.empty, // topicIds and institutionIds are empty, so their keys are absent
             "SCHOLARCHAIN",
             StableHash.contentHash(text),
             s"s3://aws-live/$id",
@@ -101,22 +101,19 @@ class GraphVectorAwsLiveSuite extends munit.FunSuite:
           )
         )
       def vec(i: Int) = Vector.tabulate(dim)(j => ((i * 31 + j) % 17 + 1).toFloat / 18f)
+      var passed      = false
       try
-        assert(
-          r.run(
-            store.putVectors(
-              bucket,
-              index,
-              keys.zipWithIndex.map((k, i) => PutVector(k, vec(i), md(i, s"t$i")))
-            )
-          ).isRight
-        )
+        r.run(
+          store.putVectors(
+            bucket,
+            index,
+            keys.zipWithIndex.map((k, i) => PutVector(k, vec(i), md(i, s"t$i")))
+          )
+        ).fold(e => fail(e.message), identity)
         // S7 is unconfirmed: does PutVectors replace an existing key?
-        assert(
-          r.run(
-            store.putVectors(bucket, index, Vector(PutVector(keys(0), vec(0), md(0, "changed"))))
-          ).isRight
-        )
+        r.run(
+          store.putVectors(bucket, index, Vector(PutVector(keys(0), vec(0), md(0, "changed"))))
+        ).fold(e => fail(e.message), identity)
         val got = r
           .run(store.getVectors(bucket, index, keys, false, true))
           .fold(e => fail(e.message), identity)
@@ -134,7 +131,14 @@ class GraphVectorAwsLiveSuite extends munit.FunSuite:
           .run(store.queryVectors(bucket, index, vec(1), 3, filter, true))
           .fold(e => fail(e.message), identity)
         assert(hits.exists(_.key == keys(1)), hits.toString)
-      finally store.deleteVectors(bucket, index, keys)
+        passed = true
+      finally
+        // exactly these keys, also on failure; a failed delete never hides the first failure
+        r.run(store.deleteVectors(bucket, index, keys)).left.foreach { e =>
+          val msg = s"deleting ${keys.mkString(", ")} failed: ${e.message}"
+          System.err.println(msg)
+          if passed then fail(msg)
+        }
     finally client.close()
   }
 

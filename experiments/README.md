@@ -18,6 +18,7 @@ The runner writes `requests.jsonl` (the per-request log) uncompressed into the r
 - If it is larger, exclude it from Git and record the path, size, and sha256 of the kept copy. The derivation then needs a `--raw-root` copy of the tree that holds the file.
 
 Compressing is not editing: the content stays byte-identical. No other raw file is changed or removed.
+
 ## Running
 
 Only the human runs `scripts/run-experiment.sh --env dev`, outside Claude Code. `experiment-engineer` prepares the exact command and later derives results from the recorded raw data. The runner executes only manifests under `experiments/manifests/` that are approved, within their resource limits, the 8 USD per-run cap, and the remaining budget in the cost ledger.

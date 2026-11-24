@@ -46,7 +46,9 @@ and a j07-export directory is used for the Hadoop content hashes. Several EMR at
 directory (for example the failed one and the fallback) are all reported.
 
 Percentiles are nearest-rank. Latency percentiles cover every request that got an HTTP answer
-(all statuses; *_2xx columns: 2xx only); requests without an answer are counted as status 0.
+(all statuses; *_2xx columns: 2xx only); requests without an answer are counted as status 0. An
+answered request without a latency value stays in the request counts, is left out of the latency
+percentiles and plots, and is counted in answered_no_latency and missing.csv.
 Output is a function of the input files only: no clock is read. All times are UTC ISO-8601.
 """
 
@@ -348,7 +350,8 @@ def svg_latency(path, title, rows):
                 o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"><title>%s %s</title></rect>' % (
                     left + w * i + w * (0.1 + 0.26 * j), y(v), w * 0.24, max(0.0, bottom - y(v)), c, k, r[k]))
             o.append('<text x="%.1f" y="%d" text-anchor="middle">%s</text>' % (left + w * (i + 0.5), bottom + 16, esc(r["phase"] + (" (aborted)" if r["aborted"] else ""))))
-            o.append('<text x="%.1f" y="%d" text-anchor="middle" fill="#555">n=%s</text>' % (left + w * (i + 0.5), bottom + 30, r["requests"]))
+            n = "n=%s" % r["requests"] + (" (%d without latency)" % r["answered_no_latency"] if r["answered_no_latency"] else "")
+            o.append('<text x="%.1f" y="%d" text-anchor="middle" fill="#555">%s</text>' % (left + w * (i + 0.5), bottom + 30, n))
         o.append('<text x="%d" y="38">blue p50, orange p95, red p99; log scale</text>' % left)
     o.append("</svg>")
     with open(path, "w", encoding="utf-8") as f:
@@ -402,6 +405,10 @@ def phase_rows(run, exp, phases, reqs):
     for p in phases + [{"name": n, "concurrency": None, "start": None, "end": None}
                        for n in sorted(set(by) - set(q["name"] for q in phases))]:
         sel = by.get(p["name"], [])
+        unmeasured = sum(1 for r in sel if r.get("status") and r.get("latency_ms") is None)
+        if unmeasured:
+            missing(run, "requests.jsonl", "phase %s: %d answered request(s) without latency_ms, not in the latency percentiles and plots" % (
+                p["name"], unmeasured))
         dur = (p["end"] - p["start"]).total_seconds() if p["start"] and p["end"] else None
         groups = [("ALL", sel)] + [(rt, [r for r in sel if r.get("route") == rt])
                                    for rt in sorted(set(str(r.get("route")) for r in sel))]
@@ -420,7 +427,8 @@ def phase_rows(run, exp, phases, reqs):
                          "p99_ms": num(percentile(answered, 99)),
                          "max_ms": num(max(answered) if answered else None),
                          "p50_2xx_ms": num(percentile(okl, 50)), "p95_2xx_ms": num(percentile(okl, 95)),
-                         "p99_2xx_ms": num(percentile(okl, 99))})
+                         "p99_2xx_ms": num(percentile(okl, 99)), "scheduled_end_utc": iso(p.get("scheduled_end")),
+                         "answered_no_latency": sum(1 for r in rs if r.get("status") and r.get("latency_ms") is None)})
         cnt = collections.Counter((str(r.get("route")), str(r.get("status")), str(r.get("error"))) for r in sel)
         for (route, status, err), n in sorted(cnt.items()):
             errors.append({"experiment_id": exp, "run_id": run, "phase": p["name"], "route": route,
@@ -440,7 +448,8 @@ def query_rows(run, exp, reqs):
             current = {"experiment_id": exp, "run_id": run, "question": r.get("target"),
                        "start_utc": r.get("ts_start"), "post_status": r.get("status"),
                        "post_latency_ms": r.get("latency_ms"), "polls": 0, "answered": r.get("status") == 200,
-                       "answer_seconds": num(float(r["latency_ms"]) / 1000.0, 3) if r.get("status") == 200 else "",
+                       "answer_seconds": num(float(r["latency_ms"]) / 1000.0, 3)
+                       if r.get("status") == 200 and r.get("latency_ms") is not None else "",
                        "replay_status": "", "replay_latency_ms": "", "replay_note": ""}
             out.append(current)
         elif current is None:
@@ -473,8 +482,8 @@ def bucket_series(reqs):
         n[(s, b)] += 1
         if not (isinstance(r.get("status"), int) and 200 <= r["status"] < 300):
             bad[(s, b)] += 1
-        if r.get("status"):
-            lat[(s, b)].append(float(r.get("latency_ms") or 0))
+        if r.get("status") and r.get("latency_ms") is not None:
+            lat[(s, b)].append(float(r["latency_ms"]))
     rps, fail, p95 = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
     for (s, b), c in n.items():
         t = dt.datetime.fromtimestamp(b, UTC)
@@ -1457,7 +1466,7 @@ def main(argv):
              "dataset_snapshot", "region", "requests_recorded", "failed_polls"]
     phase_f = ["experiment_id", "run_id", "phase", "concurrency", "route", "start_utc", "end_utc", "duration_s", "requests",
                "ok_2xx", "failed", "error_rate", "throughput_rps", "throughput_2xx_rps", "p50_ms", "p95_ms", "p99_ms", "max_ms",
-               "p50_2xx_ms", "p95_2xx_ms", "p99_2xx_ms", "aborted", "cap_reached"]
+               "p50_2xx_ms", "p95_2xx_ms", "p99_2xx_ms", "aborted", "cap_reached", "scheduled_end_utc", "answered_no_latency"]
     err_f = ["experiment_id", "run_id", "phase", "route", "status", "error", "requests", "share_of_phase"]
     query_f = ["experiment_id", "run_id", "question", "start_utc", "post_status", "post_latency_ms", "polls", "answered",
                "answer_seconds", "replay_status", "replay_latency_ms", "replay_note"]
@@ -1528,7 +1537,7 @@ def main(argv):
         md += ["## ATTENTION: pipeline records", ""] + ["- **%s**" % x.replace("\n", " ") for x in alerts] + [""]
         print("\n".join(alerts))
     md += md_table("Runs (all, including failed and partial)", run_f, t["runs"])
-    md += md_table("Phases (all routes)", phase_f[:4] + phase_f[7:17] + phase_f[-2:], [r for r in t["phases"] if r["route"] == "ALL"])
+    md += md_table("Phases (all routes)", phase_f[:4] + phase_f[7:17] + phase_f[21:], [r for r in t["phases"] if r["route"] == "ALL"])
     md += md_table("Phases by route", phase_f[:5] + phase_f[8:17], [r for r in t["phases"] if r["route"] != "ALL"])
     md += md_table("Requests by status", err_f, t["errors"])
     md += md_table("Full queries", query_f, t["queries"])
@@ -1657,7 +1666,7 @@ def self_test():
                     "loadgen": {"exit_code": 0}, "poller": {"polls": 3, "failed_polls": 1}, "actions_unconfirmed": 0}})
             put(os.path.join(d, "requests.jsonl" + gz), "".join(json.dumps(r) + "\n" for r in requests))
             put_json(os.path.join(d, "phases.json" + gz), {"phases": [
-                {"name": "c1", "concurrency": 1, "start_utc": ts(0), "end_utc": ts(60), "aborted": False},
+                {"name": "c1", "concurrency": 1, "start_utc": ts(0), "end_utc": ts(60), "scheduled_end_utc": ts(55), "aborted": False},
                 {"name": "cooldown", "concurrency": 0, "start_utc": ts(60), "end_utc": ts(120), "aborted": True}]})
             put(os.path.join(d, "ecs-services.jsonl" + gz), "".join(json.dumps(p) + "\n" for p in polls))
             put_json(os.path.join(d, "ecs-service-events.json" + gz), {"services": []})
@@ -1676,6 +1685,12 @@ def self_test():
         with open(os.path.join(d, "requests.jsonl.gz"), "wb") as f:
             f.write(gzip.compress(b'{"phase":"c1"}\n')[:-9])  # truncated
         os.makedirs(os.path.join(raw, "d-query-load", "raw", "no-record"))
+        d = os.path.join(raw, "d-query-load", "raw", "null-latency")
+        put_json(os.path.join(d, "phases.json"), {"phases": [{"name": "c1", "concurrency": 1, "start_utc": ts(0), "end_utc": ts(60)}]})
+        unmeasured = [{"ts_start": ts(i), "ts_end": ts(i + 1), "phase": "c1", "route": route, "target": "x", "status": 200,
+                       "latency_ms": ms, "error": None}
+                      for i, route, ms in ((1, "graph-node", 100.0), (21, "graph-node", None), (31, "query", None))]
+        put(os.path.join(d, "requests.jsonl"), "".join(json.dumps(r) + "\n" for r in unmeasured))
 
         lh, ls = os.path.join(tmp, "lh"), os.path.join(tmp, "ls")
         eh, es = os.path.join(tmp, "eh"), os.path.join(tmp, "es")
@@ -1683,6 +1698,11 @@ def self_test():
         os.makedirs(eh)
         spark_run(ls, os.path.join("export", "manifests"), rs_local, "er-v3", 1)
         spark_run(es, "export-manifests", rs_emr, "er-v4", 2)
+        # A summary that the manifest beside it and every pipeline record disagree with (P15-3-8).
+        other = os.path.join(es, "other")
+        put_json(os.path.join(other, "_run-summary.json"), {"schemaVersion": "spark-run-summary-v1", "runId": "run-" + "1" * 32})
+        put_json(os.path.join(other, "_run-manifest.json"), {"schemaVersion": "spark-run-manifest-v1", "runId": "run-" + "2" * 32,
+                                                             "resolved": {"erPolicyVersion": "er-v4"}})
         pr = os.path.join(tmp, "pipeline-runs")
         put_json(os.path.join(pr, "dev-a-hadoop.json"), record("hadoop", rh, {"jobs": [
             {"name": "j01-x", "mapTasks": 2, "reduceTasks": 4, "duration_seconds": 12, "stats": None,
@@ -1753,7 +1773,7 @@ def self_test():
         out = outs[0]
 
         runs = dict((r["run_id"], r) for r in rows_of(out, "runs.csv"))
-        check(sorted(runs) == ["e-cut", "e-empty", "e-error", "e-tool", "no-record", "plain", "stopped", "zipped"],
+        check(sorted(runs) == ["e-cut", "e-empty", "e-error", "e-tool", "no-record", "null-latency", "plain", "stopped", "zipped"],
               "every run is listed")
         check(runs["e-tool"]["status"] == "tool output, no runner record", "E run without a runner record")
         check(runs["e-empty"]["status"] == "NO TOOL OUTPUT, no runner record", "E run without output")
@@ -1786,6 +1806,24 @@ def self_test():
         check(ph["requests"] == "10" and ph["ok_2xx"] == "9" and ph["p95_ms"] == "10.00", "phase row")
         cool = [r for r in rows_of(out, "http-load-phases.csv") if r["run_id"] == "plain" and r["phase"] == "cooldown"][0]
         check(ph["aborted"] == "False" and cool["aborted"] == "True", "aborted phases are exported")
+        check(ph["scheduled_end_utc"] == ts(55) and cool["scheduled_end_utc"] == "" and ph["answered_no_latency"] == "0",
+              "scheduled phase ends are exported")
+        nl = dict((r["route"], r) for r in rows_of(out, "http-load-phases.csv") if r["run_id"] == "null-latency")
+        check(nl["ALL"]["requests"] == "3" and nl["ALL"]["ok_2xx"] == "3" and nl["ALL"]["answered_no_latency"] == "2"
+              and nl["ALL"]["p50_ms"] == "100.00" and nl["query"]["p50_ms"] == "", "a null latency is counted, not measured")
+        nlq = [r for r in rows_of(out, "queries.csv") if r["run_id"] == "null-latency"]
+        check(len(nlq) == 1 and nlq[0]["answered"] == "True" and nlq[0]["answer_seconds"] == "", "a query without a latency")
+        check(any(r["run"] == "null-latency" and r["reason"].startswith("phase c1: 2 answered request(s) without latency_ms") for r in miss),
+              "null latencies are reported")
+        nl_rps, _, nl_p95 = bucket_series(unmeasured)
+        check(len(nl_rps["graph"]) == 2 and [v for _, v in nl_p95["graph"]] == [100.0] and "query" not in nl_p95,
+              "a null latency is no plot point")
+        with open(os.path.join(out, "latency-null-latency.svg"), encoding="utf-8") as f:
+            check("n=3 (2 without latency)" in f.read(), "the latency plot counts null latencies")
+        check(any(r["reason"].startswith("RUN MISMATCH: the summary names run-1") for r in miss), "summary against its manifest")
+        check(any("no spark pipeline record names run run-1" in r["reason"] for r in miss), "summary without a pipeline record")
+        check(not any("RUN MISMATCH" in r["reason"] and rs_emr in r["reason"] and r["run"] in ("emr", "emr spark") for r in miss),
+              "no false summary mismatch")
         evs = [r for r in rows_of(out, "scaling-events.csv") if r["run_id"] == "plain"]
         ev = evs[0]
         check(ev["event"] == "scale-out" and ev["detection_s"] == "20.0" and ev["effect_s"] == "10.0" and ev["in_window"] == "True",
@@ -1829,6 +1867,7 @@ def self_test():
         top = tables.split("## Runs (all", 1)[0]
         check("dev-c-left.json: CLUSTER MAY BE RUNNING" in top and "dev-c-minimal.json: CLUSTER MAY BE RUNNING: unknown" in top
               and "RECORD INCOMPLETE" in top and "dev-c-clean.json" not in top, "attention at the top of tables.md")
+        check("| aborted | cap_reached | scheduled_end_utc | answered_no_latency |" in tables, "tables.md phase columns")
         check("| units_found_raw | units_beyond_self |" in tables and "| cluster_may_be_running | cluster_state |" in tables,
               "tables.md columns")
         check(pipe["dev-a-failed.json"]["status"] == "failed" and "create-cluster" in pipe["dev-a-failed.json"]["failure"]

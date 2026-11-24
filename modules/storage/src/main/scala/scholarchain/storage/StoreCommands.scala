@@ -183,7 +183,11 @@ private[storage] object StoreText:
  * LOAD store=<s> run=<id> expected=<n> loaded=<n> rejected=<n> status=COMPLETE|FAILED durationMs=<n>
  * LOAD_RESULT status=COMPLETE|FAILED|REFUSED
  * }}}
- * A failure also prints `LOAD_DETAIL store=<s> detail=<text>`.
+ * A failure also prints `LOAD_DETAIL store=<s> detail=<text>`. The text is bounded and shows every
+ * `=` as `:`, so it can never look like a `LOAD` or `LOAD_RESULT` line. Each failed or partial
+ * vector index prints one more such line: its outcome, and the reject count per reason and the
+ * first reject of the rejects its load result holds. A scan that fails (for example on more rejects
+ * than `s3-vectors.max-rejects`) returns only its failure text, so no reason is printed then.
  */
 final class LoadStores(
     settings: StoreCommandSettings,
@@ -222,7 +226,7 @@ final class LoadStores(
     exit
 
   private def detail(store: String, text: String): Unit =
-    out(s"LOAD_DETAIL store=$store detail=${StoreText.line(text)}")
+    out(s"LOAD_DETAIL store=$store detail=${StoreText.line(text).replace('=', ':')}")
 
   private def prepare(c: StoreCommand.Load): Either[StorageError, RunExport] =
     val want  = RunExport.location(st.s3, c.runId)
@@ -400,6 +404,25 @@ final class LoadStores(
       )
     }
 
+  /** The `LOAD_DETAIL` text of a failed or partial index (at most 500 characters). */
+  private def rejectText(i: IndexLoadResult): Option[String] =
+    val head = i.outcome match
+      case IndexOutcome.Failed(reason)                   => Some(s"FAILED (${reason.take(120)})")
+      case IndexOutcome.Partial(_)                       => Some("PARTIAL")
+      case IndexOutcome.Loaded | IndexOutcome.Skipped(_) => None
+    head.map { h =>
+      val counts = i.rejects
+        .groupBy(_.reason.wire)
+        .toVector
+        .sortBy(_._1)
+        .map((r, rs) => s"$r ${rs.size}")
+      val first = i.rejects.headOption.map(r =>
+        s"; first: line ${r.line} key ${r.key.getOrElse("none").take(80)} ${r.reason.wire} " +
+          r.detail.take(200)
+      )
+      s"index ${i.indexName} $h rejects ${i.rejects.size}: ${counts.mkString(", ")}${first.getOrElse("")}"
+    }
+
   private def vectors(ex: RunExport, runId: String): Either[StorageError, Result] =
     val kv       = paced
     val deadline = clock.nowMillis() + limits.storeMaxMillis
@@ -429,6 +452,7 @@ final class LoadStores(
       clock,
       sleeper
     ).load(ex.manifest(LoadStore.Vectors), ex.files).map { r =>
+      r.indexes.flatMap(rejectText).foreach(detail(LoadStore.Vectors.wire, _))
       val complete = r.loadState.exists(_.completeFor(runId)) && r.loadStateError.isEmpty &&
         r.indexes.forall(i => i.loadState.exists(_.completeFor(runId)) && moved(i.pointer))
       Result(

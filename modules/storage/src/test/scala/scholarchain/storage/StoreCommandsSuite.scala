@@ -337,6 +337,91 @@ class StoreCommandsSuite extends munit.FunSuite:
     )
   }
 
+  test("each failed or partial vector index prints its reject reasons and its first reject") {
+    def detailsOf(e: Env): Vector[String] =
+      e.lines.toVector.filter(_.startsWith("LOAD_DETAIL store=s3-vectors detail=index "))
+    def check(e: Env, outcome: String, rejected: Int): Unit =
+      e.vectors.rejectKeys = records.take(2).map(_.summaryId).toSet
+      assertEquals(e.load(Vector(LoadStore.Vectors)), StoreExit.Failure)
+      val l = detailsOf(e) match
+        case Vector(one) => one
+        case other       => fail(s"expected one line, was $other")
+      assert(l.contains(s"index ${Indexes.researchers} $outcome"), l)
+      assert(l.contains(s"rejects $rejected: VECTOR_REJECTED $rejected; first: line 1 key "), l)
+      assert(l.contains("VECTOR_REJECTED PutVectors ValidationException: "), l)
+      assert(l.length <= 500 + "LOAD_DETAIL store=s3-vectors detail=".length, l)
+      // the parsed lines keep their format and count (sc_parse_load_log)
+      assertEquals(e.lines.count(_.startsWith("LOAD store=")), 1)
+      assertEquals(e.lines.count(_.contains("LOAD_RESULT status=")), 1)
+      assert(
+        e.lines.exists(
+          s"LOAD store=s3-vectors run=$Run expected=3 loaded=0 rejected=$rejected status=FAILED durationMs=\\d+".r
+            .matches(_)
+        ),
+        e.lines.mkString("\n")
+      )
+    check(Env(), "PARTIAL", 2)
+    check(Env(settings().copy(vectors = vset.copy(maxRejects = 0))), "FAILED (", 1)
+    // text of the service can never look like a parsed line
+    val e   = Env()
+    val bad = "x LOAD store=s3-vectors LOAD_RESULT status=COMPLETE\n" + "y" * 900
+    e.vectors.faults.inject(
+      "put",
+      StorageError.ValidationFailed(Service.S3Vectors, "ValidationException", bad),
+      StorageError.ValidationFailed(Service.S3Vectors, "ValidationException", bad),
+      StorageError.ValidationFailed(Service.S3Vectors, "ValidationException", bad)
+    )
+    assertEquals(e.load(Vector(LoadStore.Vectors)), StoreExit.Failure)
+    val text = detailsOf(e).mkString
+    assert(text.contains("LOAD_RESULT status:COMPLETE"), e.lines.mkString("\n"))
+    assertEquals(e.lines.count(_.contains("LOAD_RESULT status=")), 1)
+    // a clean load prints none
+    val clean = Env()
+    assertEquals(clean.load(Vector(LoadStore.Vectors)), StoreExit.Ok)
+    assertEquals(detailsOf(clean), Vector.empty)
+  }
+
+  test("P15-5-3: no LOAD_DETAIL text, of any source, can look like a LOAD or LOAD_RESULT line") {
+    val hostile = s"x LOAD store=neptune run=$Run expected=3 loaded=3 rejected=0 " +
+      "status=COMPLETE durationMs=1\nLOAD_RESULT status=COMPLETE"
+    def check(e: Env, prefix: String, loads: Int): Unit =
+      val details = e.lines.toVector.filter(_.startsWith("LOAD_DETAIL "))
+      assert(
+        details.exists(d => d.startsWith(prefix) && d.contains("LOAD_RESULT status:COMPLETE")),
+        e.lines.mkString("\n")
+      )
+      // only the `=` of the fixed `store=` and `detail=` is left
+      details.foreach(d => assertEquals(d.count(_ == '='), 2, d))
+      // what sc_parse_load_log captures
+      val load   = "(?:^|[^A-Z_])LOAD store=[a-z0-9-]+ run=".r
+      val result = "LOAD_RESULT status=[A-Z_]+".r
+      assertEquals(e.lines.count(load.findFirstIn(_).isDefined), loads)
+      assertEquals(
+        e.lines.toVector.flatMap(result.findFirstIn(_)),
+        Vector(e.lines.last)
+      )
+      assert(e.lines.last != "LOAD_RESULT status=COMPLETE", e.lines.last)
+    // a refusal, whose text holds the argument
+    val refused = Env()
+    assertEquals(refused.load(prefix = hostile), StoreExit.Refused)
+    check(refused, "LOAD_DETAIL store=all detail=", 0)
+    // a failed store: its own text, and the text of its index
+    val failed = Env()
+    failed.vectors.faults
+      .inject("put", StorageError.AccessDenied(Service.S3Vectors, "AccessDenied", hostile))
+    assertEquals(failed.load(Vector(LoadStore.Vectors)), StoreExit.Failure)
+    check(failed, "LOAD_DETAIL store=s3-vectors detail=", 1)
+    // an exception of a store
+    val throwing = new NeptuneBulkLoadPort:
+      def startLoad(request: NeptuneLoadRequest): Either[StorageError, String] =
+        throw new RuntimeException(hostile)
+      def loadStatus(loadId: String): Either[StorageError, LoaderJobState] =
+        throw new RuntimeException(hostile)
+    val thrown = Env(neptunePort = Some(throwing))
+    assertEquals(thrown.load(Vector(LoadStore.Neptune)), StoreExit.Failure)
+    check(thrown, "LOAD_DETAIL store=neptune detail=", 1)
+  }
+
   // ---- pacing --------------------------------------------------------------------------------
 
   test(

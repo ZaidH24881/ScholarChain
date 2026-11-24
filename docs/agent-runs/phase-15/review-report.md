@@ -40,6 +40,9 @@ P15-2-1, P15-2-2, P15-1-10 REPAIRED; `"phases": true` loosens nothing. Gates G1 
 ## Round 4 (narrow: derive.py, A manifest, README after WO 26): APPROVE by reading (not run)
 Repaired: P15-3-3, 3-5, 3-6, 3-7, 3-8. PARTLY: 3-1 (scheduled_end not exported: P15-4-1), 3-2 (null latency still 0 ms in the plot, and 443 can raise: P15-4-2; not reachable with the current loadgen). P15-4-3: the self-test does not cover these; P15-4-4: README spacing. Carried to the final derivation (raw data is unaffected); owner experiment-engineer. No diff against HEAD was available.
 
+## Round 5 (WO 33, 28, 29 by reading): APPROVE; no code finding blocks the commit
+Gates: G1 sbt runs and full check; G2 derive.py self-test (human); G3 live probe before the package; G4 mutation runs for P15-2-7. Minors: P15-5-1 fromMap accepts a profile or path vector without researcherIds and a topic vector without topicIds (fix before G1, WO 34); P15-5-2 scan rejects over the bound print no reason; P15-5-3 '=' replacement covers only rejectText; P15-5-4 the probe cannot prove the cause (wording). P15-4-1 to 4-4 REPAIRED by reading. LOAD_DETAIL parser compatible; filter selects only the two S3 Vectors tests by reading (unexecuted). No git diff; several files unread (listed in the session). Refusal 40 by the reviewer (root Grep with a docs glob; not read another way; docs/storage-contract.md agreement unverified).
+
 Round 1 notes:
 Dependency: WO 09 role groups must be in the same prep commit (Routes.scala still exact-match).
 No finding: guard (parts read), Terraform (own count also add 25, change 3, destroy 1), loader IAM for the first load, external slice, LLM bounds (8 of 20), percentiles. Neptune egress: narrow, plausible, undocumented; reviewer recommends accepting; human decides.

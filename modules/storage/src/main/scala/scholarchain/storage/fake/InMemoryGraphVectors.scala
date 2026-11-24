@@ -8,9 +8,9 @@ import scholarchain.storage.*
  * In-memory S3 Vectors with the semantics the loader and search rely on: 1 to 500 vectors per put
  * and no duplicate keys in one call (S1, S3), the index dimension, NaN, Infinity, and (cosine) zero
  * vectors refused (S4), keys of 1 to 1,024 characters (S4), filterable metadata of at most 2 KB
- * (S1), at most 100 keys per get (S1), and `QueryVectors` with the S2 filter operators. A refused
- * put is a `ValidationFailed` (the SDK's `ValidationException`, 400), and nothing of that call is
- * written.
+ * (S1), no empty list metadata value (P15-R18, inferred: the documentation is silent), at most 100
+ * keys per get (S1), and `QueryVectors` with the S2 filter operators. A refused put is a
+ * `ValidationFailed` (the SDK's `ValidationException`, 400), and nothing of that call is written.
  *
  * Unlike the real service, the fake may create indexes ([[createIndex]]), for tests only.
  * `overwriteExisting = false` makes puts of existing keys keep the old vector, to exercise the
@@ -94,8 +94,11 @@ final class InMemoryVectorStore(var overwriteExisting: Boolean = true)
             acc.flatMap { _ =>
               val filterable = v.metadata -- ix.spec.nonFilterableKeys
               val bytes      = MetaValue.json(filterable).getBytes(StandardCharsets.UTF_8).length
+              val emptyLists = v.metadata.collect { case (k, MetaValue.StrList(Vector())) => k }
               if v.key.isEmpty || v.key.length > ServiceLimits.VectorMaxKeyChars then
                 Left(invalid(s"key '${v.key}' length"))
+              else if emptyLists.nonEmpty then
+                Left(invalid(s"empty list metadata ${emptyLists.toVector.sorted.mkString(",")}"))
               else if rejectKeys.contains(v.key) then Left(invalid(s"vectors[${v.key}] refused"))
               else if bytes > ServiceLimits.VectorMaxFilterableMetadataBytes then
                 Left(invalid(s"filterable metadata of ${v.key} is $bytes bytes"))

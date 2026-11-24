@@ -1,0 +1,215 @@
+{
+  "collected_utc": "2026-11-24T10:23:23Z",
+  "services": [
+    {
+      "collected_utc": "2026-11-24T10:23:19Z",
+      "error": null,
+      "ok": true,
+      "resource_id": "service/scholarchain-dev/scholarchain-dev-query",
+      "response": {
+        "ScalingActivities": [
+          {
+            "ActivityId": "04658a88-e471-45e0-a603-07219a2106ca",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-query-AlarmLow-97228c00-5437-4318-acf8-77f5714b8f54 in state ALARM triggered policy scholarchain-dev-query-cpu",
+            "Description": "Attempting to scale due to alarm triggered",
+            "NotScaledReasons": [
+              {
+                "Code": "AlreadyAtDesiredCapacity"
+              }
+            ],
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-query",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-22T23:32:59.394000-06:00",
+            "StatusCode": "Successful"
+          },
+          {
+            "ActivityId": "7548fb4d-20d6-4795-a224-4fd04e8d12c9",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-query-AlarmLow-97228c00-5437-4318-acf8-77f5714b8f54 in state ALARM triggered policy scholarchain-dev-query-cpu",
+            "Description": "Attempting to scale due to alarm triggered",
+            "NotScaledReasons": [
+              {
+                "Code": "AlreadyAtMinCapacity",
+                "MinCapacity": 1
+              }
+            ],
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-query",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-22T20:58:59.382000-06:00",
+            "StatusCode": "Failed"
+          }
+        ]
+      },
+      "service": "scholarchain-dev-query"
+    },
+    {
+      "collected_utc": "2026-11-24T10:23:21Z",
+      "error": null,
+      "ok": true,
+      "resource_id": "service/scholarchain-dev/scholarchain-dev-graph",
+      "response": {
+        "ScalingActivities": [
+          {
+            "ActivityId": "3fa720e1-fb4a-47f5-aa54-8ba456524f3d",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmHigh-3528fa6a-ca0f-4d51-ad93-bcd97d771ad0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Setting desired count to 2.",
+            "EndTime": "2026-11-24T04:13:53.318000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-24T04:12:47.285000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 2. Change successfully fulfilled by ecs."
+          },
+          {
+            "ActivityId": "0a5d2b4f-1afd-442e-a4c2-853ec0fc91b2",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmLow-37db5b5c-7921-4b4c-9ca6-5a69f04ad8d0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Attempting to scale due to alarm triggered",
+            "NotScaledReasons": [
+              {
+                "Code": "AlreadyAtDesiredCapacity"
+              }
+            ],
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-24T00:26:24.084000-06:00",
+            "StatusCode": "Successful"
+          },
+          {
+            "ActivityId": "a4d76892-9d4d-4a3a-9078-557fabbd5f03",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmLow-37db5b5c-7921-4b4c-9ca6-5a69f04ad8d0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Setting desired count to 1.",
+            "EndTime": "2026-11-24T00:25:59.071000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-24T00:25:24.106000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 1. Change successfully fulfilled by ecs."
+          },
+          {
+            "ActivityId": "c74ef312-5a3f-42ec-b595-0a4d96d0ca72",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmLow-37db5b5c-7921-4b4c-9ca6-5a69f04ad8d0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Setting desired count to 2.",
+            "EndTime": "2026-11-24T00:23:58.919000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-24T00:23:24.142000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 2. Change successfully fulfilled by ecs."
+          },
+          {
+            "ActivityId": "35bbf16d-fb38-4a74-b2dc-ad74cf1a68ee",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmHigh-3528fa6a-ca0f-4d51-ad93-bcd97d771ad0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Attempting to scale due to alarm triggered",
+            "NotScaledReasons": [
+              {
+                "Code": "AlreadyAtMaxCapacity",
+                "MaxCapacity": 3
+              }
+            ],
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-24T00:04:47.202000-06:00",
+            "StatusCode": "Failed"
+          },
+          {
+            "ActivityId": "52feeebc-994f-4519-98ee-eadc5b89d6b0",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmHigh-3528fa6a-ca0f-4d51-ad93-bcd97d771ad0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Setting desired count to 3.",
+            "EndTime": "2026-11-24T00:04:21.006000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-24T00:03:47.274000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 3. Change successfully fulfilled by ecs."
+          },
+          {
+            "ActivityId": "42534c94-e53c-4c2c-9447-35e0bf8f1c53",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmHigh-3528fa6a-ca0f-4d51-ad93-bcd97d771ad0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Setting desired count to 2.",
+            "EndTime": "2026-11-24T00:00:52.261000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-23T23:59:47.258000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 2. Change successfully fulfilled by ecs."
+          },
+          {
+            "ActivityId": "9843ef5d-4104-46c7-8a15-3a24d18c4164",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-graph-AlarmLow-37db5b5c-7921-4b4c-9ca6-5a69f04ad8d0 in state ALARM triggered policy scholarchain-dev-graph-cpu",
+            "Description": "Attempting to scale due to alarm triggered",
+            "NotScaledReasons": [
+              {
+                "Code": "AlreadyAtDesiredCapacity"
+              }
+            ],
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-graph",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-23T21:13:24.090000-06:00",
+            "StatusCode": "Successful"
+          }
+        ]
+      },
+      "service": "scholarchain-dev-graph"
+    },
+    {
+      "collected_utc": "2026-11-24T10:23:22Z",
+      "error": null,
+      "ok": true,
+      "resource_id": "service/scholarchain-dev/scholarchain-dev-evidence",
+      "response": {
+        "ScalingActivities": [
+          {
+            "ActivityId": "27cecc77-2d28-4020-9702-5409a7adf907",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-evidence-AlarmLow-f0c16928-36c8-49d8-a0ac-16e6253848f5 in state ALARM triggered policy scholarchain-dev-evidence-cpu",
+            "Description": "Setting desired count to 1.",
+            "EndTime": "2026-11-23T21:19:41.002000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-evidence",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-23T21:19:07.174000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 1. Change successfully fulfilled by ecs."
+          },
+          {
+            "ActivityId": "dee0592d-4250-47fe-b2e0-bfadcfd8994a",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-evidence-AlarmLow-f0c16928-36c8-49d8-a0ac-16e6253848f5 in state ALARM triggered policy scholarchain-dev-evidence-cpu",
+            "Description": "Attempting to scale due to alarm triggered",
+            "NotScaledReasons": [
+              {
+                "Code": "AlreadyAtDesiredCapacity",
+                "CurrentCapacity": 2
+              }
+            ],
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-evidence",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-23T21:18:07.131000-06:00",
+            "StatusCode": "Successful"
+          },
+          {
+            "ActivityId": "1f33e99f-f29a-453e-bc9c-252201d3f1a0",
+            "Cause": "monitor alarm TargetTracking-service/scholarchain-dev/scholarchain-dev-evidence-AlarmHigh-7e09a1ef-aa3b-4a52-9eeb-3816471c9d9b in state ALARM triggered policy scholarchain-dev-evidence-cpu",
+            "Description": "Setting desired count to 2.",
+            "EndTime": "2026-11-23T20:59:36.467000-06:00",
+            "ResourceId": "service/scholarchain-dev/scholarchain-dev-evidence",
+            "ScalableDimension": "ecs:service:DesiredCount",
+            "ServiceNamespace": "ecs",
+            "StartTime": "2026-11-23T20:58:32.358000-06:00",
+            "StatusCode": "Successful",
+            "StatusMessage": "Successfully set desired count to 2. Change successfully fulfilled by ecs."
+          }
+        ]
+      },
+      "service": "scholarchain-dev-evidence"
+    }
+  ]
+}

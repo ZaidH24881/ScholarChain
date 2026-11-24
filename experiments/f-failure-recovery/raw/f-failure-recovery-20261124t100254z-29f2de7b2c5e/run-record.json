@@ -1,0 +1,352 @@
+{
+  "aborted": null,
+  "account": "653749717498",
+  "api_endpoint": "https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com",
+  "approval_record": "releases/approvals/dev-experiment-f-failure-recovery.md",
+  "budget": {
+    "cumulative_spend_usd_before": "2.48",
+    "remaining_usd_before": "21.52"
+  },
+  "dataset_snapshot": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13",
+  "end_utc": "2026-11-24T10:18:17Z",
+  "env": "dev",
+  "execution_status": null,
+  "expectations": {
+    "failed": 4777,
+    "ok": 16663,
+    "rule": "the load generator exited 0, every planned phase ran, every request answered 200, every poll and collection read worked, every action was confirmed",
+    "sent": 21440,
+    "stopped_at_deadline": false
+  },
+  "experiment_id": "f-failure-recovery",
+  "git_sha": "29f2de7b2c5e9e6461b11059f6abd7a74f0da2a1",
+  "http_load": {
+    "actions_unconfirmed": 0,
+    "bound_exceeded": null,
+    "collection": {
+      "failed_reads": 0,
+      "metrics_without_data": 0,
+      "window_tail_seconds": 300
+    },
+    "loadgen": {
+      "exit_code": 0,
+      "path": "load-tests/loadgen.py",
+      "sha256": "3d05ba91a4c6bdf856ca75236beaf2661eae799d7e1133a995ad612bd43a457d"
+    },
+    "poller": {
+      "failed_polls": 0,
+      "interval_seconds": 15,
+      "polls": 62
+    },
+    "raw_files": [
+      {
+        "bytes": 469,
+        "path": "actions.jsonl",
+        "sha256": "6a9534c349e3a8d901ed5dc0bff0a602f2ce8ef5cc365d7fe5124ea903249976"
+      },
+      {
+        "bytes": 51357,
+        "path": "ecs-service-events.json",
+        "sha256": "99da7bf4f301297b36d836a2c31c57b80a1754c070133073751a4c30f754cc31"
+      },
+      {
+        "bytes": 23737,
+        "path": "ecs-services.jsonl",
+        "sha256": "2f9357a40173006b414478f7e780a9e8a5fb041fb59e08ab7ae29838cdc1fff7"
+      },
+      {
+        "bytes": 262,
+        "path": "loadgen.log",
+        "sha256": "0eb4e96421d3040a2d5d7a1959cbbeab783c2ebc644c46c546be427071002e61"
+      },
+      {
+        "bytes": 7650,
+        "path": "manifest.json",
+        "sha256": "da60850adfeed31955dc7d248123492f7b7a13353ebff1c9d76bbe1f79b5085c"
+      },
+      {
+        "bytes": 2035,
+        "path": "metrics/01-CPUUtilization-Average.json",
+        "sha256": "7bb09d24362b7616b6c627f71ede23621913a43d68938f7120366f7cd3e6c180"
+      },
+      {
+        "bytes": 1961,
+        "path": "metrics/02-CPUUtilization-Maximum.json",
+        "sha256": "3673045f9083f1db614788d4de66f39a82ad1d18d9b9f2ab387032e251479ae8"
+      },
+      {
+        "bytes": 1747,
+        "path": "metrics/03-CPUUtilization-SampleCount.json",
+        "sha256": "c6384d02fcd3e81db20f97e1bd95da9f33788ae16758092d5b4025655e9e0bc3"
+      },
+      {
+        "bytes": 2031,
+        "path": "metrics/04-MemoryUtilization-Average.json",
+        "sha256": "7020db53daae996d5c93cc4129a63361d6f83c20f7a0637f2469aed29619885f"
+      },
+      {
+        "bytes": 2043,
+        "path": "metrics/05-CPUUtilization-Average.json",
+        "sha256": "2b09d25913a9ac19133c5ebd80ff7d715a1faefad49b57e1acd876b3e4f88025"
+      },
+      {
+        "bytes": 2051,
+        "path": "metrics/06-CPUUtilization-Average.json",
+        "sha256": "ecb17b2098ca0001d2a54eee1b1dcf28f200d8eae1ce8e943249ca46c546c237"
+      },
+      {
+        "bytes": 1437,
+        "path": "metrics/07-Latency-p50.json",
+        "sha256": "3521a4dd1e9bd5e9078b780c735b92b3db0a97217f690b51577ce1f073a42ed4"
+      },
+      {
+        "bytes": 1436,
+        "path": "metrics/08-Latency-p95.json",
+        "sha256": "3fd2c4cb7b34ca57296132cb699aa6f7556f98babbcddfaa59c906c1a15011cd"
+      },
+      {
+        "bytes": 1296,
+        "path": "metrics/09-Count-Sum.json",
+        "sha256": "f7d7988299512184389fba4bdc0a5d8758c27d4da4a7a6fa8de112bfd074c80f"
+      },
+      {
+        "bytes": 1271,
+        "path": "metrics/10-5xx-Sum.json",
+        "sha256": "f7e755838870e11998cab81fb025052314fd2e45e0f88a84d949a50ad8ccbfd8"
+      },
+      {
+        "bytes": 1260,
+        "path": "metrics/11-4xx-Sum.json",
+        "sha256": "c394cb2c9a0b4b38488dd44f26e2de1aa3e3873b430520afe45680989a7a0026"
+      },
+      {
+        "bytes": 1444,
+        "path": "phases.json",
+        "sha256": "49ed30f040df98c3cbfcefaa762ca1e058625291f0155f1cbb7e793b78a7f6d7"
+      },
+      {
+        "bytes": 4940062,
+        "path": "requests.jsonl",
+        "sha256": "540aaf8b0824c2888bc58cc7727ac9186d2519585a398e69d276aa95d2301245"
+      },
+      {
+        "bytes": 11300,
+        "path": "scaling-activities.json",
+        "sha256": "ba9f2e07b18409af298434f67c4517bb78250c7ecf60932be9b4894f874779e4"
+      }
+    ],
+    "requests": {
+      "by_status": {
+        "200": 16663,
+        "409": 1,
+        "500": 871,
+        "503": 3903,
+        "504": 2
+      },
+      "llm": 2,
+      "malformed": 0,
+      "ok": 16663,
+      "phases_done": 3,
+      "phases_planned": 3,
+      "sent": 21440
+    }
+  },
+  "kind": "http-load",
+  "manifest": {
+    "path": "experiments/manifests/f-failure-recovery.json",
+    "sha256": "da60850adfeed31955dc7d248123492f7b7a13353ebff1c9d76bbe1f79b5085c"
+  },
+  "metric_locations": {
+    "cloudwatch": [
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Maximum",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "SampleCount",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-graph"
+        },
+        "metric_name": "MemoryUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-evidence"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ClusterName": "scholarchain-dev",
+          "ServiceName": "scholarchain-dev-query"
+        },
+        "metric_name": "CPUUtilization",
+        "namespace": "AWS/ECS",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Average",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Latency",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "p50",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Latency",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "p95",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "Count",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "5xx",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      },
+      {
+        "dimensions": {
+          "ApiId": "gsaqqyw5g0",
+          "Stage": "$default"
+        },
+        "metric_name": "4xx",
+        "namespace": "AWS/ApiGateway",
+        "period_seconds": 60,
+        "region": "us-east-2",
+        "stat": "Sum",
+        "window": {
+          "end_utc": "2026-11-24T10:18:17Z",
+          "start_utc": "2026-11-24T10:02:52Z"
+        }
+      }
+    ],
+    "log_groups": [
+      "/scholarchain/dev/apigw/access",
+      "/aws/neptune/scholarchain-dev-graph/audit",
+      "/aws/vendedlogs/states/scholarchain-dev-emr-pipeline",
+      "/scholarchain/dev/ecs/query"
+    ],
+    "s3_prefixes": []
+  },
+  "region": "us-east-2",
+  "resource_limits": {
+    "max_concurrency": 5,
+    "max_cost_usd": 0.25,
+    "max_duration_minutes": 30,
+    "max_ecs_tasks": 8,
+    "max_emr_instances": 0,
+    "max_llm_calls": 2,
+    "max_requests": 40000
+  },
+  "run_id": "f-failure-recovery-20261124t100254z-29f2de7b2c5e",
+  "run_ids": {},
+  "runner_version": 2,
+  "schema_version": "scholarchain.experiment-run-record/1",
+  "spec_experiment": "F",
+  "start_utc": "2026-11-24T10:02:52Z",
+  "status": "partial"
+}

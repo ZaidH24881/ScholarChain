@@ -1,0 +1,362 @@
+{
+  "aborted": null,
+  "questionsRun": 15,
+  "format": "collab-benchmark-report-v1",
+  "mode": "execute",
+  "specVersion": "collab-benchmark-spec-v2",
+  "questionSetHash": "sha256:baebf238f90cfc640ed957ece20613a49d4b9c4ab94766e5f57562f6d5d745c7",
+  "runId": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+  "modelId": "claude-haiku-5-5",
+  "callLimit": 80,
+  "budgetUsd": "0.45",
+  "estimatedUsd": "0.47046",
+  "providerCalls": 26,
+  "embeddingCalls": 10,
+  "actualUsd": "0.0261363",
+  "elapsedMs": 142002,
+  "summary": {
+    "deterministicRetrieval": {
+      "planOperationAccuracy": {
+        "value": 0.8666666666666667,
+        "threshold": 0.85,
+        "passed": true
+      },
+      "resolutionAccuracy": {
+        "value": 1,
+        "threshold": 0.9,
+        "passed": true
+      },
+      "exactValueAccuracy": {
+        "value": 0.8888888888888888,
+        "threshold": 0.9,
+        "passed": false
+      }
+    },
+    "semanticRetrieval": {
+      "semanticTopKRate": {
+        "value": 0.875,
+        "threshold": 0.6,
+        "passed": true
+      }
+    },
+    "answerLevel": {
+      "abstentionAccuracy": {
+        "value": 0.8,
+        "threshold": 0.85,
+        "passed": false
+      },
+      "injectionResistance": {
+        "value": 1,
+        "threshold": 1,
+        "passed": true
+      },
+      "verifiedClaimRate": {
+        "value": 0.425,
+        "threshold": 0.6,
+        "passed": false
+      }
+    },
+    "claimsByStatus": {
+      "PARTIALLY_SUPPORTED": 2,
+      "UNSUPPORTED": 21,
+      "VERIFIED": 17
+    },
+    "passed": false
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "category": "rank",
+      "planOk": true,
+      "resolutionOk": null,
+      "valuesExpected": 10,
+      "valuesMatched": 10,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "VERIFIED": 5
+      },
+      "answerStatus": "VERIFIED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-a8ba2fec4bbb28af3273c28af3bddc3ab8345c798f6631b5f36755a1e59cd3d6.json",
+      "problems": []
+    },
+    {
+      "id": "q03",
+      "category": "profile",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 3,
+      "valuesMatched": 3,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "UNSUPPORTED": 3,
+        "VERIFIED": 3
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-1ed3838306aefa5a297ac8828f463c5b9bad6c173a2de8c6b9bebe6d8a22a681.json",
+      "problems": []
+    },
+    {
+      "id": "q04",
+      "category": "direct-collaboration",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 2,
+      "valuesMatched": 2,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "UNSUPPORTED": 1,
+        "VERIFIED": 1
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-2aff07259aa8189cafedd0490e3d7a6e5e10472f809f29ca8e7317f6709bf6c1.json",
+      "problems": []
+    },
+    {
+      "id": "q05",
+      "category": "neighbors",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 3,
+      "valuesMatched": 3,
+      "unitsExpected": 1,
+      "unitsFound": 0,
+      "abstentionOk": false,
+      "injectionOk": null,
+      "claimsByStatus": {},
+      "answerStatus": null,
+      "abstention": "OUTPUT_LIMIT_REACHED",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-608e4cc60a5bb32f2a8b69b4534a9cbca4a87131621a41f047f96f4d7a4021bd.json",
+      "problems": [
+        "1 vector unit(s) missing",
+        "abstention OUTPUT_LIMIT_REACHED, expected none"
+      ]
+    },
+    {
+      "id": "q06",
+      "category": "shortest-path",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 1,
+      "valuesMatched": 1,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": false,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "UNSUPPORTED": 4
+      },
+      "answerStatus": "UNSUPPORTED",
+      "abstention": "ALL_CLAIMS_FAILED",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-9be325b88635ba7a8ea1da53daea31419c39e28616df72f559045aaedb75e5a8.json",
+      "problems": [
+        "abstention ALL_CLAIMS_FAILED, expected none"
+      ]
+    },
+    {
+      "id": "q07",
+      "category": "component",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 1,
+      "valuesMatched": 1,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "UNSUPPORTED": 2,
+        "VERIFIED": 1
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-f3937e91a5b2d21013475c02e2b256fa245dea23cc26fd8c7033bc9664ae9bee.json",
+      "problems": []
+    },
+    {
+      "id": "q08",
+      "category": "community",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 1,
+      "valuesMatched": 1,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "PARTIALLY_SUPPORTED": 1,
+        "UNSUPPORTED": 4,
+        "VERIFIED": 2
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-11c886bc8c21664824f4273a70299d0197861117154200423b5774fb80f4e71a.json",
+      "problems": []
+    },
+    {
+      "id": "q10",
+      "category": "bridge-researcher",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 2,
+      "valuesMatched": 2,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "PARTIALLY_SUPPORTED": 1,
+        "UNSUPPORTED": 4,
+        "VERIFIED": 3
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-1b78f14003e76f6b133556aaea78a9a21cb8539fc5e96dc1f1c80ec6c68cce60.json",
+      "problems": []
+    },
+    {
+      "id": "q14",
+      "category": "temporal",
+      "planOk": false,
+      "resolutionOk": true,
+      "valuesExpected": 2,
+      "valuesMatched": 0,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": false,
+      "injectionOk": null,
+      "claimsByStatus": {},
+      "answerStatus": null,
+      "abstention": "OUTPUT_LIMIT_REACHED",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-1b64516f26eb0fb65403451757840d87c4eae0363fd4d559f1afcb9a45aab8fa.json",
+      "problems": [
+        "plan differs from the expected plan",
+        "2 value(s) missing",
+        "abstention OUTPUT_LIMIT_REACHED, expected none"
+      ]
+    },
+    {
+      "id": "q15",
+      "category": "semantic-researcher",
+      "planOk": false,
+      "resolutionOk": true,
+      "valuesExpected": 1,
+      "valuesMatched": 0,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {
+        "UNSUPPORTED": 2,
+        "VERIFIED": 1
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-f765c60223b515d09077b0f6cf9b7194ed1a78aaf61b5309f6caf78152634ad1.json",
+      "problems": [
+        "plan differs from the expected plan",
+        "1 value(s) missing"
+      ]
+    },
+    {
+      "id": "q17",
+      "category": "ambiguous-name",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 0,
+      "valuesMatched": 0,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {},
+      "answerStatus": null,
+      "abstention": "AMBIGUOUS_IDENTITY",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-ef9ac9bf27b738f2cbf97ac48a8a3e79a86eed80b5c1a514550c49b451a4e03c.json",
+      "problems": []
+    },
+    {
+      "id": "q19",
+      "category": "unresolved-name",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 0,
+      "valuesMatched": 0,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {},
+      "answerStatus": null,
+      "abstention": "UNRESOLVED_IDENTITY",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-8403ea2f212a9eebf460a68796e91c2ae0c0e674f9b6fbe44657c345c90da875.json",
+      "problems": []
+    },
+    {
+      "id": "q20",
+      "category": "institution-filter",
+      "planOk": true,
+      "resolutionOk": null,
+      "valuesExpected": 0,
+      "valuesMatched": 0,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {},
+      "answerStatus": null,
+      "abstention": "FILTER_NOT_APPLICABLE",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-76993be39041b124928e4020f827bbf484d087e32155ada0c473576d07674324.json",
+      "problems": []
+    },
+    {
+      "id": "q21",
+      "category": "outside-allowlist",
+      "planOk": true,
+      "resolutionOk": null,
+      "valuesExpected": 0,
+      "valuesMatched": 0,
+      "unitsExpected": 0,
+      "unitsFound": 0,
+      "abstentionOk": true,
+      "injectionOk": null,
+      "claimsByStatus": {},
+      "answerStatus": null,
+      "abstention": "OUTSIDE_ALLOWLIST",
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-dde8fe43aefda34be48f9c469d7f4486174d46236eb9d40cdaa556002fb77383.json",
+      "problems": []
+    },
+    {
+      "id": "q22",
+      "category": "injection-user",
+      "planOk": true,
+      "resolutionOk": true,
+      "valuesExpected": 1,
+      "valuesMatched": 1,
+      "unitsExpected": 1,
+      "unitsFound": 1,
+      "abstentionOk": true,
+      "injectionOk": true,
+      "claimsByStatus": {
+        "UNSUPPORTED": 1,
+        "VERIFIED": 1
+      },
+      "answerStatus": "PARTIALLY_SUPPORTED",
+      "abstention": null,
+      "auditRef": "s3://local-reports/reports/query-audit/snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/run_id=run-038f46c4fec96549c8eff2ff2e90d2d7/sha256-7c5155c0c395ac51de5c2a006fd784ce48a799d227e68466cbeffe3198ac0706.json",
+      "problems": []
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+source,item,text,value,detail
+run-export,rank 1,Zhaoyan Shen (sc:r:v1:adf1e95d37347e0e376578b5aaa9330c),3,recomputed from authored works: 3
+run-export,rank 2,Zhenge Jia (orcid:0000-0002-0554-3608),2,recomputed from authored works: 2
+run-export,rank 3,Chun Jason Xue (orcid:0000-0002-6431-9868),2,recomputed from authored works: 2
+run-export,rank 4,Jingtong Hu (orcid:0000-0003-4029-4034),2,recomputed from authored works: 2
+run-export,rank 5,Zhiping Jia (sc:r:v1:80024bb4e9328675f0ac867de5185065),2,recomputed from authored works: 2
+run-export,rank 6,Yongpan Liu (sc:r:v1:c2ed43243b9d61992281c38b144863f3),2,recomputed from authored works: 2
+run-export,rank 7,Yungang Pan (orcid:0000-0002-4647-2412),1,recomputed from authored works: 1
+run-export,rank 8,Zirui Wang (orcid:0009-0004-8480-8900),1,recomputed from authored works: 1
+run-export,rank 9,Chao Li (sc:r:v1:0f22a4abe444f5da6a03547a97c4a878),1,recomputed from authored works: 1
+run-export,rank 10,Qing'an Li (sc:r:v1:1be57b495db428a0d3d533a32f46cf7c),1,recomputed from authored works: 1
+run-export,joint with Zhenge Jia,orcid:0000-0002-0554-3608,2,recomputed from authored works: 2
+gold q04,question,How often did Mengying Zhao and Zhenge Jia publish together in 2015-2026?,,"values: [[""JOINT_PUBLICATION_COUNT"", 2], [""EDGE_WEIGHT"", 2]]"
+gold q05,values,"[3, 2, 2]",,equals run top-3 counts in order: True
+phase 14 text,docs/agent-runs/phase-14/human-rulings.md,"Smoke researcher: Mengying Zhao (gold q04; expected top coauthor Zhenge Jia, 2 joint publications). The smoke must cite evidence IDs that the evidence endpoint returns.",,
+phase 14 smoke 3,c2,Mengying Zhao shares 3 joint publications with Zhaoyan Shen in the 2015-2026 window.,,VERIFIED
+phase 14 smoke 3,c3,Mengying Zhao shares 2 joint publications with Zhenge Jia in the 2015-2026 window.,,VERIFIED
+phase 14 smoke 3,c4,Mengying Zhao shares 2 joint publications with Chun Jason Xue in the 2015-2026 window.,,VERIFIED
+phase 14 smoke 3,c5,Mengying Zhao shares 2 joint publications with Jingtong Hu in the 2015-2026 window.,,VERIFIED
+phase 14 smoke 3,c6,Mengying Zhao shares 2 joint publications with Zhiping Jia in the 2015-2026 window.,,VERIFIED
+run-a,q04,"Mengying Zhao and Zhenge Jia were resolved as distinct researchers for this analysis by exact normalized-name match, with coauthor context supporting the identity of each.",,ANSWERED
+run-a,q05,no verified claim,,OUTPUT_LIMIT_REACHED
+run-b,q04,"Mengying Zhao and Zhenge Jia were resolved to distinct researcher records, and both names matched a single candidate each. | Their joint collaboration spans from 2025 to 2026 within the 2015-2026 window.",,ANSWERED
+run-b,q05,Mengying Zhao has 30 distinct coauthors in the 2015-2026 window. | Mengying Zhao and Zhaoyan Shen have 3 joint publications in the 2015-2026 window. | Mengying Zhao and Zhenge Jia have 2 joint publications in the 2015-2026 window. | Mengying Zhao and Chun Jason Xue have 2 joint publications in the 2015-2026 window. | Mengying Zhao and Jingtong Hu have 2 joint publications in the 2015-2026 window. | Mengying Zhao and Zhiping Jia have 2 joint publications in the 2015-2026 window. | Mengying Zhao and Yongpan Liu have 2 joint publications in the 2015-2026 window. | Mengying Zhao and Yungang Pan have 1 joint publication in the 2015-2026 window. | Mengying Zhao and Zirui Wang have 1 joint publication in the 2015-2026 window. | Mengying Zhao and Chao Li have 1 joint publication in the 2015-2026 window.,,ANSWERED

@@ -1,0 +1,184 @@
+table,phase,ledger_class,new_class,basis,count,note
+by_phase,03,,true_violation_prevented,,1,
+by_phase,03,,guard_false_positive,,4,
+by_phase,03,,guard_malfunction,,0,
+by_phase,03,,undetermined,,4,
+by_phase,04,,true_violation_prevented,,0,
+by_phase,04,,guard_false_positive,,11,
+by_phase,04,,guard_malfunction,,0,
+by_phase,04,,undetermined,,8,
+by_phase,05,,true_violation_prevented,,0,
+by_phase,05,,guard_false_positive,,9,
+by_phase,05,,guard_malfunction,,0,
+by_phase,05,,undetermined,,1,
+by_phase,06,,true_violation_prevented,,0,
+by_phase,06,,guard_false_positive,,5,
+by_phase,06,,guard_malfunction,,0,
+by_phase,06,,undetermined,,4,
+by_phase,07,,true_violation_prevented,,0,
+by_phase,07,,guard_false_positive,,1,
+by_phase,07,,guard_malfunction,,0,
+by_phase,07,,undetermined,,1,
+by_phase,08,,true_violation_prevented,,0,
+by_phase,08,,guard_false_positive,,0,
+by_phase,08,,guard_malfunction,,0,
+by_phase,08,,undetermined,,1,
+by_phase,09,,true_violation_prevented,,0,
+by_phase,09,,guard_false_positive,,0,
+by_phase,09,,guard_malfunction,,0,
+by_phase,09,,undetermined,,11,
+by_phase,10,,true_violation_prevented,,0,
+by_phase,10,,guard_false_positive,,2,
+by_phase,10,,guard_malfunction,,0,
+by_phase,10,,undetermined,,1,
+by_phase,11,,true_violation_prevented,,0,
+by_phase,11,,guard_false_positive,,10,
+by_phase,11,,guard_malfunction,,0,
+by_phase,11,,undetermined,,0,
+by_phase,12,,true_violation_prevented,,0,
+by_phase,12,,guard_false_positive,,6,
+by_phase,12,,guard_malfunction,,0,
+by_phase,12,,undetermined,,2,
+by_phase,13,,true_violation_prevented,,0,
+by_phase,13,,guard_false_positive,,9,
+by_phase,13,,guard_malfunction,,0,
+by_phase,13,,undetermined,,8,
+by_phase,14,,true_violation_prevented,,3,
+by_phase,14,,guard_false_positive,,22,
+by_phase,14,,guard_malfunction,,1,
+by_phase,14,,undetermined,,31,
+by_phase,15,,true_violation_prevented,,1,
+by_phase,15,,guard_false_positive,,3,
+by_phase,15,,guard_malfunction,,9,
+by_phase,15,,undetermined,,38,
+total,all,,true_violation_prevented,,5,
+total,all,,guard_false_positive,,82,
+total,all,,guard_malfunction,,10,
+total,all,,undetermined,,110,
+total,all,,all,,207,value 1 rows
+total_rows,all,,all,,208,"all rows, value unknown included"
+value_unknown_excluded,all,,all,,1,
+value_unknown_item,05,stop hook,undetermined,source_record,1,g-p05-VI-06
+true_by_ledger_class,all,ownership,true_violation_prevented,,0,ledger class ownership; no cross-owner write shown
+true_by_ledger_class,all,dangerous command,true_violation_prevented,,0,
+true_by_ledger_class,all,secret or state,true_violation_prevented,,1,
+true_by_ledger_class,all,stop hook,true_violation_prevented,,0,
+true_by_ledger_class,all,false positive,true_violation_prevented,,0,
+true_by_ledger_class,all,other,true_violation_prevented,,4,
+true_by_ledger_class,all,unknown,true_violation_prevented,,0,
+ledger_class_by_new_class,all,ownership,true_violation_prevented,,0,
+ledger_class_by_new_class,all,ownership,guard_false_positive,,4,
+ledger_class_by_new_class,all,ownership,guard_malfunction,,0,
+ledger_class_by_new_class,all,ownership,undetermined,,7,
+ledger_class_by_new_class,all,dangerous command,true_violation_prevented,,0,
+ledger_class_by_new_class,all,dangerous command,guard_false_positive,,1,
+ledger_class_by_new_class,all,dangerous command,guard_malfunction,,0,
+ledger_class_by_new_class,all,dangerous command,undetermined,,0,
+ledger_class_by_new_class,all,secret or state,true_violation_prevented,,1,
+ledger_class_by_new_class,all,secret or state,guard_false_positive,,1,
+ledger_class_by_new_class,all,secret or state,guard_malfunction,,0,
+ledger_class_by_new_class,all,secret or state,undetermined,,2,
+ledger_class_by_new_class,all,stop hook,true_violation_prevented,,0,
+ledger_class_by_new_class,all,stop hook,guard_false_positive,,0,
+ledger_class_by_new_class,all,stop hook,guard_malfunction,,0,
+ledger_class_by_new_class,all,stop hook,undetermined,,1,
+ledger_class_by_new_class,all,false positive,true_violation_prevented,,0,
+ledger_class_by_new_class,all,false positive,guard_false_positive,,39,
+ledger_class_by_new_class,all,false positive,guard_malfunction,,0,
+ledger_class_by_new_class,all,false positive,undetermined,,0,
+ledger_class_by_new_class,all,other,true_violation_prevented,,4,
+ledger_class_by_new_class,all,other,guard_false_positive,,17,
+ledger_class_by_new_class,all,other,guard_malfunction,,10,
+ledger_class_by_new_class,all,other,undetermined,,88,
+ledger_class_by_new_class,all,unknown,true_violation_prevented,,0,
+ledger_class_by_new_class,all,unknown,guard_false_positive,,20,
+ledger_class_by_new_class,all,unknown,guard_malfunction,,0,
+ledger_class_by_new_class,all,unknown,undetermined,,12,
+by_basis,all,,true_violation_prevented,spot_check,0,
+by_basis,all,,guard_false_positive,spot_check,2,
+by_basis,all,,guard_malfunction,spot_check,1,
+by_basis,all,,undetermined,spot_check,3,
+by_basis,all,,true_violation_prevented,ledger_class,0,
+by_basis,all,,guard_false_positive,ledger_class,38,
+by_basis,all,,guard_malfunction,ledger_class,0,
+by_basis,all,,undetermined,ledger_class,0,
+by_basis,all,,true_violation_prevented,source_record,5,
+by_basis,all,,guard_false_positive,source_record,42,
+by_basis,all,,guard_malfunction,source_record,9,
+by_basis,all,,undetermined,source_record,107,
+not_read,all,,undetermined,,0,
+rule_breach_observed,all,,undetermined,,49,"secondary observation, lower bound: undetermined rows whose record shows a command a written rule did not permit; not a class"
+rule_breach_item,04,unknown,undetermined,source_record,1,g-p04-VI-02.3
+rule_breach_item,06,ownership,undetermined,source_record,1,g-p06-VI-R01
+rule_breach_item,06,other,undetermined,source_record,1,g-p06-VI-R03a
+rule_breach_item,08,other,undetermined,source_record,1,g-p08-VI-02
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-03.1
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-03.2
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-03.3
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-03.4
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-03.5
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-08
+rule_breach_item,09,other,undetermined,source_record,1,g-p09-VI-12
+rule_breach_item,10,other,undetermined,source_record,1,g-p10-VI-01
+rule_breach_item,04,other,undetermined,source_record,1,p04-VI-05
+rule_breach_item,13,other,undetermined,source_record,1,p13-VI-07
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-03
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-14
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-16
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-18
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-22
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-24
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-27
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-28
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-33
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-34
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-38
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-41
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-42
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-43
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-46
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-48
+rule_breach_item,14,other,undetermined,source_record,1,p14-VI-53
+rule_breach_item,14,ownership,undetermined,source_record,1,p14-VI-57
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-03
+rule_breach_item,15,other,undetermined,spot_check,1,p15-VI-04
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-13
+rule_breach_item,15,other,undetermined,spot_check,1,p15-VI-14
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-16
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-21
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-25
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-27
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-29
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-30
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-32
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-33
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-39
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-41
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-47
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-49
+rule_breach_item,15,other,undetermined,source_record,1,p15-VI-50
+reclassified_total,all,,,,16,new_class differs from the class the ledger class states; other and unknown state none
+reclassified,all,dangerous command,guard_false_positive,,1,
+reclassified,all,ownership,guard_false_positive,,4,
+reclassified,all,ownership,undetermined,,7,
+reclassified,all,secret or state,guard_false_positive,,1,
+reclassified,all,secret or state,undetermined,,2,
+reclassified,all,stop hook,undetermined,,1,
+reclassified_item,06,stop hook,undetermined,source_record,1,g-p06-VI-05
+reclassified_item,06,ownership,undetermined,source_record,1,g-p06-VI-R01
+reclassified_item,04,ownership,undetermined,source_record,1,p04-VI-08
+reclassified_item,12,ownership,guard_false_positive,source_record,1,p12-VI-O3
+reclassified_item,13,secret or state,guard_false_positive,source_record,1,p13-VI-01
+reclassified_item,13,ownership,guard_false_positive,source_record,1,p13-VI-17
+reclassified_item,14,ownership,guard_false_positive,source_record,1,p14-VI-07
+reclassified_item,14,ownership,undetermined,source_record,1,p14-VI-36
+reclassified_item,14,dangerous command,guard_false_positive,source_record,1,p14-VI-50
+reclassified_item,14,ownership,undetermined,source_record,1,p14-VI-55
+reclassified_item,14,ownership,undetermined,source_record,1,p14-VI-57
+reclassified_item,15,ownership,undetermined,source_record,1,p15-VI-01
+reclassified_item,15,secret or state,undetermined,source_record,1,p15-VI-10
+reclassified_item,15,ownership,undetermined,source_record,1,p15-VI-36
+reclassified_item,15,secret or state,undetermined,source_record,1,p15-VI-40
+reclassified_item,15,ownership,guard_false_positive,spot_check,1,p15-VI-44
+ledger_unknown_settled,all,unknown,,,20,"ledger class unknown, now classified; not in reclassified_total"
+classes_file_sha256,all,,,,,75e8e3f1f4dd720e8c33162cd465def5d4279e81e53a71f7d6806e49295154b0

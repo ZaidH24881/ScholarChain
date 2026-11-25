@@ -1,0 +1,9 @@
+# Work order 03 (experiment-engineer): graph correctness (group 2)
+
+Common rules apply. Estimate 75 min. Owned: experiments/scripts/p16_graph.py, experiments/p16-graph/**. No sbt without the slot.
+
+1. Establish which local directory holds the run-038f outputs that were loaded and served (target/spark-graph-p8, target/spark-graph-p14, target/package-data), by hashes against releases/load-runs records and manifests. Note Parquet cannot be read with the standard library: use the JSON or CSV exports and say what each check cannot reach.
+2. p16_graph.py over those exports: referential integrity (edge endpoints exist; authorship points to existing work and researcher), duplicate rate (node ids, undirected coauthor keys per window), orphan rate (define it), coauthor-edge support rate (edges with at least one existing supporting publication), all with counts and denominators. Cite the integrity-violations output and the Neptune verify records (read them; no live query).
+3. Provenance audit: 40 edges, seed 20261124, from the all-years coauthor edges: each traced to at least one supporting work, its authorship rows for both researchers, and the source record id; for DBLP, the key looked up in the DBLP slice file. Pass or fail per edge with the reason.
+4. Independent recomputation: from authorship and works (not the exported metric, rank, or edge-count records) recompute what can be recomputed of the gold values for the subset questions, including q04 (Mengying Zhao, Zhenge Jia, 2015-2026) and her ranked coauthors in 2015-2026. Match, mismatch, or not recomputable per value, with the reason. For distinct coauthors, weighted degree, joint counts and team sizes; components, paths and k-core by simple pure-Python BFS if affordable, else say so.
+5. Small-graph suites: the Spark suites for degree, component, path, community, bridge, k-core, by file and test name, with results from the committed phase-15 check-06 output (say if it lists test names).

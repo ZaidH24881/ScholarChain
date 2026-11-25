@@ -1,0 +1,7 @@
+# Work order 10 (code-reviewer): re-review round 2
+
+Read-only. Read docs/agent-runs/phase-16/review-report.md (round 1), work-order-08-repairs.md, work-order-07-code-reviewer.md, then the current experiments/scripts/p16_freeze.py, p16_answers.py, p16_er.py, p16_retrieval.py (docstring and fused label only), and p16_factory.py (never reviewed; also experiments/p16-factory/raw/20261124T213200Z/*.csv headers, factory-metric-definitions.md and work-order-05-report.md).
+1. For B1, M1 (a: "N coauthors", b: "cross-community degree", c: "top N coauthors"), M2, M3, m1, m2, m3, m5, m6: repaired or not, with evidence. 08b also changed the items its report lists as "same defect class" (publications with or together, community has N, ranked N) and m3 (one mention may satisfy several gold values): judge whether these rules are sound and do not hide errors.
+2. New defects in the edited files, especially false passes: the recheck must not become lenient without saying so. List every input path the edited p16_answers.py reads and confirm each is in the freeze or intentionally unfrozen (the runs).
+3. p16_factory.py: ledger column use, Wilson formula, exclusion of unknown, aggregate definitions against factory-metric-definitions.md, handling of `ledger*.csv` parts and coverage, no extrapolation.
+Report APPROVE or REQUEST_CHANGES, findings ranked, each with file, line and evidence. Aim for 20 minutes.

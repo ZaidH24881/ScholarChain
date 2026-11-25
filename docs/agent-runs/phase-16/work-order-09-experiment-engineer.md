@@ -1,0 +1,7 @@
+# Work order 09 (experiment-engineer, fresh): factory ledger gap
+
+Human ruling (2026-11-24): "Fill with literal paths, in parallel with the other work orders, time-boxed to 45 minutes. One fresh read-only experiment-engineer reads phase 04 and the phase 05-10 reports by literal file name only, and writes new ledger part files. If it hits a refusal or the time-box, it stops; whatever is still unread is reported as missing data. It must not block any other group."
+
+Common rules apply. Definitions: factory-metric-definitions.md, unchanged. Read docs/agent-runs/phase-16/work-order-05-report.md and the existing ledger headers and coverage files in experiments/p16-factory/raw/20261124T213200Z (do not edit them).
+Use Read on literal file paths; no loops, no variables, no patterns with pipes. Scope, in order: phase-04 rulings-01 to rulings-12, human-gate.md, review-01 to review-04 reports, work-order titles; then refusals recorded inside phase-05 to phase-10 reports (the reports you can read by name); stop at the first refusal (stop completely and report) or at 45 minutes.
+Output: new files in a new label directory experiments/p16-factory/raw/20261124T220000Z/ with the same columns and ids continuing a distinct prefix (`g-`), plus coverage.csv naming every file read and not read. Do not write another agent's files. Report the exact human command that runs p16_factory.py over both directories; do not change p16_factory.py: say if it cannot read two directories.

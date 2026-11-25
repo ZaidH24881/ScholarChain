@@ -1,0 +1,7 @@
+# Work order 11 (experiment-engineer): repair round 2
+
+Source: review-report.md, round 2. Common rules. Run nothing. New self-test cases for each.
+
+- 11a, p16_answers.py: R2-m1 (skip LIST_SIZE numbers in gold_values_stated and label it "upper bound" in the printed and CSV column text); R2-m2 (state in the docstring and --score NOTES that top-N membership is unchecked); R2-m3 (exclude only the plural after "rank N"); R2-m4 (state every relaxation and the plain-"N coauthors" match rule in the claim-to-value rule; restrict the on/per exception to "on one paper" and "per paper"); `walk` ignores .DS_Store like the freeze. List every definition change.
+- 11b, p16_factory.py: R2-1: repeatable `--ledger-dir`; read coverage files and print them as "lower bound" beside counts; duplicate ids across directories refuse; the row `p04-RI-unknown` is superseded by g-p04-RI rows and reported as such (print both the superseded count and the rule); first-pass rates are printed "as transcribed" only, and the supplement's 8 values are printed in a separate table "as supplemented, not in the rates" (human or orchestrator decision: they stay out of rates); hash every file read, coverage corrections included; mark every count row `lower_bound=yes/no`. R2-m5: normalized severity column beside the verbatim one (map: Critical, Blocking, blocker to blocker; Major to major; Minor to minor; others as written). R2-m6: a NOTE for p03-VI-08b and p04-VI-01 rows (one row stands for five and three refusals). R2-m7: tolerance 1e-12.
+Report as before, with the exact commands.

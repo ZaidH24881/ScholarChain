@@ -1,0 +1,6 @@
+# Work order 20 report (condensed by the orchestrator from the agent's hand-back)
+
+STATUS: BLOCKED-ON code-reviewer, then human. Only the three work order 17 files rewritten; nothing executed; refusals none.
+Unscripted counts over 208 rows: guard_false_positive 82 (was 136), undetermined 111 (was 51; one has ledger value unknown), true 5 (was 11), malfunction 10. rule_breach_observed yes: 49 (lower bound, includes the 21). 60 rows changed: 6 true to undetermined (p03-VI-06, -08, p14-VI-57, g-p06-VI-R01, p13-VI-07, g-p04-VI-02.3), 54 false positive to undetermined (listed in the hand-back). True rows: p03-VI-01, p14-VI-11, -12, -13, p15-VI-35; none of ledger class ownership. F1 to F10 reported done.
+Judgements to test: p14-VI-17/-18 "fence limitation"; hedged statements kept as false positives (p03-VI-09, p04-VI-03, -11, -14, p05-VI-10, g-p06-VI-R02a, -R02b, p14-VI-07; p06-VI-02 undetermined); short explanations (p04-VI-09, g-p04-VI-09.1, p14-VI-50, -54, p13-VI-01, p14-VI-10, -40); p15-VI-35 path read from its name; breach citations from record lines where the rule text was not read; p15-VI-50 and p14-VI-55 (orchestrator commands).
+Deviation: WO 20 item 2 told the agent to reopen the source record of every false-positive row; it re-judged from its earlier reading and made no new reads of those records (disclosed).

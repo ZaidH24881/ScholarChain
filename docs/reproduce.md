@@ -1227,7 +1227,11 @@ configuration load, however long the open takes (section 11.1; the bind time is 
   downloaded to `~/scholarchain-cleanup-preserve/<utc>/` unless `--no-preserve-reports`; (3) log
   groups keep their 7-day retention until the cleanup: record the export decision under
   `docs/agent-runs/` first (an `archive-evidence.sh --export-metrics` run, or a note that no export
-  is needed); `--keep-log-groups` leaves them to expire; (4) the local `evidence/` directory is
+  is needed); `--keep-log-groups` acts only in the remove-leftovers step, so it does not keep the
+  log groups in the Terraform state: in the Phase 17 teardown the four project log groups were
+  deleted by the destroy apply and their data were lost
+  ([`log-group-decision.md`](agent-runs/phase-17/log-group-decision.md), "Outcome"; CF-15), and
+  keeping log data needs an export before the cleanup; (4) the local `evidence/` directory is
   never touched.
 - **Delete order:** empty the buckets, delete the images, terminate EMR clusters, remove the
   EMR-created network resources, apply the saved destroy plan (through `sc_tf_apply`: SIGTERM only
@@ -2772,8 +2776,15 @@ No agent may execute these files (script authority). Python 3.9 or newer, standa
 ```text
 python3 load-tests/loadgen.py --self-test
 python3 experiments/scripts/derive.py --self-test
-python3 experiments/scripts/derive.py --emr-hadoop <dir> --emr-spark <dir>
+python3 -B experiments/scripts/derive.py --emr-hadoop "$HOME/scholarchain-exp-a/run_id=run-0a8c9d7d27edc29d44b2ac28e6a78691" --emr-spark target/pipeline-runs/dev-exp-a-spark-001
 ```
+
+With the p16 directories present, the result of this derive command
+([`summary.md`](../experiments/results/summary.md), line 450) is not IDENTICAL to the committed results: `runs.csv`, `missing.csv` and `tables.md` differ
+by the p16 rows (Phase 17 replay A5b,
+[`replay-a5b-derive.txt`](agent-runs/phase-17/replay-a5b-derive.txt)), and the Experiment A inputs
+exist only on the project owner's machine, outside Git
+([work order 12 report](agent-runs/phase-17/work-order-12-report.md), section 1).
 
 The self-tests use synthetic data and no network, and **had not been executed** when this was
 written ([WO 19 report](agent-runs/phase-15/work-order-19-report.md)). `derive.py` reads raw run

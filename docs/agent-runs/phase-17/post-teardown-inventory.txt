@@ -1,0 +1,29 @@
+
+aws: [ERROR]: An error occurred (InvalidVpcEndpointId.NotFound) when calling the DescribeVpcEndpoints operation: The Vpc Endpoint Id 'vpce-0546ed2ed603baaf0' does not exist
+
+aws: [ERROR]: An error occurred (NatGatewayNotFound) when calling the DescribeNatGateways operation: The Nat gateway nat-0cc3e767ca8d52acf was not found
+
+aws: [ERROR]: An error occurred (InvalidGroup.NotFound) when calling the DescribeSecurityGroups operation: The security group 'sg-0b08d32441369967c' does not exist
+j-0357223HXCSFXNR9LF4 TERMINATED_WITH_ERRORS
+j-04566492Z5B95SQSMUF2 TERMINATED
+j-00669301O8IPXHD4P6OM TERMINATED
+== post-teardown inventory 2026-11-29T10:04:30Z
+-- neptune
+-- ecs
+-- nat
+-- endpoints
+-- vpce-0546
+
+aws: [ERROR]: An error occurred (InvalidVpcEndpointId.NotFound) when calling the DescribeVpcEndpoints operation: The Vpc Endpoint Id 'vpce-0546ed2ed603baaf0' does not exist
+-- emr
+-- s3
+-- s3vectors
+-- dynamodb
+-- ecr
+-- secrets
+-- logs
+-- eips
+== end
+/scholarchain: 
+/aws/neptune/scholarchain: 
+/aws/vendedlogs/states/scholarchain: 

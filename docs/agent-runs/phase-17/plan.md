@@ -1,0 +1,35 @@
+# Phase 17 plan (2026-11-26T02:40Z = Wednesday 2026-11-25 20:40 CST)
+
+Targets (P17-R0): drafts Wednesday night; one live session Thursday 2026-11-26 (recommended, see cost) or Friday; final gate Friday night; hard stop Saturday 2026-11-28 23:00 CST.
+
+## Findings before planning
+1. **Deadline conflict.** `docs/spec/grading-requirements.md` ("Submission logistics") says Wednesday 2026-11-25 23:00 CST and "Only the latest commit or submitted tag created before [that] will be graded unless the instructor states otherwise". P17-R0 and the Phase 16 gate say Monday 2026-11-30 20:00 CST. `docs/spec/instructor-approvals.md` holds no extension. Question Q1 (human-rulings.md). The plan follows P17-R0.
+2. **Live endpoint at submission: not required.** The logistics list says "Link to the deployed application **when the deployment is still available**" and "Resource inventory and planned cleanup date". So teardown after the demo needs no decision from the human under P17-R5. The README must give the cleanup date and the inventory.
+3. **Demo video.** Logistics: "Link to the demonstration video". The demonstration requirements list 22 items to show "without relying only on prerecorded screenshots". `docs/demo-script.md` maps each item to a live step or a repository file. Items that need AWS (Neptune query, DynamoDB record, S3 Vectors query, API query, evidence and explain, dashboard, plan) go in the live session. The rest are local.
+4. **Two spec files.** `submission-requirements.md` holds the agent and reproducibility requirements (agent catalog, "Reproducing the agentic workflow", version record, bounded reproduction exercise). The logistics list (repository URL, tag, video, report and results links) is at the end of `grading-requirements.md`. The deliverable index covers both.
+5. **Cost.** Carried cumulative 2.48. Phase 15 is about 7.6 (estimate). Phase 16 always-on is 0.94 (estimate). That gives about 11.0. Phase 17 always-on without Neptune is 0.146 per hour from 2026-11-25T01:10Z, and Neptune adds 0.093 per hour while it is restarted. On these estimates the project target of 20 USD (P15-R7, kept at the Phase 15 gate) holds only if teardown is done by about **Friday 2026-11-27 13:00Z (07:00 CST)**. Recommendation: live session Thursday, then teardown Thursday night. This is question Q2. It is not a stop, because R8 allows the always-on cost until teardown.
+6. **Refusal (orchestrator).** A recursive `grep` over `infra/terraform` was refused (state reach, known limitation 19). That line of work, finding the tftest files, stopped there. It is recorded in refusals.md row 1. The tftest commands come from infra-engineer (WO 03), which owns that tree.
+7. **Release-manifest script placement.** `scripts/**` belongs to infra-engineer. A script that is not in the script-authority table cannot be run by any tool call, which satisfies "human-run". Adding a row `scripts/release-manifest.sh none no` would be a constitutional change, so it goes to factory-engineer as carry-forward CF-1 (optional; it documents the rule rather than changing it). The output `releases/release-manifest.json` falls under `releases/**` (deploy-engineer). It is script-written by the human, as with the deployment JSONs. CF-2 asks factory-engineer to mark it `generated`.
+
+## Work orders
+| WO | Owner | Output | Estimate | Runs |
+|---|---|---|---|---|
+| 01 | documentation-engineer | README.md (agent catalog, Reproducing the agentic workflow, bounded exercise), docs/deliverables.md, docs/api.md, docs/runbook.md, docs/demo-script.md, docs/versions.md if reproduce.md lacks the version record | 2.5 h | parallel |
+| 02 | documentation-engineer | docs/architecture.md, docs/data-lineage.md, docs/threat-model.md, docs/service-limits.md, docs/evaluation.md (entry page), reports/final-report.md | 2.5 h | parallel |
+| 03 | infra-engineer | scripts/release-manifest.sh (human-run), `bash -n` and shellcheck; terraform fmt -check, init -backend=false, validate, offline tftest commands (replayed by the agent where allowed); plan-04 command; cleanup dry-run, teardown and post-teardown inventory commands | 1.5 h | parallel |
+| 04 | deploy-engineer | live-session commands L1 to L10 (Neptune start and wait, smoke, curl examples, stop), from the recorded outputs only | 1 h | parallel |
+| 05 | code-reviewer | final read-only review of the documentation set and release manifest (after WOs 01 to 04 and the release-manifest run) | 1 h | after |
+| 06 | test-engineer | interpretation of the human's clean-clone `sbt clean check` log | 30 min | after (c) |
+| 07 | owners | repairs from WO 05, then one re-review (P17-R7) | 1 h | after 05 |
+
+The files are disjoint. No agent runs sbt or docker in this phase, because the human runs them. infra-engineer runs only terraform fmt and validate, and tftest only if it is offline and allowed. The example question and researcher are the same everywhere: Mengying Zhao, the smoke-03 question (WO 04 confirms the exact text from `docs/agent-runs/phase-15/` smoke records). The sheet step IDs L1 to L10 are fixed here so that the demo script and the sheet agree.
+
+## Human-run steps
+**(a) Local replays (no AWS), Thursday morning, about 60 min.** A1: README build and test commands, from a clean clone of the documentation commit if possible. A2: `bash .claude/hooks/validate-agent-files.sh` and the documented dangerous-command probe. A3: terraform fmt -check, init -backend=false, validate, offline tftests (WO 03 commands). A4: the smallest documented local bounded-pipeline replay (WO 01 names it from docs/reproduce.md and the Phase 16 group 7 records). A5: `python3 experiments/scripts/derive.py`, with output hashes compared. A6: `scripts/cleanup.sh --env dev --confirm-account <id> --dry-run`, output saved to docs/agent-runs/phase-17/cleanup-dryrun.txt. A7: `gh repo view --json visibility`. Outputs go to docs/agent-runs/phase-17/replay-*.txt.
+
+**(b) Live AWS session, Thursday, at most 2 h (live-session-sheet.md).** L1 Neptune start. L2 wait for available. L3 smoke test (1 paid query). L4 README query example (curl, saved). L5 evidence endpoint. L6 explain endpoint. L7 graph node and DynamoDB record reads. L8 read-only plan 04 (expect no changes). L9 demo recording (at most 5 demo queries; LLM at most 0.10 USD in total). L10 Neptune stop, or straight to teardown.
+
+**(c) Final checks, after the documentation commit.** C1: fresh clone of the release-candidate commit, `sbt clean check`, log saved. C2: `scripts/release-manifest.sh` (writes releases/release-manifest.json and .md). C3: commit, then the review (WO 05). C4: teardown with `scripts/cleanup.sh` after the evidence commit and the inventory review, then the post-teardown inventory check, saved to docs/agent-runs/phase-17/. C5: tag, push, human-gate.md.
+
+## Cut order (if time runs short)
+docs/versions.md detail, then the service-limits re-verification against live documentation (cite the Phase 12 and 14 records instead), then the final-report length. Never cut: the README catalog and the reproduction section, deliverables.md, the release manifest, or the review.

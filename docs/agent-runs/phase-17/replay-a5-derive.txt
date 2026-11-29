@@ -1,0 +1,53 @@
+MISSING d-query-load-20261124t053839z-efed1b81a3dd: metrics/21-Latency-p95.json (no data points: AWS/ApiGateway Latency p95 {"ApiId": "gsaqqyw5g0", "Method": "GET", "Resource": "/v1/graph/{proxy+}", "Stage": "$default"})
+MISSING d-query-load-20261124t053839z-efed1b81a3dd: metrics/29-ReadThrottleEvents-Sum.json (no data points: AWS/DynamoDB ReadThrottleEvents Sum {"TableName": "scholarchain-dev-query-records"})
+MISSING d-query-load-20261124t053839z-efed1b81a3dd: metrics/30-WriteThrottleEvents-Sum.json (no data points: AWS/DynamoDB WriteThrottleEvents Sum {"TableName": "scholarchain-dev-query-records"})
+MISSING d-query-load-20261124t053839z-efed1b81a3dd: scaling-activities.json (6 activity(ies) before the run window (from 2026-11-24T05:38:39.000Z) not listed)
+MISSING f-failure-recovery-20261124t100254z-29f2de7b2c5e: scaling-activities.json (12 activity(ies) before the run window (from 2026-11-24T10:02:55.000Z) not listed)
+MISSING run-a: experiments/p16-answers/raw/run-a/run-record.json (not found)
+MISSING run-b: experiments/p16-answers/raw/run-b/run-record.json (not found)
+MISSING 20261124t223000z: experiments/p16-er/raw/20261124t223000z/run-record.json (not found)
+MISSING 20261124T213200Z: experiments/p16-factory/raw/20261124T213200Z/run-record.json (not found)
+MISSING 20261124T220000Z: experiments/p16-factory/raw/20261124T220000Z/run-record.json (not found)
+MISSING 20261124T223000Z: experiments/p16-graph/raw/20261124T223000Z/run-record.json (not found)
+MISSING 20261124T223000Z: experiments/p16-performance/raw/20261124T223000Z/run-record.json (not found)
+MISSING 20261124T223000Z: experiments/p16-retrieval/raw/20261124T223000Z/run-record.json (not found)
+MISSING dev-exp-a-hadoop-001: releases/pipeline-runs/dev-exp-a-hadoop-001.json (no evidence object in the record)
+MISSING emr hadoop: None (directory not found)
+MISSING emr spark: None (directory not found)
+MISSING emr: hadoop run summary (no hadoop-run-summary file found)
+MISSING emr: spark run summary (no spark-run-summary file found)
+MISSING emr spark: None (no load manifests; Spark logical hashes not compared)
+MISSING emr hadoop: None (no j07-export data; Hadoop content not compared)
+derived 11 run(s) into experiments/results; 20 missing entries
+derive_exit=0
+4,6c4,6
+< 2001a547d54b22526a4e782a6f95cf706a456d3e061966ad73d64dc98fb0ca10  experiments/results/emr-counter-comparison.csv
+< 230bd585ec26d47a04218943d619bc5837bcf8681037ea43b17849320e614e26  experiments/results/emr-counters.csv
+< f5586e562b905e5f39f5b9d963f452d1990ac07d5e3246ee08a780901d641c85  experiments/results/emr-hash-comparison.csv
+---
+> c64c7b6a5f4193810dbde814b6340400d18ba357048ad0776cfded1f66c222ae  experiments/results/emr-counter-comparison.csv
+> 0ac721f0725823d5a14241b6601e640b3b67f500d88acb931584f259a8c2e1ad  experiments/results/emr-counters.csv
+> 3516b39effcf5b4569c427fab4211025ca964ee5a6467f19b3d7454a51b95a05  experiments/results/emr-hash-comparison.csv
+8c8
+< 57da621d2d462f6b60d0ffd96725b38d9678b0602a9cbc3ec6ca90dca831e762  experiments/results/emr-jobs.csv
+---
+> aa17aaa1ba049efb9d3b6a97bd4aa006409d6bb1bc934c95c96b7533c2f7dc2c  experiments/results/emr-jobs.csv
+11c11
+< 23629bb2da9e8744ebf8b07d694e4c822baabb8aba9f94ed40a9862f3b2cb9cf  experiments/results/missing.csv
+---
+> c1e845cde77f0b02bb5313d6f818fd13b10ccab862dd9c6b49924c449c756b66  experiments/results/missing.csv
+50c50
+< d56cbfbe3f39187bc72ece2d12b6303d3e70a26ac1aa007727ff75b7c04fd46d  experiments/results/runs.csv
+---
+> f53ab25b9f5f97f6a2fd3743e4889cbfea3e2f671cbb4d00aa996823c6e990ae  experiments/results/runs.csv
+59c59
+< cd0cffa1bb2a69fece0208783926f1e4d4dbc833885b341dbeac36a9b6567a75  experiments/results/tables.md
+---
+> b92342447516ca8a6b6c126c078716cb7d4e318392113b60f40cfd93a95c7bdf  experiments/results/tables.md
+ M experiments/results/emr-counter-comparison.csv
+ M experiments/results/emr-counters.csv
+ M experiments/results/emr-hash-comparison.csv
+ M experiments/results/emr-jobs.csv
+ M experiments/results/missing.csv
+ M experiments/results/runs.csv
+ M experiments/results/tables.md

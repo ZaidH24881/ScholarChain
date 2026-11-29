@@ -1,0 +1,83 @@
+STEP 00-arguments START
+[run-bounded-pipeline] mode=dry-run env=dev stage=hadoop
+STEP 00-arguments OK
+STEP 01-tools START
+STEP 01-tools OK
+STEP 02-configuration START
+[run-bounded-pipeline] config=scripts/config/bounded-pipeline.dev.example.conf inputs=scripts/config/bounded-pipeline.inputs.conf
+[run-bounded-pipeline] WARN config file scripts/config/bounded-pipeline.dev.example.conf is inside the repository; --execute would refuse
+[run-bounded-pipeline] terraform outputs from scripts/config/terraform-outputs.dev.example.json
+[run-bounded-pipeline] SC_PIPELINE_BUCKET=scholarchain-dev-000000000000-artifacts (terraform output)
+[run-bounded-pipeline] SC_EMR_SUBNET_ID=subnet-00000000000000001 (terraform output)
+[run-bounded-pipeline] SC_EMR_LOG_URI=s3://scholarchain-dev-000000000000-logs/emr-logs/ (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ROLE=scholarchain-dev-emr-service (terraform output)
+[run-bounded-pipeline] SC_EMR_INSTANCE_PROFILE=scholarchain-dev-emr-instance (terraform output)
+[run-bounded-pipeline] SC_EMR_SECURITY_CONFIGURATION=scholarchain-dev-emr (terraform output)
+[run-bounded-pipeline] SC_EMR_PRIMARY_SG_ID=sg-00000000000000001 (terraform output)
+[run-bounded-pipeline] SC_EMR_CORE_SG_ID=sg-00000000000000002 (terraform output)
+[run-bounded-pipeline] SC_EMR_SERVICE_ACCESS_SG_ID=sg-00000000000000003 (terraform output)
+[run-bounded-pipeline] credential mode: profile (scholarchain-process)
+[run-bounded-pipeline] dry run: the temporary-credential check (aws configure export-credentials --profile scholarchain-process --format env) is not run; the real run runs it before any other AWS call
+[run-bounded-pipeline] credentials=profile:scholarchain-process (values not printed) region=us-east-2
+[run-bounded-pipeline] WARN placeholder (CHANGE_ME) values, shown unresolved in this dry run: SC_AWS_ACCOUNT_ID SC_COST_USD_PER_INSTANCE_HOUR SC_COST_CAP_USD
+STEP 02-configuration OK
+STEP 03-inputs START
+[run-bounded-pipeline] input dblp-dtd datasets/samples/dblp/dblp-2023-06-28.dtd bytes=13134 sha256=03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d
+[run-bounded-pipeline] input dblp datasets/samples/dblp/dblp-2026-11-01-excerpt.xml bytes=3713 sha256=0ceece561ab7165ed242821f2de519c1e6eaaf7ed6f0518a74de3282cb53428c
+[run-bounded-pipeline] input dblp datasets/samples/dblp/dblp-synthetic-types.xml bytes=2318 sha256=fa12eb1f20f99a041b1084b70b8524146ff6fbb1e9e17954da793f1ff86251d1
+[run-bounded-pipeline] input openalex-works datasets/samples/openalex/works.jsonl bytes=60579 sha256=22c760b2c5db9efd613d9dc0116f2a73785cf7aa9b13d7725f9e3a46cc13c24e
+[run-bounded-pipeline] input openalex-authors datasets/samples/openalex/authors.jsonl bytes=15339 sha256=c1dd9a91861d6721ed2506108049dd1483719173488a0717b09ca8ecf8a89b97
+[run-bounded-pipeline] input crossref datasets/samples/crossref/works.jsonl bytes=38287 sha256=cbd26b8c91f97d53233ddc6fd75f0e8d911528e84f1beb7b6d1ba8979e6cfcfb
+[run-bounded-pipeline] input orcid datasets/samples/orcid/0000-0001-5045-1000.xml bytes=61383 sha256=77aa2f7eb8dfd89efeccc8ba4888aa000879fef355facb437dd2da41f252a2a2
+[run-bounded-pipeline] input orcid datasets/samples/orcid/0000-0001-5022-4000.xml bytes=4314 sha256=1f025412b9539ea84119e131c3c1129c086ca719467f2818f38ed07aaccd76f2
+[run-bounded-pipeline] inputs total bytes=199067 (hard maximum 1048576) external bytes=0 (hard maximum 44564216)
+[run-bounded-pipeline] dataset snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+STEP 03-inputs OK
+STEP 04-git-and-jar START
+[run-bounded-pipeline] WARN the Git tree is dirty; --execute would refuse
+[run-bounded-pipeline] git sha=78ed82c159add9e054d6df90a66af1b7594eff3e tree=dirty
+[run-bounded-pipeline] WARN the jar is older than the HEAD commit; rebuild it with scripts/package.sh or sbt packageJobs
+[run-bounded-pipeline] jar=modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar sha256=bde762b9d04a8480b1b2464a4b0fff5c0362c864e2171619b13416dbb9c0313f manifest-main-class=scholarchain.hadoop.HadoopPipelineMain
+STEP 04-git-and-jar OK
+STEP 05-run-identity START
+[run-bounded-pipeline] run label=smoke-dev-20261129T095156Z-78ed82c159ad
+[run-bounded-pipeline] run id=<derived-after-step> (source derived)
+[run-bounded-pipeline] staging prefix=s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261129T095156Z-78ed82c159ad/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] label index prefix=s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_run-index/label=smoke-dev-20261129T095156Z-78ed82c159ad/
+[run-bounded-pipeline] run prefix=s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=<derived-after-step>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/
+[run-bounded-pipeline] job output root=s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop (the job writes s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=<run ID>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/<job>/)
+[run-bounded-pipeline] job input root=s3a://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261129T095156Z-78ed82c159ad/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/input
+STEP 05-run-identity OK
+STEP 06-approval-checklist START
+[run-bounded-pipeline] ===== HUMAN APPROVAL CHECKLIST =====
+[run-bounded-pipeline]   environment           : dev
+[run-bounded-pipeline]   account               : CHANGE_ME
+[run-bounded-pipeline]   region                : us-east-2 (allowed: us-east-2)
+[run-bounded-pipeline]   credentials           : profile:scholarchain-process (temporary credentials only; AKIA keys refused)
+[run-bounded-pipeline]   security groups       : primary sg-00000000000000001 / core sg-00000000000000002 / service access sg-00000000000000003
+[run-bounded-pipeline]   cost ledger           : docs/agent-runs/phase-17/cost-ledger.md (project cap 24 USD; checked in the budget step before any AWS call)
+[run-bounded-pipeline]   EMR release label     : emr-spark-8.0.0 (applications: Spark; job URI scheme: s3a)
+[run-bounded-pipeline]   instances             : primary 1 x m7g.xlarge, core 1 x m7g.xlarge (hard maximum: 1 primary + 2 core)
+[run-bounded-pipeline]   step timeout          : 3600 s (hard maximum 7200 s), jar fetch 600 s
+[run-bounded-pipeline]   maximum runtime       : 5400 s (hard maximum 10800 s); then this run's cluster is terminated
+[run-bounded-pipeline]   termination           : --auto-terminate after the last step; ActionOnFailure=TERMINATE_CLUSTER on every step; idle auto-termination after 900 s (hard maximum 3600 s)
+[run-bounded-pipeline]   estimated cost bound  : unknown (placeholder rate or cap) USD = 2 instances x 2 h x (CHANGE_ME EC2 + EMR rate supplied by the human + 0.02 EBS allowance) USD per instance-hour + 1.00 USD S3 and log allowance; hours = maximum runtime + idle timeout, rounded up
+[run-bounded-pipeline]   cost cap              : CHANGE_ME USD (hard cap 8 USD; account spend limit 24 USD per month)
+[run-bounded-pipeline]   subnet / roles        : subnet-00000000000000001 / service scholarchain-dev-emr-service / instance profile scholarchain-dev-emr-instance
+[run-bounded-pipeline]   log URI               : s3://scholarchain-dev-000000000000-logs/emr-logs/
+[run-bounded-pipeline]   run label             : smoke-dev-20261129T095156Z-78ed82c159ad (passed to the job as --run-id; cluster name and tags use it)
+[run-bounded-pipeline]   run ID                : <derived-after-step> (source derived; a derived ID is read from the label index after the step)
+[run-bounded-pipeline]   dataset snapshot      : crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13
+[run-bounded-pipeline]   staging prefix        : s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_staging/label=smoke-dev-20261129T095156Z-78ed82c159ad/ (must not exist; the derived run ID depends on these URIs)
+[run-bounded-pipeline]   label index prefix    : s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/_run-index/label=smoke-dev-20261129T095156Z-78ed82c159ad/ (must not exist; the job writes exactly one entry)
+[run-bounded-pipeline]   run prefix            : s3://scholarchain-dev-000000000000-artifacts/smoke/hadoop/run_id=<derived-after-step>/dataset_snapshot=crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13/ (written by the job; nothing is deleted or overwritten)
+[run-bounded-pipeline]   bounded inputs        : 8 inputs, 199067 bytes, plus 0 bytes of the pinned external slice (stage hadoop)
+[run-bounded-pipeline]   git sha / tree        : 78ed82c159add9e054d6df90a66af1b7594eff3e / dirty
+[run-bounded-pipeline]   job jar               : modules/hadoop/target/scala-3.3.7/scholarchain-hadoop-assembly-0.1.0-SNAPSHOT.jar sha256 bde762b9d04a8480b1b2464a4b0fff5c0362c864e2171619b13416dbb9c0313f
+[run-bounded-pipeline]   user classpath first  : false
+[run-bounded-pipeline]   approval reference    : none (dry run)
+[run-bounded-pipeline] =====================================
+STEP 06-approval-checklist OK
+STEP budget START
+[run-bounded-pipeline] ERROR the run estimate 8 USD exceeds the remaining project budget 5.91 USD (cap 24 - spend 18.09)
+STEP budget FAIL the run estimate 8 USD exceeds the remaining project budget 5.91 USD (cap 24 - spend 18.09)

@@ -1,0 +1,31 @@
+STEP tools START
+STEP tools OK
+STEP args START
+STEP args OK
+STEP tree START
+STEP tree OK head=8d45604bf98a54a244a7448f186d3aa63d4d4a18 clean=true
+STEP check-log START
+STEP check-log OK total=1991 passed=1990 failed=0 errors=0 skipped=1 ignored=0
+STEP deployments START
+STEP deployments OK final=3 history=4
+STEP approvals START
+STEP approvals OK approvals=16
+STEP datasets START
+STEP datasets OK sources=crossref,dblp,openalex,orcid
+STEP runs START
+STEP runs OK load_records=5 pipeline_records=3
+STEP prompts START
+STEP prompts OK files=23
+STEP models START
+STEP models OK synthesis=claude-haiku-5-5 embedding=voyage-4-lite version=ems1-8904872500bf63ee
+STEP evidence START
+STEP evidence OK directories=3 not_verified=0
+STEP deliverables START
+STEP deliverables OK files=20
+STEP plan-summary START
+STEP plan-summary OK counts=add=0 change=0 destroy=0
+STEP write START
+STEP write OK
+RESULT release_manifest_json=releases/release-manifest.json sha256=0a4015cea10d32929d1ab7a7889b735ef875a6fc7e14330c963686ca015c5d22
+RESULT release_manifest_md=releases/release-manifest.md sha256=628feacec6f8f273eea4cfd82e60e553d347fca88132ad15ac0f4a56e5a3e220
+RESULT commit=8d45604bf98a54a244a7448f186d3aa63d4d4a18 tests_total=1991 tests_failed=0 evidence_not_verified=0

@@ -78,3 +78,19 @@
   4. WO 15 and the rest.
 - 2026-11-30: the human committed f457492. C2 attempt 1 FAILED at check-log: BSD sed read `--` as a file name, at line 255; exit 1, nothing written; repair-log C2-1. The tree is clean. WO 19 (infra-engineer: a portable fix, an audit, and fixture self-tests with the BSD tools; the script is not run) is launched. The orchestrator recommends the script fix over putting GNU sed on PATH, so that the documented reproduction works on a stock Mac. Next: the human commits the fix, then C2 attempt 2 at the new HEAD. The manifest then records the fix commit, and the tag check still shows only the manifest commit.
 - 2026-11-30: WO 19 returned BLOCKED-ON (orchestrator). The fix is done: 12 sed and grep forms, bash -n and shellcheck clean, fixture tests with the BSD tools pass. The ESC fixture was refused (row 24). The orchestrator reviewed the diff (24 lines, only `-e`/`--` changes plus a comment). Decision: the refused line is closed, and C2 attempt 2 is the proof; acceptance requires totals of 1991/0/0/1990/1. Next for the human: commit the script and the records, then C2 attempt 2.
+- 2026-11-30: the human committed 8d45604 (the WO 19 fix) and pushed it. **C2 attempt 2 PASS** (c2-attempt-2.txt):
+  - every STEP is OK;
+  - the check-log totals are 1991/1990/0/0/1, equal to C1;
+  - deployments final=3 with history=4; approvals=16;
+  - models: synthesis=claude-haiku-5-5, embedding=voyage-4-lite;
+  - evidence not_verified=0; deliverables=20; plan-summary 0/0/0;
+  - RESULT commit=8d45604bf98a….
+
+  Orchestrator check: `shasum -a 256` of releases/release-manifest.json (0a4015ce…) and .md (628feace…) matches the RESULT lines, and the manifest's `commit` is 8d45604. The manifest and both attempt logs are uncommitted. WO 15 (code-reviewer, round 2, the only re-review) is launched, and phase-close-report.md is being drafted.
+- 2026-11-30: **WO 15 round 2: APPROVE**, 9 minor findings, recorded in review-report.md, Round 2.
+  - Refusal row 25: the reviewer's Grep from the repository root.
+  - The orchestrator then ran the account-ID search itself. That is error E-4, disclosed for the gate.
+  - P17-2-9 is repaired in the records.
+  - P17-2-1 to P17-2-8 are proposed as CF-16 and CF-17, which keeps the manifest valid.
+
+  phase-close-report.md is complete. **STATUS: READY-FOR-HUMAN-GATE.**

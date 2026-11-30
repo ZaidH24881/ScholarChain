@@ -1,0 +1,1027 @@
+{
+  "approvals": [
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-15ebb395dee9.md",
+      "sha256": "66ad3b19e16b988b9851499ef6eac59715199b73827e933e092ab24cba7d0374"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-348afc237ffd.md",
+      "sha256": "cdd933b4286addbdd4ee2b1308fc090e9cac543862b1015ce00ee4caca00a4bd"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-34bf89342946.md",
+      "sha256": "0e5530ca18f670d1c45c0b65f947e4a1b2300574449baebca5b5d52337e9dedc"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-3ae45c822e89.md",
+      "sha256": "ca5a1669241dbb512c7d6cb57397d7bb6a3b145342a1e702f37ba68eedfbc2b8"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-c23dc8164cbd.md",
+      "sha256": "fe8f78f61fd89f2e0215f27df214b66784932b695cc35c6480702c0f46d30d4e"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-c47ecbfe7f5b.md",
+      "sha256": "c7cd5764746c02f47c877c62df4778c003896bab0a73931f7c4150164934a6c9"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-cdf8704e5615.md",
+      "sha256": "d27536ca440de56efc7a7b1f07d8a27973b27ce8f49bbee0fb47ae56c0880df1"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-d345c92675da.md",
+      "sha256": "4f20c6d806bca15902949adfaa457f000791e32159e6d6163ac0f994743532ea"
+    },
+    {
+      "kind": "plan",
+      "path": "releases/approvals/dev-e11587beb4a5.md",
+      "sha256": "ba4a5e48887b47b81e49325f59a4cb3376c7dbaf72699cbccf90b1ad98121252"
+    },
+    {
+      "kind": "experiment",
+      "path": "releases/approvals/dev-experiment-d-query-load.md",
+      "sha256": "7b70bd9a542c60ec63a4af2de5902c3209b5a5355f13a7bc51783f94ee0f791c"
+    },
+    {
+      "kind": "experiment",
+      "path": "releases/approvals/dev-experiment-e-retrieval-modes.md",
+      "sha256": "6072a04ac331fefd41977c953ae5b0863267aa82f6fc3d64be1b04e132ba2357"
+    },
+    {
+      "kind": "experiment",
+      "path": "releases/approvals/dev-experiment-f-failure-recovery.md",
+      "sha256": "465be638cac84ddf4bb5ea19b8f349e997259670852d5a8a9aeb5d9bcf18771d"
+    },
+    {
+      "kind": "load",
+      "path": "releases/approvals/dev-load-run-038f46c4fec96549c8eff2ff2e90d2d7.md",
+      "sha256": "a9deac9929459ce417a0ca911a2c9f00764e82618b3bb5d78ff283fe4d2ec2ee"
+    },
+    {
+      "kind": "pipeline",
+      "path": "releases/approvals/dev-pipeline-exp-a-hadoop-001.md",
+      "sha256": "736e2ee859d01eee1c2486089d55ea3aca47750b1c57e33f3f7aca0d35e4755e"
+    },
+    {
+      "kind": "pipeline",
+      "path": "releases/approvals/dev-pipeline-exp-a-hadoop-002.md",
+      "sha256": "1a298ad62097a5f21bc1304a75583a03085e9e14afd4632e726240d1cb982268"
+    },
+    {
+      "kind": "pipeline",
+      "path": "releases/approvals/dev-pipeline-exp-a-spark-001.md",
+      "sha256": "f678ac90d0f7cab59bf5d13ba163489616afd30e1108b1917d2559815ffce6b5"
+    }
+  ],
+  "commit": "8d45604bf98a54a244a7448f186d3aa63d4d4a18",
+  "datasets": {
+    "manifest": "datasets/dataset-manifest.yaml",
+    "manifest_sha256": "6ddbe91bb8eb940648eae573d6ca2116cdbcb3d65573660e418c2eaf4377fe35",
+    "manifest_version": "2.2.0",
+    "sources": [
+      {
+        "key": "crossref",
+        "name": "Crossref metadata (REST API)",
+        "published_checksum": "unknown",
+        "published_checksum_algorithm": null,
+        "samples": [
+          {
+            "path": "datasets/samples/crossref/works.jsonl",
+            "sha256": "cbd26b8c91f97d53233ddc6fd75f0e8d911528e84f1beb7b6d1ba8979e6cfcfb"
+          }
+        ],
+        "sha256": null,
+        "snapshot_date": "unknown"
+      },
+      {
+        "key": "dblp",
+        "name": "dblp computer science bibliography (XML dump)",
+        "published_checksum": "18ad5db59592406ec74289975c4b44cb",
+        "published_checksum_algorithm": "md5",
+        "samples": [
+          {
+            "path": "datasets/samples/dblp/dblp-2023-06-28.dtd",
+            "sha256": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d"
+          },
+          {
+            "path": "datasets/samples/dblp/dblp-2026-11-01-excerpt.xml",
+            "sha256": "0ceece561ab7165ed242821f2de519c1e6eaaf7ed6f0518a74de3282cb53428c"
+          },
+          {
+            "path": "datasets/samples/dblp/dblp-synthetic-types.xml",
+            "sha256": "fa12eb1f20f99a041b1084b70b8524146ff6fbb1e9e17954da793f1ff86251d1"
+          }
+        ],
+        "sha256": null,
+        "snapshot_date": "2026-11-01"
+      },
+      {
+        "key": "openalex",
+        "name": "OpenAlex",
+        "published_checksum": "unknown",
+        "published_checksum_algorithm": null,
+        "samples": [
+          {
+            "path": "datasets/samples/openalex/authors.jsonl",
+            "sha256": "c1dd9a91861d6721ed2506108049dd1483719173488a0717b09ca8ecf8a89b97"
+          },
+          {
+            "path": "datasets/samples/openalex/works.jsonl",
+            "sha256": "22c760b2c5db9efd613d9dc0116f2a73785cf7aa9b13d7725f9e3a46cc13c24e"
+          }
+        ],
+        "sha256": null,
+        "snapshot_date": "unknown"
+      },
+      {
+        "key": "orcid",
+        "name": "ORCID Public Data File",
+        "published_checksum": "a55a16fe0b292bda03cc6016546c8984",
+        "published_checksum_algorithm": "md5",
+        "samples": [
+          {
+            "path": "datasets/samples/orcid/0000-0001-5022-4000.xml",
+            "sha256": "1f025412b9539ea84119e131c3c1129c086ca719467f2818f38ed07aaccd76f2"
+          },
+          {
+            "path": "datasets/samples/orcid/0000-0001-5045-1000.xml",
+            "sha256": "77aa2f7eb8dfd89efeccc8ba4888aa000879fef355facb437dd2da41f252a2a2"
+          }
+        ],
+        "sha256": null,
+        "snapshot_date": "2026-10-13"
+      }
+    ]
+  },
+  "deployments": {
+    "final": [
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-24T02:38:56Z",
+          "record": "releases/approvals/dev-c47ecbfe7f5b.md",
+          "record_sha256": "c7cd5764746c02f47c877c62df4778c003896bab0a73931f7c4150164934a6c9"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-24T02:57:00Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+          "tag": "1bcef4f798140df4b015bc344a7740c4dc831030"
+        },
+        "kind": "deploy",
+        "label": "01",
+        "plan": {
+          "file": "dev-01-1bcef4f79814.tfplan",
+          "file_sha256": "c47ecbfe7f5bc084775b4bfcafd8162c11d1b085525441f93a6d3a12c92f1db7",
+          "normalized_digest": "3642fbc7acb3b3ee378c6109a91a3d130fcd36c98ba72b7352a6c5e7c89770bd"
+        },
+        "record": "releases/deployments/dev-20261124T025700Z-1bcef4f79814.json",
+        "record_sha256": "9ce6b38f97a749139db699e18e75bfc1e557565ba9ec00db3f046aae6a17f806",
+        "region": "us-east-2",
+        "report": "releases/deployments/dev-20261124T025700Z-1bcef4f79814.md",
+        "report_sha256": "388a17de5649378e2e3d588ab83b61479abd1db7242cadc890986f66c22d4128",
+        "schema_version": "scholarchain.deployment-record/3",
+        "services": [
+          {
+            "image_tag": "1bcef4f798140df4b015bc344a7740c4dc831030",
+            "key": "evidence",
+            "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+            "service": "scholarchain-dev-evidence",
+            "task_definition_revision": "1"
+          },
+          {
+            "image_tag": "1bcef4f798140df4b015bc344a7740c4dc831030",
+            "key": "graph",
+            "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+            "service": "scholarchain-dev-graph",
+            "task_definition_revision": "1"
+          },
+          {
+            "image_tag": "1bcef4f798140df4b015bc344a7740c4dc831030",
+            "key": "query",
+            "running_digest_verified": "sha256:4c99116d76e72c652979f1504a7121e79817dbf4d9ecde4c558dd61cd98fafd9",
+            "service": "scholarchain-dev-query",
+            "task_definition_revision": "6"
+          }
+        ],
+        "source_git_sha": "1bcef4f798140df4b015bc344a7740c4dc831030",
+        "start_utc": "2026-11-24T02:51:45Z"
+      },
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-24T07:52:06Z",
+          "record": "releases/approvals/dev-e11587beb4a5.md",
+          "record_sha256": "ba4a5e48887b47b81e49325f59a4cb3376c7dbaf72699cbccf90b1ad98121252"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-24T08:01:14Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:dbf32b7e60c8282f912e436756211dec367d30f29a3f8fd0d6c8a58cfaa82f92",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": "sha256:dbf32b7e60c8282f912e436756211dec367d30f29a3f8fd0d6c8a58cfaa82f92",
+          "tag": "28185d37c89b2edddd841763ee81da018bd54a28"
+        },
+        "kind": "deploy",
+        "label": "02",
+        "plan": {
+          "file": "dev-02-28185d37c89b.tfplan",
+          "file_sha256": "e11587beb4a5a37b7521628a9ffab5714a525264b782b09e42b62c487d1fdf67",
+          "normalized_digest": "191f44dbd9e2e2ea79e2d7ab766a65a2751d436ca8d05a4bc0d15270dead8f4d"
+        },
+        "record": "releases/deployments/dev-20261124T080114Z-28185d37c89b.json",
+        "record_sha256": "6fa2b52bf07dee1143d82da513ff3352e96038bfcd8343c4daaeebd6fa7a67b5",
+        "region": "us-east-2",
+        "report": "releases/deployments/dev-20261124T080114Z-28185d37c89b.md",
+        "report_sha256": "1694d5d14ca8fdaa55b50b2fbe22055e77e5d1e28631352bc9260429f410a18a",
+        "schema_version": "scholarchain.deployment-record/3",
+        "services": [
+          {
+            "image_tag": "28185d37c89b2edddd841763ee81da018bd54a28",
+            "key": "evidence",
+            "running_digest_verified": "sha256:dbf32b7e60c8282f912e436756211dec367d30f29a3f8fd0d6c8a58cfaa82f92",
+            "service": "scholarchain-dev-evidence",
+            "task_definition_revision": "2"
+          },
+          {
+            "image_tag": "28185d37c89b2edddd841763ee81da018bd54a28",
+            "key": "graph",
+            "running_digest_verified": "sha256:dbf32b7e60c8282f912e436756211dec367d30f29a3f8fd0d6c8a58cfaa82f92",
+            "service": "scholarchain-dev-graph",
+            "task_definition_revision": "2"
+          },
+          {
+            "image_tag": "28185d37c89b2edddd841763ee81da018bd54a28",
+            "key": "query",
+            "running_digest_verified": "sha256:dbf32b7e60c8282f912e436756211dec367d30f29a3f8fd0d6c8a58cfaa82f92",
+            "service": "scholarchain-dev-query",
+            "task_definition_revision": "7"
+          }
+        ],
+        "source_git_sha": "28185d37c89b2edddd841763ee81da018bd54a28",
+        "start_utc": "2026-11-24T07:55:34Z"
+      },
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-24T09:43:33Z",
+          "record": "releases/approvals/dev-34bf89342946.md",
+          "record_sha256": "0e5530ca18f670d1c45c0b65f947e4a1b2300574449baebca5b5d52337e9dedc"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-24T09:52:37Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:57c44467413c738f4b384a6a2fa4d1fb01cf65dda900e02085798b8fe78e9d01",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": "sha256:57c44467413c738f4b384a6a2fa4d1fb01cf65dda900e02085798b8fe78e9d01",
+          "tag": "8ba39db96a7cf332e5bd5da6ef9745744d319499"
+        },
+        "kind": "deploy",
+        "label": "03",
+        "plan": {
+          "file": "dev-03-8ba39db96a7c.tfplan",
+          "file_sha256": "34bf89342946c8fbb8da3ccb5d271f53e41aa961d21cd5f3d5821c3f08a755ab",
+          "normalized_digest": "ba9b201e78b633d35bf9fce7cb53d07a7ec78acdfd94ae8b6965b53c14e9e7d3"
+        },
+        "record": "releases/deployments/dev-20261124T095237Z-8ba39db96a7c.json",
+        "record_sha256": "0d742d454fd85e40ce8b3aac694f5789dc091d1e70240cdb4b2a34215c8218df",
+        "region": "us-east-2",
+        "report": "releases/deployments/dev-20261124T095237Z-8ba39db96a7c.md",
+        "report_sha256": "ce8163ee39b55f0216a53d07fb4ec62fce3f7ee579eecd1c66e928c36135306a",
+        "schema_version": "scholarchain.deployment-record/3",
+        "services": [
+          {
+            "image_tag": "8ba39db96a7cf332e5bd5da6ef9745744d319499",
+            "key": "evidence",
+            "running_digest_verified": "sha256:57c44467413c738f4b384a6a2fa4d1fb01cf65dda900e02085798b8fe78e9d01",
+            "service": "scholarchain-dev-evidence",
+            "task_definition_revision": "3"
+          },
+          {
+            "image_tag": "8ba39db96a7cf332e5bd5da6ef9745744d319499",
+            "key": "graph",
+            "running_digest_verified": "sha256:57c44467413c738f4b384a6a2fa4d1fb01cf65dda900e02085798b8fe78e9d01",
+            "service": "scholarchain-dev-graph",
+            "task_definition_revision": "3"
+          },
+          {
+            "image_tag": "8ba39db96a7cf332e5bd5da6ef9745744d319499",
+            "key": "query",
+            "running_digest_verified": "sha256:57c44467413c738f4b384a6a2fa4d1fb01cf65dda900e02085798b8fe78e9d01",
+            "service": "scholarchain-dev-query",
+            "task_definition_revision": "8"
+          }
+        ],
+        "source_git_sha": "8ba39db96a7cf332e5bd5da6ef9745744d319499",
+        "start_utc": "2026-11-24T09:46:31Z"
+      }
+    ],
+    "final_label": "03",
+    "history": [
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-23T00:58:03Z",
+          "record": "releases/approvals/dev-15ebb395dee9.md",
+          "record_sha256": "66ad3b19e16b988b9851499ef6eac59715199b73827e933e092ab24cba7d0374"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-23T01:10:49Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:1d0af102969beeb333ef90ff7ca6747dfa13f70b138fba6526b3f2a2e1f63c7f",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": null,
+          "tag": "9db297c21f67016ca607793905fc491c5515d699"
+        },
+        "kind": "bootstrap-ecr",
+        "label": null,
+        "plan": {
+          "file": "dev-01-9db297c21f67.tfplan",
+          "file_sha256": "15ebb395dee9de6f70906719d032ef29d9766e5943c9698574a673fefe0ae45a",
+          "normalized_digest": "b02c5b60243a2c72e88796652647c73982712387e332cec592e6aed450a0afef"
+        },
+        "record": "releases/deployments/dev-20261123T011049Z-9db297c21f67.json",
+        "record_sha256": "8f0f770c60130cfcecb18b85f413a6bb8f44f496318d67c6d32d7285d500b885",
+        "region": "us-east-2",
+        "report": null,
+        "report_sha256": null,
+        "schema_version": "scholarchain.deployment-record/2",
+        "services": [],
+        "source_git_sha": "9db297c21f67016ca607793905fc491c5515d699",
+        "start_utc": "2026-11-23T01:10:28Z"
+      },
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-23T04:57:37Z",
+          "record": "releases/approvals/dev-cdf8704e5615.md",
+          "record_sha256": "d27536ca440de56efc7a7b1f07d8a27973b27ce8f49bbee0fb47ae56c0880df1"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-23T05:13:41Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": "sha256:99ea83569dfc15ffcbf3cfbd72043e300f1260cc585bd9fc032196a8692b5bc2",
+          "tag": "633efd9d4b1ebd0bec7223a785a6082e40d07392"
+        },
+        "kind": "deploy",
+        "label": null,
+        "plan": {
+          "file": "dev-08-633efd9d4b1e.tfplan",
+          "file_sha256": "cdf8704e5615fc60a0322df790904ffa451408531fe7ec2a3cb4c00591e12988",
+          "normalized_digest": "f998578b11b14059daf7e028f9f83f732eb0d817cfa4e1da06399ff102680d4f"
+        },
+        "record": "releases/deployments/dev-20261123T051341Z-633efd9d4b1e.json",
+        "record_sha256": "ef992a413ef72fa9b31fc10800e80519c7a4a5882a12932a4640267ddf46e99c",
+        "region": "us-east-2",
+        "report": null,
+        "report_sha256": null,
+        "schema_version": "scholarchain.deployment-record/3",
+        "services": [],
+        "source_git_sha": "633efd9d4b1ebd0bec7223a785a6082e40d07392",
+        "start_utc": "2026-11-23T05:11:26Z"
+      },
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-23T06:14:50Z",
+          "record": "releases/approvals/dev-c23dc8164cbd.md",
+          "record_sha256": "fe8f78f61fd89f2e0215f27df214b66784932b695cc35c6480702c0f46d30d4e"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-23T06:31:23Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:fd7c5e39848b5d16656cf2df1cc3c94788d0ad6f311b909df8a0650f6ece862d",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": "sha256:fd7c5e39848b5d16656cf2df1cc3c94788d0ad6f311b909df8a0650f6ece862d",
+          "tag": "76ed36e785f94f276a5e0e201f035d1d429b90bc"
+        },
+        "kind": "deploy",
+        "label": null,
+        "plan": {
+          "file": "dev-09-76ed36e785f9.tfplan",
+          "file_sha256": "c23dc8164cbd782aa4d3880571537bea278b17a49b773839e697ec256abb5121",
+          "normalized_digest": "9ac49c70a0d9d38506fdede55c16b85221e3dd7ed767dd241589f789878514bf"
+        },
+        "record": "releases/deployments/dev-20261123T063123Z-76ed36e785f9.json",
+        "record_sha256": "c1688473f5e650b0a696bcc7c2f88c039b11d56edc0241d4ff2653e569e6b8cb",
+        "region": "us-east-2",
+        "report": null,
+        "report_sha256": null,
+        "schema_version": "scholarchain.deployment-record/3",
+        "services": [],
+        "source_git_sha": "76ed36e785f94f276a5e0e201f035d1d429b90bc",
+        "start_utc": "2026-11-23T06:28:18Z"
+      },
+      {
+        "account": "653749717498",
+        "approval": {
+          "approved_by": "Zaid Haidry",
+          "approved_utc": "2026-11-23T08:50:10Z",
+          "record": "releases/approvals/dev-d345c92675da.md",
+          "record_sha256": "4f20c6d806bca15902949adfaa457f000791e32159e6d6163ac0f994743532ea"
+        },
+        "approval_matches_plan": true,
+        "data_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "end_utc": "2026-11-23T09:05:55Z",
+        "env": "dev",
+        "image": {
+          "pushed_digest": "sha256:7f6053df9c0c26dddba87220c4fba128592d5cd52d0679ebf0eb513ff28c3732",
+          "repository_uri": "653749717498.dkr.ecr.us-east-2.amazonaws.com/scholarchain-dev-services",
+          "running_digest_verified": "sha256:7f6053df9c0c26dddba87220c4fba128592d5cd52d0679ebf0eb513ff28c3732",
+          "tag": "f159038ac0d18570b83b1dd23da1d3289c827b0a"
+        },
+        "kind": "deploy",
+        "label": null,
+        "plan": {
+          "file": "dev-10-f159038ac0d1.tfplan",
+          "file_sha256": "d345c92675da9f2aaa9a0e02a4ff14895d1f50880783c2ca202c5d571c6fed56",
+          "normalized_digest": "a43bbb81c8c1cdbe989cdfc884d80753a7de1f9f8fb0fabed97dbf7eb91a0d37"
+        },
+        "record": "releases/deployments/dev-20261123T090555Z-f159038ac0d1.json",
+        "record_sha256": "b9fe80e51c0ea31e3daa57f1129c4d045abcc5ff432a617b314111544306a690",
+        "region": "us-east-2",
+        "report": "releases/deployments/dev-20261123T090555Z-f159038ac0d1.md",
+        "report_sha256": "28853444ef1a132045e27a12ebb77656eb47647423c9b814a708f1af66e664ea",
+        "schema_version": "scholarchain.deployment-record/3",
+        "services": [],
+        "source_git_sha": "f159038ac0d18570b83b1dd23da1d3289c827b0a",
+        "start_utc": "2026-11-23T09:02:53Z"
+      }
+    ]
+  },
+  "documents": [
+    {
+      "class": "constitutional",
+      "path": ".claude/settings.json",
+      "sha256": "70a0f05aeb52c1f70b993d1aadf350125227fe9765a97630bdc9ceab46bbfa67"
+    },
+    {
+      "class": "constitutional",
+      "path": ".mcp.json",
+      "sha256": "6c89c30fd92c588fe32ba2351da6e44666dd088564ac076baa9a7a3f34307ca8"
+    },
+    {
+      "class": "constitutional",
+      "path": "CLAUDE.md",
+      "sha256": "5c1e06a3e7b7e80f8b023f2e22973ebbd9f5f1e9ccb2a952e0a1147fbb0fc31d"
+    },
+    {
+      "class": "deliverable",
+      "path": "README.md",
+      "sha256": "708276973cda227cea5c261b1ec82352523347b480bc9844dd2c997acf8cd382"
+    },
+    {
+      "class": "constitutional",
+      "path": "docs/agents.md",
+      "sha256": "422015ecd3f0e6189550f20caaf3b8dcdedec008eab162714aa3005362153cf1"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/api.md",
+      "sha256": "ebd641c87840de6f3721dc9b88f0af08ac266992b82d16d6cb8cdf4e5336461b"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/architecture.md",
+      "sha256": "ad77bb0f52d8a9eee5a9864f8b29129d3e86fc519fa4cec22dbd9962e0c182f0"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/data-lineage.md",
+      "sha256": "10c13d03ae71d4c3686d6f216553f7fca7a9ee26951e06a19df0c612f5ea7941"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/deliverables.md",
+      "sha256": "13726df92590006587c31fef0c7f3714e6fe4bbd917951a09c75104660f0c706"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/demo-script.md",
+      "sha256": "a445d900f119de7c3c51cf324ad8c9f05fe8dfd122009bc4804a50cf59f1947f"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/evaluation.md",
+      "sha256": "f49b78b5c4222f1071a65c9a0355d503e48454f272c98bc00e93fecf95519182"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/reproduce.md",
+      "sha256": "17b8d1ecc9e6eb79d8c080fa1d10e785dda86947edb229ef06c4ffe65c091140"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/runbook.md",
+      "sha256": "f247a36cc7648bca55f963416a86c2be1e489850562b3a932f277ca0dd401306"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/service-limits.md",
+      "sha256": "4b795367e204f03bc13510cfe7d4ec8a5a386a44074f0621f19e6f7fd2735836"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/threat-model.md",
+      "sha256": "24c542f28084c072caff75204e7e86dd4e363a445a0429e4f2d0d6987f0c458b"
+    },
+    {
+      "class": "deliverable",
+      "path": "docs/versions.md",
+      "sha256": "b8e3bbe21cf673128e8f4dcefb3f573134d05a971b3c7b82383fefa961754514"
+    },
+    {
+      "class": "deliverable",
+      "path": "experiments/results/evaluation-summary.md",
+      "sha256": "d76228e28e7252f014c380127bd273eb02e02f558f4ffef510636650999e1202"
+    },
+    {
+      "class": "deliverable",
+      "path": "experiments/results/evaluation.md",
+      "sha256": "c73bf93287519a33cd88745e760f0c8603a57691832048d6bec4786d2059d099"
+    },
+    {
+      "class": "deliverable",
+      "path": "experiments/results/summary.md",
+      "sha256": "425dea0938bc95bed8edab608edc569b0c25ca73c16c314ae0fd8fdc2f9db9f9"
+    },
+    {
+      "class": "deliverable",
+      "path": "reports/final-report.md",
+      "sha256": "e972bb064f7d1e31ca3a3ec5371b16047ab99b702dcc5129156150b67df02088"
+    }
+  ],
+  "environment": {
+    "account": "653749717498",
+    "api_endpoint": "https://gsaqqyw5g0.execute-api.us-east-2.amazonaws.com",
+    "env": "dev",
+    "region": "us-east-2",
+    "source": "releases/deployments/dev-20261124T095237Z-8ba39db96a7c.json"
+  },
+  "evidence": [
+    {
+      "directory": "evidence/20261122T005935Z-7fcb210ff858",
+      "entries": 153,
+      "sha256sums_sha256": "d7d337d4748bbbd8c5dc098d2c9071ffffc27390e198c150914ea6e9655b141c",
+      "verified": true
+    },
+    {
+      "directory": "evidence/20261123T092545Z-5302d996b9b0",
+      "entries": 319,
+      "sha256sums_sha256": "b3dbd2dd4773cbb32415601f91b4dc985b8d37a8f693f8e5e0a30df0bf54ff35",
+      "verified": true
+    },
+    {
+      "directory": "evidence/20261124T210242Z-582e1623fb6a",
+      "entries": 331,
+      "sha256sums_sha256": "cf5a62946ef53ac8a1157b7cfdd96f5e0b4bea1992663361534e7c56b3bd86c6",
+      "verified": true
+    }
+  ],
+  "generated_utc": "2026-11-30T06:50:42Z",
+  "generator": "scripts/release-manifest.sh",
+  "models": {
+    "embedding_model_id": {
+      "sources": [
+        "infra/terraform/variables.tf (variable embedding_model_id default)",
+        "modules/rag/src/main/resources/scholarchain-rag.conf (model-id)",
+        "prompts/embedding/embedding-model-spec-v1.md"
+      ],
+      "value": "voyage-4-lite"
+    },
+    "embedding_model_version": {
+      "sources": [
+        "infra/terraform/environments/dev.tfvars (embedding_model_version)"
+      ],
+      "value": "ems1-8904872500bf63ee"
+    },
+    "source_files": [
+      {
+        "path": "infra/terraform/environments/dev.tfvars",
+        "sha256": "e0eb3acaa0ea63e4bd233de8a1f68341c1b392d432f3731366a28f43136a00f8"
+      },
+      {
+        "path": "infra/terraform/variables.tf",
+        "sha256": "cf24a775b7973163ab20259026ba1b42e0988f6c4eb18fa9a1695adbba16cce0"
+      },
+      {
+        "path": "modules/rag/src/main/resources/scholarchain-rag.conf",
+        "sha256": "f8f860f25556b5b50b6b702a6c47e6b971bebe36026a59a39e4b3ece5635694c"
+      },
+      {
+        "path": "prompts/embedding/embedding-model-spec-v1.md",
+        "sha256": "d1c88f58720a2b0f23cbe29c9d78b932c4aeb053123b9c5aac195d1f1e491a89"
+      }
+    ],
+    "synthesis_model_id": {
+      "sources": [
+        "infra/terraform/variables.tf (variable synthesis_model_id default)",
+        "modules/rag/src/main/resources/scholarchain-rag.conf (model-id)"
+      ],
+      "value": "claude-haiku-5-5"
+    },
+    "verification_model_id": {
+      "sources": [
+        "infra/terraform/variables.tf (variable verification_model_id default)"
+      ],
+      "value": "claude-haiku-5-5"
+    }
+  },
+  "prompts": [
+    {
+      "name_version": "v1",
+      "path": "prompts/benchmark/collab-benchmark-spec-v1.json",
+      "sha256": "bf26b04a2f81b8d585ebfe6ddc8b34dd4808a73d6d60e78a6f5e30fb25acbcd4",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/benchmark/collab-benchmark-spec-v1.md",
+      "sha256": "158c696da8d5435b0d4f11b6c78ea670f5b829eaa0cec1d0d9f846366b20df27",
+      "version_field": null
+    },
+    {
+      "name_version": "v2",
+      "path": "prompts/benchmark/collab-benchmark-spec-v2.json",
+      "sha256": "f8eed2ecde1fe030a9e8e415dac22c05bc2e8f99dcef01a2c8c323e8d32eb5d8",
+      "version_field": null
+    },
+    {
+      "name_version": "v2",
+      "path": "prompts/benchmark/collab-benchmark-spec-v2.md",
+      "sha256": "8bc62e7ccbaaa9b68677b505d8eb0279c338056fc843d3db254b3bfef271b12f",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/benchmark/collab-benchmark-v1.json",
+      "sha256": "6b1230050f441a2239cbf579469bb35ee9be2034c8078a77b4042ce051deb1cd",
+      "version_field": null
+    },
+    {
+      "name_version": "v2",
+      "path": "prompts/benchmark/collab-benchmark-v2.json",
+      "sha256": "54f72d72769278c036836d5c10b5a72117ecacc21e82972d5b429bb3a20fa523",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/chunking/chunking-policy-v1.md",
+      "sha256": "123278f035c648aed45ab72092e6ff4b2879590016ac84f65400e00b2f078fef",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/embedding/embedding-model-spec-v1.md",
+      "sha256": "d1c88f58720a2b0f23cbe29c9d78b932c4aeb053123b9c5aac195d1f1e491a89",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/runtime/answer-synthesis-v1.md",
+      "sha256": "16ce969a47b5d752c6e114344ba85a7d34a8f0a9a00ca7617afd45457e25b292",
+      "version_field": null
+    },
+    {
+      "name_version": "v2",
+      "path": "prompts/runtime/answer-synthesis-v2.md",
+      "sha256": "898ce154107e2374520e2570e5bd14f96e12342df1a50fadedb9f37d12642fa2",
+      "version_field": null
+    },
+    {
+      "name_version": "v3",
+      "path": "prompts/runtime/answer-synthesis-v3.md",
+      "sha256": "d1748be8d4c77832a4e655ac82ab85bc3c231705514a970887ecd6bb008427c8",
+      "version_field": null
+    },
+    {
+      "name_version": "v4",
+      "path": "prompts/runtime/answer-synthesis-v4.md",
+      "sha256": "edbf65a12d47a5dd6454d51fc0825ee73c649c58cc76d128e7a4be955d6cd39f",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/runtime/query-planner-v1.md",
+      "sha256": "353c2c707443c7e4b9d3f0e9892934fecd9c4a047375da8e577ce5735169b60e",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/schemas/answer-synthesis-output-v1.json",
+      "sha256": "a5b6d6297bf6ed383b8a5dd770e2633dc7939273789e267ce05abb8f5036cbff",
+      "version_field": "scholarchain/answer-synthesis-output-v1"
+    },
+    {
+      "name_version": "v2",
+      "path": "prompts/schemas/answer-synthesis-output-v2.json",
+      "sha256": "8a4ea28b2dfc9501cbad175962730fb2605e1d9609611891b357a3afe1adec79",
+      "version_field": "scholarchain/answer-synthesis-output-v2"
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/schemas/query-audit-v1.json",
+      "sha256": "ac610b3a76e13cfe0f89900117c913f052cba69ef6e957e0445ce0674930f384",
+      "version_field": "scholarchain/query-audit-v1"
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/schemas/query-plan-output-v1.json",
+      "sha256": "54197eeec4795e2b57cf362862936262d0dcbf8e0c13eba4916ee83c539d68b8",
+      "version_field": "scholarchain/query-plan-output-v1"
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/schemas/semantic-context-block-v1.json",
+      "sha256": "2a1258db083b61aab90b6613c2a5d2610b09b2cc997b38cdcb6dd80b7417ebaa",
+      "version_field": "scholarchain/semantic-context-block-v1"
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/schemas/semantic-context-block-v1.md",
+      "sha256": "f550274548d953733bb0d48515fe6a0aa5c33ee577a7cec4129593d6fb3b8c8f",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/smoke/retrieval-smoke-spec-v1.json",
+      "sha256": "354fa3a6109860285e622ef370fc9a66d203167e9efe43d41ca1d7cac8cd5b17",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/smoke/retrieval-smoke-spec-v1.md",
+      "sha256": "384fdbc6d9b8460b658eb260ff1d5483018ee74a2be640ee10fdb00eb6bf6cad",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/templates/semantic-templates-v1.json",
+      "sha256": "9ac60b9645dd89f073af17a39107042aaba5240516f0c81c8eb6f572868a29c0",
+      "version_field": null
+    },
+    {
+      "name_version": "v1",
+      "path": "prompts/templates/semantic-templates-v1.md",
+      "sha256": "f06e65ff4a5d241eb50975c33aec000818df0591a9dca8fd434a703286c082d6",
+      "version_field": null
+    }
+  ],
+  "runs": {
+    "load": [
+      {
+        "end_utc": "2026-11-24T04:24:07Z",
+        "record": "releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.attempt-20261124T033502Z.json",
+        "record_sha256": "ea63870347acee30888f89147227e1689d16ec910bbe05dfcdb0ced421c31284",
+        "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "schema_version": "scholarchain.load-run/1",
+        "start_utc": "2026-11-24T03:35:02Z",
+        "status": "FAILED",
+        "stores": [
+          {
+            "expected": 184161,
+            "loaded": 184161,
+            "rejected": 0,
+            "status": "COMPLETE",
+            "store": "dynamodb"
+          },
+          {
+            "expected": 129068,
+            "loaded": 129068,
+            "rejected": 0,
+            "status": "COMPLETE",
+            "store": "neptune"
+          },
+          {
+            "expected": 6039,
+            "loaded": 0,
+            "rejected": 322,
+            "status": "FAILED",
+            "store": "s3-vectors"
+          }
+        ]
+      },
+      {
+        "end_utc": "2026-11-24T08:17:09Z",
+        "record": "releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.json",
+        "record_sha256": "1a3ecafe004e407b13c11beee02d3fba4577089231a394eb3658d79862ac5593",
+        "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "schema_version": "scholarchain.load-run/1",
+        "start_utc": "2026-11-24T08:05:11Z",
+        "status": "COMPLETE",
+        "stores": [
+          {
+            "expected": 184161,
+            "loaded": 184161,
+            "rejected": 0,
+            "status": "COMPLETE",
+            "store": "dynamodb"
+          },
+          {
+            "expected": 129068,
+            "loaded": 129068,
+            "rejected": 0,
+            "status": "COMPLETE",
+            "store": "neptune"
+          },
+          {
+            "expected": 6039,
+            "loaded": 6039,
+            "rejected": 0,
+            "status": "COMPLETE",
+            "store": "s3-vectors"
+          }
+        ]
+      },
+      {
+        "end_utc": "2026-11-24T03:32:05Z",
+        "record": "releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.upload-20261124T030516Z.json",
+        "record_sha256": "76a496acec29964658887be4da1b86894cb4084704251ea8c25e0437b19d434b",
+        "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "schema_version": "scholarchain.load-run/1",
+        "start_utc": "2026-11-24T03:05:16Z",
+        "status": "UPLOADED",
+        "stores": []
+      },
+      {
+        "end_utc": "2026-11-24T08:19:58Z",
+        "record": "releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T081823Z.json",
+        "record_sha256": "70724d2eaab58ed43f7d164a9883063e732eff31f703066a6598daec472ef478",
+        "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "schema_version": "scholarchain.load-run/1",
+        "start_utc": "2026-11-24T08:18:23Z",
+        "status": "VERIFIED",
+        "stores": []
+      },
+      {
+        "end_utc": "2026-11-24T08:22:27Z",
+        "record": "releases/load-runs/dev-run-038f46c4fec96549c8eff2ff2e90d2d7.verify-20261124T082112Z.json",
+        "record_sha256": "8d5998d0abc5b24fbd3dd076f4dcc9ee8d764c3a22669f4e275ebe404229cba3",
+        "run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+        "schema_version": "scholarchain.load-run/1",
+        "start_utc": "2026-11-24T08:21:12Z",
+        "status": "VERIFIED",
+        "stores": []
+      }
+    ],
+    "load_run_id": "run-038f46c4fec96549c8eff2ff2e90d2d7",
+    "pipeline": [
+      {
+        "dataset_snapshot": {
+          "crossref": "2026-11-12",
+          "dblp": "2026-11-01",
+          "openalex": "2026-11-12",
+          "orcid": "2026-10-13",
+          "tag": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+        },
+        "end_utc": "2026-11-24T05:04:21Z",
+        "git_sha": "c68c443e30dc71f60d3e7ee09d6e48769f93e7b5",
+        "inputs_sha256": "4a4bc344d905cc4869beec010682c8e09cd0f44c18c1e8a9b5bf528d75cd4a30",
+        "record": "releases/pipeline-runs/dev-exp-a-hadoop-001.json",
+        "record_sha256": "80457538ffa32ce58dee407b5d9a2ebf8782e4c0dcaccb49403314016c6bd4a5",
+        "run": {
+          "cluster_id": "j-0357223HXCSFXNR9LF4",
+          "cluster_may_be_running": false,
+          "cluster_name": "scholarchain-dev-bounded-hadoop-exp-a-hadoop-001",
+          "cluster_state": "TERMINATED_WITH_ERRORS",
+          "label": "exp-a-hadoop-001",
+          "run_id": null,
+          "run_id_from": "none",
+          "run_id_source": "derived",
+          "step_id": "s-081066214GTEHII08AGR",
+          "step_state": "CANCELLED",
+          "timed_out": false
+        },
+        "schema_version": "scholarchain.pipeline-run-record/3",
+        "stage": "hadoop",
+        "start_utc": "2026-11-24T04:32:09Z",
+        "status": "failed"
+      },
+      {
+        "dataset_snapshot": {
+          "crossref": "2026-11-12",
+          "dblp": "2026-11-01",
+          "openalex": "2026-11-12",
+          "orcid": "2026-10-13",
+          "tag": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+        },
+        "end_utc": "2026-11-24T08:44:50Z",
+        "git_sha": "87057e6e57eb3160c123e1640aba206c42ccbcf9",
+        "inputs_sha256": "4a4bc344d905cc4869beec010682c8e09cd0f44c18c1e8a9b5bf528d75cd4a30",
+        "record": "releases/pipeline-runs/dev-exp-a-hadoop-002.json",
+        "record_sha256": "64af56f4690772b5048a35df6af62f44a3f37b69363c6e743b1ceaa597f1ab69",
+        "run": {
+          "cluster_id": "j-00669301O8IPXHD4P6OM",
+          "cluster_may_be_running": false,
+          "cluster_name": "scholarchain-dev-bounded-hadoop-exp-a-hadoop-002",
+          "cluster_state": "TERMINATED",
+          "label": "exp-a-hadoop-002",
+          "run_id": "run-0a8c9d7d27edc29d44b2ac28e6a78691",
+          "run_id_from": "index",
+          "run_id_source": "derived",
+          "step_id": "s-01547751A8CBFMFF39WV",
+          "step_state": "COMPLETED",
+          "timed_out": false
+        },
+        "schema_version": "scholarchain.pipeline-run-record/3",
+        "stage": "hadoop",
+        "start_utc": "2026-11-24T08:25:47Z",
+        "status": "proven"
+      },
+      {
+        "dataset_snapshot": {
+          "crossref": "2026-11-12",
+          "dblp": "2026-11-01",
+          "openalex": "2026-11-12",
+          "orcid": "2026-10-13",
+          "tag": "crossref-2026-11-12_dblp-2026-11-01_openalex-2026-11-12_orcid-2026-10-13"
+        },
+        "end_utc": "2026-11-24T09:10:54Z",
+        "git_sha": "11b981238acfaaddd96725a4a2d1a1e41818e2ba",
+        "inputs_sha256": "7fe8ef4e68142f4214b71090d077272365b96bb5f49e8cc23a61062dd92f3cf8",
+        "record": "releases/pipeline-runs/dev-exp-a-spark-001.json",
+        "record_sha256": "d67cc6c1141ba12c1b15c27d85ad542a80fffc882fe2a841d15918bb56279a02",
+        "run": {
+          "cluster_id": "j-04566492Z5B95SQSMUF2",
+          "cluster_may_be_running": false,
+          "cluster_name": "scholarchain-dev-bounded-spark-exp-a-spark-001",
+          "cluster_state": "TERMINATED",
+          "label": "exp-a-spark-001",
+          "run_id": "run-385436a37a11a715761d802b20c3f01d",
+          "run_id_from": "output-prefix",
+          "run_id_source": "derived",
+          "step_id": "s-063006029LUTJE7LW1LE",
+          "step_state": "COMPLETED",
+          "timed_out": false
+        },
+        "schema_version": "scholarchain.pipeline-run-record/3",
+        "stage": "spark",
+        "start_utc": "2026-11-24T08:53:47Z",
+        "status": "proven"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "terraform_plan_summary": {
+    "counts": "add=0 change=0 destroy=0",
+    "plan_file_sha256": "652908f600234e43d1dac578904175fd3bd271643b913ecf366f9a98e68bf802",
+    "plan_normalized_digest": "1ceb2a5ea2d207b255ef2fb0ae129748cd930e5b0816c6bab29254207f995b17",
+    "summary": "docs/agent-runs/phase-17/plan-summary-04.txt",
+    "summary_sha256": "edba0ff20a96655d35fd376b76d06fcf061f24471d60fbd07a6598f903b637fc"
+  },
+  "tests": {
+    "canceled": 0,
+    "check_log": "docs/agent-runs/phase-17/c1-clean-check.txt",
+    "check_log_sha256": "9aa993999af231a36faa43d1eaac3496466afe8472c9d27ef503b371016f05a0",
+    "error_lines": 0,
+    "errors": 0,
+    "failed": 0,
+    "ignored": 0,
+    "passed": 1990,
+    "pending": 0,
+    "skipped": 1,
+    "success_lines": 7,
+    "summary_lines": [
+      "[info] Passed: Total 650, Failed 0, Errors 0, Passed 650",
+      "[info] Passed: Total 256, Failed 0, Errors 0, Passed 255, Skipped 1",
+      "[info] Passed: Total 139, Failed 0, Errors 0, Passed 139",
+      "[info] Passed: Total 217, Failed 0, Errors 0, Passed 217",
+      "[info] Passed: Total 317, Failed 0, Errors 0, Passed 317",
+      "[info] Passed: Total 65, Failed 0, Errors 0, Passed 65",
+      "[info] Passed: Total 133, Failed 0, Errors 0, Passed 133",
+      "[info] Passed: Total 210, Failed 0, Errors 0, Passed 210",
+      "[info] Passed: Total 4, Failed 0, Errors 0, Passed 4"
+    ],
+    "total": 1991
+  }
+}

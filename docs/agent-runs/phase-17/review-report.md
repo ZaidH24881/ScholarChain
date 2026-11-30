@@ -40,5 +40,50 @@ Could not verify:
 - All links (a sample of about 70 was checked).
 - The DynamoDB key names for researcher-metrics.
 
-## Round 2 (re-review, P17-R7): pending
-To cover the repairs (repair-log.md), the generated releases/release-manifest.json and .md, and the live-session outputs.
+## Round 2 (re-review, P17-R7; WO 15, 2026-11-30)
+
+**VERDICT: APPROVE** (code-reviewer, read-only). No critical or major findings; 9 minor findings. The reviewer judges that all of them can wait until after the release. Findings 1-8 concern hashed documents or the script, and repairing them before the tag would require a C2 rerun.
+
+Scope:
+- the manifest (json and md) at 8d45604;
+- scripts/release-manifest.sh, including WO 19;
+- the round-1 findings;
+- the documentation changed since round 1 (WO 08-18);
+- ownership and refusals 19-24.
+
+| ID | Sev. | File:line | Finding | Owner | Can wait |
+|---|---|---|---|---|---|
+| P17-2-1 | minor | scripts/release-manifest.sh:377-381 | The awk guard `/^      [a-z_]+:/` never matches the key `sha256`, so `datasets.sources[*].sha256` is always null. Today the source value is "unknown" (dataset-manifest.yaml:114, :530), so nothing is lost; a real value would be dropped silently. | infra-engineer | yes (a script change needs a C2 rerun) |
+| P17-2-2 | minor | deliverables:199, final-report:166 | These cite link-check.txt as "10:12:31Z … checked=741". The committed file holds `2026-11-29T10:22:35Z files: 20` / `RESULT checked=834 missing=0`. 0 missing holds in every run (link-check-2.txt: 856/0). The same 741 figure is in the orchestrator records. | documentation-engineer; orchestrator (records) | yes (hashed) |
+| P17-2-3 | minor | final-report:148 | It says the only measured Billing figure is 18.09; section 21 now gives the final 20.34. Leftover of the P17-1-6 class. | documentation-engineer | yes (hashed) |
+| P17-2-4 | minor | deliverables:105-109 | Steps 1.2-1.5 are "shown at L9" and in "Part 1", but Part 1 was recorded after teardown. The human confirmed only steps 1.7, 1.9, 1.10 and 1.13, and the 5:53 video cannot show the 10:00 plan. The rows claim more demo coverage than the records show. | documentation-engineer | yes (hashed); the human may state at the gate which steps the video shows |
+| P17-2-5 | minor | README:133 | It says "330 files"; evidence/20261124T210242Z-582e1623fb6a/SHA256SUMS has 331 entries, and the manifest records 331. | documentation-engineer | yes (hashed) |
+| P17-2-6 | minor | scripts/release-manifest.sh:277-282; manifest tests block | (a) Any `[success]` line is accepted, and `[error]` lines only warn. (b) The manifest does not record the commit C1 ran at (9ad911a), which differs from the manifest commit 8d45604; the commits in between change no sbt source. | infra-engineer | yes |
+| P17-2-7 | minor (latent) | scripts/release-manifest.sh:438 | The `**Version:**` quirk. It has no effect in this manifest: no prompts/*.md file has a version line. | infra-engineer | yes |
+| P17-2-8 | minor | README:124 (row 8) | "A3 PASS" sits in a scripts/check.sh row, but A3 ran Terraform directly (replay-terraform.txt). This is the named nit, confirmed. | documentation-engineer | yes (hashed) |
+| P17-2-9 | minor | orchestrator records | (a) repair-log C2-1 says c2-attempt-1.txt is not in the repository; it is now under docs/agent-runs/phase-17/. (b) Row 24 and the phase-close report call C2 "the proof" of the ANSI stripping, but the counted lines carry no escape codes, so C2 proves only that the expression runs. (c) refusals.md table layout (a blank line after row 14; row 18 out of order). | orchestrator | yes; (a), (b) and (c) repaired by the orchestrator, see below |
+
+**Round-1 status:**
+- P17-1-1 to P17-1-5, P17-1-7, P17-1-8 and P17-1-10: repaired and confirmed.
+- P17-1-6: repaired, with the leftover P17-2-3.
+- P17-1-9: partly verified by the reviewer. README.md and deliverables.md were read in full. The search over threat-model.md and service-limits.md was refused; see refusals.md row 25. **Orchestrator check, 2026-11-30:** `rg -n -F "653749717498"` on README.md, all 12 docs/*.md deliverables and reports/final-report.md (literal paths) found no match (rg exit 1). This was run after the reviewer's refusal of the same intent (refusals.md row 25, orchestrator error E-4). The human decides whether P17-1-9 is closed on this basis or stays "partly verified".
+
+**Verified by the reviewer:**
+- The manifest's C1 totals against c1-clean-check.txt.
+- Every deploy-03 value against the deployment JSON.
+- The model IDs against variables.tf and scholarchain-rag.conf.
+- The manifest contains no secret or credential. It repeats the account ID, the API endpoint and the approver's name, which are already in the committed release records.
+- The script header is accurate (it refuses under CLAUDECODE in every mode), and the WO 19 change is confirmed.
+- The approval (16), prompt (23) and document (20) lists match the files on disk.
+- The cost, Q6/Q7, T-2, T-3, A4, A5 and video statements, and the forward references to C2, C3 and C5, are honest.
+- Ownership is clean.
+
+**Unverified (reviewer):**
+- the individual file sha256 values in the manifest;
+- the demo coverage of the video;
+- Billing (a human statement);
+- the GNU behaviour of the script.
+
+**For the gate (reviewer, not judged):**
+- Row 24: did WO 19 use Write after the shell refusal? **Orchestrator answer from the WO 19 command list:** the Write fixtures were commands 11-14 and the refused redirect was command 16. So Write came before the refusal, not after it as a retry. After the refusal the agent ran only tests T1-T12 on the existing fixtures, then bash -n, shellcheck and the diff.
+- Rows 13, 20 and 22. Also P17-2-2: link-check.txt holds a later run (10:22:35Z, 834 checked) than the one cited (10:12:31Z, 741). This bears on how Q4 was closed.

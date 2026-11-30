@@ -252,10 +252,14 @@ step_ok "head=$HEAD_SHA clean=true"
 
 step check-log
 CLEAN_LOG="$TMP/check-log.txt"
-sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' -- "$CHECK_LOG_ABS" | tr -d '\r' >"$CLEAN_LOG"
+# Portability (BSD and GNU): every sed and grep pattern is given with -e, and "--" comes only after
+# all options. BSD sed and grep stop option parsing at the first operand, so a "--" placed after a
+# pattern operand is read as a file named "--". $'...' turns \x1b into the real ESC byte, because
+# BSD sed does not interpret \x escapes itself.
+sed -e $'s/\x1b\\[[0-9;]*[A-Za-z]//g' -- "$CHECK_LOG_ABS" | tr -d '\r' >"$CLEAN_LOG"
 SUMMARY_LINES="$TMP/summary-lines.txt"
-grep -E '(Passed|Failed|Error): Total [0-9]+' -- "$CLEAN_LOG" >"$SUMMARY_LINES" || true
-N_SUMMARY="$(grep -c . -- "$SUMMARY_LINES" || true)"
+grep -E -e '(Passed|Failed|Error): Total [0-9]+' -- "$CLEAN_LOG" >"$SUMMARY_LINES" || true
+N_SUMMARY="$(grep -c -e . -- "$SUMMARY_LINES" || true)"
 [[ "$N_SUMMARY" -gt 0 ]] || fail "no sbt test summary line (Passed: Total N, ...) in $(display "$CHECK_LOG_ABS")" 4
 TOTALS="$(awk '
   {
@@ -270,8 +274,8 @@ TOTALS="$(awk '
     printf "%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", sum["Total"], sum["Passed"], sum["Failed"], sum["Errors"], sum["Skipped"], sum["Ignored"], sum["Canceled"], sum["Pending"]
   }' "$SUMMARY_LINES")"
 IFS=$'\t' read -r T_TOTAL T_PASSED T_FAILED T_ERRORS T_SKIPPED T_IGNORED T_CANCELED T_PENDING <<<"$TOTALS"
-N_SUCCESS="$(grep -c '^\[success\]' -- "$CLEAN_LOG" || true)"
-N_ERROR_LINES="$(grep -c '^\[error\]' -- "$CLEAN_LOG" || true)"
+N_SUCCESS="$(grep -c -e '^\[success\]' -- "$CLEAN_LOG" || true)"
+N_ERROR_LINES="$(grep -c -e '^\[error\]' -- "$CLEAN_LOG" || true)"
 [[ "$T_TOTAL" -gt 0 ]] || fail "the test total is 0 in $(display "$CHECK_LOG_ABS")" 4
 [[ "$T_FAILED" -eq 0 && "$T_ERRORS" -eq 0 ]] || fail "the check log reports failed=$T_FAILED errors=$T_ERRORS" 4
 [[ "$N_SUCCESS" -gt 0 ]] || fail "the check log has no [success] line" 4
@@ -431,7 +435,7 @@ while IFS= read -r f; do
   vf=""
   case "$f" in
     *.json) vf="$(jq -r 'def g(f): try (f // null) catch null; (g(.version) // g(.schema_version) // g(.["$id"])) | if . == null then "" else tostring end' "$f")" ;;
-    *.md)   vf="$(grep -m 1 -i -E '^[*_ ]*version[*_ ]*[:=]' -- "$f" | sed -E 's/^[*_ ]*[Vv][Ee][Rr][Ss][Ii][Oo][Nn][*_ ]*[:=][ ]*//' || true)" ;;
+    *.md)   vf="$(grep -m 1 -i -E -e '^[*_ ]*version[*_ ]*[:=]' -- "$f" | sed -E -e 's/^[*_ ]*[Vv][Ee][Rr][Ss][Ii][Oo][Nn][*_ ]*[:=][ ]*//' || true)" ;;
   esac
   nv=""
   if [[ "${f##*/}" =~ -(v[0-9]+)\.[A-Za-z]+$ ]]; then nv="${BASH_REMATCH[1]}"; fi
@@ -490,7 +494,7 @@ EV_FAIL=0
 while IFS= read -r f; do
   d="${f%/SHA256SUMS}"
   if (cd "$d" && shasum -a 256 -c --status SHA256SUMS) >/dev/null 2>&1; then ok=true; else ok=false; EV_FAIL=$((EV_FAIL + 1)); warn "$f does not verify (shasum -a 256 -c in $d)"; fi
-  jq -n -S --arg dir "$d" --arg sha "$(sha256 "$f")" --argjson n "$(grep -c . -- "$f" || true)" --argjson ok "$ok" \
+  jq -n -S --arg dir "$d" --arg sha "$(sha256 "$f")" --argjson n "$(grep -c -e . -- "$f" || true)" --argjson ok "$ok" \
     '{directory: $dir, sha256sums_sha256: $sha, entries: $n, verified: $ok}' >>"$TMP/evidence.jsonl"
 done < <(git ls-files -- 'evidence/*/SHA256SUMS' | sort)
 jq -s 'sort_by(.directory)' "$TMP/evidence.jsonl" >"$TMP/evidence.json"
@@ -517,9 +521,9 @@ step_ok "files=$(jq length "$TMP/deliv.json")"
 step plan-summary
 if [[ -n "$PLAN_SUMMARY" ]]; then
   tracked "$PLAN_SUMMARY" || fail "--plan-summary $PLAN_SUMMARY is not committed" 4
-  ps_sha="$(grep -m 1 '^plan_file_sha256=' -- "$PLAN_SUMMARY" | sed 's/^[^=]*=//' || true)"
-  ps_dig="$(grep -m 1 '^plan_normalized_digest=' -- "$PLAN_SUMMARY" | sed 's/^[^=]*=//' || true)"
-  ps_cnt="$(grep -m 1 -E 'add=[0-9]+ change=[0-9]+ destroy=[0-9]+' -- "$PLAN_SUMMARY" | grep -o -E 'add=[0-9]+ change=[0-9]+ destroy=[0-9]+' || true)"
+  ps_sha="$(grep -m 1 -e '^plan_file_sha256=' -- "$PLAN_SUMMARY" | sed -e 's/^[^=]*=//' || true)"
+  ps_dig="$(grep -m 1 -e '^plan_normalized_digest=' -- "$PLAN_SUMMARY" | sed -e 's/^[^=]*=//' || true)"
+  ps_cnt="$(grep -m 1 -E -e 'add=[0-9]+ change=[0-9]+ destroy=[0-9]+' -- "$PLAN_SUMMARY" | grep -o -E -e 'add=[0-9]+ change=[0-9]+ destroy=[0-9]+' || true)"
   jq -n -S --arg path "$PLAN_SUMMARY" --arg sha "$(sha256 "$PLAN_SUMMARY")" --arg p "$ps_sha" --arg d "$ps_dig" --arg c "$ps_cnt" '
     def nz(s): if s == "" then null else s end;
     {summary: $path, summary_sha256: $sha, plan_file_sha256: nz($p), plan_normalized_digest: nz($d), counts: nz($c)}' >"$TMP/plan.json"

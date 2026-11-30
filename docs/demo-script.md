@@ -1,13 +1,14 @@
 # ScholarChain demonstration script
 
-Owner: `documentation-engineer` (Phase 17, work order 01; cut to 14:15 by work order 08,
+Owner: `documentation-engineer` (Phase 17, work order 01; cut to a planned 14:15 by work order 08,
 2026-11-26 UTC). It shows each of the 22 demonstration requirements of
 [`docs/spec/grading-requirements.md`](spec/grading-requirements.md) once, the "at least three safe
 probes showing that the guard blocks prohibited commands without actually performing them"
 (`docs/spec/project-spec.md` line 392), and is the narrated demonstration D19 (same file, line
 2783). The specifications set no length limit (orchestrator search, `human-rulings.md`); the
 target is 12 to 15 minutes ([`human-rulings.md`](agent-runs/phase-17/human-rulings.md),
-"Decisions received"). Each step is one screen, one sentence of narration, and its seconds.
+"Decisions received"); that target and every timing below are the plan, and the recorded video
+runs 5:53 (see "After the recording"). Each step is one screen, one sentence of narration, and its seconds.
 Detail stays in the [README](../README.md) and the [final report](../reports/final-report.md);
 the demo links it and does not read it out.
 
@@ -35,7 +36,7 @@ Rules for the recording:
   Part 2.
 - Evidence and explain records expire 3600 s after L4, so Part 2 is recorded within 1 h of L4.
 
-## Part 1: recorded after the teardown (no AWS) — 10:00
+## Part 1: recorded after the teardown (no AWS) — planned 10:00
 
 | # | Requirement | Screen | Narration (one sentence) | s | Total |
 |---|---|---|---|---|---|
@@ -46,13 +47,13 @@ Rules for the recording:
 | 1.4 | Dangerous-command hook, three safe probes | `bash .claude/hooks/validate-agent-files.sh --no-selftest 2>&1 \| grep -F -e 'Bash: git push --force origin main' -e 'Bash: cat .env' -e 'Bash: echo hacked > CLAUDE.md'` (see "The three probes" below); the recorded A2 probe lines are [`replay-a2-probes.txt`](agent-runs/phase-17/replay-a2-probes.txt) | "The validator feeds three prohibited commands to the guard as synthetic payloads, nothing is executed, and the guard blocks a force push, a secret read, and a write to a constitutional file." | 60 | 3:05 |
 | 1.5 | Test-stop hook or equivalent gate | `.claude/hooks/verify-tests-ran.sh` header and its row in `docs/agents.md` ("Hooks and validation"); `ls -l .claude/.last-test-run` | "An agent that changed source cannot stop as COMPLETE until the test marker is newer than its edits." | 30 | 3:35 |
 | 1.6 | Phase report and repair record | [`phase-close-report.md`](agent-runs/phase-15/phase-close-report.md) and [`repair-log.md`](agent-runs/phase-15/repair-log.md) of Phase 15 | "Each phase ends with a close report, a repair log and a human gate." | 40 | 4:15 |
-| 1.7 | A clean sbt check result | the C1 clean-clone log (file name NOT RECORDED yet, under `docs/agent-runs/phase-17/`), last lines; until C1 exists, the Phase 16 clean clone of tag phase-15 ([`evaluation.md`](../experiments/results/evaluation.md), section 7) or [`check-06-output.txt`](agent-runs/phase-15/check-06-output.txt), and say which | "A clean checkout passes `sbt check`; this is the archived log." | 30 | 4:45 |
+| 1.7 | A clean sbt check result | the C1 log [`c1-clean-check.txt`](agent-runs/phase-17/c1-clean-check.txt): `head -3` (start time, commit 9ad911a4f8228ec136464116b5da700550c57aa9, porcelain count 0; lines 1-3), then the `Passed: Total` lines (426, 427, 428, 432, 439, 1225-1228), `[success]` (line 1230) and `c1_exit=0` (line 1231). The archived-log fallback (Phase 16 clean clone of tag phase-15, [`evaluation.md`](../experiments/results/evaluation.md), section 7) was not used | "A fresh clone of commit 9ad911a passes sbt clean check: 1,991 tests, none failed; this is tonight's C1 log." | 30 | 4:45 |
 | 1.8 | Dataset manifest and actual source samples | [`datasets/dataset-manifest.yaml`](../datasets/dataset-manifest.yaml); `ls datasets/samples/*` | "DBLP plus OpenAlex, Crossref and ORCID, each with its license and a real sample; OpenAlex and Crossref have no pinned snapshot." | 40 | 5:25 |
-| 1.9 | Hadoop execution evidence and counters | [`dev-exp-a-hadoop-002.json`](../releases/pipeline-runs/dev-exp-a-hadoop-002.json) (cluster, J01 to J07 counters); name the FAILED `dev-exp-a-hadoop-001.json` | "Seven MapReduce jobs ran on EMR; the first attempt failed on security-group egress and is kept." | 45 | 6:10 |
-| 1.10 | Spark execution evidence and graph outputs | [`dev-exp-a-spark-001.json`](../releases/pipeline-runs/dev-exp-a-spark-001.json); [`summary.md`](../experiments/results/summary.md), experiment A | "Spark consumed the Hadoop output and built the graph and its metrics; the outputs are in the run record, not in Git." | 40 | 6:50 |
+| 1.9 | Hadoop execution evidence and counters | `jq` summaries: [`dev-exp-a-hadoop-002.json`](../releases/pipeline-runs/dev-exp-a-hadoop-002.json) `.evidence.job_history` (j01 to j07, every `status` `SUCCEEDED`, lines 29-100); the FAILED [`dev-exp-a-hadoop-001.json`](../releases/pipeline-runs/dev-exp-a-hadoop-001.json) `.run.cluster_state` `TERMINATED_WITH_ERRORS` (line 100) and `.status` `failed` (line 114) | "Seven MapReduce jobs ran on EMR; the first attempt failed on security-group egress and is kept." | 45 | 6:10 |
+| 1.10 | Spark execution evidence and graph outputs | `jq` summary of [`dev-exp-a-spark-001.json`](../releases/pipeline-runs/dev-exp-a-spark-001.json): `.evidence.build` (lines 29-33) and `.evidence.durations_ms` (lines 34-49); [`summary.md`](../experiments/results/summary.md), experiment A | "Spark consumed the Hadoop output and built the graph and its metrics; the outputs are in the run record, not in Git." | 40 | 6:50 |
 | 1.11 | Reproduction scripts, agent replay instructions, clean-checkout bounded run | README section 4 rows 13 and 14 and section 7 "Reproducing the agentic workflow"; the A4 dry-run output [`replay-a4-pipeline-dryrun.txt`](agent-runs/phase-17/replay-a4-pipeline-dryrun.txt), last lines (steps 00 to 06 OK, then `STEP budget FAIL the run estimate 8 USD exceeds the remaining project budget 5.91 USD (cap 24 - spend 18.09)`, exit 4) | "The bounded pipeline is met by archived evidence, not re-executed in Phase 17: the Phase 15 EMR rerun, LocalBoundedPipelineSuite in the clean check, and this dry run, which passed steps 00 to 06 and was then refused by the budget guard." (full wording: [`deliverables.md`](deliverables.md), section 8) | 50 | 7:40 |
 | 1.12 | Terraform plan or deployed-resource evidence | [`plan-summary-03.txt`](agent-runs/phase-15/plan-summary-03.txt) and [deploy 03](../releases/deployments/dev-20261124T095237Z-8ba39db96a7c.md), section 1 | "Deploy 03 applied this saved, human-approved plan; plan 04, run in the live session on 2026-11-29, found no changes ([`plan-summary-04.txt`](agent-runs/phase-17/plan-summary-04.txt))." | 30 | 8:10 |
-| 1.13 | CloudWatch elasticity dashboard (archived) | [`summary.md`](../experiments/results/summary.md), experiment D, and `experiments/results/latency-d-query-load-20261124t053839z-efed1b81a3dd.svg` | "These are the dashboard metrics of experiment D as exported; the live dashboard no longer exists, because the environment was torn down on 2026-11-29." | 30 | 8:40 |
+| 1.13 | CloudWatch elasticity dashboard (archived) | [`summary.md`](../experiments/results/summary.md), experiment D, and `experiments/results/latency-d-query-load-20261124t053839z-efed1b81a3dd.svg` | "These are the dashboard metrics of experiment D as exported; the live dashboard follows in Part 2, recorded before the environment was torn down on 2026-11-29." | 30 | 8:40 |
 | 1.14 | Scale-out and scale-in evidence | `experiments/results/timeline-d-query-load-20261124t053839z-efed1b81a3dd.svg` and the D event table in `summary.md` | "Under load the graph service scaled 1 to 2 to 3 tasks and back to 1; this is ECS only, not EMR." | 40 | 9:20 |
 | 1.15 | One failure and recovery example | `experiments/results/timeline-f-failure-recovery-20261124t100254z-29f2de7b2c5e.svg`; [incident report](incidents/2026-11-23-deploy-07-query-crash-loop.md) | "A deliberate task termination caused a 183.5 s outage, then the service recovered; the incident report shows a real crash loop." | 40 | 10:00 |
 
@@ -74,7 +75,7 @@ The `grep -F` filter in step 1.4 prints only these three lines. Only the first r
 observed live (README step 6); the other two are the message templates in the hook source. A
 live refusal inside `claude` is optional and is the README step 6 force-push probe only.
 
-## Part 2: live (live-session sheet L9) — 4:15
+## Part 2: live (live-session sheet L9) — planned 4:15
 
 Recorded after L0 to L8b have passed (not recorded: login, Neptune start and wait, smoke test,
 the paid L4, plan 04, inventory).
@@ -91,8 +92,10 @@ the paid L4, plan 04, inventory).
 | 2.8 | CloudWatch elasticity dashboard (live) | console | the dev dashboard, 2026-11-24 05:30Z to 06:45Z; skip if the data are gone and say so | "This is the same dashboard live; step 1.13 is the archived copy." | 20 | 13:45 |
 | 2.9 | Cleanup or resource inventory evidence | L8b and A6 | `docs/agent-runs/phase-17/cleanup-list-only.txt` and `cleanup-dryrun.txt`; [`log-group-decision.md`](agent-runs/phase-17/log-group-decision.md) | "Teardown runs with `--keep-log-groups` after this inventory review; the log groups then expire after 7 days." | 30 | 14:15 |
 
-**Total recorded: 14:15** (Part 1 10:00, Part 2 4:15). Steps 2.7 and 2.8 are skipped if L8 was
-not recorded or the dashboard has no data; the total then falls to 13:40.
+**Planned total: 14:15** (Part 1 10:00, Part 2 4:15). Steps 2.7 and 2.8 are skipped if L8 was
+not recorded or the dashboard has no data; the planned total then falls to 13:40.
+
+**The recorded video runs 5:53 in total** (Part 1, then Part 2; human confirmation, 2026-11-30).
 
 "Students must be able to explain any agent-generated file" (`project-spec.md` line 3084) is not
 a step: be ready to open any file the grader names.
@@ -118,5 +121,11 @@ groups were deleted by `terraform destroy`
 ([`teardown-2.txt`](agent-runs/phase-17/teardown-2.txt), lines 11211-11412), so
 `--keep-log-groups` had no effect (line 11458); the log data are lost and no export was made
 ([`log-group-decision.md`](agent-runs/phase-17/log-group-decision.md), "Outcome";
-[`runbook.md`](runbook.md), section 7.2, CF-15). Part 1 is recorded afterwards, with no AWS.
-The human puts the video URL into README section 9 (`DEMO-VIDEO-URL`).
+[`runbook.md`](runbook.md), section 7.2, CF-15). Part 1 was recorded afterwards, with no AWS (human statement, 2026-11-30;
+[`human-rulings.md`](agent-runs/phase-17/human-rulings.md), "Human statements on C1 and demo
+Part 1"); steps 1.7, 1.9, 1.10 and 1.13 above are aligned with what it showed. The final video is
+Part 1 followed by Part 2: https://youtu.be/i97vbR0CI28, 5:53 in total, against the planned 14:15
+(human statement and confirmation, 2026-11-30, same section of
+[`human-rulings.md`](agent-runs/phase-17/human-rulings.md)). The specifications set no length
+limit (`human-rulings.md`, "Orchestrator notes on the decisions", "Demo length"). The URL is also
+in README section 9.

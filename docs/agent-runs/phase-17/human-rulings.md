@@ -85,3 +85,22 @@ Orchestrator check: confirmed from teardown-2.txt (repair-log T-3, error E-3).
   Target: 12 to 15 min (WO 08).
 - Log groups. Recorded in log-group-decision.md (policy 3 of cleanup.sh): keep the log groups with `--keep-log-groups`.
 - Q4. The link-check output goes to docs/agent-runs/phase-17/link-check.txt (the human saves it there).
+
+## Human statements on C1 and demo Part 1 (2026-11-30, recorded verbatim in substance)
+
+- C1: "<N> = 1991 (9 "Passed: Total" lines summed, all Failed 0 Errors 0)."
+- Part 1 is recorded.
+- Step 1.7 showed docs/agent-runs/phase-17/c1-clean-check.txt (head -3, plus the Passed: Total, [success] and c1_exit lines), narrated as "A fresh clone of commit 9ad911a passes sbt clean check: 1,991 tests, none failed; this is tonight's C1 log."
+- Step 1.13 narration changed to "...the live dashboard follows in Part 2, recorded before the environment was torn down on 2026-11-29", because Part 2 already shows the live dashboard.
+- Steps 1.9 and 1.10 showed jq summaries:
+  - hadoop-002: job_history j01-j07, all SUCCEEDED;
+  - hadoop-001: cluster_state TERMINATED_WITH_ERRORS, status failed;
+  - spark-001: build and durations_ms.
+- The human asks that demo-script.md be aligned with these.
+- Final video: Part 1, then Part 2. The URL and length the human sent are still the literal placeholders `<URL>` and `<mm:ss>`, so they are NOT RECORDED yet.
+- The Billing figure follows Monday morning.
+- Video (human, 2026-11-30): "Video URL: https://youtu.be/i97vbR0CI28, length <05:53>." The length arrived inside angle brackets. The orchestrator asked the human to confirm it, because 5:53 is below the 12-15 min target (WO 08; demo-script plan 14:15). No length limit exists in the specs (line 80 above).
+  - Human confirmation (2026-11-30): "Confirmed: 5:53 is the real length of the final joined video (Part 1 then Part 2), no brackets."
+- Final Billing (human statement, verbatim): "Billing read 2026-11-30 00:26 CST (about 24 h after teardown) via Cost Explorer CLI, November 2026, Estimated=True: gross usage UnblendedCost excluding RECORD_TYPE Credit/Refund = 20.3405216903 USD; net after credits (UnblendedCost and NetUnblendedCost, all record types) = -0.0000001932 USD. So measured gross 20.34 USD: the 20 USD target is missed by 0.34 USD, the 24 USD limit is not exceeded, and credits covered it. Continuing tonight: start WO 17." Orchestrator note: the command output was not saved in the repository, so this is a human statement.
+- WO 18 values (human ruling, 2026-11-30, verbatim): "final tag name = phase-17 (git ls-remote --tags origin checked 2026-11-30 00:38 CST: phase-00..phase-16, phase-16-raw, submission-candidate-1 exist; phase-17 is free; submission-candidate-1 is confirmed on the remote). Repository URL for README section 9: https://github.com/ZaidH24881/ScholarChain (private). Use your proposed pointer wording for FINAL-COMMIT-SHA. Keep deliverables.md:84 PARTIAL. Leave the November-only caveat as is. Start WO 18."
+- deliverables.md:121 (human ruling): "Keep MET on deliverables.md:121 (live 2.3 shows 6 of 8 claims removed; RagModelOutputAdversarialSuite 0 failed of 21 in C1)."
